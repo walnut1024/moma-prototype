@@ -20,6 +20,7 @@
 }
 
 .performance-scenes-scroll {
+  position: relative;
   overflow: auto;
   max-inline-size: 100%;
   margin-block-start: 7px;
