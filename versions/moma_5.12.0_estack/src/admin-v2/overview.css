@@ -65,7 +65,8 @@
 .ov-summary-kpis .ov-kpi dt { min-block-size: 18px; color: #7d7e87; }
 .ov-summary-kpis .ov-kpi dt > span:first-of-type { min-inline-size: 0; overflow-wrap: anywhere; }
 .ov-summary-kpis .ov-kpi-icon { color: #5c83c5; }
-.ov-summary-kpis .ov-kpi .xa24-help .haloe-btn { min-inline-size: 18px; inline-size: 18px; block-size: 18px; padding: 0; }
+.ov-page[data-overview-v27] .ov-summary-kpis .xa24-help-anchor { flex: none; block-size: 18px; }
+.ov-page[data-overview-v27] .ov-summary-kpis .xa24-help-anchor .haloe-btn { min-inline-size: 24px; padding: 0; }
 .ov-summary-kpis .ov-kpi-value { margin-block-end: 0; gap: 2px 6px; }
 .ov-summary-kpis .ov-kpi-value strong { color: var(--xa24-text); overflow-wrap: anywhere; }
 .ov-summary-kpis .ov-kpi-value > span { color: #7d7e87; }
@@ -152,6 +153,8 @@
 .ov-top-content { padding: 16px 20px; }
 .ov-top-content .ov-plot-heading { gap: 12px; margin-block-end: 8px; }
 .ov-top .ov-rank-name.haloe-btn { padding-inline: 0; max-inline-size: 100%; text-align: start; }
+.ov-page[data-overview-v27] .ov-top .ov-rank-name.haloe-btn { color: #0f0f10; font-size: 13px; }
+.ov-page[data-overview-v27] .ov-top .ov-rank-name.haloe-btn:is(:hover, :focus-visible) { color: var(--xa24-primary); text-decoration: underline; }
 .ov-top .ov-rank-name .xa24-button-content { white-space: normal; overflow-wrap: anywhere; }
 .ov-top-more.haloe-btn { margin-block-start: 8px; }
 .ov-rank {

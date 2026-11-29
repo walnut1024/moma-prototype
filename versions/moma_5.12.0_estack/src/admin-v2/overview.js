@@ -11,7 +11,17 @@ const dayStart = day => Date.parse(day + 'T00:00:00+08:00');
 const byDate = time => new Date(time + BEIJING);
 const dateTime = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' });
 export const overviewDateTime = time => dateTime.format(time);
-export const compactCount = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 2 }).format;
+const compactCountFormat = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 2 });
+export const compactCount = compactCountFormat.format;
+export function overviewTokenDisplay(value, withTokenUnit = false) {
+  if (value == null) return { value: '—' };
+  const parts = compactCountFormat.formatToParts(value);
+  const scale = parts.find(part => part.type === 'compact')?.value;
+  return {
+    value: parts.filter(part => part.type !== 'compact').map(part => part.value).join(''),
+    unit: scale ? (withTokenUnit ? `${scale} Token` : scale) : 'Token',
+  };
+}
 export const overviewChange = (value, previous) => value != null && previous > 0 ? (value / previous - 1) * 100 : null;
 export const overviewRange = (period, now) => usagePreset(period, period === '7d' || period === '30d' ? now + DAY : now);
 const HOUR = 3600000;

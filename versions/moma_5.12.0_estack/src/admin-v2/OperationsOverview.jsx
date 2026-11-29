@@ -4,8 +4,9 @@ import Table from './xa24/HaloTable.jsx';
 import { XaButton as Button, XaCard as Card, XaHelp as AnalysisHelp, XaModal as Modal,
   XaSelect as Select, XaSpace as Space, XaTabs as Tabs, XaTypography as Typography } from './xa24/HaloComponents.jsx';
 import { XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
+import { uiModified } from '../prototype-ui.mjs';
 import { dayOf } from './analytics';
-import { compactCount, overviewChange, overviewCustomers, overviewDateTime, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline } from './overview';
+import { compactCount, overviewChange, overviewCustomers, overviewDateTime, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline, overviewTokenDisplay } from './overview';
 import './overview.css';
 
 const { Title, Text } = Typography;
@@ -52,7 +53,8 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
   const range = overviewRange(period, now);
   const summary = useMemo(() => overviewSummary(state, { start: range.start, end: range.end }, now),
     [state, range.start, range.end, now]);
-  const token = value => value == null ? '—' : compactCount(value);
+  const token = (value, withTokenUnit) => uiModified ? overviewTokenDisplay(value, withTokenUnit)
+    : { value: value == null ? '—' : compactCount(value), unit: 'Token' };
   const spend = summary.spend.length
     ? summary.spend.map(({ value, currency }) => new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(value)).join(' · ')
     : '—';
@@ -63,11 +65,11 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
     { label: '上架模型数量', value: number(summary.listed), unit: '个', icon: overviewIcons.listed,
       badge: summary.firstListings > 0 ? '新增 ' + number(summary.firstListings) : undefined,
       badgeTitle: '本月首次上架模型数' },
-    { label: '单日 Token 消耗量', value: token(summary.daily.total), unit: 'Token', icon: overviewIcons.daily },
+    { label: '单日 Token 消耗量', ...token(summary.daily.total), icon: overviewIcons.daily },
   ];
   const secondary = [
-    { label: '单日最大小时峰值消耗 Token', value: token(summary.peak), unit: 'Token', badge: '峰值', icon: overviewIcons.peak },
-    { label: '本月累计消耗量', value: token(summary.monthTokens.total), unit: 'Token', icon: overviewIcons.monthly },
+    { label: '单日最大小时峰值消耗 Token', ...token(summary.peak), badge: '峰值', icon: overviewIcons.peak },
+    { label: '本月累计消耗量', ...token(summary.monthTokens.total, true), icon: overviewIcons.monthly },
     { label: '本月消费金额', value: spend, icon: overviewIcons.spend, badge: summary.spend.length ? '消费' : undefined,
       help: '仅汇总本月调用记录中已确认的客户扣费，各币种分别展示。' },
     { label: '月活跃用户数', value: number(summary.mau), unit: '人', icon: overviewIcons.mau,
@@ -76,7 +78,7 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
   const historyActivity = { start: summary.start, end: summary.end, rows: summary.rows, totals: summary.totals };
   const interval = summary.hourly ? '按小时汇总（单小时颗粒度）' : '按天汇总';
   const labels = summary.trend.map(item => item.label);
-  return <div className="admin-page-stack xa24-page ov-page">
+  return <div className="admin-page-stack xa24-page ov-page" data-overview-v27={uiModified || undefined}>
     <section className="ov-hero xa24-entry-header" aria-labelledby="ov-welcome">
       <div>
         <Title heading={1} component="h1" id="ov-welcome">概览</Title>
@@ -155,7 +157,7 @@ function OverviewTop({ kind, rows, total, onOpen }) {
   const title = label + '用量 Top 10';
   const top = rows.slice(0, 10);
   const columns = [
-    { title: '排名', key: 'rank', width: 70, align: 'center', render: (_, __, index) =>
+    { title: '排名', key: 'rank', width: 70, fixed: uiModified ? 'left' : undefined, align: 'center', render: (_, __, index) =>
       <span className="ov-rank" data-medal={index < 3 ? index + 1 : undefined}>
         {rankMedals[index] && <svg viewBox="0 0 20 20" aria-hidden="true">{rankMedals[index]}</svg>}
         <span>{index + 1}</span>

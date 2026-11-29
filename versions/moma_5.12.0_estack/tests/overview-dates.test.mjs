@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewCustomers, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline } from '../src/admin-v2/overview.js';
+import { overviewCustomers, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline, overviewTokenDisplay } from '../src/admin-v2/overview.js';
 
 const time = value => Date.parse(value + '+08:00');
 const now = time('2026-11-18T10:30:00');
@@ -19,6 +19,13 @@ const state = requests => ({
   ],
   endpoints: [{ id: 'self', providerId: 'first' }, { id: 'external', providerId: 'second' }],
   providers: [{ id: 'first', sourceType: 'selfHosted' }, { id: 'second', sourceType: 'thirdParty' }],
+});
+
+test('overview Token cards separate compact units from their values', () => {
+  assert.deepEqual(overviewTokenDisplay(37_471_300), { value: '3747.13', unit: '万' });
+  assert.deepEqual(overviewTokenDisplay(3_689_000_000, true), { value: '36.89', unit: '亿 Token' });
+  assert.deepEqual(overviewTokenDisplay(282, true), { value: '282', unit: 'Token' });
+  assert.deepEqual(overviewTokenDisplay(null), { value: '—' });
 });
 
 test('today comparisons use the same elapsed time in Beijing and classify terminal outcomes', () => {
