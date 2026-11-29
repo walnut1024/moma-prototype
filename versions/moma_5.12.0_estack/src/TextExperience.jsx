@@ -65,7 +65,7 @@ function ModelPicker({ value, onChange, models, disabled }) {
   );
 }
 
-export default function TextExperience({ onCompare, title = "文本生成", imageUploadEnabled = false, initialServiceId = "", owner = "", project,
+export default function TextExperience({ onCompare, title = "文本生成", imageUploadEnabled = false, initialServiceId = "", owner = "", project, experienceTabs,
   tenantRoutes = [], internalProjectServices, onReturnToRouting }) {
   const directory = useServiceDirectory('text',project,internalProjectServices);
   const routeCandidates = directory.internal ? directory.models.filter(model => !model.independentService) : directory.models;
@@ -341,10 +341,28 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
     speechSynthesis.speak(new SpeechSynthesisUtterance(value));
   };
   const answerText = (item) => [displayBusinessCopy(item.answer), ...(item.points || []).map(displayBusinessCopy)].join("\n");
+  const modelPicker = <ModelPicker disabled={busy} models={models} value={model} onChange={changeModel} />;
+  const historyPicker = <Select aria-label="恢复历史对话" placeholder="历史对话" value="" disabled={busy}
+    optionList={conversations.map(row => ({value:row.id,label:row.title}))}
+    onChange={id => { const row = conversations.find(item => item.id === id); if (row && !busy) restoreConversation(row); }} />;
+  const suggestedPrompts = <div className="tx-suggestions">
+    {recommendations.map(([label, prompt]) => (
+      <Button theme="borderless" type="tertiary" key={label} onClick={() => choosePrompt(prompt)}>
+        <span>{label}</span><ArrowDownRight size={14} />
+      </Button>
+    ))}
+  </div>;
   return (
     <section
       className={`playground tx-page ${conversationActive ? "has-messages tx-conversation" : ""}`}
     >
+      {experienceTabs && <div className="tenant-xa26-experience-bar">
+        {modelPicker}
+        {!selectedRoute && <Button type="tertiary" icon={<SlidersHorizontal size={15}/>}
+          onClick={()=>setSettingsOpen(true)}>参数配置</Button>}
+        {experienceTabs}
+        <span>{project?.name || '当前项目'} · 仅我的记录</span>
+      </div>}
       {routeEntry && onReturnToRouting && <div className="tx-route-back"><Button theme="borderless" type="tertiary" onClick={onReturnToRouting}>返回智能路由</Button></div>}
       {(directory.error || settingsError || directory.identityError || !selectedModel?.callable) && <p role="status">{directory.error || settingsError || directory.identityError || selectedModel?.reason || "请选择可体验的模型"}</p>}
       {conversationActive ? (
@@ -356,12 +374,10 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
           <strong>{activeConversation?.title || messages[0]?.question.slice(0,22) || "新对话"}</strong>
           <Button theme="borderless" type="tertiary" onClick={requestBlank}>新建对话</Button>
         </div>
-      ) : (
+      ) : experienceTabs ? null : (
         <FrontPageHeader className="pg-heading" title={title} icon={Languages} description={imageUploadEnabled ? "文本生成用于问答、创作和翻译；支持图片输入的模型还可进行图文理解。" : "文本生成模型用于理解和生成文字；多模态理解模型还可以分析图片、视频等内容。"}
           actions={<div className="pg-heading-actions">
-            <Select aria-label="恢复历史对话" placeholder="历史对话" value="" disabled={busy}
-              optionList={conversations.map(row => ({value:row.id,label:row.title}))}
-              onChange={id => { const row = conversations.find(item => item.id === id); if (row && !busy) restoreConversation(row); }} />
+            {historyPicker}
             {onCompare && <Button className="pg-compare-entry" type="tertiary" onClick={onCompare}>模型对比</Button>}
             <Button theme="solid" onClick={requestBlank}>新建对话</Button>
           </div>} />
@@ -483,17 +499,12 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
         ) : (
           <>
             <div className="pg-welcome">
-              <h2>有什么可以帮你？</h2>
-              <p>{imageUploadEnabled ? (canUploadImages ? "输入文字，或上传图片进行问答、创作和翻译。" : "输入文字完成问答、创作和翻译。") : "输入文字完成问答、创作和翻译，也可添加图片或视频进行理解。"}</p>
+              {experienceTabs ? <h2>欢迎体验 <em>文本生成</em>，今天你有什么新想法？</h2> : <><h2>有什么可以帮你？</h2>
+                <p>{imageUploadEnabled ? (canUploadImages ? "输入文字，或上传图片进行问答、创作和翻译。" : "输入文字完成问答、创作和翻译。") : "输入文字完成问答、创作和翻译，也可添加图片或视频进行理解。"}</p></>}
             </div>
-            <div className="tx-suggestions">
-              {recommendations.map(([label, prompt]) => (
-                <Button theme="borderless" type="tertiary" key={label} onClick={() => choosePrompt(prompt)}>
-                  <span>{label}</span>
-                  <ArrowDownRight size={14} />
-                </Button>
-              ))}
-            </div>
+            {experienceTabs ? <div className="tenant-xa26-conversation-actions">{historyPicker}
+              <Button theme="borderless" type="tertiary" onClick={requestBlank}>新建对话</Button>
+            </div> : suggestedPrompts}
           </>
         )}
 
@@ -512,7 +523,8 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
             disabled={busy}
             value={text}
             onChange={setText}
-            placeholder={imageUploadEnabled ? (canUploadImages ? "输入问题，或上传图片进行分析" : "输入问题") : "输入问题，或添加图片、视频进行分析"}
+            placeholder={experienceTabs ? "输入问题，我可以完成问题解答、文案生成等多种任务，Shift + Enter 换行。"
+              : imageUploadEnabled ? (canUploadImages ? "输入问题，或上传图片进行分析" : "输入问题") : "输入问题，或添加图片、视频进行分析"}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -540,21 +552,23 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
               >
                 <BrainCircuit size={18} />
               </Button>
-              <Button theme="borderless" type="tertiary"
+              {!experienceTabs && <Button theme="borderless" type="tertiary"
                 aria-label="参数设置"
                 title="参数设置"
                 onClick={() => setSettingsOpen(true)}
               >
                 <SlidersHorizontal size={18} />
-              </Button></>}
+              </Button>}</>}
             </div>
+            {experienceTabs && onCompare && <Button theme="borderless" type="tertiary" icon={<Plus size={14}/>}
+              onClick={onCompare}>添加模型对比</Button>}
             <div className="pg-primary-actions">
               {autoConfig && <Select aria-label="本次成本偏好" size="small" disabled={busy || autoConfig.preventOverrides}
                 value={autoConfig.preventOverrides ? '' : requestTier} onChange={setRequestTier}
                 optionList={[{value:'',label:autoConfig.preventOverrides ? '工作区已锁定' : '工作区默认'},
                   ...autoStrategies.map(row=>({value:row.costTier,label:row.name}))]} />}
               <span className="pg-count">{text.length}/6000</span>
-              <ModelPicker disabled={busy} models={models} value={model} onChange={changeModel} />
+              {!experienceTabs && modelPicker}
               {busy ? (
                 <Button theme="solid"
                   className="pg-send"
@@ -576,6 +590,7 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
             </div>
           </div>
         </form>
+        {experienceTabs && !conversationActive && suggestedPrompts}
         <p className="pg-quota-note">
           AI
           回复可能存在偏差，使用前请自行核实。{directory.internal ? '用量与成本计入当前项目。' : '用量与费用以当前项目的调用记录为准。'}

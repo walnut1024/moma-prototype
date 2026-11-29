@@ -5,6 +5,8 @@ import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
 import ConsoleNavigation from './components/ConsoleNavigation';
 import { consoleActiveItem } from './console-navigation.mjs';
+import { tenantXa26ActiveItem, tenantXa26Navigation, tenantXa26ProjectFilter } from './tenant-xa26-navigation.mjs';
+import { TenantXa26Context } from './tenant-xa26-context.mjs';
 import { projectServiceEnabled, tenantProjectAdmin } from './project-access.mjs';
 import { MarketAction, marketRequest, useCloudMarket } from './CloudMarket';
 import { readModelDetail, modelDetailLocation } from './model-detail-route.mjs';
@@ -33,7 +35,10 @@ import {
   Activity,
   ArrowRight,
   AudioLines,
+  Box,
   Calculator,
+  ChevronLeft,
+  ChevronDown,
   ChartNoAxesCombined,
   FileText,
   Flame,
@@ -44,6 +49,7 @@ import {
   House,
   Languages,
   Route,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Plug,
@@ -59,6 +65,8 @@ import {
 import "./frontend-pages.css";
 import "./model-catalogue.css";
 import "./role-demo.css";
+import "./tenant-xa26-shell.css";
+import "./tenant-xa26-modules.css";
 
 const A = appBase + 'assets/';
 const languageKey = uiModified ? 'moma-ui-modified-admin-guide-language' : 'moma-5120-admin-guide-language';
@@ -68,7 +76,9 @@ const ModelOrderList = lazy(() => import('./ModelOrderList'));
 const MarketModelDetail = lazy(() => import('./MarketModelDetail'));
 const OrganizationWorkspace = lazy(() => import('./components/OrganizationWorkspace'));
 const ConsoleHome = lazy(() => import('./components/ConsoleHome'));
+const TenantXa26Home = lazy(() => import('./components/TenantXa26Home'));
 const RoleDemo = lazy(() => import('./RoleDemo'));
+const RoleDemoTools = lazy(() => import('./components/RoleDemoTools').then(module => ({ default: module.RoleDemoTools })));
 const WorkspaceBilling = lazy(() => import('./components/WorkspaceBilling'));
 const PublicAgreement = lazy(() => import('./components/PublicAgreement'));
 const SmartRouting = lazy(() => import('./components/SmartRouting'));
@@ -85,10 +95,12 @@ const CatalogueSlider = lazy(() => import('@douyinfe/semi-ui/lib/es/slider/index
 const loadProjectConfiguration = () => import('./components/ProjectConfiguration');
 const ProjectModels = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectModels })));
 const ProjectSettings = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectSettings })));
+const ProjectCreateDialog = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectCreateDialog })));
+const ProjectLifecycleDialog = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectLifecycleDialog })));
 const ToolConnection = lazy(() => import('./components/ToolConnection'));
 
 const navIcons = {
-  首页: House, 项目: FolderKanban, 工具接入: Plug,
+  首页: House, 项目: FolderKanban, 工具接入: Plug, 'Token 计算器': Calculator,
   概览: ChartNoAxesCombined, 项目概览: ChartNoAxesCombined, 模型体验: Languages, 使用设置: SlidersHorizontal, 项目设置: SlidersHorizontal,
   项目管理: FolderKanban, 我的项目: FolderKanban,
   空间总览: ChartNoAxesCombined,
@@ -261,7 +273,7 @@ function VersionIndex() {
 }
 
 const frontPages = {
-  home:'首页','model-ranking':'模型排行','tool-connection':'工具接入',
+  home:'首页','model-ranking':'模型排行','tool-connection':'工具接入','token-calculator':'Token 计算器',
   'model-market':'模型广场','model-detail':'模型详情','model-order':'模型订购',
   'api-keys':'API 密钥','projects':'项目管理','my-projects':'我的项目','smart-route':'智能路由',
   'organization-members':'组织及成员','account-certification':'账户管理','call-logs':'调用日志','usage-statistics':'用量统计','call-observation':'调用观测',
@@ -298,13 +310,13 @@ function PrototypeApp({ version }) {
   const auth = useAuthNavigation();
   const modeFromHash = () =>
     location.hash.startsWith("#/admin") ? "v2" : "front";
-  if (location.pathname.includes("/order/serviceOrder"))
-    return (
-      <Suspense fallback={<p className="route-loading" role="status">正在加载模型订购…</p>}>
-        <ModelOrderList standalone versionId={version.id} auth={auth} />
-      </Suspense>
-    );
-  const [catalogueScope, setCatalogueScope] = useState('showcase');
+  if (location.pathname.includes("/order/serviceOrder")) {
+    const order = <Suspense fallback={<p className="route-loading" role="status">正在加载模型订购…</p>}>
+      <ModelOrderList standalone versionId={version.id} auth={auth} />
+    </Suspense>;
+    return uiModified ? <div className="tenant-xa26 tenant-xa26-standalone"><div className="front-main">{order}</div></div> : order;
+  }
+  const [catalogueScope, setCatalogueScope] = useState(uiModified ? 'all' : 'showcase');
   const [entryService, setEntryService] = useState(() => new URLSearchParams(location.search).get('service') || '');
   const [marketAction,setMarketAction]=useState(null);
   const [entryChoice,setEntryChoice]=useState(null);
@@ -322,6 +334,8 @@ function PrototypeApp({ version }) {
   const projectTenant=useTenantData({ enabled:admin === 'front' && Boolean(market.tenant) });
   const [projectScope, setProjectScope] = useState(readProjectScope);
   const [projectAction, setProjectAction] = useState(null);
+  const [xaProjectFilter, setXaProjectFilter] = useState(null);
+  const [xaProjectDialog, setXaProjectDialog] = useState(null);
   const routingDirty = useRef(false);
   const adminDraftDirty = useRef(false);
   const routingLocation = useRef(location.href);
@@ -344,16 +358,26 @@ function PrototypeApp({ version }) {
   const internalProjectServices = internal && owner ? projectTenant.projectServices : undefined;
   const personal=market.tenant?.type==='个人';
   const [activeRoute, routeParams] = frontDestination(activePage);
+  const tenantXa26 = uiModified && admin === 'front' && !auth.route && Boolean(market.tenant);
+  const xaWelcome = tenantXa26 && activeRoute === 'home' && !personal;
+  const xaProjectMode = tenantXa26 && (personal || Boolean(projectScope.id) ||
+    (!projectScope.space && projectPages.has(activeRoute)));
+  const xaScopeProjects = tenantXa26 && owner ? projectTenant.projects.filter(row=>row.status!=='已删除') : [];
+  const xaProjectIds = tenantXa26ProjectFilter(xaProjectFilter?.owner === owner ? xaProjectFilter.ids : [], xaScopeProjects);
+  const changeXaProjectFilter = ids => setXaProjectFilter({owner, ids:tenantXa26ProjectFilter(ids, xaScopeProjects)});
+  const xaDialog = xaWelcome && owner && xaProjectDialog?.owner === owner ? xaProjectDialog : null;
   const checkoutKind = new URLSearchParams(location.search).get('checkout');
   const detailRoute = ['project-overview','project-settings'].includes(activeRoute);
   const workspaceRoute = detailRoute || ['projects','my-projects'].includes(activeRoute);
   const requestedSource = new URLSearchParams(location.search).get('from');
   const detailProject = owner && projectScope.id ? projectTenant.projects.find(row=>row.id===projectScope.id) : project;
   const projectList = projectTenant.canCreateProject && (activeRoute==='projects' || requestedSource==='projects' ||
-    (requestedSource!=='my-projects' && detailRoute && detailProject &&
+    ((tenantXa26 || requestedSource!=='my-projects') && detailRoute && detailProject &&
       !projectTenant.accountProjects.some(row=>row.id===detailProject.id))) ? 'projects' : 'my-projects';
+  const xaHomeProjectList = projectTenant.canCreateProject ? 'projects' : 'my-projects';
   const spaceLogs = activeRoute==='call-logs' && projectScope.space && !projectScope.id && market.tenant?.type!=='个人';
-  const reportScope = { ...projectScope, id:projectScope.id || selectedProject };
+  const xaSpaceUsage = tenantXa26 && activeRoute === 'usage-statistics' && projectScope.space && !projectScope.id;
+  const reportScope = { ...projectScope, id:xaSpaceUsage ? '' : projectScope.id || selectedProject, ids:xaSpaceUsage ? xaProjectIds : [] };
   const demoView = activeRoute === 'experience' ? routeParams.task : {
     'my-projects':'projects', 'account-certification':'account', 'organization-members':'organization',
   }[activeRoute] || activeRoute;
@@ -361,7 +385,7 @@ function PrototypeApp({ version }) {
   const demoRole = personal ? 'personal' : tenantProjectAdmin(selectedSpace) ? 'tenantAdmin'
     : project?.canManage ? 'projectAdmin' : 'member';
   const projectRequired = projectPages.has(activeRoute) &&
-    (projectReportPages.has(activeRoute) ? !spaceLogs && !reportScope.id : detailRoute ? personal && !detailProject : !project);
+    (projectReportPages.has(activeRoute) ? !spaceLogs && !xaSpaceUsage && !reportScope.id : detailRoute ? personal && !detailProject : !project);
   const openProjectPage = (row, page = 'my-projects', extra = {}, replace = false) => {
     const query = new URLSearchParams({page,...(row ? {project:row.id} : {}),...extra});
     const next = location.pathname + '?' + query + location.hash;
@@ -370,20 +394,25 @@ function PrototypeApp({ version }) {
       routingDirty.current = false;
       if (replace) history.replaceState(null, '', next);
       else history.pushState(null, '', next);
+      if (tenantXa26 && page !== activeRoute) window.scrollTo(0, 0);
     }
     if (row?.status === '正常' && (!row.tenantId || row.tenantId === market.tenant?.id)) selectProject(row.id);
-    setSelected(null);
+    setSelected(readModelDetail(query));
     setProjectScope(readProjectScope(query));
     setEntryService(query.get('service') || '');
     setMarketAction(null);
     setProjectAction(null);
+    setXaProjectDialog(null);
     if (page === 'experience') setTextCompare(false);
     setActivePage(frontPage(query));
     return true;
   };
   const openProjectTab = (row, view, from = projectList, params = {}) => {
     const page = personal && view==='keys' ? 'api-keys' : personal && view!=='overview' ? 'project-settings' : 'project-overview';
-    return openProjectPage(row,page,{...params,...(!personal ? {from} : {}),...(['overview','members'].includes(view) ? {} : {view})});
+    const source = tenantXa26 && projectTenant.canCreateProject && row &&
+      !projectTenant.accountProjects.some(memberProject=>memberProject.id===row.id) ? 'projects' : from;
+    return openProjectPage(row,page,{...params,...(!personal ? {from:source} : {}),
+      ...(view === 'members' || (view === 'overview' && !tenantXa26) ? {} : {view})});
   };
   const enterProject = async (row, action) => {
     try {
@@ -396,8 +425,10 @@ function PrototypeApp({ version }) {
     } catch(error) { Toast.error(error.message); }
   };
   useEffect(() => {
-    if (personal && project && ['space-overview','projects','my-projects'].includes(activeRoute)) openProjectPage(project,'project-overview',{},true);
-  },[personal,project?.id,activeRoute]);
+    if (personal && project && (['space-overview','projects','my-projects'].includes(activeRoute) || (tenantXa26 && activeRoute === 'home'))) {
+      openProjectPage(project,'project-overview',{},true);
+    }
+  },[personal,project?.id,activeRoute,tenantXa26]);
   const projectExperience = (row, service) => openProjectPage(row, 'experience',
     { task:service?.tasks?.[0] || 'text', ...(service ? {service:service.id} : {}) });
   const marketServices=market.services;
@@ -457,7 +488,7 @@ function PrototypeApp({ version }) {
   };
   const returnToMarket = () => {
     if (history.state?.marketFromList) { history.back(); return; }
-    openProjectPage(undefined,'model-market',{},true);
+    openProjectPage(xaProjectMode ? project : undefined,'model-market',{},true);
   };
   const [compactFilters, setCompactFilters] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [filtersExpanded, setFiltersExpanded] = useState(false);
@@ -470,19 +501,32 @@ function PrototypeApp({ version }) {
   const enterpriseSpace = Boolean(market.tenant && market.tenant.type!=='个人');
   const tenantShell = useRef(null);
   const getTenantPopupContainer = useCallback(() => tenantShell.current ?? document.body, []);
-  const currentNav = consoleActiveItem(activePage,personal);
+  const currentNav = tenantXa26 ? tenantXa26ActiveItem(activePage,personal,xaProjectMode) : consoleActiveItem(activePage,personal);
   const navigateTenant = item => {
-    const [page, params]=item === '项目管理' ? ['my-projects',{}]
+    if (tenantXa26 && xaProjectMode && item === '首页' && project) return openProjectTab(project,'overview');
+    const [page, params]=item === '项目管理' ? [tenantXa26 && projectTenant.canCreateProject ? 'projects' : 'my-projects',{}]
+      : tenantXa26 && item === '模型体验' ? ['experience',{task:'text'}]
       : item === '使用设置' ? ['project-settings',{}] : frontDestination(item);
+    if (tenantXa26) {
+      if (!xaProjectMode && ['usage-statistics','call-logs'].includes(page)) return openProjectPage(undefined,page,{scope:'space'});
+      if (!['home','projects','my-projects','organization-members'].includes(page)) {
+        return openProjectPage(xaProjectMode || projectPages.has(page) ? project : undefined,page,params);
+      }
+    }
     openProjectPage(projectPages.has(page) ? project : undefined, page, params);
   };
   const changeCurrentProject = id => {
     const next=activeProjects.find(row=>row.id===id);
     if (!next) return;
-    if (!personal && workspaceRoute) {
+    if (tenantXa26 && xaProjectMode && !projectPages.has(activeRoute)) {
+      const params = new URLSearchParams(location.search);
+      params.delete('project');
+      params.delete('page');
+      openProjectPage(next,activeRoute,Object.fromEntries(params));
+    } else if (!personal && workspaceRoute) {
       const scope = projectList==='my-projects' && projectTenant.canCreateProject && !projectTenant.accountProjects.some(row=>row.id===id)
         ? 'projects' : projectList;
-      openProjectTab(next,projectScope.view || 'members',scope);
+      openProjectTab(next,projectScope.view || (tenantXa26 ? 'general' : 'members'),scope);
     }
     else if (projectPages.has(activeRoute) && !spaceLogs) {
       openProjectPage(next,activeRoute,{...routeParams,...(projectScope.view ? {view:projectScope.view} : {}),
@@ -651,17 +695,21 @@ function PrototypeApp({ version }) {
         afterVisibleChange={visible => { if (!visible) document.getElementById('catalogue-filter-toggle')?.focus(); }}>
         {catalogueFilters}
       </SideSheet>}
-      <SemiInput className="catalogue-search" aria-label="搜索模型" prefix={<Search size={16} aria-hidden="true"/>}
-        value={query} placeholder="搜索模型名称或模型 ID" onChange={setQuery} showClear />
+      <SemiInput className="catalogue-search" aria-label="搜索模型"
+        prefix={tenantXa26 ? undefined : <Search size={16} aria-hidden="true"/>}
+        suffix={tenantXa26 ? <Search size={16} aria-hidden="true"/> : undefined}
+        value={query} placeholder={tenantXa26 ? '请输入模型展示名称或模型 ID' : '搜索模型名称或模型 ID'} onChange={setQuery} showClear />
       <span id="catalogue-sort-label" className="sr-only">模型排序</span>
       <SemiSelect aria-labelledby="catalogue-sort-label" value={sortMode} onChange={setSortMode}
         optionList={[{value:'latest',label:'最近发布'},{value:'recommended',label:'推荐'}]} />
-      <span id="catalogue-scope-label" className="sr-only">模型目录范围</span>
+      {!tenantXa26 && <><span id="catalogue-scope-label" className="sr-only">模型目录范围</span>
       <SemiSelect aria-labelledby="catalogue-scope-label" value={catalogueScope} onChange={setCatalogueScope}
-        optionList={[{value:'showcase',label:'精选模型'},{value:'all',label:'全部模型'}]} />
+        optionList={[{value:'showcase',label:'精选模型'},{value:'all',label:'全部模型'}]} /></>}
       {!market.loading && !market.error && <span className="catalogue-count" role="status">
         {query.trim() || activeFilters.length ? '找到 ' : '模型 '}{visible.length} 个
       </span>}
+      {tenantXa26 && <SemiButton className="tenant-xa26-market-refresh" type="tertiary" icon={<RefreshCw size={15}/>}
+        disabled={market.loading} onClick={market.refresh}>刷新</SemiButton>}
     </div>
     {(query.trim() || activeFilters.length > 0) && <div className="catalogue-conditions" aria-label="已选条件">
       <span>已选条件</span>
@@ -677,10 +725,50 @@ function PrototypeApp({ version }) {
   const marketTabs = <SemiTabs className="console-market-tabs" aria-label="模型广场"
     activeKey={activePage==='模型排行' ? 'model-ranking' : 'model-market'}
     tabList={[{itemKey:'model-market',tab:'模型列表'},{itemKey:'model-ranking',tab:'模型排行'}]}
-    onChange={page=>openProjectPage(undefined,page)} />;
+    onChange={page=>openProjectPage(xaProjectMode ? project : undefined,page)} />;
+  const xaRail = collapsed => !personal && <div className="tenant-xa26-rail-context">
+    {xaProjectMode && <SemiButton className="tenant-xa26-rail-back" theme="borderless" type="tertiary"
+      aria-label="返回全局概览" title="返回全局概览" icon={<ChevronLeft size={16} aria-hidden="true"/>}
+      onClick={()=>openProjectPage(undefined,'home')}/>}
+    <SemiSelect size="small" className="tenant-xa26-project-picker" aria-label={xaProjectMode ? '当前项目' : '项目空间筛选'}
+      multiple={!xaProjectMode} showClear={!xaProjectMode} maxTagCount={1}
+      value={xaProjectMode ? selectedProject || undefined : xaProjectIds}
+      placeholder={xaProjectMode ? '选择项目' : '全部项目空间'}
+      disabled={!owner || !(xaProjectMode ? activeProjects : xaScopeProjects).length}
+      onChange={xaProjectMode ? changeCurrentProject : changeXaProjectFilter}
+      dropdownMatchSelectWidth={false} dropdownStyle={{minWidth:160}}
+      prefix={collapsed ? <FolderKanban size={15} aria-hidden="true"/> : undefined}
+      optionList={(xaProjectMode ? activeProjects : xaScopeProjects).map(row=>({value:row.id,label:row.name}))}/>
+  </div>;
+  const experienceTabs = tenantXa26 && <SemiTabs className="tenant-xa26-experience-tabs" aria-label="模型体验类型"
+    activeKey={routeParams.task} tabList={Object.entries(experiencePages).map(([itemKey,tab])=>({itemKey,tab}))}
+    onChange={task=>openProjectPage(project,'experience',{task})}/>;
+  const renderProjectWorkspace = (dialogProject, dialogTab) => <ProjectWorkspace
+    key={owner+':'+projectList+(dialogProject ? ':'+dialogProject.id+':'+dialogTab : '')} tenant={projectTenant}
+    xa26={tenantXa26} xa26Dialog={Boolean(dialogProject)} onBack={dialogProject ? ()=>setXaProjectDialog(null) : undefined}
+    view={dialogProject ? 'detail' : !personal ? tenantXa26 && projectScope.view==='overview' ? 'overview' : 'detail'
+      : activeRoute==='project-settings' ? 'settings' : 'overview'}
+    initialTab={dialogProject ? dialogTab : projectScope.view || (activeRoute==='project-settings' ? 'settings' : 'overview')}
+    listMode={dialogProject ? xaHomeProjectList : projectList}
+    projectId={dialogProject?.id || (detailRoute ? projectScope.id || detailProject?.id : undefined)}
+    currentProjectId={selectedProject} onSelect={selectProject}
+    initialAction={projectAction} onActionClose={()=>setProjectAction(null)}
+    onOpen={enterProject} onList={dialogProject ? ()=>setXaProjectDialog(null) : ()=>openProjectPage(undefined,projectList)}
+    onListModeChange={page=>openProjectPage(undefined,page)} onExperience={projectExperience}
+    onNavigate={(row,page,params)=>page==='tab' ? openProjectTab(row,params.view,projectList)
+      : page==='overview' ? openProjectTab(row,'overview',dialogProject ? xaHomeProjectList : projectList)
+      : page==='keys' ? openProjectPage(row,'api-keys',params)
+      : page==='route' ? openProjectPage(row,'smart-route',{routeType:'project'}) : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)}
+    renderRoutes={row=><SmartRouting tenant={projectTenant} projectId={row.id} projectRules embedded view={projectScope.routing}
+      setDirty={setRoutingDirty} navigate={params=>openProjectPage(row,'smart-route',params)}
+      saveRoute={(input,revision)=>projectTenant.command('routes',input,revision)} projectCallId={code=>'project@'+code}
+      apiUrl={location.origin+'/api/v1/chat/completions'} openOrders={()=>openProjectPage(undefined,'billing')}
+      openExperience={route=>openProjectPage(row,'experience',{task:'text',service:route.callId})}
+      openKeys={()=>openProjectPage(row,'api-keys')} />} />;
   const siteLogo = <img src={site.logo || DEFAULT_SITE_LOGO} alt="" onError={event => restoreSiteImage(event, DEFAULT_SITE_LOGO)}/>;
+  const xaClass = tenantXa26 ? ' tenant-xa26' + (xaWelcome ? ' tenant-xa26-welcome' : '') : '';
   const shell = (
-    <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}`}>
+    <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
       <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
         <div className="brand-mark">
           {admin === "v2"
@@ -707,16 +795,22 @@ function PrototypeApp({ version }) {
             onClick={() => navigateAdmin("front")}>{english ? 'Return to Console' : '返回前台'}</AdminReturnButton></Suspense>
         )}
       </header>
-      {admin === "front" && !auth.route && !waitingForSession && (
+      {admin === "front" && !auth.route && !waitingForSession && !xaWelcome && (
         <ConsoleNavigation personal={personal} internal={internal} canManage={projectTenant.canManage} canManageOrganization={Boolean(owner && projectTenant.canManageOrganization)} projectId={selectedProject}
           projects={activeProjects} enabled={Boolean(owner)} onProjectChange={changeCurrentProject}
+          {...(tenantXa26 ? {
+            heading:'租户控制台', showProjectPicker:false, leading:xaRail,
+            groups:tenantXa26Navigation({personal,internal,canManage:projectTenant.canManage,
+              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode}),
+            labels:{'API 密钥':'密钥管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
+          } : {})}
           active={currentNav} navigate={navigateTenant} icons={navIcons}/>
       )}
       {admin === 'front' && <TenantAnnouncementDialog
         accountId={!auth.route && market.tenant ? market.account?.id : undefined}
         getPopupContainer={getTenantPopupContainer}/>}
       <main key={auth.route ? "auth" : admin === "front" ? owner || "anonymous" : "admin"} className={admin !== "front" ? "admin-main" : "front-main"}>
-        {admin === 'front' && !auth.route && !detailRoute && projectPages.has(activeRoute) && !spaceLogs && project?.canManage &&
+        {admin === 'front' && !auth.route && !detailRoute && projectPages.has(activeRoute) && !spaceLogs && !xaSpaceUsage && project?.canManage &&
           <div className="project-page-notice"><ProjectBudgetNotice project={project} spend={projectTenant.projectBudgets?.[project.id]} /></div>}
         {admin === 'front' && entryChoice && <Modal visible title={entryChoice.kind==='project' ? '选择体验项目' : '模型体验'} footer={null}
           onCancel={()=>setEntryChoice(null)} className="project-modal">
@@ -746,6 +840,25 @@ function PrototypeApp({ version }) {
             <p role="status">{projectTenant.error || (!owner ? '正在加载项目…' : projectScope.id ? '当前项目不可用，请重新选择。' : '请先选择项目。')}</p>
             <SemiButton theme="solid" onClick={personal ? projectTenant.reload : () => openProjectPage()}>{personal ? '重新加载' : '前往项目'}</SemiButton>
           </div>
+        ) : tenantXa26 && personal && activeRoute === 'home' ? (
+          <p className="route-loading" role="status">{projectTenant.error || (owner && !project ? '当前个人空间的默认项目不可用。' : '正在加载默认项目…')}</p>
+        ) : xaWelcome ? (
+          <><TenantXa26Home tenant={projectTenant} internal={internal} projects={xaScopeProjects}
+            projectIds={xaProjectIds} onProjectFilterChange={changeXaProjectFilter}
+            onOpenProject={row=>openProjectTab(row,'overview',xaHomeProjectList)}
+            onProjectSettings={row=>setXaProjectDialog({owner,project:row})}
+            onAssignProject={row=>setXaProjectDialog({owner,project:row,tab:'models'})}
+            onDeleteProject={row=>setXaProjectDialog({owner,project:row,delete:true})}
+            onCreateProject={projectTenant.canCreateProject ? ()=>setXaProjectDialog({owner,create:true}) : undefined}
+            onPage={(page,params={})=>openProjectPage(undefined,page === 'projects' && !projectTenant.canCreateProject ? 'my-projects' : page,
+              ['call-logs','usage-statistics'].includes(page) ? {...params,scope:'space'} : params)}/>
+            {xaDialog?.create && projectTenant.canCreateProject && <ProjectCreateDialog tenant={projectTenant}
+              onClose={()=>setXaProjectDialog(null)} onCreated={row=>openProjectTab(row,'overview','projects')}/>}
+            {xaDialog?.delete && projectTenant.canCreateProject &&
+              <ProjectLifecycleDialog tenant={projectTenant} project={xaDialog.project} intent="delete"
+                onClose={()=>setXaProjectDialog(null)} onDone={()=>setXaProjectDialog(null)} />}
+            {xaDialog?.project && !xaDialog.delete && renderProjectWorkspace(xaDialog.project,xaDialog.tab || 'general')}
+          </>
         ) : activePage === "首页" ? (
           <ConsoleHome tenant={projectTenant} personal={personal} internal={internal}
             models={marketModels(owner ? internal ? [
@@ -764,21 +877,7 @@ function PrototypeApp({ version }) {
               onTabChange={tab=>openProjectPage(undefined,'organization-members',{tab})}/>
           </div>
         ) : workspaceRoute ? (
-          <ProjectWorkspace key={owner+':'+projectList} tenant={projectTenant}
-            view={!personal ? 'detail' : activeRoute==='project-settings' ? 'settings' : 'overview'}
-            initialTab={projectScope.view || (activeRoute==='project-settings' ? 'settings' : 'overview')}
-            listMode={projectList} projectId={detailRoute ? projectScope.id || detailProject?.id : undefined}
-            currentProjectId={selectedProject} onSelect={selectProject}
-            initialAction={projectAction} onActionClose={()=>setProjectAction(null)}
-            onOpen={enterProject} onList={()=>openProjectPage(undefined,projectList)} onListModeChange={page=>openProjectPage(undefined,page)} onExperience={projectExperience}
-            onNavigate={(row,page,params)=>page==='tab' ? openProjectTab(row,params.view,projectList)
-              : page==='route' ? openProjectPage(row,'smart-route',{routeType:'project'}) : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)}
-            renderRoutes={row=><SmartRouting tenant={projectTenant} projectId={row.id} projectRules embedded view={projectScope.routing}
-              setDirty={setRoutingDirty} navigate={params=>openProjectPage(row,'smart-route',params)}
-              saveRoute={(input,revision)=>projectTenant.command('routes',input,revision)} projectCallId={code=>'project@'+code}
-              apiUrl={location.origin+'/api/v1/chat/completions'} openOrders={()=>openProjectPage(undefined,'billing')}
-              openExperience={route=>openProjectPage(row,'experience',{task:'text',service:route.callId})}
-              openKeys={()=>openProjectPage(row,'api-keys')} />} />
+          renderProjectWorkspace()
         ) : projectConfigPages.includes(activeRoute) ? (
           <div className="project-workspace">
             <FrontPageHeader title={activePage} description={project.name} />
@@ -789,7 +888,10 @@ function PrototypeApp({ version }) {
               : <p role="status">只有项目管理员可以查看此配置。</p>}
           </div>
         ) : activePage === "模型详情" ? (
-          <>{market.loading || market.error ? <p className="content" role="status">{market.error || '正在加载模型广场…'}</p> : <MarketModelDetail usageRecords={owner ? projectTenant.requests : null} services={marketServices} cards={market.cards} selected={selected} onSelect={selectDetailService} onBack={returnToMarket} onExperience={beginExperience} onOrder={service=>projectTenant.canManage ? setMarketAction({kind:'order',service}) : setEntryChoice({kind:'blocked',message:'请联系企业管理员订购此模型服务。'})}/>}
+          <>{market.loading || market.error ? <p className="content" role="status">{market.error || '正在加载模型广场…'}</p> : <MarketModelDetail
+            usageRecords={owner ? projectTenant.requests : null} services={marketServices} cards={market.cards} selected={selected} onSelect={selectDetailService}
+            onBack={returnToMarket} onExperience={beginExperience} onOpenKeys={owner ? ()=>navigateTenant('API 密钥') : undefined}
+            onOrder={service=>projectTenant.canManage ? setMarketAction({kind:'order',service}) : setEntryChoice({kind:'blocked',message:'请联系企业管理员订购此模型服务。'})}/>}
           {marketAction && <MarketAction key={marketAction.kind+marketAction.service.id} action={marketAction} market={market} project={project} close={()=>setMarketAction(null)}/>}</>
         ) : activePage === "智能路由" ? (
           <SmartRouting key={JSON.stringify([owner, selectedProject])}
@@ -803,18 +905,21 @@ function PrototypeApp({ version }) {
             openExperience={route => openProjectPage(project, 'experience', { task:'text',service:route.callId })}
             openKeys={id => openProjectPage(projectTenant.projects.find(row => row.id === id), 'api-keys')} />
         ) : activePage === "模型排行" ? (
-          <>{marketTabs}<ModelRanking /></>
+          <>{!tenantXa26 && marketTabs}<ModelRanking /></>
+        ) : tenantXa26 && activePage === "Token 计算器" ? (
+          <RoleDemoTools page="token-calculator"/>
         ) : activePage === "工具接入" ? (
           <Suspense fallback={<p role="status">正在加载工具接入指南…</p>}>
             <ToolConnection onKeys={()=>navigateTenant('API 密钥')} onModels={()=>openProjectPage(undefined,'model-market')} />
           </Suspense>
         ) : activePage === "文本生成" ? (
           textCompare ? (
-            <ModelComparison key={owner+':'+selectedProject} owner={owner} project={project} internalProjectServices={internalProjectServices}
+            <>{experienceTabs}<ModelComparison key={owner+':'+selectedProject} owner={owner} project={project} internalProjectServices={internalProjectServices}
               onBack={() => setTextCompare(false)}
-            />
+            /></>
           ) : (
             <TextExperience key={`${owner}:text:${selectedProject}:${entryService}`} owner={owner} initialServiceId={entryService} project={project}
+              experienceTabs={experienceTabs}
               internalProjectServices={internalProjectServices}
               tenantRoutes={projectTenant.routes.filter(row=>row.projectId===selectedProject)}
               onReturnToRouting={() => openProjectPage(project, 'smart-route', entryService.startsWith('@preset/') ? {preset:entryService} :
@@ -825,19 +930,19 @@ function PrototypeApp({ version }) {
             />
           )
         ) : activePage === "图片生成" || activePage === "视频生成" ? (
-          <ModelExperience
+          <>{experienceTabs}<ModelExperience
             key={`${owner}:${activePage}:${selectedProject}:${entryService}`} owner={owner} initialServiceId={entryService} project={project}
             internalProjectServices={internalProjectServices}
             kind={activePage === "图片生成" ? "image" : "video"}
             groupLabel={activePage}
-          />
+          /></>
         ) : activePage === "语音识别" ? (
-          <ModelExperience
+          <>{experienceTabs}<ModelExperience
             key={`${owner}:voice:${selectedProject}:${entryService}`} owner={owner} initialServiceId={entryService} project={project}
             internalProjectServices={internalProjectServices}
             kind="voice"
             groupLabel="语音识别"
-          />
+          /></>
         ) : activePage === "订购与账单" ? (
           <WorkspaceBilling key={owner} tenant={owner ? projectTenant : { ...projectTenant, identity: null }} orders={owner ? market.orders : []}
             onOrder={kind=>openProjectPage(undefined,'model-order',{ checkout:kind })}/>
@@ -851,16 +956,21 @@ function PrototypeApp({ version }) {
             onModels={project?.canManage ? () => openProjectPage(project,'project-models') : undefined}
             onAudit={() => openProjectPage(project,'project-audit')} />
         ) : activePage === "调用观测" || activePage === "用量统计" ? (
-          <UsageStatistics key={activeRoute+':'+owner+':'+selectedProject} observation={activePage==='调用观测'} projectScope={reportScope}/>
+          <UsageStatistics key={activeRoute+':'+owner+':'+(xaSpaceUsage ? xaProjectIds.join(',') : selectedProject)}
+            observation={activePage==='调用观测'} projectScope={reportScope}/>
         ) : activePage === "调用日志" ? (
-          <CallLogs key={owner+':'+(spaceLogs ? 'space' : reportScope.id+':'+reportScope.requestId)}
+          <CallLogs key={owner+':'+(spaceLogs ? 'space:'+xaProjectIds.join(',') : reportScope.id+':'+reportScope.requestId)}
             projectId={spaceLogs ? '' : reportScope.id} requestId={spaceLogs ? '' : reportScope.requestId} space={spaceLogs}
+            projectIds={tenantXa26 && spaceLogs ? xaProjectIds : undefined}
             openRetention={row=>openProjectPage(row,'project-logs')} />
         ) : (
           <section className="model-catalogue" aria-labelledby="model-catalogue-title">
             <div className="catalogue-heading">
               <h1 id="model-catalogue-title">模型广场</h1>
-              {marketTabs}
+              {tenantXa26 ? <SemiButton className="tenant-xa26-market-featured" type="tertiary"
+                aria-pressed={catalogueScope==='showcase'} icon={<ChevronDown size={15}/>}
+                onClick={()=>setCatalogueScope(scope=>scope==='all' ? 'showcase' : 'all')}>
+                {catalogueScope==='all' ? '显示精选模型' : '显示全部模型'}</SemiButton> : marketTabs}
             </div>
             {catalogueToolbar}
             <div className={`catalogue-layout ${!compactFilters && filtersExpanded ? 'catalogue-expanded' : ''}`}>
@@ -876,12 +986,13 @@ function PrototypeApp({ version }) {
                     const availability = m.callable ? m.features?.online_experience !== false && '可体验' : m.reason;
                     return <article className="model-card" key={m.modelKey}>
                       <div className="model-card-labels">
-                        {m.typeLabel && <Tag size="small" color="blue">{m.typeLabel}</Tag>}
+                        {!tenantXa26 && m.typeLabel && <Tag size="small" color="blue">{m.typeLabel}</Tag>}
                         {m.preview ? <Tag className="model-card-indicator" size="small">敬请期待</Tag> :
                           m.hot && <span className="model-card-indicator model-card-score" role="img" aria-label={`热度 ${m.score}`}><Flame size={14} aria-hidden="true"/>{m.score}</span>}
                       </div>
                       <h2 className="model-card-title">
-                        {m.logo ? <img src={m.logo} alt="" onError={event => { event.currentTarget.hidden = true; }}/> : <FileText aria-hidden="true" />}
+                        {m.logo ? <img src={m.logo} alt="" onError={event => { event.currentTarget.hidden = true; }}/>
+                          : tenantXa26 ? <Box aria-hidden="true" /> : <FileText aria-hidden="true" />}
                         {m.preview ? <span>{m.name}</span> :
                           <button className="model-card-link" type="button" data-model-key={m.modelKey}
                             onClick={event => openModelDetails(event, m)}>{m.name}</button>}
@@ -913,7 +1024,9 @@ function PrototypeApp({ version }) {
 
     </div></AdminUIContext.Provider>
   );
-  return admin === "front" ? <ConfigProvider locale={zhCN} getPopupContainer={getTenantPopupContainer}>{shell}</ConfigProvider> : <ChannelLanguageContext.Provider value={english}>{shell}</ChannelLanguageContext.Provider>;
+  return admin === "front" ? <ConfigProvider locale={zhCN} getPopupContainer={getTenantPopupContainer}>
+    <TenantXa26Context.Provider value={tenantXa26}>{shell}</TenantXa26Context.Provider>
+  </ConfigProvider> : <ChannelLanguageContext.Provider value={english}>{shell}</ChannelLanguageContext.Provider>;
 }
 
 function subscribeAgreementRoute(update) {

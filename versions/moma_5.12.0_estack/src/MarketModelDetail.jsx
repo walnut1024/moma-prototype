@@ -1,9 +1,10 @@
-import { useRef } from 'react';
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Store } from 'lucide-react';
+import { useContext, useRef } from 'react';
+import { ArrowLeft, ArrowRight, Box, ChevronDown, ChevronRight, FileText, KeyRound, Store } from 'lucide-react';
 import { Button, Tabs, Tag } from '@douyinfe/semi-ui';
 import { customerPriceRows } from './service-directory.mjs';
 import { marketCardFeatures } from './market-cards.mjs';
 import { modelUsageSummary } from './model-usage.mjs';
+import { TenantXa26Context } from './tenant-xa26-context.mjs';
 import './market-model-detail.css';
 
 function ModelUsage({ service, records }) {
@@ -22,7 +23,8 @@ function ModelUsage({ service, records }) {
   </section>;
 }
 
-export default function MarketModelDetail({ services, cards, selected, onSelect, onBack, onExperience, onOrder, usageRecords }) {
+export default function MarketModelDetail({ services, cards, selected, onSelect, onBack, onExperience, onOrder, onOpenKeys, usageRecords }) {
+  const xa26 = useContext(TenantXa26Context);
   const offers = services.filter(row => row.modelKey === selected?.modelKey);
   const current = selected?.id ? offers.find(row => row.id === selected.id) : offers[0];
   const card = cards.find(row => row.modelKey === selected?.modelKey && !row.preview);
@@ -33,12 +35,13 @@ export default function MarketModelDetail({ services, cards, selected, onSelect,
     <nav className="market-detail-breadcrumb" aria-label="模型详情面包屑"><Button icon={<ArrowLeft size={16}/>} aria-label="返回模型广场" onClick={onBack}/><Button theme="borderless" onClick={onBack}>模型广场</Button><span>/</span><strong>{display.name}</strong></nav>
     <article className="market-detail-sheet">
       <section className="market-detail-hero">
-        <div className="market-detail-title">{display.logo ? <img src={display.logo} alt="" onError={event => { event.currentTarget.hidden = true; }}/> : <FileText aria-hidden="true"/>}<h1 tabIndex={-1}>{display.name}</h1>{display.maker && <Tag>{display.maker}</Tag>}</div>
+        <div className="market-detail-title">{display.logo ? <img src={display.logo} alt="" onError={event => { event.currentTarget.hidden = true; }}/>
+          : xa26 ? <Box aria-hidden="true"/> : <FileText aria-hidden="true"/>}<h1 tabIndex={-1}>{display.name}</h1>{display.maker && <Tag>{display.maker}</Tag>}</div>
         <p>{display.desc || '暂无模型介绍'}</p>
         {display.description_en && <details><summary>模型英文简介</summary><p lang="en">{display.description_en}</p></details>}
         <dl className="market-detail-stats"><div><dt>模态</dt><dd>{display.input.join(' + ') || '未填写'}<ArrowRight/>{display.outputModalities.join(' + ') || '未填写'}</dd></div><div><dt>上下文长度</dt><dd>{display.context}</dd></div><div><dt>模型发布日期</dt><dd>{display.releaseDate || '未填写'}</dd></div></dl>
       </section>
-      {current && !current.internal && <section className="market-detail-section"><h2>模型服务报价</h2>
+      {current && !current.internal && <section className="market-detail-section market-detail-prices"><h2>{xa26 ? '服务商' : '模型服务报价'}</h2>
         <div className="market-provider-list">{offers.map(offer => {
           const prices = customerPriceRows(offer.salePrices), first = prices[0], active = offer.id === current.id;
           return <details key={offer.id} className="market-provider-offer">
@@ -54,7 +57,11 @@ export default function MarketModelDetail({ services, cards, selected, onSelect,
           </details>;
         })}</div>
       </section>}
-      {current && <section className="market-detail-section" ref={apiSection}><h2>在线调用</h2>
+      {current && <section className="market-detail-section market-detail-api" ref={apiSection}><h2>{xa26 ? 'API 调用' : '在线调用'}</h2>
+        {xa26 && onOpenKeys && <div className="market-api-notice">
+          <KeyRound size={16} aria-hidden="true"/>
+          <p>使用当前项目的 API 密钥调用模型。<Button theme="borderless" size="small" onClick={onOpenKeys}>前往密钥管理</Button></p>
+        </div>}
         {offers.length > 1 && <Tabs aria-label="模型服务" activeKey={current.id}
           tabList={offers.map(offer => ({itemKey:offer.id,tab:offer.callId}))}
           onChange={id => onSelect(offers.find(row => row.id === id))}/>}

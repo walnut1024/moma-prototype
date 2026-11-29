@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consoleNavigation,consoleActiveItem} from '../src/console-navigation.mjs';
+import {tenantXa26Navigation,tenantXa26ActiveItem,tenantXa26ProjectFilter} from '../src/tenant-xa26-navigation.mjs';
 import {adminSections,canAccessPage} from '../src/admin-v2/navigation.mjs';
 const labels=groups=>groups.flatMap(group=>group.items || [group.label]);
 
@@ -75,4 +76,31 @@ test('access control in the operations sidebar follows existing tenant and proje
   assert(canAccessPage('运营人员','projects',undefined,new URLSearchParams({tenant:'customer-a'})));
   assert(canAccessPage('平台管理员','organization-members'));
   assert(!canAccessPage('运维人员','organization-members'));
+});
+
+test('XA 2.6 tenant navigation separates global and project views and preserves role restrictions',()=>{
+  const tenant={personal:false,internal:false,canManage:true,canManageOrganization:true};
+  const global=labels(tenantXa26Navigation({...tenant,projectMode:false}));
+  const project=labels(tenantXa26Navigation({...tenant,projectMode:true}));
+  assert.deepEqual(global.slice(0,3),['首页','项目管理','模型广场']);
+  assert(!global.includes('模型体验'));
+  assert(!project.includes('项目管理'));
+  assert(project.includes('模型体验'));
+  assert(project.includes('Token 计算器'));
+  for (const page of ['文本生成','图片生成','视频生成','语音识别']) assert.equal(tenantXa26ActiveItem(page,false,true),'模型体验');
+  assert.equal(tenantXa26ActiveItem('项目概览',false,true),'首页');
+  const member=labels(tenantXa26Navigation({...tenant,canManage:false,canManageOrganization:false,projectMode:true}));
+  const internal=labels(tenantXa26Navigation({...tenant,internal:true,projectMode:true}));
+  for (const entry of ['模型订购','订购与账单']) {
+    assert(!member.includes(entry));
+    assert(!internal.includes(entry));
+  }
+  assert(!member.includes('组织及成员'));
+});
+
+test('XA 2.6 global report filters accept only IDs of available projects, with empty selection meaning all',()=>{
+  const projects=[{id:'project-a'},{id:'project-b'}];
+  assert.deepEqual(tenantXa26ProjectFilter(['other-space','project-a','project-a'],projects),['project-a']);
+  assert.deepEqual(tenantXa26ProjectFilter(['project-a','project-b'],projects),[]);
+  assert.deepEqual(tenantXa26ProjectFilter([],projects),[]);
 });

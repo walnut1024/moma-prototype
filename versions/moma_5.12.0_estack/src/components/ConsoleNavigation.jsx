@@ -5,7 +5,7 @@ import { consoleNavigation } from '../console-navigation.mjs';
 
 export default function ConsoleNavigation({ personal, internal, canManage, canManageOrganization, projectId, projects, enabled, groups: suppliedGroups,
   onProjectChange, active, navigate, icons, showProjectPicker = !personal,
-  heading = '控制台', headingAction, collapseLabels = ['收起侧栏','展开侧栏'] }) {
+  heading = '控制台', headingAction, leading, labels = {}, collapseLabels = ['收起侧栏','展开侧栏'] }) {
   const groups = suppliedGroups || consoleNavigation({personal,internal,canManage,canManageOrganization});
   const id = useId();
   const [collapsed, setCollapsed] = useState(false);
@@ -15,17 +15,19 @@ export default function ConsoleNavigation({ personal, internal, canManage, canMa
   const entries = groups.flatMap(group=>group.items || [group.label]);
   const item = label => {
     const Icon = icons[label];
-    return <Tooltip key={label} condition={collapsed} content={label} position="right" clickToHide closeOnEsc>
+    const display = labels[label] || label;
+    return <Tooltip key={label} condition={collapsed} content={display} position="right" clickToHide closeOnEsc>
       <Button theme="borderless" type="tertiary" className={'console-nav-link' + (active === label ? ' active' : '')}
-        aria-label={label} aria-current={active === label ? 'page' : undefined}
+        aria-label={display} aria-current={active === label ? 'page' : undefined}
         icon={Icon && <Icon size={17} strokeWidth={1.8} aria-hidden="true"/>} onClick={()=>navigate(label)}>
-        {!collapsed && label}
+        {!collapsed && display}
       </Button>
     </Tooltip>;
   };
   return <aside className="tenant-nav" data-collapsed={collapsed} role="none">
     <nav className="console-nav-scroll" aria-label="用户面导航">
       {!collapsed && <div className="console-nav-heading">{heading}{headingAction}</div>}
+      {leading?.(collapsed)}
       <div id={id+'-desktop'} className="console-nav-groups">
         {groups.map(group=>{
           if (!group.items) return item(group.label);
@@ -49,7 +51,8 @@ export default function ConsoleNavigation({ personal, internal, canManage, canMa
       <div className="tenant-nav-mobile">
         <span id={id+'-page'} className="sr-only">切换页面</span>
         <Select aria-labelledby={id+'-page'} value={entries.includes(active) ? active : undefined} placeholder="切换页面"
-          onChange={navigate} optionList={groups.flatMap(group=>(group.items || [group.label]).map(label=>({value:label,label:group.items && group.label ? group.label+' / '+label : label})))}/>
+          onChange={navigate} optionList={groups.flatMap(group=>(group.items || [group.label]).map(label=>({value:label,
+            label:group.items && group.label ? group.label+' / '+(labels[label] || label) : labels[label] || label})))}/>
         {showProjectPicker && <><span id={id+'-mobile-project'} className="sr-only">当前项目</span>
           <Select aria-labelledby={id+'-mobile-project'} value={projectId || undefined} placeholder="选择项目"
             disabled={!enabled || !projects.length} onChange={onProjectChange} optionList={projectOptions}/></>}

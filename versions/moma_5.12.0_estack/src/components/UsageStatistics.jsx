@@ -1,9 +1,9 @@
 import {useTenantData} from '../useTenantData';
 import {tenantUsageData,tenantUsageTypes} from '../usage-data.mjs';
 import FrontPageHeader from "./FrontPageHeader";
-import { Activity, ChartNoAxesCombined } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from 'react';
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, Info, RefreshCw } from 'lucide-react';
+import { Activity, ChartNoAxesCombined, CircleCheck, CircleX, Database, Download, Layers3, Upload } from "lucide-react";
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Info, RefreshCw } from 'lucide-react';
 import { Button, Popover, RadioGroup, Select, Tabs, Tooltip } from '@douyinfe/semi-ui';
 import SavedFilterViews from './SavedFilterViews';
 import { FilterField, FilterPresets, FilterReset, FilterToolbar, FilterViewRow } from './FilterControls';
@@ -13,6 +13,7 @@ import { bucketLabel, dateRange, fields, usageCSV, usageNumber, observationView,
 import { MODEL_TYPE_LABELS, modelTypeLabel } from '../model-types.mjs';
 import './usage-statistics.css';
 import { maskApiKey } from '../api-key-utils.mjs';
+import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 
 function Choice({ label, value, onChange, options }) {
   const labelId=useId();
@@ -91,10 +92,11 @@ function ChartNavigation({ charts, type }) {
 function Metrics({ title, keys, summary }) {
   return <div className="us-summary-section">{title && <h3>{title}</h3>}<div className="us-metrics" style={{ '--metric-count': keys.length }}>{keys.map(key => <div className="us-metric" key={key}><span>{fields[key][0]}<Hint label={fields[key][0]}>{fields[key][2]}</Hint></span><strong>{usageNumber(summary[key])}<small>{fields[key][1] === 'Token' || summary[key] == null ? '' : ` ${fields[key][1]}`}</small></strong></div>)}</div></div>;
 }
-function OverviewGroup({ label, hint, value, unit, details }) {
-  return <div className="us-overview-group"><span>{label}<Hint label={label}>{hint}</Hint></span><strong>{usageNumber(value)}{unit && value != null && <small> {unit}</small>}</strong>{details?.length > 0 && <div className="us-overview-details">{details.map(([name, amount]) => <span key={name}>{name} <b>{usageNumber(amount)}</b></span>)}</div>}</div>;
+function OverviewGroup({ label, hint, value, unit, details, icon: Icon }) {
+  return <div className="us-overview-group"><span>{Icon && <Icon className="xa26-usage-metric-icon" size={16} aria-hidden="true"/>}
+    {label}<Hint label={label}>{hint}</Hint></span><strong>{usageNumber(value)}{unit && value != null && <small> {unit}</small>}</strong>{details?.length > 0 && <div className="us-overview-details">{details.map(([name, amount]) => <span key={name}>{name} <b>{usageNumber(amount)}</b></span>)}</div>}</div>;
 }
-function UsageOverview({ summary, view, days }) {
+function UsageOverview({ summary, view, days, xa26 }) {
   const tokenSupported = view.charts.some(([, keys]) => keys.some(key => ['total', 'input', 'tpm'].includes(key)));
   const tokenTotal = tokenSupported ? summary.total ?? (summary.requests?null:0) : null;
   const groups = [
@@ -104,13 +106,41 @@ function UsageOverview({ summary, view, days }) {
     { label: 'TPM峰值', hint: 'TPM 全称 Tokens Per Minute（每分钟 Token 数）。按请求发生的自然分钟汇总 Token，取区间内最大值；不使用图表的小时或日采样值。', value: tokenTotal === null ? null : summary.peakTpm, unit: 'TPM' },
     { label: 'TPM均值', hint: 'TPM 全称 Tokens Per Minute（每分钟 Token 数）。Token 调用总量除以已观测分钟数，包含无调用分钟。', value: tokenTotal === null ? null : summary.tpm ?? 0, unit: 'TPM' },
   ];
+  if (xa26) {
+    const metric = (key, label, icon) => ({label, value:summary[key] ?? null, unit:fields[key][1], hint:fields[key][2], icon});
+    const rows = [
+      metric('models','调用模型数',Layers3),
+      metric('success','调用成功次数',CircleCheck),
+      metric('failure','调用失败次数',CircleX),
+      ...(tokenSupported ? [
+        {...groups[0], label:'Token 总量', icon:Layers3},
+        {label:'输入 Token 总量', value:summary.input ?? (summary.requests ? null : 0), unit:'Token', hint:languageChartHints['输入 Token 数'], icon:Download},
+        {label:'输出 Token 总量', value:summary.output ?? (summary.requests ? null : 0), unit:'Token', hint:languageChartHints['输出 Token 数'], icon:Upload},
+        metric('average','单次请求平均 Token 数',ChartNoAxesCombined),
+      ] : []),
+      {...groups[1], icon:Activity},
+      metric('successRate','成功率',CircleCheck),
+      ...(tokenSupported ? [metric('cacheRate','缓存命中率',Database)] : []),
+    ];
+    return <>
+      <h2 className="xa26-usage-summary-heading">指标总览</h2>
+      <div className="us-overview-groups" style={{'--overview-count':5}}>{rows.map(group=><OverviewGroup key={group.label} {...group}/>)}</div>
+      {tokenSupported && <div className="us-overview-groups xa26-usage-throughput" style={{'--overview-count':3}}>
+        {groups.slice(2).map(group=><OverviewGroup key={group.label} {...group}/>)}
+      </div>}
+      {view.nonTokenSummary?.length > 0 && <Metrics title="其他计量" keys={view.nonTokenSummary} summary={summary} />}
+    </>;
+  }
   return <><div className="us-overview-groups" style={{ '--overview-count': groups.length }}>{groups.map(group => <OverviewGroup key={group.label} {...group} />)}</div>{view.nonTokenSummary?.length > 0 && <Metrics title="其他计量" keys={view.nonTokenSummary} summary={summary} />}</>;
 }
 export default function UsageStatistics({ observation = false, projectScope, overview = false, onSpaceLogs }) {
+  const xa26 = useContext(TenantXa26Context);
   const tenant=useTenantData();
   const scopedProject=tenant.projects.find(row=>row.id===projectScope?.id);
+  const selectedProjects = new Set(projectScope?.ids);
   const records=projectScope?.id ? tenant.requests.filter(row=>scopedProject && row.projectId===scopedProject.id &&
-    (!projectScope.modelId || row.modelId===projectScope.modelId)) : tenant.requests;
+    (!projectScope.modelId || row.modelId===projectScope.modelId))
+    : selectedProjects.size ? tenant.requests.filter(row=>selectedProjects.has(row.projectId)) : tenant.requests;
   const scopedModel=tenant.models.find(row=>row.id===projectScope?.modelId);
   const scopedKey=tenant.logKeys.find(row=>row.id===projectScope?.keyId && row.projectId===scopedProject?.id);
   const scopedDays=[7,30].includes(projectScope?.days) ? projectScope.days : 1;
@@ -121,7 +151,8 @@ export default function UsageStatistics({ observation = false, projectScope, ove
   const [modelIds, setModelIds] = useState(null);
   const [apiKeyId, setApiKeyId] = useState(projectScope?.keyId || null);
   const [apiKeyIds, setApiKeyIds] = useState(null);
-  const scopeKeys = projectScope?.id ? tenant.logKeys.filter(row=>scopedProject && row.projectId===scopedProject.id) : tenant.logKeys;
+  const scopeKeys = projectScope?.id ? tenant.logKeys.filter(row=>scopedProject && row.projectId===scopedProject.id)
+    : selectedProjects.size ? tenant.logKeys.filter(row=>selectedProjects.has(row.projectId)) : tenant.logKeys;
   const keyOptions = scopeKeys.filter(row=>(row.billingType || '按量付费')===billing);
   const selectedKey = keyOptions.find(key => key.id === apiKeyId);
   const groups = useMemo(() => [category], [category]);
@@ -204,10 +235,14 @@ export default function UsageStatistics({ observation = false, projectScope, ove
     const current = new Date(); setNow(current); setPreset(observation ? '1' : 'today'); setRange(observation ? observationPeriod('1', current) : usagePeriod('today', current));
     setCategory(observation ? '文本模型' : '语言模型'); setBilling(observation ? '全部' : '按量付费'); setVisual('视觉理解'); setAudio('语音合成'); setApiKeyIds(null); setMinutes('60'); setModelIds(null); setApiKeyId(null);
   };
+  const projectLabel = projectScope?.id ? scopedProject ? '所属项目 · ' + scopedProject.name
+    : tenant.error || (!tenant.identity ? '正在加载项目…' : '当前空间无权访问此项目') : '';
   return <div className={observation ? "us-page us-observation" : "us-page us-metering"}><FrontPageHeader title={overview ? "空间用量" : observation ? "调用观测" : "用量统计"}
       description={overview ? "汇总当前空间内你有权查看的用量" : observation ? "查看调用成功率、响应时延与运行趋势" : "查看不同计费方式下的实际模型用量"}
-      actions={onSpaceLogs && <Button type="tertiary" onClick={onSpaceLogs}>空间调用日志</Button>} icon={observation ? Activity : ChartNoAxesCombined} />
-    {projectScope?.id && <p className="us-foot" role="status">{scopedProject ? '所属项目 · ' + scopedProject.name : tenant.error || (!tenant.identity ? '正在加载项目…' : '当前空间无权访问此项目')}</p>}
+      actions={(xa26 && projectLabel) || onSpaceLogs ? <>{xa26 && projectLabel && <span className="xa26-usage-project-label" role="status">{projectLabel}</span>}
+        {onSpaceLogs && <Button type="tertiary" onClick={onSpaceLogs}>空间调用日志</Button>}</> : undefined}
+      icon={observation ? Activity : ChartNoAxesCombined} />
+    {!xa26 && projectLabel && <p className="us-foot" role="status">{projectLabel}</p>}
     {tenant.internal && !observation && <p className="us-foot">企业内用 · 项目费用为内部成本</p>}
     <Tabs className="us-category-tabs" activeKey={category}
       onChange={value => { if (observation) changeType(value, setCategory); else { setCategory(value); setModelIds(null); } }}
@@ -250,7 +285,7 @@ export default function UsageStatistics({ observation = false, projectScope, ove
         </div>
       </FilterToolbar>
       <FilterViewRow className="us-view-row"><SavedFilterViews scope={`${tenant.identity?.key || 'anonymous'}:${observation ? 'tenant-observation' : 'tenant-usage'}:${projectScope?.id || 'space'}`} value={savedValue} onApply={applySaved} groups={viewGroups} disabled={!!error}/></FilterViewRow></div>
-      {error ? <p className="us-error" role="alert">{error}</p> : <><section className="us-summary">{observation ? <Metrics keys={view.summary} summary={data.summary} /> : <UsageOverview summary={data.summary} view={view} days={rangeDays} />}</section>
+      {error ? <p className="us-error" role="alert">{error}</p> : <><section className="us-summary">{observation ? <Metrics keys={view.summary} summary={data.summary} /> : <UsageOverview summary={data.summary} view={view} days={rangeDays} xa26={xa26} />}</section>
       <div className="us-chart-layout"><div className="us-charts">{view.charts.map(([title, keys, options], index) => <Trend key={`${type}-${title}`} id={`usage-chart-${index}`} title={title} keys={keys} options={options} data={data} scaled={!observation} language={!observation && category === '语言模型'} />)}</div><ChartNavigation key={view.charts.map(([title]) => title).join('|')} charts={view.charts} type={category} /></div></>}
       <div className="us-foot"><span role="status">{notice}</span><span>北京时间</span></div>
     </div>
