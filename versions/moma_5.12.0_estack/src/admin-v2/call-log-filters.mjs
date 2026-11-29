@@ -7,6 +7,16 @@ export function logFilters(params = new URLSearchParams()) {
   return { ...observationFilters(params, '7d'), request: params.get('request') || '', errorCode: params.get('errorCode') || '' };
 }
 
+export function logViewFilterPatch(view, period) {
+  return {
+    outcome: '', http: '', query: '', request: '', preflightType: '', errorCode: '', upstreamModelId: null,
+    ...((view === 'upstream' || view === 'preflight') && { supply: null, endpoint: null, key: null, source: null, purpose: null }),
+    ...(view === 'upstream' && { model: null }),
+    ...(view === 'preflight' && { user: null, userRecord: '',
+      ...(period === '1h' && { period: '7d', start: '', end: '' }) }),
+  };
+}
+
 export function logWindow(filters, now = Date.now()) {
   const { period } = filters;
   if (period !== '7d' && period !== '30d') return observationWindow(filters, now);
