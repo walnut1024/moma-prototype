@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterCallLogs, logFilters, logMinuteRange, logWindow } from '../src/admin-v2/call-log-filters.mjs';
+import { filterCallLogs, logFilters, logMinuteRange, logViewFilterPatch, logWindow } from '../src/admin-v2/call-log-filters.mjs';
 import { observationWindow } from '../src/admin-v2/call-observations.mjs';
 
 const now = Date.parse('2026-11-24T01:11:30Z');
@@ -36,4 +36,13 @@ test('log URLs retain exact ISO bounds and model, upstream and supply filters', 
   const row = { at: expected.start, model: 'service-model', modelType: 'text', provider: 'provider', channel: 'connection', upstreamModelId: 'upstream-model' };
   assert.deepEqual(filterCallLogs([row, { ...row, model: 'other-service' }, { ...row, modelType: 'image' },
     { ...row, upstreamModelId: 'other-upstream' }, { ...row, channel: 'other-connection' }, { ...row, at: expected.end }], filters, window, true), [row]);
+});
+
+test('switching to upstream drops removed filters and keeps the shared query scope', () => {
+  const filters = { ...logFilters(), period: '1h', supply: [['provider', 'connection']], model: ['model'],
+    endpoint: ['endpoint'], key: ['key'], source: ['source'], purpose: ['customer'],
+    tenant: ['tenant'], project: ['project'], callId: ['call'], user: ['user'], userRecord: 'recorded' };
+  const upstream = { ...filters, ...logViewFilterPatch('upstream', filters.period) };
+  for (const key of ['supply', 'model', 'endpoint', 'key', 'source', 'purpose']) assert.equal(upstream[key], null);
+  for (const key of ['period', 'tenant', 'project', 'callId', 'user', 'userRecord']) assert.equal(upstream[key], filters[key]);
 });

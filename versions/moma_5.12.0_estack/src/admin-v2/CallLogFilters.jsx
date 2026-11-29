@@ -15,8 +15,8 @@ const labels = {
 const layouts = {
   requests: [['query', 'period', 'outcome'],
     ['tenant', 'project', 'model', 'type', 'supply', 'endpoint', 'key', 'source', 'purpose', 'http', 'callId', 'user', 'userRecord']],
-  upstream: [['query', 'period', 'supply'],
-    ['outcome', 'model', 'upstreamModelId', 'http', 'tenant', 'project', 'endpoint', 'key', 'source', 'purpose', 'callId', 'user', 'userRecord']],
+  upstream: [['query', 'period'],
+    ['outcome', 'upstreamModelId', 'http', 'tenant', 'project', 'callId', 'user', 'userRecord']],
   preflight: [['query', 'period', 'preflightType'], ['tenant', 'project', 'model', 'callId', 'errorCode', 'http']],
 };
 const outcomeOptions = [...Object.entries(outcomes), ['other', '其他状态']];

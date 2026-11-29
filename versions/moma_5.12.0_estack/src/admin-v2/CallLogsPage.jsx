@@ -21,7 +21,7 @@ import {
   callObservations, compareLogRows, httpLabel, observationBuckets, observationHash, observationNumber as fmt,
   observationTime, outcomes, preflightTypes, purposeLabels,
 } from './call-observations.mjs';
-import { filterCallLogs, logFilters, logWindow } from './call-log-filters.mjs';
+import { filterCallLogs, logFilters, logViewFilterPatch, logWindow } from './call-log-filters.mjs';
 import { applyLogPolicy, createCallLogSimulation, simulateLogRequest } from './call-log-simulation.mjs';
 
 const { Text } = Typography;
@@ -32,7 +32,7 @@ const requestWidths = { requestId: 178, sessionId: 164, at: 172, modelName: 216,
   firstPacket: 140, providerName: 156, channelName: 108, provider: 156, channel: 126, total: 108, input: 108, output: 108,
   source: 112, purpose: 112, tenantName: 132, projectName: 138, project: 164, ttft: 148,
   userName: 128, user: 144, keyName: 168, keyMasked: 152,
-  preflightType: 140, code: 186, errorReason: 224, upstreamRequestId: 190, index: 114, upstreamModelId: 182, endpointName: 238 };
+  preflightType: 140, code: 186, errorReason: 224, upstreamRequestId: 190, index: 114, upstreamModelId: 182 };
 const combinedFields = { modelName: 'callId', keyName: 'keyDisplayId' };
 const requestColumns = [
   ['Request ID', 'requestId'], ['开始时间', 'at', observationTime], ['模型名称/调用标识', 'modelName'],
@@ -57,10 +57,10 @@ const preflightColumns = [
 const upstreamColumns = [
   ['客户 Request ID', 'requestId'], ['Session ID', 'sessionId'], ['上游 Request ID', 'upstreamRequestId'],
   ['尝试序号', 'index'], ['开始时间', 'at', observationTime],
-  ['服务商', 'providerName'], ['连接', 'channelName'], ['上游模型', 'upstreamModelId'], ['上游状态', 'outcome', value => outcomes[value]],
+  ['上游模型', 'upstreamModelId'], ['上游状态', 'outcome', value => outcomes[value]],
   ['上游 HTTP 状态码', 'status'], ['耗时（ms）', 'duration'], ['错误码', 'code'],
   ['失败/成功原因', 'errorReason', (value, row) => row.outcome === 'success' ? row.successReason || '上游响应成功' : value],
-  ['端点', 'endpointName'], ['所属租户', 'tenantName'], ['项目', 'projectName'],
+  ['所属租户', 'tenantName'], ['项目', 'projectName'],
 ];
 const logViews = {
   requests: { label: '客户请求', title: '请求记录', columns: requestColumns, icon: FileOutput },
@@ -139,10 +139,7 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
   };
   const chooseView = next => {
     setView(next);
-    // 连接、结果和状态码在请求和上游请求中来自不同层级。
-    change({ outcome: '', http: '', query: '', request: '', preflightType: '', errorCode: '', upstreamModelId: null,
-      ...(next === 'preflight' && { supply: null, endpoint: null, user: null, key: null, source: null, purpose: null, userRecord: '',
-        ...(filters.period === '1h' && { period: '7d', start: '', end: '' }) }) }, next);
+    change(logViewFilterPatch(next, filters.period), next);
   };
   const reset = () => {
     setFilters(logFilters());
