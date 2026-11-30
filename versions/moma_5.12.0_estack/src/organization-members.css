@@ -103,6 +103,7 @@
 .org-batch-summary{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 0;border-block:1px solid var(--border);font-size:13px;font-variant-numeric:tabular-nums}
 .org-batch-summary>svg{width:20px;height:20px;color:var(--primary)}
 .org-member-name .semi-button-content { display:flex; align-items:center; gap:8px; text-align:left; }
+.admin-members-workspace .org-member-name { cursor: inherit; color: var(--foreground); overflow-wrap: anywhere; }
 .org-member-table .semi-table-row-cell { white-space:nowrap; }
 .org-pagination { display:block; }
 .org-pagination > .filter-pagination { padding:0; }

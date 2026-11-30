@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { customerKeys, customerModelIds, keyProjectAccess, projectBillAmount, yuanMicros } from '../src/admin-v2/customer-projects.mjs';
-import { enterpriseTransaction } from '../src/admin-v2/enterprise.js';
+import { enterpriseAdminCandidates, enterpriseTransaction } from '../src/admin-v2/enterprise.js';
 import { changeOrganization } from '../src/organization-data.mjs';
 import { organizationProjection, tenantOrganizationChanges } from '../src/tenant-data.mjs';
 
@@ -47,6 +47,35 @@ function organizationFixture() {
   const context = { state, identity:{ tenantId:tenant.id, spaceId:tenant.id }, link:{ backendMembershipId:'mu2' }, canManage:true };
   return { state, context, organization:organizationProjection(state, tenant.id) };
 }
+
+test('enterprise profile editing changes only the name, notes and the root organization name', () => {
+  const { state } = organizationFixture();
+  const action = { operation:'edit', tenantId:tenant.id, data:{ name:' 新租户 ', notes:' 备注 ', type:'政府', companyName:'其他主体' } };
+  assert.deepEqual(enterpriseTransaction(state, action).changes, [
+    { type:'update', collection:'tenants', id:tenant.id, changes:{ name:'新租户', notes:'备注' } },
+    { type:'update', collection:'organizations', id:'root-id', changes:{ name:'新租户' } },
+  ]);
+  assert.throws(() => enterpriseTransaction(state, { ...action, data:{ name:'  ' } }), /租户名称/);
+  assert.throws(() => enterpriseTransaction(state, { ...action, data:{ name:'新租户', notes:'字'.repeat(501) } }), /备注/);
+});
+
+test('add enterprise administrator uses existing active accounts and only changes the tenant relationship', () => {
+  const { state } = organizationFixture();
+  state.users.push({ id:'new-member', name:'新成员', status:'正常' }, { id:'inactive', status:'停用' });
+  state.memberships[1] = { ...state.memberships[1], role:'普通成员', organizationId:'dept', projectIds:['project'] };
+  state.memberships.push({ userId:'inactive-membership', tenantId:tenant.id, role:'普通成员', status:'停用' });
+  state.users.push({ id:'inactive-membership', status:'正常' });
+  assert.deepEqual(enterpriseAdminCandidates(state, tenant).map(user => user.id), ['u2', 'new-member']);
+  const add = (userId, accountMode = 'existing') => enterpriseTransaction(state, {
+    operation:'add-admin', tenantId:tenant.id, ids:{ member:'member-id' }, data:{ accountMode, userId, phone:'19900000000' },
+  }).changes;
+  assert.deepEqual(add('u2'), [{ type:'update', collection:'memberships', id:'mu2', changes:{ role:'租户管理员' } }]);
+  assert.deepEqual(add('new-member'), [{ type:'add', collection:'memberships', record:{
+    id:'member-id', userId:'new-member', tenantId:tenant.id, name:'新成员', role:'租户管理员', status:'正常', projectIds:[],
+  } }]);
+  for (const id of ['u1', 'inactive', 'inactive-membership', 'missing']) assert.throws(() => add(id), /已有登录账号/);
+  assert.throws(() => add('new-member', 'new'), /已有登录账号/);
+});
 
 test('platform admin and customer organization edits preserve a project’s last active administrator', () => {
   const { state, context, organization } = organizationFixture();

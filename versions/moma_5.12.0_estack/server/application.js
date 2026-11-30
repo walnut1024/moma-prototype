@@ -8,7 +8,8 @@ import { tenantServiceTransaction } from '../src/admin-v2/tenant-service-setting
 import { canMutate, commitAdminState, isGatewayRouteRemoval } from '../src/admin-v2/state-transaction.js';
 import { gatewayRouteHeaderIssue } from '../src/admin-v2/gateway-route-headers.mjs';
 import { orderActivationCommand, simulateRequest, applyAdjustment } from '../src/admin-v2/domain.js';
-import { organizationManagementScope, scopedOrganization, tenantOrganizationChanges, projectRouting, projectRouteChanges } from '../src/tenant-data.mjs';
+import { addExistingOrganizationMembers, organizationAccountChoices, organizationManagementScope, scopedOrganization,
+  tenantOrganizationChanges, projectRouting, projectRouteChanges } from '../src/tenant-data.mjs';
 import { activeProjectMembers, experienceKeyId, projectAccess, projectRole, PROJECT_ADMIN, tenantProjectAdmin } from '../src/project-access.mjs';
 import { changeProject, newProject } from '../src/project-configuration.mjs';
 import { changeProjectKeys } from '../src/project-keys.mjs';
@@ -810,6 +811,7 @@ export async function tenantWorkspace(db, session) {
   const customer=state.tenants.find(row=>row.id===actor.id), user=state.users.find(row=>row.id===identity.userId);
   const organization=scopedOrganization(context);
   const canManageOrganization=identity.spaceId!=='personal' && (canManage || Boolean(organizationManagementScope(context)));
+  if (session.admin && canManageOrganization) organization.existingAccounts = organizationAccountChoices(state, organization.members);
   const visibleProjects = projects.map(({memberRoles:_roles,...project}) => {
     if (!project.canManage) {
       delete project.spendBudget;
@@ -847,9 +849,11 @@ function organizationAuditDepartments(state,next,context) {
 
 export async function tenantCommand(db, session, body) {
   const { operationId, expectedRevision, action, data } = body, tenant = session.tenant;
+  const addingExistingMembers = action === 'organization' && data?.type === 'addExistingMembers';
   if (body.tenantId !== tenant.id) issue(409, 'TENANT_CHANGED', '客户空间已变化，请重新打开操作');
   if (!validId(operationId) || !Number.isSafeInteger(expectedRevision) ||
       !['keys','organization','routes','projectRoute','projectCreate','projectUpdate','subscribe','certifyPersonal','certifyEnterprise'].includes(action)) issue(400, 'INVALID_INPUT', '客户操作或修订号无效');
+  if (addingExistingMembers && !session.admin) issue(403, 'FORBIDDEN', '只有平台管理员可以批量添加已有账号');
   safeAction(data);
   const digest = await hash([session.admin ? 'admin:' + session.admin.id : session.user.id,body]), replay = await db.prepare('SELECT tenant_id,request_hash FROM tenant_operations WHERE id=?').bind(operationId).first();
   if (replay) {
@@ -908,6 +912,10 @@ export async function tenantCommand(db, session, body) {
       next=changes.next;
       projectAudits=changes.actions.map(entry=>({...entry,projectId:data.projectId}));
       retiredIds=changes.actions.filter(entry=>entry.action==='删除 API Key').map(entry=>entry.objectId);
+    } else if (addingExistingMembers) {
+      if (!validId(data.departmentId) || !Array.isArray(data.userIds) || data.userIds.length > 1000 ||
+          data.userIds.some(id => !validId(id))) throw Error('所选账号或部门无效');
+      next = addExistingOrganizationMembers(context, data);
     } else if (action === 'organization') {
       if(!Array.isArray(data?.departments) || !Array.isArray(data?.members) || data.departments.length>100 || data.members.length>1000 ||
          [...data.departments,...data.members].some(item=>!validId(item?.id)))throw Error('组织或成员配置无效');
@@ -928,7 +936,7 @@ export async function tenantCommand(db, session, body) {
   } catch (error) { issue(422, 'BUSINESS_BLOCKED', error.message); }
   const now = Date.now(), actionName = { keys: '维护 API Key', organization: '维护组织成员', routes: '维护智能路由', projectRoute: '维护项目路由',
     subscribe:'订购 Token Plan',certifyPersonal:'提交个人实名认证',certifyEnterprise:'提交企业认证' }[action];
-  const audits = projectAudits.length ? projectAudits : action === 'keys' ? [] : [{action:actionName,prototypeFact:true,
+  const audits = projectAudits.length ? projectAudits : action === 'keys' ? [] : [{action:addingExistingMembers ? '批量添加成员' : actionName,prototypeFact:true,
     ...(action==='organization' && {departmentIds:organizationAuditDepartments(state,next,context)})}];
   next.audits = [...audits.map((entry,index)=>({ id:index ? operationId + ':' + index : operationId, tenantId:tenant.id,
     actorId:context.identity.userId, actor:context.identity.name, ...(session.admin && {actorRole:'系统管理员'}), result:'成功', createdAt:new Date(now).toISOString(), ...entry })),

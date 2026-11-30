@@ -19,6 +19,48 @@ function Choice({ label, value, onChange, options, disabled = false }) {
   </div>;
 }
 
+function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentOptions, onAdd, onClose }) {
+  const labelId = useId();
+  const [userIds, setUserIds] = useState([]);
+  const [departmentId, setDepartmentId] = useState(initialDepartment);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const close = () => {
+    if (saving || (userIds.length && !window.confirm('退出后将丢弃本次选择，确认取消？'))) return;
+    onClose();
+  };
+  const add = async () => {
+    if (saving || !userIds.length) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onAdd(userIds, departmentId);
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const options = accounts.map(({ id, name, login }) => ({ value: id, label: name ? name + ' · ' + login : login }));
+  return <AdminModal visible title="批量添加成员" className="org-dialog" width="min(560px, calc(100vw - 24px))"
+    onCancel={close} onOk={add} okText="添加" okButtonProps={{ disabled: saving || !userIds.length }}
+    cancelButtonProps={{ disabled: saving }} closable={!saving} closeOnEsc={!saving && !pickerOpen} confirmLoading={saving}>
+    <div className="org-form">
+      <div className="org-field">
+        <span id={labelId}>已有平台账号</span>
+        <Select multiple filter showClear maxTagCount={3} showRestTagsPopover aria-labelledby={labelId} aria-required
+          disabled={saving} placeholder="搜索姓名或登录账号" emptyContent="没有可添加的账号" value={userIds} optionList={options}
+          onDropdownVisibleChange={setPickerOpen} onChange={next => { setUserIds(next ?? []); setError(''); }}/>
+      </div>
+      <Choice label="主部门" disabled={saving} value={departmentId} options={departmentOptions}
+        onChange={next => { setDepartmentId(next); setError(''); }}/>
+    </div>
+    {error && <p className="org-form-error" role="alert">{error}</p>}
+  </AdminModal>;
+}
+
 function RoleFields({ form, setForm, departments }) {
   return <>
     <Choice label="管理角色" value={form.role} onChange={role => setForm({ ...form, role, scopeId: form.scopeId || (form.departmentId !== "unassigned" ? form.departmentId : "root") })} options={roles.map(role => ({ value: role, label: role }))} />
@@ -58,6 +100,8 @@ export default function OrganizationMembers({ tenant, admin }) {
   const [batchOpen, setBatchOpen] = useState(false);
   const [inviteLink,setInviteLink]=useState(''),[inviteError,setInviteError]=useState('');
   const { departments: storedDepartments, members } = data;
+  const editingWithoutPhone = admin && modal?.type === 'member' && !modal.isNew
+    && members.some(member => member.id === form.id && !member.phone);
   const departments = storedDepartments.map(item => ({ ...item, name: displayBusinessCopy(item.name), description: displayBusinessCopy(item.description) }));
   const department = departments.find(d => d.id === selectedDepartment);
   const title = department?.name || (selectedDepartment === "unassigned" ? "未分配部门" : selectedDepartment === "admins" ? "企业管理员" : "全部成员");
@@ -100,7 +144,7 @@ export default function OrganizationMembers({ tenant, admin }) {
       const { grantAdmin, ...draft } = form;
       if (await commit({ type: "department.save", department: { ...draft, ownerId: draft.ownerId === "none" ? null : draft.ownerId }, grantAdmin }, "部门已保存")) selectDepartment(draft.id);
     } else if (modal.type === "member") {
-      commit({ type: "member.save", member: { ...form, status: modal.isNew ? inviteMode === "invite" ? "待加入" : "已加入" : form.status, source: modal.isNew ? inviteMode === "invite" ? "邀请加入" : "平台账号" : form.source } }, modal.isNew && inviteMode === "invite" ? "邀请已创建，成员状态为待加入" : "成员信息已保存");
+      commit({ type: "member.save", allowUnchangedMissingPhone: editingWithoutPhone, member: { ...form, status: modal.isNew ? inviteMode === "invite" ? "待加入" : "已加入" : form.status, source: modal.isNew ? inviteMode === "invite" ? "邀请加入" : "平台账号" : form.source } }, modal.isNew && inviteMode === "invite" ? "邀请已创建，成员状态为待加入" : "成员信息已保存");
     } else if (modal.type === "move") commit({ type: "member.move", ids: modal.ids, departmentId: form.departmentId }, "成员主部门已更新，管理范围保持原设置");
   };
   const shareInvite=async member=>{
@@ -167,7 +211,8 @@ export default function OrganizationMembers({ tenant, admin }) {
         {modal?.type === "member" && <form id="org-edit-form" onSubmit={submit} className="org-form">
           {modal.isNew && <Tabs activeKey={inviteMode} onChange={value => { setInviteMode(value); setForm({ ...form, name: "", phone: "", account: "" }); setError(""); }} tabList={[{ itemKey: 'existing', tab: '已有平台账号' }, { itemKey: 'invite', tab: '邀请新成员' }]}/>}
           {modal.isNew && inviteMode === "existing" ? <><Choice label="选择平台账号" value={form.account || "none"} onChange={account => { const identity = platformAccounts.find(a => a.account === account); if (identity) setForm({ ...form, ...identity, phone: identity.phone || "" }); }} options={[{ value: "none", label: "请选择已有平台账号" }, ...platformAccounts.filter(a => !members.some(m => m.account === a.account)).map(a => ({ value: a.account, label: `${a.name} · ${a.account}` }))]} /><p className="org-hint">选择已有平台账号，加入当前企业。</p></> : <><label className="org-field"><span>成员姓名 <b>*</b></span><Input aria-label="成员姓名" value={form.name} maxLength={30} required onChange={value => setForm({ ...form, name: value })} placeholder="输入成员姓名" /></label><label className="org-field"><span>{modal.isNew ? "邮箱（选填）" : "登录账号"}</span><Input aria-label={modal.isNew ? "成员邮箱" : "登录账号"} type={modal.isNew ? "email" : "text"} value={form.account} readonly={!modal.isNew} onChange={value => setForm({ ...form, account: value })} placeholder="选填，不填写时使用手机号作为账号" /></label>{modal.isNew && <p className="org-hint">创建后为“待加入”，可在列表中确认加入。</p>}</>}
-          <label className="org-field"><span>手机号 <b>*</b></span><Input aria-label="手机号" type="tel" autoComplete="tel" required value={form.phone || ""} onChange={value => setForm({ ...form, phone: value })} placeholder="11 位大陆手机号或 +国家区号号码" /></label><p className="org-hint">手机号用于识别成员，必须填写；列表和详情中脱敏展示。</p>
+          <label className="org-field"><span>手机号 {!editingWithoutPhone && <b>*</b>}</span><Input aria-label="手机号" type="tel" autoComplete="tel" required={!editingWithoutPhone} value={form.phone || ""} onChange={value => setForm({ ...form, phone: value })} placeholder="11 位大陆手机号或 +国家区号号码" /></label>
+          {!editingWithoutPhone && <p className="org-hint">手机号用于识别成员，必须填写；列表和详情中脱敏展示。</p>}
           <Choice label="主部门" value={form.departmentId} onChange={departmentId => setForm({ ...form, departmentId })} options={departmentOptions} />
           {!departmentOnly && <RoleFields form={form} setForm={setForm} departments={departments} />}
         </form>}
@@ -179,6 +224,11 @@ export default function OrganizationMembers({ tenant, admin }) {
   </>;
   const centerModal = modal?.type === 'confirm' || modal?.isNew;
   const batchAdd = () => { setDraftRevision(tenant.revision); setBatchOpen(true); };
+  const closeBatch = () => { setBatchOpen(false); setDraftRevision(null); };
+  const addExistingMembers = async (userIds, departmentId) => {
+    await tenant.command('organization', { type: 'addExistingMembers', userIds, departmentId }, draftRevision ?? tenant.revision);
+    setSelectedMembers([]); setPage(1); setNotice(`已添加 ${userIds.length} 位成员`);
+  };
 
   return <div className={`org-page front-members-workspace${admin ? ' admin-members-workspace' : ''}`}>
     {!canManage&&!tenant.error&&<p className="org-demo-note">当前身份可查看组织；成员和部门由企业管理员维护。</p>}
@@ -202,10 +252,8 @@ export default function OrganizationMembers({ tenant, admin }) {
               {admin && <Button onClick={() => newDepartment(department.id)}>新建子部门</Button>}
               <Button theme="outline" onClick={() => editDepartment(department)}>部门设置</Button>
             </>}
-            {admin ? <>
-              <Button disabled={!canManage} onClick={batchAdd}>批量添加成员</Button>
-              <Button disabled={!canManage} theme="solid" onClick={addMember}>添加成员</Button>
-            </> : <Dropdown trigger="click" clickToHide position="bottomRight" menu={[
+            {admin ? <Button disabled={!canManage} onClick={batchAdd}>批量添加成员</Button>
+              : <Dropdown trigger="click" clickToHide position="bottomRight" menu={[
               { node: 'item', name: '单个添加', onClick: addMember },
               { node: 'item', name: '批量添加', onClick: batchAdd },
             ]}><Button disabled={!canManage} theme="solid" icon={<UserPlus size={15}/>}>添加成员<ChevronDown size={14}/></Button></Dropdown>}
@@ -222,7 +270,9 @@ export default function OrganizationMembers({ tenant, admin }) {
         {checked.length > 0 && <div className="org-member-tools"><div><small>已选择 {checked.length} 人</small><Button theme="outline" onClick={() => move(selectedMembers)}>移动部门</Button><Button theme="outline" disabled={checked.some(m => m.status !== "已加入")} onClick={() => confirm("批量停用成员", `停用所选 ${checked.length} 位成员？成员归属与历史操作记录会保留。`, { type: "member.status", ids: selectedMembers, status: "已停用" }, "所选成员已停用")}>批量停用</Button><Button theme="borderless" type="tertiary" onClick={() => setSelectedMembers([])}>取消选择</Button></div></div>}
         <div className="org-member-scroll">
           <Table className="org-member-table" rowKey="id" size="small" pagination={false} dataSource={visible}
-            empty={<div className="org-empty"><Users /><strong>{members.length ? "当前范围内没有匹配成员" : "企业暂无成员"}</strong><p>调整筛选条件，或添加成员到当前部门。</p><Button theme="outline" disabled={!canManage} onClick={addMember}>添加成员</Button></div>}
+            empty={<div className="org-empty"><Users /><strong>{members.length ? "当前范围内没有匹配成员" : "企业暂无成员"}</strong>
+              {!admin && <><p>调整筛选条件，或添加成员到当前部门。</p><Button theme="outline" disabled={!canManage} onClick={addMember}>添加成员</Button></>}
+            </div>}
             columns={[
               { key: 'selection', width: 46, title: <Checkbox aria-label="选择当前页全部成员"
                 checked={visible.some(canEditMember) && visible.filter(canEditMember).every(m => selectedMembers.includes(m.id))}
@@ -232,8 +282,11 @@ export default function OrganizationMembers({ tenant, admin }) {
                   : selectedMembers.filter(id => !visible.some(m => m.id === id)))}/>,
               render: (_, m) => <Checkbox aria-label={'选择' + m.name} disabled={!canEditMember(m)} checked={selectedMembers.includes(m.id)}
                 onChange={({target}) => setSelectedMembers(target.checked ? [...selectedMembers, m.id] : selectedMembers.filter(id => id !== m.id))}/> },
-              { title: '成员', key: 'member', render: (_, m) => <Button className="org-member-name" size="small" theme="borderless" type="tertiary"
-                onClick={() => open({ type: 'detail', title: '成员详情', member: m })}><span className="org-avatar">{m.name.slice(-2)}</span><span>{m.name}{m.userId === tenant.backendUserId && <small>当前账号</small>}</span></Button> },
+              { title: '成员', key: 'member', render: (_, m) => {
+                const label = <><span className="org-avatar">{m.name.slice(-2)}</span><span>{m.name}{m.userId === tenant.backendUserId && <small>当前账号</small>}</span></>;
+                return admin ? <span className="org-member-name">{label}</span> : <Button className="org-member-name" size="small" theme="borderless" type="tertiary"
+                  onClick={() => open({ type: 'detail', title: '成员详情', member: m })}>{label}</Button>;
+              } },
               { title: '手机号', dataIndex: 'phone', className: 'org-phone', render: maskMemberPhone },
               { title: '登录账号', dataIndex: 'account', className: 'org-account', render: displayMemberAccount },
               { title: '主部门', dataIndex: 'departmentId', render: id => <span title={departmentPath(departments, id)}>{departments.find(d => d.id === id)?.name || '未分配部门'}</span> },
@@ -241,26 +294,28 @@ export default function OrganizationMembers({ tenant, admin }) {
                 {role === '部门管理员' && <small className="org-cell-sub" title={roleScope(m)}>{departments.find(d => d.id === m.scopeId)?.name}{m.includeChildren ? ' · 含子部门' : ' · 仅本部门'}</small>}</> },
               { title: '状态', dataIndex: 'status', render: status => <Tag color={status === '已加入' ? 'green' : status === '待加入' ? 'amber' : 'grey'}>{status}</Tag> },
               { title: '操作', key: 'actions', width: admin ? 270 : undefined, render: (_, m) => {
-                const items = [
-                  { node: 'item', name: '成员详情', onClick: () => open({ type: 'detail', title: '成员详情', member: m }) },
-                  ...(canEditMember(m) ? [
-                    { node: 'item', name: '移动部门', onClick: () => move([m.id]) },
-                    m.status === '待加入'
-                      ? { node: 'item', name: '生成邀请链接', onClick: () => shareInvite(m) }
-                      : { node: 'item', name: m.status === '已停用' ? '恢复成员' : '停用成员', onClick: () => {
-                        const restore = m.status === '已停用';
-                        confirm(restore ? '恢复成员' : '停用成员', (restore ? '恢复 ' : '停用 ') + m.name + '？成员归属和历史记录会保留。',
-                          { type: 'member.status', ids: [m.id], status: restore ? '已加入' : '已停用' }, restore ? '成员已恢复' : '成员已停用');
-                      } },
-                    { node: 'item', name: m.status === '待加入' ? '撤销邀请' : '移除成员', type: 'danger', onClick: () => {
-                      const pending = m.status === '待加入';
-                      confirm(pending ? '撤销邀请' : '移除成员', (pending ? '撤销 ' : '移除 ') + m.name + ' 的企业成员关系？操作记录会保留，平台账号不会被删除。',
-                        { type: 'member.remove', ids: [m.id] }, pending ? '邀请已撤销' : '成员已移除');
-                    } },
-                  ] : []),
-                ];
+                const editable = canEditMember(m);
+                const pending = m.status === '待加入';
+                const items = [];
+                if (!admin) {
+                  items.push({ node: 'item', name: '成员详情', onClick: () => open({ type: 'detail', title: '成员详情', member: m }) });
+                }
+                if (editable) {
+                  if (!admin) items.push({ node: 'item', name: '移动部门', onClick: () => move([m.id]) });
+                  if (pending) items.push({ node: 'item', name: '生成邀请链接', onClick: () => shareInvite(m) });
+                  else if (!admin) {
+                    const restore = m.status === '已停用';
+                    const name = restore ? '恢复成员' : '停用成员';
+                    items.push({ node: 'item', name, onClick: () => confirm(name, (restore ? '恢复 ' : '停用 ') + m.name + '？成员归属和历史记录会保留。',
+                      { type: 'member.status', ids: [m.id], status: restore ? '已加入' : '已停用' }, restore ? '成员已恢复' : '成员已停用') });
+                  }
+                  items.push({ node: 'item', name: pending ? '撤销邀请' : '移除成员', type: 'danger', onClick: () => {
+                    confirm(pending ? '撤销邀请' : '移除成员', (pending ? '撤销 ' : '移除 ') + m.name + ' 的企业成员关系？操作记录会保留，平台账号不会被删除。',
+                      { type: 'member.remove', ids: [m.id] }, pending ? '邀请已撤销' : '成员已移除');
+                  } });
+                }
                 return <div className="org-row-actions">
-                  <Button theme="borderless" size="small" disabled={!canEditMember(m)} onClick={() => open({ type: 'member', title: '编辑成员' }, { ...m })}>编辑</Button>
+                  <Button theme="borderless" size="small" disabled={!editable} onClick={() => open({ type: 'member', title: '编辑成员' }, { ...m })}>编辑</Button>
                   {admin ? items.map(({ name, type, onClick }) => <Button key={name} theme="borderless" type={type || 'tertiary'}
                     size="small" onClick={onClick}>{name}</Button>) : <AdminActionMenu label={m.name + '更多操作'} items={items}/>}
                 </div>;
@@ -277,13 +332,15 @@ export default function OrganizationMembers({ tenant, admin }) {
       <Input aria-label="成员邀请链接" value={inviteLink} readonly onFocus={event => event.currentTarget.select()}/>
       {inviteError && <p className="org-form-error" role="alert">{inviteError}</p>}
     </AdminModal>}
-    {batchOpen && <OrganizationMemberBatch data={data} initialDepartment={defaultDepartment} scoped={departmentOnly} onClose={() => setBatchOpen(false)} onApply={async (rows, mode, defaultDepartment) => {
+    {batchOpen && (admin ? <AdminOrganizationMemberBatch accounts={tenant.organization.existingAccounts || []}
+      initialDepartment={defaultDepartment} departmentOptions={departmentOptions} onAdd={addExistingMembers} onClose={closeBatch}/>
+      : <OrganizationMemberBatch data={data} initialDepartment={defaultDepartment} scoped={departmentOnly} onClose={closeBatch} onApply={async (rows, mode, defaultDepartment) => {
       const outcome = applyMemberBatch(data, rows, mode, defaultDepartment, () => resourceId('membership'));
       try { await tenant.command('organization',outcome.state,draftRevision ?? tenant.revision); }
       catch (error) { throw new Error(error.message); }
       setData(outcome.state); setSelectedMembers([]); setPage(1);
       return outcome.results;
-    }} />}
+    }}/>)}
     {modal && (centerModal
       ? <AdminModal visible closeOnEsc={!saving} closable={!saving} className="org-dialog" width={modal.isNew ? 'min(560px, calc(100vw - 24px))' : undefined}
         title={modal.title} onCancel={() => { if (!saving) close(); }} footer={modalFooter}>{modalContent}</AdminModal>
