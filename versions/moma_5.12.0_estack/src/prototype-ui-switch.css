@@ -8,6 +8,12 @@
 .app-shell > header .prototype-ui-switch > a { color: #145bd7; text-decoration: none; }
 .app-shell > header .prototype-ui-switch > a:hover { text-decoration: underline; }
 .app-shell > header .prototype-ui-switch > a:focus-visible { outline: 2px solid #155de6; outline-offset: 1px; }
+.app-shell > .admin-banner .prototype-ui-select {
+  inline-size: 208px;
+  max-inline-size: 100%;
+  background-color: var(--semi-color-bg-0);
+  border-color: var(--semi-color-border);
+}
 @media (max-width: 680px) {
   .app-shell > header .prototype-ui-switch > :is(a, span) { padding-inline: 5px; }
 }
