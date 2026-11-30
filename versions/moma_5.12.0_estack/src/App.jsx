@@ -781,7 +781,7 @@ function PrototypeApp({ version }) {
           )}
           <div className="banner-version-tools">
             {uiModified && <PrototypeUiSwitch admin={admin === "v2"}/>}
-            <DevelopmentNotes admin={admin === "v2"}/>
+            {!(uiModified && auth.route === "login") && <DevelopmentNotes admin={admin === "v2"}/>}
           </div>
           {admin === "front" && !waitingForSession && auth.route !== 'login' ? (
             <SemiButton theme="borderless" onClick={() => navigateAdmin("v2")}>后台</SemiButton>

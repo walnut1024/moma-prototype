@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
 import { sections, canAccessPage } from '../src/admin-v2/navigation.mjs';
-import { tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
+import { createTenantModelAuthorizationDemo } from '../src/admin-v2/tenant-model-authorization-demo.mjs';
+import { tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
 
 test('tenant detail links preserve list filters and distinguish accounts from tenants', () => {
   const href = tenantHref({ id:'personal-space', ownerId:'u1', type:'个人' }, { tab:'models' }, new URLSearchParams('q=Alice&type=个人&enterprise=old&create=personal'));
@@ -67,4 +68,28 @@ test('internal bulk authorization requires running independently callable servic
   assert.throws(()=>authorize(['running','stopped']),/无法授权的模型服务/);
   assert.throws(()=>authorize(['legacy-wrapper']),/无法授权的模型服务/);
   assert.deepEqual(authorize(['running']),[{modelId:'running',rpm:null,tpm:null}]);
+});
+
+test('tenant authorization demo covers grants, eligible services and stopped services without changing saved data', () => {
+  const tenant = {id:'zqzh',type:'企业',status:'正常',modelRules:[{modelId:'saved-model',rpm:60,tpm:null}]};
+  for (const spacePolicy of [{internalTenantId:''}, {internalTenantId:tenant.id}]) {
+    const demo = createTenantModelAuthorizationDemo(tenant,spacePolicy);
+    const demoTenant = demo.tenants[0];
+    const catalogue = tenantModelCatalogue(demo,tenant.id);
+    const rules = tenantModelRules(demo,demoTenant,catalogue);
+    const granted = new Set(rules.map(rule=>rule.modelId));
+    const candidates = [...catalogue].filter(([id,row])=>row.availability && !granted.has(id)).map(([id])=>id);
+    const stopped = rules.find(({modelId})=>!catalogue.get(modelId)?.availability);
+    assert.equal(rules.length,2);
+    assert.equal(candidates.length,3);
+    assert.ok(stopped);
+    assert.equal(catalogue.get(candidates[2]).availability,spacePolicy.internalTenantId ? '服务中' : '灰度上架');
+    const apply = (operation,data) => tenantServiceTransaction(demo,{tenantId:tenant.id,operation,data}).changes[0].changes.modelRules;
+    demoTenant.modelRules = apply('open-models',{modelIds:candidates.slice(0,2)});
+    assert.equal(demoTenant.modelRules.length,4);
+    demoTenant.modelRules = apply('remove-model',{modelId:stopped.modelId});
+    assert.equal(demoTenant.modelRules.length,3);
+    assert.throws(()=>apply('open-models',{modelIds:[stopped.modelId]}),/无法授权的模型服务/);
+  }
+  assert.deepEqual(tenant.modelRules,[{modelId:'saved-model',rpm:60,tpm:null}]);
 });
