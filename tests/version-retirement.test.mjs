@@ -22,13 +22,13 @@ test('retired 5.13.0, 5.11.0 and 5.10.2 have no source, public output, deployed 
   assert.ok(!Object.entries(scripts).some(([name, command]) => /5\.13\.0|5\.11\.0|5\.10\.2|test:admin|test:usage/.test(name + command)));
 });
 
-test('the version app lists only 5.12.0 and the static root opens it automatically', () => {
+test('the version app lists only 5.12.0 and the static root opens the demonstration version', () => {
   const versions = read('versions/moma_5.12.0_estack/src/App.jsx').match(/const prototypeVersions = \[([\s\S]*?)\n\];/)[1];
   assert.deepEqual([...versions.matchAll(/id: "([^"]+)"/g)].map(match => match[1]), ['moma_5.12.0_estack']);
   assert.match(versions, /id: "moma_5\.12\.0_estack",\s*state: "当前版本"/);
   const index = read('index.html');
-  assert.match(index, /http-equiv="refresh" content="0; url=\/moma_5\.12\.0_estack\/"/);
-  assert.ok(index.includes('href="/moma_5.12.0_estack/"'));
+  assert.match(index, /http-equiv="refresh" content="0; url=\/ui-modified\/"/);
+  assert.ok(index.includes('href="/ui-modified/"'));
   for (const id of retiredVersions) {
     const version = id.split('_')[1];
     assert.ok(!index.includes(version), version);
@@ -36,10 +36,10 @@ test('the version app lists only 5.12.0 and the static root opens it automatical
   }
 });
 
-test('Pages opens the current version at the root and keeps retired version redirects', () => {
+test('Pages opens the demonstration version at the root and keeps retired version redirects', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
-    '/ /moma_5.12.0_estack/ 302',
+    '/ /ui-modified/ 302',
     ...retiredVersions.flatMap(id =>
       ['', '/', '/*'].map(suffix => `/${id}${suffix} /moma_5.12.0_estack/ 301`)),
   ].sort());
