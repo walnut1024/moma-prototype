@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consoleNavigation,consoleActiveItem} from '../src/console-navigation.mjs';
 import {tenantXa26Navigation,tenantXa26ActiveItem,tenantXa26ProjectFilter} from '../src/tenant-xa26-navigation.mjs';
-import {adminSections,canAccessPage} from '../src/admin-v2/navigation.mjs';
+import {adminMenuSections,adminSections,canAccessPage} from '../src/admin-v2/navigation.mjs';
 const labels=groups=>groups.flatMap(group=>group.items || [group.label]);
 
 test('enterprise navigation has one project entry and groups calling controls by purpose',()=>{
@@ -76,6 +76,18 @@ test('access control in the operations sidebar follows existing tenant and proje
   assert(canAccessPage('运营人员','projects',undefined,new URLSearchParams({tenant:'customer-a'})));
   assert(canAccessPage('平台管理员','organization-members'));
   assert(!canAccessPage('运维人员','organization-members'));
+});
+
+test('the sidebar shows access control only in internal mode and commerce only in commercial mode',()=>{
+  const ids=(workspace,mode)=>adminMenuSections(workspace,mode).map(group=>group.id);
+  const internal=ids('operations','internal');
+  const commercial=ids('operations','commercial');
+  assert(internal.includes('customers'));
+  assert(!internal.includes('commerce'));
+  assert(commercial.includes('commerce'));
+  assert(!commercial.includes('customers'));
+  assert.deepEqual(internal.filter(id=>id!=='customers'),commercial.filter(id=>id!=='commerce'));
+  assert.deepEqual(ids('maintenance','internal'),ids('maintenance','commercial'));
 });
 
 test('XA 2.6 tenant navigation separates global and project views and preserves role restrictions',()=>{

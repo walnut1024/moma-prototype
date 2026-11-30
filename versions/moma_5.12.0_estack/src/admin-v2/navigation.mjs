@@ -17,7 +17,7 @@ export const sections = [
     { id: "market", label: "模型广场", children: [["model-market", "模型广场"]] },
     { id: "materials", label: "基础资料", children: [["model-templates", "模型"], ["provider-materials", "服务商"], ["tariff-dictionary", "计费项"]] },
   ]},
-  { id: "commerce", workspace: "operations", title: "商业运营", items: [
+  { id: "commerce", workspace: "operations", menuMode: "commercial", title: "商业运营", items: [
     { id: "prices", label: "模型售卖", children: [["model-prices", "模型售卖"]] },
     { id: "commerce-orders", label: "订购与账单", sidebar: false, children: [["orders", "订购记录"], ["bills", "账单"], ["metering", "消费明细"]] },
     { id: "package-production", label: "套餐管理", sidebar: false, children: [["package-production", "套餐管理"]] },
@@ -28,7 +28,7 @@ export const sections = [
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
     { id: "traffic-limits", label: "限流配置", children: [["traffic-limits", "限流配置"]] },
   ]},
-  { id: "customers", workspace: "operations", title: "访问控制", items: [
+  { id: "customers", workspace: "operations", menuMode: "internal", title: "访问控制", items: [
     { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
     { id: "projects", label: "项目管理", sidebar: !uiModified, children: [["projects", "项目管理"]] },
   ]},
@@ -91,6 +91,10 @@ export const adminSections = sections.filter(group => group.sidebar !== false).m
   ...group,
   items: group.items.filter(item => item.sidebar !== false),
 }));
+
+export function adminMenuSections(workspace, mode) {
+  return adminSections.filter(group => group.workspace === workspace && (!group.menuMode || group.menuMode === mode));
+}
 
 export function isOrganizationPage(id, internalSite) {
   return internalSite && ['tenants','projects','customer-usage-detail'].includes(id);

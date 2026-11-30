@@ -14,7 +14,7 @@ import CloudModelOperations from './admin-v2/CloudModelOperations';
 import { XaBanner as Banner, XaButton as Button, XaModal as Modal, XaSelect as Select,
   XaTabs as Tabs, XaTypography as Typography } from './admin-v2/xa24/HaloComponents.jsx';
 import { XaToastRegion } from './admin-v2/xa24/HaloFeedback.jsx';
-import { adminSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
+import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from './admin-v2/breadcrumbs.mjs';
 import AdminNavigationIcon from './admin-v2/AdminNavigationIcon.jsx';
 import { modelMaterial } from './admin-v2/model-library';
@@ -314,13 +314,11 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const previewingMenu = selectedMenu !== licenseMenu;
   const menuLicense = previewingMenu ? { commercial: selectedMenu === 'commercial' } : license;
   const menuLabel = previewingMenu ? (english ? 'Workbench Navigation Preview' : '后台导航预览') : '后台导航';
-  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminSections.filter(group => group.workspace === currentWorkspace).map(group => {
-      const locked = group.id === 'commerce' && !menuLicense.commercial;
-      const visibilityLicense = locked ? { ...menuLicense, commercial: true } : menuLicense;
+  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminMenuSections(currentWorkspace, selectedMenu).map(group => {
       const items = group.items.filter(item => {
         const target = item.children[0][0];
         if (interactiveDemo && !inferenceDemoPages.has(target)) return false;
-        return canAccessPage(state.currentRole, target, visibilityLicense);
+        return canAccessPage(state.currentRole, target, menuLicense);
       });
       if (!items.length) return null;
       const label = english ? channelEnglish(group.title) : group.title;
@@ -330,7 +328,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       return <section key={group.id} aria-label={label}>
         {grouped && <button type="button" className="v2-sidebar-group" aria-expanded={expanded} aria-controls={sectionId}
           onClick={() => setSidebarGroups(current => ({ ...current, [group.id]: !expanded }))}>
-          <span>{label}{locked && '（未授权）'}</span><ChevronRight size={13} className="v2-sidebar-chevron" aria-hidden="true"/>
+          <span>{label}</span><ChevronRight size={13} className="v2-sidebar-chevron" aria-hidden="true"/>
         </button>}
         <div className="v2-sidebar-children" id={grouped ? sectionId : undefined} hidden={grouped && !expanded}>
           {items.map(item => {
@@ -338,9 +336,8 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             const target = item.children[0][0];
             const selected = activeGroup === group.id && activeArea === item.id;
             const text = english ? channelEnglish(item.label) : item.label;
-            const collapsedLabel = text + (locked ? '（未授权）' : '');
-            return <button type="button" key={target} className="v2-sidebar-item" disabled={locked}
-              aria-current={selected ? 'page' : undefined} aria-label={collapsed ? collapsedLabel : undefined} title={collapsed ? collapsedLabel : undefined} onClick={() => {
+            return <button type="button" key={target} className="v2-sidebar-item"
+              aria-current={selected ? 'page' : undefined} aria-label={collapsed ? text : undefined} title={collapsed ? text : undefined} onClick={() => {
                 if (previewingMenu && !canAccessPage(state.currentRole, target, license)) {
                   setNotice({ type: 'info', text: english ? 'Preview only. This page requires commercial authorization.' : '仅供预览，该入口需要商业运营授权。' });
                   return;
