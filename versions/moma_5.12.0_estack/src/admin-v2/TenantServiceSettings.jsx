@@ -1,13 +1,14 @@
 import { useChannelText } from './channel-language';
 import { useRef, useState } from 'react';
-import { Banner, Button, Input, Select, Space, Toast, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Input, Select, Space, Tag, Toast, Typography } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import { activeCustomer } from '../service-access.mjs';
 import { internalSpace } from '../operating-space.mjs';
 import AdminStatus from './AdminStatus';
 import AdminTable from './AdminTable';
-import { TENANT_SERVICE_LEVELS, tenantModelCatalogue, tenantModelRules } from './tenant-service-settings.mjs';
+import { TENANT_SERVICE_LEVELS, tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from './tenant-service-settings.mjs';
+import { createTenantModelAuthorizationDemo } from './tenant-model-authorization-demo.mjs';
 import { EnterpriseDialog, EnterpriseTable } from './EnterpriseUI';
 
 const { Text } = Typography;
@@ -16,7 +17,29 @@ const label = {
 };
 const levelOptions = TENANT_SERVICE_LEVELS.map(level=>({value:level,label:level}));
 
-export function TenantServiceSettings({ state, tenant, section, canWrite, transact }) {
+export function TenantServiceSettings(props) {
+  const { section, state, tenant } = props;
+  if (section==='models' && tenant.source==='内置演示' && activeCustomer(tenant)) {
+    const catalogue = tenantModelCatalogue(state,tenant.id);
+    if (!tenantModelRules(state,tenant,catalogue).length && ![...catalogue.values()].some(row=>row.availability)) {
+      return <TenantModelAuthorizationDemo key={tenant.id} {...props}/>;
+    }
+  }
+  return <TenantServicePanel {...props}/>;
+}
+
+function TenantModelAuthorizationDemo({ state, tenant, ...props }) {
+  const [demo, setDemo] = useState(() => createTenantModelAuthorizationDemo(tenant,state.spacePolicy));
+  const demoTenant = { ...demo.tenants[0], status:tenant.status };
+  const demoState = { ...demo, tenants:[demoTenant], currentRole:state.currentRole };
+  const demoTransact = action => {
+    const { changes:[{changes}] } = tenantServiceTransaction(demoState,action);
+    setDemo({...demo, tenants:[{...demoTenant,...changes}]});
+  };
+  return <TenantServicePanel {...props} state={demoState} tenant={demoTenant} transact={demoTransact} simulated/>;
+}
+
+function TenantServicePanel({ state, tenant, section, canWrite, transact, simulated }) {
   const translateLabel = useChannelText();
   const [editor,setEditor] = useState(null);
   const [query,setQuery] = useState('');
@@ -82,10 +105,13 @@ export function TenantServiceSettings({ state, tenant, section, canWrite, transa
       <div className="admin-page-heading">
         <Input className="admin-list-search" aria-label="搜索已授权的模型服务" prefix={<IconSearch aria-hidden="true"/>}
           placeholder="搜索模型服务名称或模型 ID" value={query} onChange={value=>{setQuery(value);setPage(1);}} showClear/>
-        {writable && <Button theme="solid" onClick={event=>{
-          authorizeButton.current=event.currentTarget;
-          open('open-models',{modelIds:[]});
-        }}>{translateLabel("授权模型服务")}</Button>}
+        <Space wrap>
+          {simulated && <Tag color="blue" size="small">{translateLabel('模拟数据', 'Simulated data')}</Tag>}
+          {writable && <Button theme="solid" onClick={event=>{
+            authorizeButton.current=event.currentTarget;
+            open('open-models',{modelIds:[]});
+          }}>{translateLabel("授权模型服务")}</Button>}
+        </Space>
       </div>
       <EnterpriseTable columns={['模型服务','状态','操作']}
         rows={rows.slice((current-1)*size,current*size).map(({modelId})=>({id:modelId,cells:[

@@ -1,6 +1,6 @@
 import { useChannelText } from './channel-language';
-import { Button, Card, Tabs, Typography } from '@douyinfe/semi-ui';
-import { EnterpriseFacts, EnterpriseStatus, EnterpriseTable } from './EnterpriseUI';
+import { Card, Tabs, Typography } from '@douyinfe/semi-ui';
+import { EnterpriseFacts, EnterpriseTable } from './EnterpriseUI';
 import { enterpriseAdmins, enterpriseDisplayValue, enterpriseMetadataFields } from './enterprise';
 import { TenantServiceSettings } from './TenantServiceSettings';
 import TenantResources from './TenantResources';
@@ -17,30 +17,24 @@ function MetadataFacts({ title,tenant,fields }) {
   </>;
 }
 
-function TenantAdministrators({ state, tenant, canWrite, setEditor, askToggle }) {
+function TenantAdministrators({ state, tenant }) {
   const translateLabel = useChannelText();
   return <>
     <div className="admin-page-heading">
       <Title heading={5} component="h2">{translateLabel("租户管理员")}</Title>
-      <Button theme="solid" disabled={!canWrite} onClick={()=>setEditor({kind:'add-admin',tenant})}>指定管理员</Button>
     </div>
-    <EnterpriseTable columns={['姓名','登录账号','手机号','邮箱','管理员状态','操作']} empty="暂无租户管理员"
+    <EnterpriseTable columns={['姓名','登录账号','手机号','邮箱']} empty="暂无租户管理员"
       rows={enterpriseAdmins(state,tenant).map(member=>{
         const user = state.users.find(item=>item.id===member.userId);
-        const enabled = member.status==='正常';
-        const status = !user ? '登录身份缺失' : user.status!=='正常' ? '登录账号已停用' : <EnterpriseStatus value={member.status}/>;
         return {id:member.id,cells:[
           enterpriseDisplayValue('adminName',user?.name || member.name) || '未填写', user?.login || '未填写',
-          enterpriseDisplayValue('phone',user?.phone) || '未填写', enterpriseDisplayValue('email',user?.email) || '未填写', status,
-          <Button size="small" theme="borderless" disabled={!canWrite || !user || !enabled && user.status!=='正常'} onClick={()=>askToggle(tenant,member)}>
-            {enabled ? '停用管理员' : '启用管理员'}
-          </Button>,
+          enterpriseDisplayValue('phone',user?.phone) || '未填写', enterpriseDisplayValue('email',user?.email) || '未填写',
         ]};
       })}/>
   </>;
 }
 
-export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, setEditor, askToggle, editing, editForm }) {
+export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, editing, editForm }) {
   const translateLabel = useChannelText();
   const canManageResources = state.currentRole==='平台管理员' && ['正常','需关注'].includes(tenant.status);
   const tabs = Object.entries(enterpriseTabs).filter(([id])=>id!=='organization' || canManageResources);
@@ -50,7 +44,6 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
       {tab==='info' && (editing ? editForm : <>
         <div className="admin-page-heading">
           <Title heading={5} component="h2">租户信息</Title>
-          <Button disabled={!canWrite} onClick={()=>setEditor({kind:'edit',tenant})}>{translateLabel("编辑信息")}</Button>
         </div>
         <EnterpriseFacts rows={[
           ['租户名称', tenant.name], ['租户 ID', tenant.id], ['租户类型', tenant.type],
@@ -60,7 +53,7 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
         <MetadataFacts title="地域与行业" tenant={tenant} fields={enterpriseMetadataFields.slice(2,7)}/>
         <MetadataFacts title="业务联系" tenant={tenant} fields={enterpriseMetadataFields.slice(7)}/>
       </>)}
-      {tab==='admins' && <TenantAdministrators state={state} tenant={tenant} canWrite={canWrite && tenant.status!=='停用'} setEditor={setEditor} askToggle={askToggle}/>}
+      {tab==='admins' && <TenantAdministrators state={state} tenant={tenant}/>}
       {tab==='organization' && <TenantResources tenantId={tenant.id} embedded
         tab={params.get('organizationView')} onTabChange={organizationView=>navigate({organizationView},true)}/>}
       {tab==='models' && <TenantServiceSettings state={state} tenant={tenant} section="models" canWrite={canWrite} transact={transact}/>}

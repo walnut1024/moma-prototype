@@ -280,7 +280,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
     [item.id, item.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const size = normalizePageSize(params.get('size'));
   const page = Math.max(1, Math.min(Math.floor(Number(params.get('page'))) || 1, Math.ceil(rows.length / size) || 1));
-  const askToggle = (tenant, member) => setConfirmation({ tenant, member });
+  const askToggle = tenant => setConfirmation({ tenant });
   const open = (item, tab = '') => navigate({ enterprise: item.id, tab, create: '' });
   const editing = editor?.kind === 'edit';
   const handover = result ? [
@@ -349,7 +349,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
     </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="租户不存在，请返回租户列表。"/> : <>
       {tenant.status === '停用' && <Banner type="warning" closeIcon={null} description="企业账号已冻结，所属成员和资源记录保留。解冻后可继续管理账号。"/>}
       <EnterpriseDetails key={tenant.id} state={state} tenant={tenant} params={params} navigate={navigate} canWrite={canWrite} transact={transact}
-        setEditor={setEditor} askToggle={askToggle} editing={editing}
+        editing={editing}
         editForm={editing && <EnterpriseEditor key={`edit-${tenant.id}`} inline state={state} tenant={tenant} kind="edit" deploymentMode={deploymentMode}
           apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企租户信息已保存'); }}/>}/>
     </>}
@@ -368,7 +368,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
       ]}/>
       <Form.Slot label={{ text: '账号交接信息', name: 'ent-handover' }}><TextArea id="ent-handover" readOnly value={handover}/></Form.Slot>
     </EnterpriseDialog>}
-    {confirmation && <EnterpriseStatusDialog key={(confirmation.key || confirmation.member || confirmation.tenant).id} state={state}
+    {confirmation && <EnterpriseStatusDialog key={confirmation.tenant.id} state={state}
       confirmation={confirmation} apply={apply} canWrite={canWrite} close={() => setConfirmation(null)}
       complete={() => { setConfirmation(null); Toast.success('状态已更新'); }}/>}
   </div>;
