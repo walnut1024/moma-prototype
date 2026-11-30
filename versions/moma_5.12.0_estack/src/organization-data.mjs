@@ -70,12 +70,13 @@ export function changeOrganization(state, action, stamp = new Date().toLocaleStr
     const draft = { ...action.member, name: action.member.name.trim(), phone: normalizeMemberPhone(action.member.phone), account: (action.member.account || normalizeMemberPhone(action.member.phone)).trim().toLowerCase() };
     const existing = members.find(m => m.id === draft.id);
     const phoneError = memberPhoneError(draft.phone);
-    if (phoneError) fail(phoneError);
+    const keepingMissingPhone = action.allowUnchangedMissingPhone && existing && !draft.phone && !normalizeMemberPhone(existing.phone);
+    if (phoneError && !keepingMissingPhone) fail(phoneError);
     const identity = !existing && draft.source === "平台账号" ? accounts.find(a => a.account === draft.account) : null;
     if (identity?.phone && normalizeMemberPhone(identity.phone) !== draft.phone) fail("手机号与平台账号登记号码不一致");
     if (!draft.name || draft.name.length > 30 || !draft.account) fail("请填写成员姓名及登录账号");
     if (!existing && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.account) && draft.account !== draft.phone && !accounts.some(a => a.account === draft.account)) fail("请输入有效的邮箱账号");
-    if (members.some(m => m.id !== draft.id && normalizeMemberPhone(m.phone) === draft.phone)) fail("该手机号已在企业中，请直接调整现有成员");
+    if (draft.phone && members.some(m => m.id !== draft.id && normalizeMemberPhone(m.phone) === draft.phone)) fail("该手机号已在企业中，请直接调整现有成员");
     if (members.some(m => m.id !== draft.id && m.account.toLowerCase() === draft.account)) fail("该账号已在企业中，请直接调整现有成员");
     requireDepartment(draft.departmentId);
     if (!roles.includes(draft.role) || !statuses.includes(draft.status)) fail("成员角色或状态无效");

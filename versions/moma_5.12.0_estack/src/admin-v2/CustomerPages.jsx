@@ -1,13 +1,12 @@
 import { useChannelText } from './channel-language';
 import { useEffect, useState } from 'react';
-import { Banner, Button, Card, Input, Space, Typography } from './xa24/HaloUI.jsx';
+import { Banner, Button, Card, Input, Typography } from './xa24/HaloUI.jsx';
 import { IconSearch } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES, normalizePageSize, FilterReset, FilterToolbar } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
 import tenantsArtwork from './xa27-artwork/xaTenants.png';
 import { Choice } from './ServiceUI';
-import { enterpriseAdmins } from './enterprise';
-import { EnterpriseStatus, EnterpriseTable } from './EnterpriseUI';
+import { EnterpriseTable } from './EnterpriseUI';
 import EnterprisePage from './EnterprisePage';
 import IndividualUsersPage from './IndividualUsersPage';
 import { isManagedCustomerAccount, accountDataSource, accountDataSourceOptions } from './account-data-source';
@@ -31,10 +30,9 @@ export default function CustomerPage(props) {
   const canWrite = !state.commerceReadOnly && !conflict && !state.storageError && ['平台管理员', '运营人员'].includes(state.currentRole);
   return <div className="admin-page-stack admin-enterprise-page">
     <AdminPageHeading title={translateLabel("租户管理")} className="xa24-entry-header" artwork={tenantsArtwork}
-      description={translateLabel('查看租户信息和模型服务授权。', 'Review tenant information and model service authorizations.')}><Space wrap>
-      {state.spacePolicy?.personalEnabled!==false && <Button disabled={!canWrite} onClick={() => { location.hash = '#/admin-2/tenants?create=personal'; }}>{translateLabel("开通个人租户")}</Button>}
+      description={translateLabel('查看租户信息和模型服务授权。', 'Review tenant information and model service authorizations.')}>
       <Button theme="solid" disabled={!canWrite} onClick={() => { location.hash = '#/admin-2/tenants?create=enterprise'; }}>{translateLabel("开通政企租户")}</Button>
-    </Space></AdminPageHeading>
+    </AdminPageHeading>
     {(conflict || state.storageError) && <Banner type="warning" closeIcon={null} description={conflict ? '数据已变化，请载入新版本后再操作。' : '数据读取失败，请恢复数据后再操作。'}/>}
     <Card><FilterToolbar>
       <Input className="admin-list-search" aria-label="搜索租户" prefix={<IconSearch/>} showClear value={q} placeholder="搜索租户名称或租户 ID" onChange={q => update({ q, page: '' })}/>
@@ -43,10 +41,9 @@ export default function CustomerPage(props) {
       <Choice translateOptions label="数据来源" value={params.get("source") || "all"} options={accountDataSourceOptions} onChange={source => update({ source:source === "all" ? "" : source, page:"" })}/>
       <FilterReset onClick={() => update({ q:'', type:'', status:'', source:'', page:'' })}/>
     </FilterToolbar>
-    <EnterpriseTable columns={['租户名称 / ID', '租户类型', '管理员 / 持有人', '服务等级', '状态', '开户时间', '操作']} rows={rows.slice((page - 1) * size, page * size).map(tenant => ({ id:tenant.id, cells:[
+    <EnterpriseTable columns={['租户名称 / ID', '租户类型', '开户时间', '操作']} rows={rows.slice((page - 1) * size, page * size).map(tenant => ({ id:tenant.id, cells:[
       <div className="admin-table-record"><Typography.Text link={{ href:tenantHref(tenant, {}, params) }}>{tenant.name}</Typography.Text><Typography.Text code size="small" type="secondary">{tenant.id}</Typography.Text></div>,
-      translateLabel(tenant.type), state.users.find(user=>user.id===(tenant.type==='个人' ? tenant.ownerId : enterpriseAdmins(state,tenant)[0]?.userId))?.name || '—',
-      tenant.serviceLevel || '—', <EnterpriseStatus value={tenant.status} enterprise/>, tenant.createdAt ? new Date(tenant.createdAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}) : '—', <Typography.Text link={{ href:tenantHref(tenant, {}, params) }}>{translateLabel("详情")}</Typography.Text>,
+      translateLabel(tenant.type), tenant.createdAt ? new Date(tenant.createdAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}) : '—', <Typography.Text link={{ href:tenantHref(tenant, {}, params) }}>{translateLabel("详情")}</Typography.Text>,
     ] }))} empty="暂无匹配的租户" pagination={{ currentPage:page, pageSize:size, total:rows.length, pageSizeOpts:PAGE_SIZES, showTotal:true, showSizeChanger:true, onPageChange:page => update({ page:String(page) }), onPageSizeChange:size => update({ size:String(size), page:'' }) }}/></Card>
   </div>;
 }

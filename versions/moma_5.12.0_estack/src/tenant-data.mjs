@@ -68,6 +68,46 @@ export function organizationProjection(state,tenantId) {
   const id=row=>row===root?.id?'root':row;
   return {rootId:root?.id,platformAccounts:state.users.filter(row=>row.invitable&&row.status==='正常').map(row=>({sourceUserId:row.id,name:row.name,account:row.login,phone:row.phone})),departments:state.organizations.filter(row=>row.tenantId===tenantId).map(row=>({...row,id:id(row.id),parentId:id(row.parentId),ownerId:state.memberships.find(member=>member.tenantId===tenantId&&member.userId===row.ownerId)?.id || null})),members:state.memberships.filter(row=>row.tenantId===tenantId).map(row=>{const user=state.users.find(item=>item.id===row.userId);return {...row,name:row.memberName ?? (user?.name || row.name || '未填写'),phone:row.memberPhone ?? (user?.phone || ''),account:user?.login || user?.email || user?.phone || row.userId,departmentId:id(row.organizationId || row.departmentId) || 'unassigned',role:row.role==='租户管理员'?'企业管理员':row.role,status:row.status==='正常'?'已加入':row.status==='停用'?'已停用':'待加入'};}),audit:state.audits.filter(row=>row.tenantId===tenantId).map(row=>({id:row.id,time:row.createdAt,actor:row.actorRole ? row.actor + '（' + row.actorRole + '）' : row.actor,description:row.action,departmentIds:row.departmentIds}))};
 }
+
+function availableOrganizationAccounts(state, members) {
+  const userIds = new Set(members.map(member => member.userId));
+  const accounts = new Set(members.map(member => member.account.toLowerCase()));
+  const phones = new Set(members.map(member => normalizeMemberPhone(member.phone)).filter(Boolean));
+  return state.users.filter(user => user.status === '正常' && user.login?.trim() &&
+    !userIds.has(user.id) && !accounts.has(user.login.toLowerCase()) && !phones.has(normalizeMemberPhone(user.phone)));
+}
+
+export function organizationAccountChoices(state, members) {
+  return availableOrganizationAccounts(state, members).map(({ id, name, login }) => ({ id, name, login }));
+}
+
+export function addExistingOrganizationMembers({ state, identity, link }, { userIds, departmentId }) {
+  if (!link.systemAdministrator || identity.spaceId === 'personal') throw Error('只有平台管理员可以批量添加已有账号');
+  const organization = organizationProjection(state, identity.tenantId);
+  if (!organization.rootId || !organization.members.some(member => member.role === '企业管理员' && member.status === '已加入')) {
+    throw Error('必须保留根部门和有效企业管理员');
+  }
+  const department = organization.departments.find(row => row.id === departmentId && row.status !== '停用');
+  if (departmentId !== 'unassigned' && !department) throw Error('部门不存在，请重新选择');
+  if (!Array.isArray(userIds) || !userIds.length || new Set(userIds).size !== userIds.length) throw Error('请选择有效的平台账号');
+  if (organization.members.length + userIds.length > 1000) throw Error('企业成员不能超过 1000 人');
+
+  const available = new Map(availableOrganizationAccounts(state, organization.members).map(user => [user.id, user]));
+  const accounts = new Set(), phones = new Set();
+  const added = userIds.map(userId => {
+    const user = available.get(userId);
+    if (!user) throw Error('所选账号不可添加或已加入企业，请重新选择');
+    const login = user.login.toLowerCase(), phone = normalizeMemberPhone(user.phone);
+    if (accounts.has(login) || phone && phones.has(phone)) throw Error('所选账号中存在相同手机号或登录账号');
+    accounts.add(login);
+    if (phone) phones.add(phone);
+    return { id:resourceId('membership'), userId, tenantId:identity.tenantId,
+      organizationId:departmentId === 'root' ? organization.rootId : departmentId, scopeId:null,
+      includeChildren:false, role:'普通成员', status:'正常', source:'平台账号' };
+  });
+  return { ...state, memberships:[...state.memberships, ...added], identityGeneration:(state.identityGeneration || 0) + 1 };
+}
+
 export function saveTenantOrganization(data,expectedRevision,storage=globalThis.localStorage) {
   const context=tenantContext(storage), {state,identity}=context, raw=storage.getItem(ADMIN_DATA_KEY);
   if(state.revision!==expectedRevision)throw Error('数据已变化，请刷新后重试');

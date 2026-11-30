@@ -1,11 +1,17 @@
 import { isManagedCustomerAccount } from './account-data-source.js';
 import { assertProjectAdministratorsPreserved } from '../project-access.mjs';
+import { isResourceId } from '../resource-id.mjs';
 
 export const enterpriseTenants = state => state.tenants.filter(item => ['企业', '政府'].includes(item.type));
 export const managedEnterpriseTenants = state => enterpriseTenants(state).filter(isManagedCustomerAccount);
 export const isEnterpriseAdmin = (member, tenant) => member.tenantId === tenant.id && ['租户管理员', '企业管理员'].includes(member.role);
 export const enterpriseAdmins = (state, tenant) => state.memberships.filter(member => isEnterpriseAdmin(member, tenant));
 export const effectiveEnterpriseAdmins = (state, tenant) => enterpriseAdmins(state, tenant).filter(member => member.status === '正常' && state.users.some(user => user.id === member.userId && user.status === '正常'));
+export function enterpriseAdminCandidates(state, tenant) {
+  const excluded = new Set(state.memberships.filter(member => member.tenantId === tenant.id &&
+    (member.status !== '正常' || isEnterpriseAdmin(member, tenant))).map(member => member.userId));
+  return state.users.filter(user => user.status === '正常' && !excluded.has(user.id));
+}
 export const privateEnterprise = state => managedEnterpriseTenants(state).toSorted((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || a.id.localeCompare(b.id))[0];
 export const enterpriseGrant = (state, tenantId) => state.grants.find(item => item.subjectType === 'tenant' && item.subjectId === tenantId);
 export function enterpriseTokenUsage(model, usage) {
@@ -96,10 +102,9 @@ export function enterpriseTransaction(state, command) {
   const changes = [];
   if (operation !== 'create' && (!tenant || !enterpriseTenants(state).some(item => item.id === tenantId))) throw new Error('企业不存在，请返回列表');
   const requireId = key => required(ids[key], '事务编号');
-  let account;
-  if (operation === 'create' || operation === 'add-admin') {
+  if (operation === 'create') {
     if (!['new', 'existing'].includes(data.accountMode)) throw new Error('请选择账号开通方式');
-    if (operation === 'add-admin' && (!tenant || tenant.status === '停用')) throw new Error('请先解冻企业账号，再添加管理员');
+    let account;
     if (data.accountMode === 'existing') {
       account = state.users.find(user => user.id === data.userId);
       if (!account || account.status !== '正常') throw new Error('请选择有效的已有登录账号');
@@ -118,38 +123,44 @@ export function enterpriseTransaction(state, command) {
       account = { id: requireId('user'), name, login, email, phone: adminPhone(data.phone), status: '正常', initialized: Boolean(loginProof) };
       changes.push({ type: 'add', collection: 'users', record: account });
     }
-    let targetId = tenantId;
-    if (operation === 'create') {
-      const name = required(data.companyName, '公司/机构名称', 120);
-      if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的租户类型');
-      if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
-      if (deploymentMode !== undefined && !['私有云','私有化'].includes(deploymentMode)) throw Error('请选择有效的部署方式');
-      targetId = requireId('tenant');
-      changes.push({ type: 'add', collection: 'tenants', record: { id: targetId, name, ...metadata(data), type: data.type, notes: data.notes?.trim() || '', ownerId: account.id, status: '正常', source: '后台创建', ...(deploymentMode && {deploymentMode}) } });
-      changes.push({ type: 'add', collection: 'organizations', record: { id: requireId('organization'), tenantId: targetId, parentId: null, name, status: '正常' } });
-    }
-    const existing = state.memberships.find(member => member.tenantId === targetId && member.userId === account.id);
-    if (existing && isEnterpriseAdmin(existing, tenant)) throw new Error('该账号已是本企业管理员，请在管理员列表管理');
-    const member = { userId: account.id, tenantId: targetId, name: account.name, role: '租户管理员', status: '正常' };
-    changes.push(existing ? { type: 'update', collection: 'memberships', id: existing.id, changes: member } : { type: 'add', collection: 'memberships', record: { id: requireId('member'), ...member, projectIds: [] } });
+    const name = required(data.companyName, '公司/机构名称', 120);
+    if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的租户类型');
+    if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
+    if (deploymentMode !== undefined && !['私有云','私有化'].includes(deploymentMode)) throw Error('请选择有效的部署方式');
+    const targetId = requireId('tenant');
+    changes.push({ type: 'add', collection: 'tenants', record: { id: targetId, name, ...metadata(data), type: data.type, notes: data.notes?.trim() || '', ownerId: account.id, status: '正常', source: '后台创建', ...(deploymentMode && {deploymentMode}) } });
+    changes.push({ type: 'add', collection: 'organizations', record: { id: requireId('organization'), tenantId: targetId, parentId: null, name, status: '正常' } });
+    changes.push({ type: 'add', collection: 'memberships', record: {
+      id: requireId('member'), userId: account.id, tenantId: targetId, name: account.name, role: '租户管理员', status: '正常', projectIds: [],
+    } });
   } else {
     if (!tenant) throw new Error('企业不存在，请返回列表');
     if (operation === 'edit') {
-      const name = required(data.companyName, '公司/机构名称', 120);
-      if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的租户类型');
+      const name = required(data.name, '租户名称', 120);
       if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
-      changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { name, ...metadata(data), type: data.type, notes: data.notes?.trim() || '' } });
-      const adminIds = [...new Set(enterpriseAdmins(state, tenant).map(member => member.userId))];
-      const phones = data.adminPhones;
-      if (!phones || Array.isArray(phones) || typeof phones !== 'object' || Object.keys(phones).length !== adminIds.length || Object.keys(phones).some(id => !adminIds.includes(id))) throw new Error('管理员列表已变化，请重新打开编辑信息');
-      for (const userId of adminIds) {
-        const user = state.users.find(item => item.id === userId);
-        if (!user) throw new Error('管理员登录身份缺失，请先处理账号关联');
-        const phone = adminPhone(phones[userId]);
-        if (phone !== user.phone) changes.push({ type: 'update', collection: 'users', id: userId, changes: { phone } });
-      }
-      const root = state.organizations.find(org => org.tenantId === tenantId && org.parentId === null);
+      changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { name, notes: String(data.notes || '').trim() } });
+      const root = name !== tenant.name && state.organizations.find(org => org.tenantId === tenantId && org.parentId === null);
       if (root) changes.push({ type: 'update', collection: 'organizations', id: root.id, changes: { name } });
+    } else if (operation === 'add-admin' || operation === 'add-admins') {
+      if (tenant.status === '停用') throw new Error('请先解冻企业账号，再添加管理员');
+      const batch = operation === 'add-admins';
+      const accounts = batch ? data.accounts : data.accountMode === 'existing' ? [{ userId: data.userId, memberId: ids.member }] : [];
+      if (!Array.isArray(accounts) || !accounts.length || accounts.some(account => typeof account?.userId !== 'string')
+        || new Set(accounts.map(account => account.userId)).size !== accounts.length) throw new Error('请选择可添加的已有登录账号');
+      if (batch && (accounts.some(account => !isResourceId(account.memberId, 'member'))
+        || new Set(accounts.map(account => account.memberId)).size !== accounts.length)) throw new Error('管理员关系编号无效');
+      const candidates = new Map(enterpriseAdminCandidates(state, tenant).map(account => [account.id, account]));
+      const currentMembers = new Map(state.memberships.filter(member => member.tenantId === tenantId).map(member => [member.userId, member]));
+      for (const { userId, memberId } of accounts) {
+        const account = candidates.get(userId);
+        if (!account) throw new Error('请选择可添加的已有登录账号');
+        const existing = currentMembers.get(userId);
+        changes.push(existing
+          ? { type: 'update', collection: 'memberships', id: existing.id, changes: { role: '租户管理员' } }
+          : { type: 'add', collection: 'memberships', record: {
+            id: required(memberId, '事务编号'), userId, tenantId, name: account.name, role: '租户管理员', status: '正常', projectIds: [],
+          } });
+      }
     } else if (operation === 'toggle-tenant') {
       changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { status: tenant.status === '停用' ? '正常' : '停用' } });
     } else if (operation === 'toggle-admin') {
@@ -183,5 +194,5 @@ export function enterpriseTransaction(state, command) {
       changes.push({ type: 'add', collection: 'ledger', record: { id: requireId('ledger'), accountId: tenantId, sourceId: requireId('ledger'), type: '企业授权额度调整', delta: limit - (grant?.limit || 0), balance: limit - used, reason, status: '已完成' } });
     } else throw new Error('未知企业操作');
   }
-  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'add-admin': '添加企业管理员', edit: '编辑企业信息', 'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'toggle-key': '变更企业 API 密钥状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
+  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'add-admin': '添加企业管理员', 'add-admins': '批量添加企业管理员', edit: '编辑企业信息', 'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'toggle-key': '变更企业 API 密钥状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
 }

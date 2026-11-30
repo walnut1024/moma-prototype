@@ -148,22 +148,16 @@
 }
 .admin-members-workspace .org-parent .org-tree-select .xa24-button-content > span { font-weight: 600; }
 .xa24-admin .admin-members-workspace .org-member-table { min-inline-size: 0; }
-.admin-members-workspace .org-member-name.haloe-btn {
-  max-inline-size: 100%;
-  min-block-size: 32px;
-  block-size: auto;
-}
-.admin-members-workspace .org-member-name .xa24-button-content {
-  gap: 8px;
-  min-inline-size: 0;
+.admin-members-workspace .org-member-name {
+  cursor: inherit;
+  color: var(--foreground);
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .xa24-admin .org-field .xa24-select-host { width: 100%; }
-.xa24-admin .org-batch-settings .xa24-select-host { flex: 1; min-width: 0; }
-.xa24-admin .org-batch-table .xa24-select-host { min-width: 150px; max-width: 230px; }
 .xa24-admin .org-dialog .haloe-modal-body { max-height: calc(100dvh - 180px); overflow: auto; }
+.xa24-admin .org-existing-account-batch .haloe-modal-body { overflow: visible; }
 
 .xa24-admin .operation-panel {
   background: var(--xa24-surface);

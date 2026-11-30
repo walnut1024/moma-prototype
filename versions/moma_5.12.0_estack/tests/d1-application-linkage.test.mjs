@@ -14,6 +14,57 @@ import { trafficAccounts } from '../src/admin-v2/traffic-limits.js';
 import { migrateEmptyDatabase, startLocalBackend } from '../database/local-runtime.js';
 import { issueCustomerChallenge, registerCustomer } from '../server/customer-identity.js';
 
+test('admin account selection adds all requested tenant administrators in one revision', async t => {
+  const accessCode = randomUUID();
+  const local = await startLocalBackend({
+    presets: true,
+    loginHashes: { yyg: createHash('sha256').update(accessCode).digest('hex') },
+  });
+  t.after(() => local.runtime.dispose());
+  const login = await fetch(new URL('api/v1/auth/sign-in', local.url), {
+    method: 'POST', headers: { origin: local.url.origin, 'x-moma-request': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ identifier: 'yyg', accessCode }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const read = async () => {
+    const response = await fetch(new URL('api/v1/application', local.url), { headers: { cookie } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const initial = await read();
+  const tenantId = 'zqzh';
+  const users = ['grzh', 'zhang'].map(login => initial.users.find(user => user.login === login));
+  assert(users.every(Boolean), 'expected existing test logins');
+  const accounts = users.map(user => ({ userId: user.id, memberId: 'member-' + randomUUID() }));
+  const send = (selections, operationId = randomUUID()) => fetch(new URL('api/v1/application/commands', local.url), {
+    method: 'POST',
+    headers: { cookie, origin: local.url.origin, 'x-moma-request': '1', 'content-type': 'application/json', 'idempotency-key': operationId },
+    body: JSON.stringify({ operationId, expectedRevision: initial.revision,
+      action: { type: 'enterprise', operation: 'add-admins', tenantId, data: { accounts: selections } } }),
+  });
+  const invalid = await send([accounts[0], { ...accounts[1], userId: 'does-not-exist' }]);
+  assert.equal(invalid.status, 422);
+  assert.equal((await send([accounts[0], accounts[0]])).status, 422);
+  assert.equal((await read()).revision, initial.revision);
+
+  const operationId = randomUUID();
+  const saved = await send(accounts, operationId);
+  assert.equal(saved.status, 200);
+  const replay = await send(accounts, operationId);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(await replay.json(), await saved.json());
+  const final = await read();
+  assert.equal(final.revision, initial.revision + 1);
+  for (const account of accounts) {
+    const membership = final.memberships.find(member => member.id === account.memberId);
+    assert.equal(membership?.tenantId, tenantId);
+    assert.equal(membership?.userId, account.userId);
+    assert.equal(membership?.role, '租户管理员');
+  }
+  for (const user of users) assert.deepEqual(final.users.find(row => row.id === user.id), user);
+});
+
 test('the preset administrator and customers share D1 while their workspaces stay isolated after a restart', { timeout:30_000 }, async () => {
   const persistPath=await mkdtemp(join(tmpdir(),'moma5120-linkage-'));
   const passwords=Object.fromEntries(['yyg','zqzh','grzh','admin-002','linked-member'].map(id=>[id,randomUUID()]));
