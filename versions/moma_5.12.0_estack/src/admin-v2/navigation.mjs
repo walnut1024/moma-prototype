@@ -28,9 +28,9 @@ export const sections = [
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
     { id: "traffic-limits", label: "限流配置", children: [["traffic-limits", "限流配置"]] },
   ]},
-  { id: "customers", workspace: "operations", title: "访问控制", sidebar: !uiModified, items: [
+  { id: "customers", workspace: "operations", title: "访问控制", items: [
     { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
-    { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
+    { id: "projects", label: "项目管理", sidebar: !uiModified, children: [["projects", "项目管理"]] },
   ]},
   { id: "platform", workspace: "operations", title: "平台管理", home: "license", sidebar: !uiModified, items: [
     { id: "site-configuration", label: "站点配置", children: [["site-configuration", "站点配置"]] },
