@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consoleNavigation,consoleActiveItem} from '../src/console-navigation.mjs';
-import {adminSections,canAccessPage} from '../src/admin-v2/navigation.mjs';
+import {adminMenuSections,adminSections,canAccessPage} from '../src/admin-v2/navigation.mjs';
 const labels=groups=>groups.flatMap(group=>group.items || [group.label]);
 
 test('enterprise navigation has one project entry and groups calling controls by purpose',()=>{
@@ -75,4 +75,11 @@ test('access control in the operations sidebar follows existing tenant and proje
   assert(canAccessPage('运营人员','projects',undefined,new URLSearchParams({tenant:'customer-a'})));
   assert(canAccessPage('平台管理员','organization-members'));
   assert(!canAccessPage('运维人员','organization-members'));
+});
+
+test('operations sidebar shows only the group for the selected operating mode',()=>{
+  const groups=mode=>adminMenuSections('operations',mode).map(group=>group.id);
+  assert.deepEqual(groups('internal'),['overview','analytics','models','traffic','customers','platform','getting-started']);
+  assert.deepEqual(groups('commercial'),['overview','analytics','models','commerce','traffic','platform','getting-started']);
+  assert.deepEqual(adminMenuSections('maintenance','internal'),adminMenuSections('maintenance','commercial'));
 });

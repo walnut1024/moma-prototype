@@ -13,7 +13,7 @@ import { Badge, Banner, Breadcrumb, Button, ConfigProvider, Dropdown, Select, Ta
 import { AdminModal as Modal } from './admin-v2/AdminOverlay';
 import enUS from '@douyinfe/semi-ui/lib/es/locale/source/en_US.js';
 import zhCN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN.js';
-import { adminSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
+import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from './admin-v2/breadcrumbs.mjs';
 import { inferenceConnectionExample } from './admin-v2/inference-connection-example.mjs';
 import { modelMaterial } from './admin-v2/model-library';
@@ -284,34 +284,29 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const previewingMenu = selectedMenu !== licenseMenu;
   const menuLicense = previewingMenu ? { commercial: selectedMenu === 'commercial' } : license;
   const menuLabel = previewingMenu ? (english ? 'Workbench Navigation Preview' : '后台导航预览') : '后台导航';
-  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminSections.filter(group => group.workspace === currentWorkspace).map(group => {
-      const locked = group.id === 'commerce' && !menuLicense.commercial;
-      const visibilityLicense = locked ? { ...menuLicense, commercial: true } : menuLicense;
+  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminMenuSections(currentWorkspace, selectedMenu).map(group => {
       const items = group.items.filter(item => {
         const target = item.children[0][0];
         if (interactiveDemo && !inferenceDemoPages.has(target)) return false;
-        return canAccessPage(state.currentRole, target, visibilityLicense);
+        return canAccessPage(state.currentRole, target, menuLicense);
       });
       if (!items.length) return null;
-      const groupStatus = locked ? '（未授权）' : '';
       return <section key={group.id} aria-label={english ? channelEnglish(group.title) : group.title}>
-        {!collapsed && !group.direct && <Typography.Text type="tertiary" size="small">{english ? channelEnglish(group.title) : group.title}{groupStatus}</Typography.Text>}
+        {!collapsed && !group.direct && <Typography.Text type="tertiary" size="small">{english ? channelEnglish(group.title) : group.title}</Typography.Text>}
         {items.map(item => {
           const Icon = NAVIGATION_ICONS[item.id];
           const target = item.children[0][0];
           const selected = activeGroup === group.id && activeArea === item.id;
-          const disabled = locked;
           const label = english ? channelEnglish(item.label) : item.label;
-          const collapsedLabel = label + (disabled ? '（未授权）' : '');
-          const button = <Button key={target} disabled={disabled} block icon={<Icon aria-hidden="true"/>} type={selected ? 'primary' : 'tertiary'} theme={selected ? 'light' : 'borderless'}
-            aria-current={selected ? 'page' : undefined} aria-label={collapsed ? collapsedLabel : undefined} onClick={() => {
+          const button = <Button key={target} block icon={<Icon aria-hidden="true"/>} type={selected ? 'primary' : 'tertiary'} theme={selected ? 'light' : 'borderless'}
+            aria-current={selected ? 'page' : undefined} aria-label={collapsed ? label : undefined} onClick={() => {
               if (previewingMenu && !canAccessPage(state.currentRole, target, license)) {
                 Toast.info(english ? 'Preview only. This page requires commercial authorization.' : '仅供预览，该入口需要商业运营授权。');
                 return;
               }
               navigate(target);
             }}>{collapsed ? null : label}</Button>;
-          return collapsed ? <Tooltip key={target} content={collapsedLabel} position="right" clickToHide closeOnEsc>{button}</Tooltip> : button;
+          return collapsed ? <Tooltip key={target} content={label} position="right" clickToHide closeOnEsc>{button}</Tooltip> : button;
         })}
       </section>;
     })}</nav>;
