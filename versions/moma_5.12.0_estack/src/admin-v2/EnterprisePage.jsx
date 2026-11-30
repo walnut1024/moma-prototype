@@ -351,7 +351,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
     </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="租户不存在，请返回租户列表。"/> : <>
       {tenant.status === '停用' && <Banner type="warning" closeIcon={null} description="企业账号已冻结，所属成员和资源记录保留。解冻后可继续管理账号。"/>}
       <EnterpriseDetails key={tenant.id} state={state} tenant={tenant} params={params} navigate={navigate} canWrite={canWrite} transact={transact}
-        setEditor={setEditor} askToggle={askToggle} editing={editing}
+        editing={editing}
         editForm={editing && <EnterpriseEditor key={`edit-${tenant.id}`} inline state={state} tenant={tenant} kind="edit" deploymentMode={deploymentMode}
           apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企租户信息已保存'); }}/>}/>
     </>}
