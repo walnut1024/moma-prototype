@@ -28,3 +28,82 @@
 .chart-tooltip > span i { width: 5px; height: 14px; border-radius: 3px; }
 .chart-tooltip strong { font-weight: 600; }
 .chart-tooltip em { display: flex; justify-content: space-between; margin-top: 7px; padding-top: 8px; border-top: 1px solid #eceef2; color: #303642; font-size: 11px; font-style: normal; }
+
+.tenant-xa26 .front-main > .ranking-page.xa26-ranking {
+  --rank-gutter: 108px;
+  position: relative;
+  min-height: calc(100dvh - 66px);
+  margin: 4px 10px 0 4px;
+  padding: 0 var(--rank-gutter) 34px;
+  overflow: hidden;
+  background-color: #fff;
+  background-position: top center;
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+}
+
+.tenant-xa26 .xa26-ranking::after { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 15%, #fff 25%); pointer-events: none; content: ''; }
+.tenant-xa26 .xa26-ranking > * { position: relative; z-index: 1; }
+.tenant-xa26 .xa26-ranking-hero { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 142px; margin-bottom: 12px; padding: 0; background: transparent; }
+.tenant-xa26 .xa26-ranking-hero h1 { display: flex; align-items: center; gap: 4px; margin: 4px 0 18px; color: #061226; font-size: clamp(24px, 2.1vw, 34px); font-weight: 600; line-height: 1.2; }
+.tenant-xa26 .xa26-ranking-hero h1 span { background: linear-gradient(to right, #1a6aff, #981cf8); background-clip: text; color: transparent; }
+.tenant-xa26 .xa26-ranking-hero h1 img { width: 36px; height: 36px; object-fit: contain; }
+.tenant-xa26 .front-main .xa26-ranking-hero .metric-tabs { justify-content: center; height: auto; padding: 0; gap: 45px; background: transparent; }
+.tenant-xa26 .front-main .xa26-ranking-hero .metric-tabs button { position: relative; height: 32px; padding: 0; border: 0; background: transparent; color: #1b2740; line-height: 32px; }
+.tenant-xa26 .front-main .xa26-ranking-hero .metric-tabs button.active { border: 0; color: #061226; }
+.tenant-xa26 .front-main .xa26-ranking-hero .metric-tabs button.active::after { position: absolute; inset: auto auto 0 50%; width: 46px; height: 3px; border-radius: 2px; background: linear-gradient(to right, #981cf8, #1a6aff); transform: translateX(-50%); content: ''; }
+
+.tenant-xa26 .xa26-ranking-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: #111827; }
+.tenant-xa26 .xa26-ranking-heading > img { width: 22px; height: 22px; flex: none; object-fit: contain; }
+.tenant-xa26 .xa26-ranking-heading h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.tenant-xa26 .xa26-ranking-heading > small { color: #9aa3b2; font-size: 12px; line-height: 18px; }
+.xa27-ranking-help { display: grid; place-items: center; padding: 4px; border: 0; background: transparent; color: #72809c; cursor: help; }
+.tenant-xa26 .xa26-ranking-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-inline-start: auto; }
+.tenant-xa26 .xa26-ranking-controls > .semi-select { width: 90px; min-height: 32px; border: 1px solid #c5cde0; border-radius: 4px; background: #fff; }
+.tenant-xa26 .xa26-ranking-chart { margin-bottom: 16px; }
+.tenant-xa26 .xa26-ranking-chart .chart-legend { justify-content: flex-start; gap: 6px; margin: 17px 14px 0 54px; }
+.tenant-xa26 .xa26-ranking-chart .chart-legend button { padding: 0; color: #626d81; font-size: 12px; }
+.tenant-xa26 .xa26-ranking-axis-title { display: block; margin: 0 0 0 14px; color: #1b2740; font-size: 11px; }
+.tenant-xa26 .xa26-ranking-chart .stacked-chart { height: 176px; margin: 8px 25px 0 0; grid-template-columns: 50px minmax(0,1fr); }
+.tenant-xa26 .xa26-ranking-chart .chart-grid-lines { inset: 6px 0 23px 50px; border-bottom: 1px solid #9dbbff; background: none; }
+.tenant-xa26 .xa26-ranking-chart .chart-grid-lines::before { position: absolute; inset: 0; mask-image: repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px); background: repeating-linear-gradient(to bottom,#d4e2ff 0 1px,transparent 1px var(--xa26-grid-step)); content: ''; }
+.tenant-xa26 .xa26-ranking-chart .chart-axis { padding-bottom: 17px; color: #8e9bb3; font-size: 12px; }
+.tenant-xa26 .xa26-ranking-chart .chart-bars { padding-top: 6px; padding-bottom: 0; }
+.tenant-xa26 .xa26-ranking-chart .chart-column { min-width: 0; padding-bottom: 2px; }
+.tenant-xa26 .xa26-ranking-chart .stacked-bar { max-width: 24px; border-radius: 3px 3px 0 0; }
+.tenant-xa26 .xa26-ranking-chart .chart-column small { flex: 0 0 16px; margin-top: 6px; font-size: 11px; color: #8e9bb3; }
+.tenant-xa26 .xa26-ranking-empty { display: grid; place-content: center; justify-items: center; gap: 8px; height: 224px; color: #626d81; font-size: 13px; }
+.tenant-xa26 .xa26-ranking-empty > img { width: 110px; max-height: 110px; object-fit: contain; }
+
+.tenant-xa26 .xa26-rank-list { display: grid; grid-auto-flow: column; grid-template: repeat(5,auto) / repeat(2,minmax(0,1fr)); gap: 15px 88px; margin: 18px 0 0; padding: 0; list-style: none; }
+.tenant-xa26 .xa26-rank-list li { display: grid; grid-template-columns: 30px 24px minmax(0,1fr) auto; gap: 12px; align-items: center; min-height: 46px; }
+.tenant-xa26 .xa26-rank-list li > b { display: grid; place-items: center; width: 30px; height: 28px; color: #b6c0d8; font-size: 22px; font-weight: 700; font-style: italic; }
+.tenant-xa26 .xa26-rank-list li > b > img { width: 30px; height: 28px; object-fit: contain; }
+.tenant-xa26 .xa26-rank-letter { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid #edf2ff; border-radius: 4px; color: #2456ff; font-size: 9px; font-weight: 700; }
+.tenant-xa26 .xa26-rank-model { overflow: hidden; color: #07172f; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tenant-xa26 .xa26-rank-model small { display: block; margin-top: 7px; color: #9aa3b2; font-size: 10px; font-weight: 400; }
+.tenant-xa26 .xa26-rank-list li > strong { min-width: 80px; color: #061226; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tenant-xa26 .xa26-rank-more.semi-button { display: flex; width: 26px; height: 26px; margin: 14px auto 0; border-color: #d5deee; border-radius: 50%; color: #92a2c0; }
+.tenant-xa26 .xa26-rank-more svg { rotate: -90deg; }
+.tenant-xa26 .xa26-rank-more[aria-expanded='true'] svg { rotate: 90deg; }
+
+@media (max-width: 1360px) {
+  .tenant-xa26 .front-main > .ranking-page.xa26-ranking { --rank-gutter: 72px; }
+  .tenant-xa26 .xa26-rank-list { column-gap: 54px; }
+}
+
+@media (max-width: 980px) {
+  .tenant-xa26 .front-main > .ranking-page.xa26-ranking { --rank-gutter: 20px; }
+  .tenant-xa26 .xa26-rank-list { column-gap: 24px; }
+}
+
+@media (max-width: 650px) {
+  .tenant-xa26 .front-main > .ranking-page.xa26-ranking { --rank-gutter: 14px; margin: 0; }
+  .tenant-xa26 .xa26-ranking-controls { flex: 1 1 100%; justify-content: flex-end; }
+  .tenant-xa26 .xa26-ranking-chart .stacked-chart { margin-inline-end: 0; grid-template-columns: 38px minmax(0,1fr); }
+  .tenant-xa26 .xa26-ranking-chart .chart-grid-lines { inset-inline-start: 38px; }
+  .tenant-xa26 .xa26-ranking-chart .chart-column:not(:first-child):not(:last-child) small { visibility: hidden; }
+  .tenant-xa26 .xa26-ranking-chart .chart-column:first-child small { margin-inline-start: 20px; }
+  .tenant-xa26 .xa26-ranking-chart .chart-column:last-child small { margin-inline-end: 54px; }
+  .tenant-xa26 .xa26-rank-list { grid-template: auto / minmax(0,1fr); grid-auto-flow: row; gap: 8px; }
+}

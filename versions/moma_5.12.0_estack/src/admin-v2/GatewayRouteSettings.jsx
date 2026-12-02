@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { CircleHelp, Pencil, Plus, Trash2 } from 'lucide-react';
 import { resourceId } from '../resource-id.mjs';
 import { AdminModal, AdminSideSheet } from './AdminOverlay';
-import { Button, Input, Select, Switch } from '@douyinfe/semi-ui';
+import { Button, Input, Select, Switch } from './xa24/HaloUI.jsx';
 import GatewayRouteList from './GatewayRouteList.jsx';
 import {
   gatewayRouteDraft, gatewayRouteEndpoints, gatewayRouteNameHint, gatewayRouteRecord, gatewayRouteRows,
@@ -15,17 +15,18 @@ const exact = [{ value: 'exact', label: '精确匹配' }];
 const prefix = [{ value: 'prefix', label: '前缀匹配' }];
 const responseCodes = ['4xx', '5xx'].map(code => ({ value: code, label: code }));
 const missing = '该路由已变化，请关闭抽屉后重新打开。';
+const switchSize = 'small';
 
-function RouteMapping({ value, modelOptions, setMapping, close }) {
+function RouteMapping({ value, modelOptions, setMapping, close, style }) {
   const id = useId();
   const [source, setSource] = useState(value.split('=')[0] || '');
   const [target, setTarget] = useState(value.split('=')[1] || '');
   const options = source && !modelOptions.some(option => option.value === source)
     ? [...modelOptions, { value: source, label: source }] : modelOptions;
   const ready = Boolean(source.trim() && target.trim());
-  return <AdminModal visible width={560} title="模型 ID 映射规则" className="gateway-route-mapping-modal" onCancel={close}
+  return <AdminModal visible width={560} style={style} title="模型 ID 映射规则" className="gateway-route-mapping-modal" onCancel={close}
     footer={<div className="gateway-route-editor-actions">
-      <Button size="small" theme="light" onClick={close}>取消</Button>
+      <Button size="small" theme={undefined} onClick={close}>取消</Button>
       <Button size="small" theme="solid" htmlType="submit" form={id} disabled={!ready}>确定</Button>
     </div>}>
     <form id={id} className="gateway-route-mapping-form" onSubmit={event => {
@@ -87,10 +88,19 @@ function Editor({ state, route, dispatch, close }) {
       setSaving(false);
     }
   };
+  const openMapping = (event, target) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const style = {
+      margin: 0,
+      top: Math.max(20, rect.top - 380) + 'px',
+      left: `clamp(16px, ${rect.right - 560}px, max(16px, calc(100vw - 576px)))`,
+    };
+    setMapping({ target, style });
+  };
   const mappingInput = (value, index, label) => <div className="gateway-route-mapping-input">
-    <Input aria-label={label} placeholder="请设置模型映射" readonly value={value}/>
+    <Input aria-label={label} placeholder={'--'} readonly value={value}/>
     <Button size="small" theme="borderless" type="primary" aria-label={'编辑' + label}
-      icon={<Pencil size={13} aria-hidden="true"/>} onClick={() => setMapping(index)}/>
+      icon={<Pencil size={13} aria-hidden="true"/>} onClick={event => openMapping(event, index)}/>
   </div>;
   const appendHeader = () => patch({ headers: [...draft.headers, { formKey: crypto.randomUUID(), name: '', value: '' }] });
   const changeHeader = (index, fields) => patch({ headers: draft.headers.map((row, i) => i === index ? { ...row, ...fields } : row) });
@@ -98,7 +108,7 @@ function Editor({ state, route, dispatch, close }) {
     <AdminSideSheet visible width={800} title={route ? '编辑模型路由' : '新建模型路由'}
       className="gateway-route-editor-sheet" closeOnEsc={mapping === null && !discard} onCancel={dismiss}
       footer={<div className="gateway-route-editor-actions">
-        <Button theme="light" disabled={saving} onClick={dismiss}>取消</Button>
+        <Button theme={undefined} disabled={saving} onClick={dismiss}>取消</Button>
         <Button theme="solid" htmlType="submit" form={formId} loading={saving}>{route ? '保存' : '创建模型路由'}</Button>
       </div>}>
       <form id={formId} className="gateway-route-editor" onSubmit={save}>
@@ -135,11 +145,11 @@ function Editor({ state, route, dispatch, close }) {
             <span className="sr-only" id={formId + '-provider-' + index}>服务商名称 {index + 1}</span>
             <Select placeholder="请选择" filter aria-labelledby={formId + '-provider-' + index} optionList={providers}
               value={target.endpointId} onChange={endpointId => updateTarget(index, { endpointId })}/>
-            <Input aria-label={'请求比例 ' + (index + 1)} placeholder="请输入请求比例" suffix={target.weight !== '' ? '%' : undefined}
+            <Input aria-label={'请求比例 ' + (index + 1)} placeholder={undefined} suffix={target.weight !== '' ? '%' : undefined}
               inputMode="numeric" value={String(target.weight)} onChange={weight => updateTarget(index, { weight })}/>
             {mappingInput(target.mapping, index, '目标模型 ' + (index + 1))}
             <div className="gateway-route-row-end">
-              <Switch aria-label={'多模态透传 ' + (index + 1)} checked={Boolean(target.passMultimodal)}
+              <Switch size={switchSize} aria-label={'多模态透传 ' + (index + 1)} checked={Boolean(target.passMultimodal)}
                 onChange={passMultimodal => updateTarget(index, { passMultimodal, passPath: target.passPath || draft.path })}/>
               {draft.targets.length > 1 && <Button theme="borderless" size="small" aria-label={'删除目标AI服务 ' + (index + 1)}
                 icon={<Trash2 size={14} aria-hidden="true"/>} onClick={() => patch({ targets: draft.targets.filter((_, i) => i !== index) })}/>}
@@ -155,7 +165,7 @@ function Editor({ state, route, dispatch, close }) {
         <fieldset className="gateway-route-field gateway-route-extra">
           <legend>请求头控制 <span tabIndex={0} title="开启多模态透传时，以下请求头将作为静态头附加到透传请求。Authorization 与 Content-Type 不允许配置"
             aria-label="开启多模态透传时，以下请求头将作为静态头附加到透传请求，Authorization 与 Content-Type 不允许配置"><CircleHelp size={13} aria-hidden="true"/></span></legend>
-          <Switch aria-label="请求头控制" checked={draft.headersEnabled} onChange={headersEnabled => patch({ headersEnabled })}/>
+          <Switch size={switchSize} aria-label="请求头控制" checked={draft.headersEnabled} onChange={headersEnabled => patch({ headersEnabled })}/>
           {draft.headersEnabled && <>
             {draft.headers.map((row, index) => <div className="gateway-route-header-pair" key={row.formKey}>
               <Input placeholder="Key" aria-label={'请求头名称 ' + (index + 1)} value={row.name} onChange={name => changeHeader(index, { name })}/>
@@ -168,7 +178,7 @@ function Editor({ state, route, dispatch, close }) {
         </fieldset>
         <fieldset className="gateway-route-field gateway-route-extra">
           <legend>降级配置</legend>
-          <Switch aria-label="降级配置" checked={draft.degradeEnabled} onChange={degradeEnabled => patch({ degradeEnabled })}/>
+          <Switch size={switchSize} aria-label="降级配置" checked={draft.degradeEnabled} onChange={degradeEnabled => patch({ degradeEnabled })}/>
           <p className="gateway-route-help">启用后，若请求目标服务失败，网关会改为请求降级服务。</p>
           {draft.degradeEnabled && <div className="gateway-route-degrade">
             <label><span id={formId + '-degrade-codes'}>需要降级的响应码</span>
@@ -185,11 +195,11 @@ function Editor({ state, route, dispatch, close }) {
         {error && <p className="gateway-route-error" role="alert">{error}</p>}
       </form>
     </AdminSideSheet>
-    {mapping !== null && <RouteMapping value={mapping === 'degrade' ? draft.degradeMapping : draft.targets[mapping].mapping}
-      modelOptions={modelOptions} close={() => setMapping(null)}
+    {mapping !== null && <RouteMapping value={mapping.target === 'degrade' ? draft.degradeMapping : draft.targets[mapping.target].mapping}
+      style={mapping.style} modelOptions={modelOptions} close={() => setMapping(null)}
       setMapping={value => {
-        if (mapping === 'degrade') patch({ degradeMapping: value });
-        else updateTarget(mapping, { mapping: value });
+        if (mapping.target === 'degrade') patch({ degradeMapping: value });
+        else updateTarget(mapping.target, { mapping: value });
         setMapping(null);
       }}/>}
     {discard && <AdminModal visible title="放弃未保存的更改？" cancelText="继续编辑" okText="放弃更改"

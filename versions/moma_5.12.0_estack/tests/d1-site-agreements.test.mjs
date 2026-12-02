@@ -69,7 +69,7 @@ test('only a private site administrator with active commercial licensing may pub
   assert.equal((await request(portalPath, { body: portal })).status, 401);
   assert.equal((await request(portalPath, { body: portal, cookie: operator })).status, 403);
   assert.equal((await request(portalPath, { body: portal, cookie: administrator, requestOrigin: 'https://other.test' })).status, 403);
-  for (const url of ['javascript:alert(1)', 'https://user:password@example.test/', origin + '/moma_5.12.0_estack/']) {
+  for (const url of ['javascript:alert(1)', 'https://user:password@example.test/', origin + '/ui-modified/', origin + '/moma_5.12.0_estack/']) {
     assert.equal((await request(portalPath, { body: { ...portal, url }, cookie: administrator })).status, 400);
   }
   const portalWrites = await Promise.all([1, 2].map(() => request(portalPath, { body: portal, cookie: administrator })));

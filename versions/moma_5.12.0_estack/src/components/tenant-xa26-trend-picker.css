@@ -1,0 +1,75 @@
+.xa26-trend-picker, .xa26-trend-bulk, .xa26-trend-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.xa26-trend-count { color: #666c78; font-size: 12px; white-space: nowrap; }
+.xa26-trend-link {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1a6aff;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.xa26-trend-link:hover:enabled { text-decoration: underline; }
+.xa26-trend-link:disabled { color: #9d9ea9; cursor: not-allowed; }
+.xa26-trend-link:focus-visible, .xa26-trend-header input:focus-visible { outline: 2px solid #1a6aff; outline-offset: 2px; }
+.xa26-trend-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 24px));
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f1f21;
+  box-shadow: 0 2px 12px rgb(155 168 200 / 50%);
+}
+.xa26-trend-dialog[open] { display: flex; flex-direction: column; }
+.xa26-trend-dialog::backdrop { background: rgb(0 0 0 / 30%); }
+.xa26-trend-header { padding: 20px 20px 12px; }
+.xa26-trend-header h2 { margin: 0 0 12px; color: #031129; font-size: 18px; font-weight: 600; }
+.xa26-trend-header input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cdd3e3;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.xa26-trend-list { min-height: 0; overflow-y: auto; padding: 0 16px 10px; }
+.xa26-trend-list > p { margin: 0; padding-block: 24px; color: #7d7e87; text-align: center; }
+.xa26-trend-option {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #ebebed;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.xa26-trend-option:hover { background: #f6f8fb; }
+.xa26-trend-option:has(input:disabled) { color: #6f7480; cursor: not-allowed; }
+.xa26-trend-option input { margin: 0; accent-color: #1a6aff; }
+.xa26-trend-option i { width: 9px; height: 9px; border-radius: 50%; }
+.xa26-trend-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid #e1e5ee;
+}
+.xa26-trend-bulk { display: flex; margin-top: 2px; }

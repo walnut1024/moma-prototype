@@ -1,5 +1,5 @@
 import { useChannelText } from './channel-language';
-import { Button, Card, Tabs, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Tabs, Typography } from './xa24/HaloUI.jsx';
 import { EnterpriseFacts, EnterpriseTable } from './EnterpriseUI';
 import { enterpriseAdmins, enterpriseDisplayValue, enterpriseMetadataFields } from './enterprise';
 import { TenantServiceSettings } from './TenantServiceSettings';
@@ -17,12 +17,14 @@ function MetadataFacts({ title,tenant,fields }) {
   </>;
 }
 
-function TenantAdministrators({ state, tenant, canAdd, onAdd }) {
+function TenantAdministrators({ state, tenant, canWrite, onAddAdmin }) {
   const translateLabel = useChannelText();
   return <>
     <div className="admin-page-heading">
       <Title heading={5} component="h2">{translateLabel("租户管理员")}</Title>
-      <Button theme="solid" disabled={!canAdd} onClick={onAdd}>{translateLabel('添加租户管理员')}</Button>
+      <Button theme="solid" disabled={!canWrite || tenant.status === '停用'} onClick={onAddAdmin}>
+        {translateLabel('添加租户管理员')}
+      </Button>
     </div>
     <EnterpriseTable columns={['姓名','登录账号','手机号','邮箱']} empty="暂无租户管理员"
       rows={enterpriseAdmins(state,tenant).map(member=>{
@@ -35,7 +37,7 @@ function TenantAdministrators({ state, tenant, canAdd, onAdd }) {
   </>;
 }
 
-export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, editing, editForm, onEdit, onAddAdministrator }) {
+export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, editing, editForm, onEdit, onAddAdmin }) {
   const translateLabel = useChannelText();
   const canManageResources = state.currentRole==='平台管理员' && ['正常','需关注'].includes(tenant.status);
   const tabs = Object.entries(enterpriseTabs).filter(([id])=>id!=='organization' || canManageResources);
@@ -55,8 +57,7 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
         <MetadataFacts title="地域与行业" tenant={tenant} fields={enterpriseMetadataFields.slice(2,7)}/>
         <MetadataFacts title="业务联系" tenant={tenant} fields={enterpriseMetadataFields.slice(7)}/>
       </>)}
-      {tab==='admins' && <TenantAdministrators state={state} tenant={tenant}
-        canAdd={canWrite && tenant.status !== '停用'} onAdd={onAddAdministrator}/>}
+      {tab==='admins' && <TenantAdministrators state={state} tenant={tenant} canWrite={canWrite} onAddAdmin={onAddAdmin}/>}
       {tab==='organization' && <TenantResources tenantId={tenant.id} embedded
         tab={params.get('organizationView')} onTabChange={organizationView=>navigate({organizationView},true)}/>}
       {tab==='models' && <TenantServiceSettings state={state} tenant={tenant} section="models" canWrite={canWrite} transact={transact}/>}

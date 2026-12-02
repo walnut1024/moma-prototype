@@ -16,7 +16,7 @@ export const sections = [
     { id: "market", label: "模型广场", children: [["model-market", "模型广场"]] },
     { id: "materials", label: "基础资料", children: [["model-templates", "模型"], ["provider-materials", "服务商"], ["tariff-dictionary", "计费项"]] },
   ]},
-  { id: "commerce", workspace: "operations", title: "商业运营", menuMode: 'commercial', items: [
+  { id: "commerce", workspace: "operations", menuMode: "commercial", title: "商业运营", items: [
     { id: "prices", label: "模型售卖", children: [["model-prices", "模型售卖"]] },
     { id: "commerce-orders", label: "订购与账单", sidebar: false, children: [["orders", "订购记录"], ["bills", "账单"], ["metering", "消费明细"]] },
     { id: "package-production", label: "套餐管理", children: [["package-production", "套餐管理"]] },
@@ -27,7 +27,7 @@ export const sections = [
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
     { id: "traffic-limits", label: "限流配置", children: [["traffic-limits", "限流配置"]] },
   ]},
-  { id: "customers", workspace: "operations", title: "访问控制", menuMode: 'internal', items: [
+  { id: "customers", workspace: "operations", menuMode: "internal", title: "访问控制", items: [
     { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
     { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
   ]},

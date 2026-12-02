@@ -2,19 +2,19 @@
 .admin-deployment-editor-remote { grid-template-columns: minmax(180px, .8fr) minmax(0, 2fr) minmax(180px, .8fr); }
 .deployment-repository-panel { display: grid; gap: 10px; }
 .deployment-repository-results { max-height: 320px; overflow: auto; }
-.deployment-repository-results .semi-button { justify-content: flex-start; text-align: left; overflow-wrap: anywhere; min-height: 34px; height: auto; }
+.deployment-repository-results .haloe-btn { justify-content: flex-start; text-align: left; overflow-wrap: anywhere; min-height: 34px; height: auto; }
 .admin-deployment-drawer .admin-deployment-editor { gap: 16px; }
 .admin-deployment-editor > *, .admin-deployment-fields > * { min-width: 0; }
 .admin-deployment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--admin-control-gap); }
-:is(.admin-deployment-page,.admin-deployment-drawer) .semi-form-slot { padding-block: 0; }
-:is(.admin-deployment-page,.admin-deployment-drawer) .semi-form-slot .semi-select { width: 100%; }
+:is(.admin-deployment-page,.admin-deployment-drawer) .xa24-form-field { padding-block: 0; }
+:is(.admin-deployment-page,.admin-deployment-drawer) .xa24-form-field :is(.haloe-select, .xa24-select-host) { width: 100%; }
 .admin-deployment-drawer .admin-deployment-fields { gap: 12px; }
 .deployment-pd-role { display: grid; min-width: 0; gap: var(--admin-control-gap); padding-block: 8px; }
 .deployment-pd-pair, .deployment-pd-input-action { display: grid; align-items: center; gap: 8px; }
 .deployment-pd-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; }
 .deployment-pd-input-action { grid-template-columns: minmax(0, 1fr) auto; }
 .deployment-pd-role code, .deployment-pd-template { overflow-wrap: anywhere; }
-.deployment-pd-template { white-space: pre-wrap; padding: 12px; margin: 0; background: var(--semi-color-fill-0); }
+.deployment-pd-template { white-space: pre-wrap; padding: 12px; margin: 0; background: var(--xa24-page-bg); }
 @media (max-width: 630px) {
   .deployment-pd-pair { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 }
@@ -26,3 +26,30 @@
 @media (max-width: 820px) { .admin-deployment-editor { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .admin-deployment-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 680px) { .deployment-yaml-compare { grid-template-columns: minmax(0,1fr); } }
+.xa28-admin .deployment-list-card .deployment-list-toolbar { gap: 8px; margin-block-end: 16px; }
+.xa28-admin .deployment-list-card .deployment-list-actions { margin-inline-end: auto; }
+.xa28-admin .deployment-list-card .admin-list-search { inline-size: min(100%, 200px); }
+.xa28-admin .deployment-list-card .deployment-list-demo {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 12px;
+}
+.xa28-admin .deployment-list-card .xa24-pagination { justify-content: flex-end; }
+.xa28-admin .deployment-list-card .xa24-pagination .haloe-page__list { margin-inline-start: 0; }
+.xa28-admin .deployment-model-name > :first-child { flex: 0 1 auto; min-inline-size: 0; }
+.xa28-admin .deployment-model-name > :last-child:not(:first-child) { flex: none; }
+.xa28-admin .deployment-model-name .haloe-btn-text { display: block; max-inline-size: 100%; padding-inline: 0; }
+.xa28-admin .deployment-model-name .xa24-button-content {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xa28-admin .deployment-model-created { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xa28-admin :is(.deployment-list-card .deployment-row-actions, .deployment-list-card .deployment-replicas-inline) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.xa28-admin .deployment-list-card :is(.deployment-row-actions, .deployment-replicas-inline) .haloe-btn-text { padding-inline: 0; }

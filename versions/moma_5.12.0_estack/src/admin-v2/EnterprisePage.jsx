@@ -1,11 +1,13 @@
 import { useChannelText } from './channel-language';
+import { appBase } from '../prototype-ui.mjs';
 import { resourceId } from '../resource-id.mjs';
 import { useId, useEffect, useRef, useState } from 'react';
-import { Avatar, Banner, Button, Card, Form, Input, Radio, RadioGroup, Select, Space, TextArea, Toast, Typography } from '@douyinfe/semi-ui';
-import { IconPlus, IconSearch } from '@douyinfe/semi-icons';
+import { Banner, Button, Card, Form, Input, Radio, RadioGroup, Select, Space, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
+import { Avatar } from './xa24/HaloUI.jsx';
+import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES, normalizePageSize, FilterReset, FilterToolbar } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
-import { Choice, serviceOperationsUi } from './ServiceUI';
+import { Choice, Field, serviceOperationsUi } from './ServiceUI';
 import { effectiveEnterpriseAdmins, enterpriseAdminCandidates, enterpriseAdmins, enterpriseMetadataFields, managedEnterpriseTenants } from './enterprise';
 import { internalSpace } from '../operating-space.mjs';
 import { encodeAuthPassword } from '../auth-state.mjs';
@@ -32,13 +34,12 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
   const [form, setForm] = useState(() => {
     if (edit) return { name: tenant.name, notes: tenant.notes || '' };
     if (addAdmin) return { userIds: [] };
-    return { type: '企业', notes: '', ...Object.fromEntries(enterpriseMetadataFields.map(({ key }) => [key, key === 'countryRegion' ? '中国' : ''])),
-      accountMode: 'new', adminName: '', login: '', email: '', phone: '', userId: '' };
+    return { type: '企业', notes: '', ...Object.fromEntries(enterpriseMetadataFields.map(field =>
+      [field.key, field.key === 'countryRegion' ? '中国' : ''])), accountMode: 'new', adminName: '', login: '', email: '', phone: '', userId: '' };
   });
   const [initialPassword,setInitialPassword]=useState('');
   const [dirty, setDirty] = useState(false), [discard, setDiscard] = useState(false), [error, setError] = useState(''), [query, setQuery] = useState(''), [busy, setBusy] = useState(false);
   const [adminPickerOpen, setAdminPickerOpen] = useState(false);
-  const adminPickerLabel = useId();
   const pendingLeave = useRef(null);
   useEffect(() => {
     if (!dirty) return;
@@ -70,7 +71,7 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     if (!countryCode || countryCode === 'CN') return;
     let cancelled = false;
     setRegionState({ country: countryCode, regions: [], loading: true, error: '' });
-    fetch(`/moma_5.12.0_estack/enterprise-regions/${countryCode}.json`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(regions => {
+    fetch(`${appBase}enterprise-regions/${countryCode}.json`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(regions => {
       if (!cancelled) setRegionState({ country: countryCode, regions, loading: false, error: '' });
     }).catch(() => { if (!cancelled) setRegionState({ country: countryCode, regions: [], loading: false, error: '地域选项加载失败，请重试。' }); });
     return () => { cancelled = true; };
@@ -81,14 +82,14 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
   const cities = regions.find(region => region.name === form.province)?.cities || [];
   const locationChange = (key, value) => { setForm(current => changeEnterpriseLocation(current, key, value)); setDirty(true); setError(''); };
   const accountQuery = query.trim().toLowerCase();
-  const accounts = create ? state.users.filter(user => user.status === '正常') : [];
-  const candidates = accounts.filter(user => `${user.name} ${user.login}`.toLowerCase().includes(accountQuery));
-  const selected = accounts.find(user => user.id === form.userId);
+  const availableAccounts = create ? state.users.filter(user => user.status === '正常') : [];
+  const candidates = availableAccounts.filter(user => `${user.name} ${user.login}`.toLowerCase().includes(accountQuery));
+  const selected = availableAccounts.find(user => user.id === form.userId);
   const adminOptions = addAdmin ? enterpriseAdminCandidates(state, tenant).map(({ id, name, login }) => ({ value: id, label: `${name} · ${login}` })) : [];
+  const ready = addAdmin ? form.userIds.length > 0 : form.accountMode !== 'existing' || Boolean(selected);
   const sameName = create && state.tenants.find(item => item.name.trim() === form.companyName.trim());
-  const canSubmit = canWrite && (addAdmin ? form.userIds.length > 0 : edit ? Boolean(form.name.trim()) : form.accountMode !== 'existing' || Boolean(selected));
   const submit = async event => {
-    event.preventDefault(); if (busy || !canSubmit) return; setBusy(true); setError('');
+    event.preventDefault(); if (busy || !canWrite || !ready) return; setBusy(true); setError('');
     try {
       if (addAdmin) {
         const accounts = form.userIds.map(userId => ({ userId, memberId: resourceId('member') }));
@@ -96,47 +97,48 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
         complete();
         return;
       }
-      const ids = create ? newIds() : undefined;
-      const loginProof = create && form.accountMode === 'new' ? await encodeAuthPassword(initialPassword) : undefined;
-      const next = await apply({ type:'enterprise', operation:kind, tenantId:tenant?.id,
-        ...(create && { deploymentMode:form.deploymentMode || deploymentMode, loginProof }), ids, data:form });
-      if (create) complete({ tenant:next.tenants.find(item => item.id === ids.tenant),
-        user:next.users.find(user => user.id === (form.accountMode === 'existing' ? form.userId : ids.user)) });
-      else complete();
+      const ids = newIds();
+      const loginProof=create && form.accountMode==='new' ? await encodeAuthPassword(initialPassword) : undefined;
+      const next = await apply({ type:'enterprise', operation:kind, tenantId:tenant?.id, deploymentMode:form.deploymentMode || deploymentMode, ids, data:form, loginProof });
+      if (!create) complete();
+      else complete({ tenant: next.tenants.find(item => item.id === ids.tenant),
+        user: next.users.find(user => user.id === (form.accountMode === 'existing' ? form.userId : ids.user)) });
     } catch (err) { setError(err.message); setBusy(false); }
   };
-  const requestClose = () => { pendingLeave.current = null; if (dirty) setDiscard(true); else close(); };
+  const requestClose = () => { if (busy) return; pendingLeave.current = null; if (dirty) setDiscard(true); else close(); };
   const abandon = () => { const leave = pendingLeave.current; close(); if (leave) setTimeout(leave, 0); };
   const field = (key, label, props = {}) => <Form.Slot label={{ text: label, name: `ent-${key}` }}>
-    <Input id={`ent-${key}`} value={form[key]} onChange={value => update(key, value)} disabled={!canWrite || busy} {...props}/>
+    <Input id={`ent-${key}`} value={form[key]} onChange={value => update(key, value)} disabled={!canWrite} {...props}/>
   </Form.Slot>;
   const notes = <Form.Slot label={{ text: '备注', name: 'ent-notes' }}>
-    <TextArea id="ent-notes" value={form.notes} maxLength={500} disabled={!canWrite || busy} onChange={value => update('notes', value)}/>
+    <TextArea id="ent-notes" value={form.notes} maxLength={500} disabled={!canWrite} onChange={value => update('notes', value)}/>
   </Form.Slot>;
   const formId = useId();
   const buttons = <>
     <Button disabled={busy} onClick={requestClose}>{translateLabel("取消")}</Button>
-    <Button form={formId} htmlType="submit" theme="solid" disabled={!canSubmit || busy} loading={busy}>
-      {edit ? '保存修改' : addAdmin ? '添加管理员' : '创建并开通'}
+    <Button form={formId} htmlType="submit" theme="solid" disabled={!canWrite || !ready} loading={busy}>
+      {translateLabel(edit ? '保存修改' : addAdmin ? '添加管理员' : '创建并开通')}
     </Button>
   </>;
   const content = <>
     <form id={formId} className="admin-analytics-fields admin-enterprise-form" onSubmit={submit}
-      aria-label={edit ? '编辑政企租户信息' : addAdmin ? '从已有登录账号添加管理员' : '开通政企租户'}>
+      aria-label={translateLabel(edit ? '编辑政企租户信息' : addAdmin ? '添加租户管理员' : '开通政企租户')}>
       {inline && <div className="admin-page-heading">
-        <Title heading={5} component="h2">{translateLabel("编辑信息")}</Title>
+        <div><Title heading={5} component="h2">{translateLabel("编辑信息")}</Title><Text type="secondary">租户 ID：{tenant.id}</Text></div>
         <div className="admin-form-actions">{buttons}</div>
       </div>}
       {edit && <div className="admin-enterprise-fields">
-        {field('name', '租户名称', { maxLength: 120, required: true })}
+        {field('name', '租户名称 *', { maxLength: 120, required: true })}
         {notes}
       </div>}
-      {addAdmin && <Form.Slot label={{ id: adminPickerLabel, text: translateLabel('已有登录账号'), required: true }}>
+      {addAdmin && <Field label="已有登录账号" required>
         <Select multiple filter showClear maxTagCount={3} showRestTagsPopover value={form.userIds} optionList={adminOptions}
-          style={{ width: '100%' }} disabled={!canWrite || busy} aria-labelledby={adminPickerLabel} aria-required
-          placeholder={translateLabel('搜索姓名或登录账号')} emptyContent={translateLabel('未找到可添加的登录账号')}
+          style={{ width: '100%' }} disabled={!canWrite || busy}
+          placeholder={translateLabel('搜索姓名或登录账号')}
+          inputProps={{ 'aria-label': translateLabel('搜索姓名或登录账号') }}
+          emptyContent={<span role="status">{translateLabel('未找到可添加的登录账号')}</span>}
           onDropdownVisibleChange={setAdminPickerOpen} onChange={ids => update('userIds', ids ?? [])}/>
-      </Form.Slot>}
+      </Field>}
       {create && <section className="admin-enterprise-form-section">
         <Title heading={5} component="h3">企业信息</Title>
         <div className="admin-enterprise-fields">
@@ -166,17 +168,17 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
           </div>
           <Paragraph type="secondary">登录账号支持 3–64 位字母、数字或 . _ @ -，不区分大小写。</Paragraph>
         </> : <>
-          <Input aria-label="查找登录账号" prefix={<IconSearch aria-hidden="true"/>} showClear value={query}
-            onChange={setQuery} placeholder="搜索姓名或登录账号"/>
-          <div className="admin-enterprise-accounts admin-enterprise-member-scope" role="group" aria-label="已有登录账号">
-            {candidates.map(user =>
-              <Button key={user.id} disabled={!canWrite || busy} aria-pressed={form.userId === user.id}
+          <Form.Slot label={{ text: '查找登录账号', name: 'ent-account-search' }}>
+            <Input id="ent-account-search" prefix={<IconSearch aria-hidden="true"/>} showClear value={query}
+              onChange={setQuery} placeholder="搜索姓名或登录账号"/>
+          </Form.Slot>
+          <div className="admin-enterprise-accounts admin-enterprise-member-scope" role="group" aria-label={translateLabel('已有登录账号')}>
+            {candidates.map(user => <Button key={user.id} htmlType="button" disabled={!canWrite || busy} aria-pressed={form.userId === user.id}
                 theme={form.userId === user.id ? 'light' : 'borderless'} type={form.userId === user.id ? 'primary' : 'tertiary'}
                 onClick={() => { setForm(current => ({ ...current, userId: user.id, phone: user.phone || '' })); setDirty(true); setError(''); }}>
                 {user.name} · {user.login}
-              </Button>
-            )}
-            {!candidates.length && <Text type="secondary">{translateLabel(accountQuery ? '没有匹配的账号' : '暂无可选账号')}</Text>}
+              </Button>)}
+            {!candidates.length && <Text type="secondary">{translateLabel('没有匹配的账号，请调整搜索或创建新账号。')}</Text>}
           </div>
           {selected && <div className="admin-enterprise-fields">
             <Form.Slot label="已选登录账号"><Text>{selected.name} · {selected.login}</Text></Form.Slot>
@@ -206,7 +208,7 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
           </div>
           {regionState.country === countryCode && regionState.error && <Banner type="danger" closeIcon={null}
             description={<Space wrap>{regionState.error}<Button size="small" theme="borderless" onClick={() => setRegionRetry(value => value + 1)}>重试</Button></Space>}/>}
-          <Paragraph type="secondary">行业采用 GB/T 4754—2017。<Text link={{ href: '/moma_5.12.0_estack/enterprise-regions/README.txt', target: '_blank', rel: 'noreferrer' }}>地域数据来源</Text>，未覆盖的地址可填入详细地址。</Paragraph>
+          <Paragraph type="secondary">行业采用 GB/T 4754—2017。<Text link={{ href: appBase + 'enterprise-regions/README.txt', target: '_blank', rel: 'noreferrer' }}>地域数据来源</Text>，未覆盖的地址可填入详细地址。</Paragraph>
         </section>
         <section className="admin-enterprise-form-section">
           <Title heading={5} component="h3">业务联系</Title>
@@ -224,8 +226,9 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     </form>
     {discard && serviceOperationsUi.renderLeaveDialog({ cancel: () => { pendingLeave.current = null; setDiscard(false); }, discard: abandon })}
   </>;
-  return inline ? content : <EnterpriseDialog wide={create} title={addAdmin ? translateLabel('添加租户管理员') : '开通政企租户'}
-    close={busy ? () => {} : requestClose} closeOnEsc={!busy && !discard && !adminPickerOpen} footer={buttons}
+  return inline ? content : <EnterpriseDialog wide width={create ? 540 : undefined}
+    title={translateLabel(addAdmin ? '添加租户管理员' : '开通政企租户')}
+    close={requestClose} closeOnEsc={!discard && !busy && !adminPickerOpen} footer={buttons}
     description={create ? '建立政企主体，并开通首位企业管理员。' : undefined}>{content}</EnterpriseDialog>;
 }
 
@@ -272,7 +275,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
     [item.id, item.name].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   const size = normalizePageSize(params.get('size'));
   const page = Math.max(1, Math.min(Math.floor(Number(params.get('page'))) || 1, Math.ceil(rows.length / size) || 1));
-  const askToggle = tenant => setConfirmation({ tenant });
+  const askToggle = (tenant, member) => setConfirmation({ tenant, member });
   const open = (item, tab = '') => navigate({ enterprise: item.id, tab, create: '' });
   const editing = editor?.kind === 'edit';
   const handover = result ? [
@@ -338,8 +341,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
     </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="租户不存在，请返回租户列表。"/> : <>
       {tenant.status === '停用' && <Banner type="warning" closeIcon={null} description="企业账号已冻结，所属成员和资源记录保留。解冻后可继续管理账号。"/>}
       <EnterpriseDetails key={tenant.id} state={state} tenant={tenant} params={params} navigate={navigate} canWrite={canWrite} transact={transact}
-        editing={editing} onEdit={() => setEditor({ kind: 'edit', tenant })}
-        onAddAdministrator={() => setEditor({ kind: 'add-admin', tenant })}
+        editing={editing} onEdit={() => setEditor({ kind: 'edit', tenant })} onAddAdmin={() => setEditor({ kind: 'add-admin', tenant })}
         editForm={editing && <EnterpriseEditor key={`edit-${tenant.id}`} inline state={state} tenant={tenant} kind="edit" deploymentMode={deploymentMode}
           apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企租户信息已保存'); }}/>}/>
     </>}
@@ -347,7 +349,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
       kind={editor.kind} deploymentMode={deploymentMode} apply={apply} canWrite={canWrite} close={() => { setEditor(null); if (params.has('create')) location.hash = '#/admin-2/tenants'; }}
       complete={value => {
         setEditor(null);
-        if (editor.kind === 'add-admin') Toast.success('租户管理员已添加');
+        if (editor.kind === 'add-admin') Toast.success(translateLabel('租户管理员已添加'));
         else setResult(value);
       }}/>}
     {result && <EnterpriseDialog title="政企租户已开通"
@@ -362,7 +364,7 @@ export default function EnterprisePage({ state, transact, conflict }) {
       ]}/>
       <Form.Slot label={{ text: '账号交接信息', name: 'ent-handover' }}><TextArea id="ent-handover" readOnly value={handover}/></Form.Slot>
     </EnterpriseDialog>}
-    {confirmation && <EnterpriseStatusDialog key={confirmation.tenant.id} state={state}
+    {confirmation && <EnterpriseStatusDialog key={(confirmation.key || confirmation.member || confirmation.tenant).id} state={state}
       confirmation={confirmation} apply={apply} canWrite={canWrite} close={() => setConfirmation(null)}
       complete={() => { setConfirmation(null); Toast.success('状态已更新'); }}/>}
   </div>;

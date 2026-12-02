@@ -1,4 +1,6 @@
 import { API_PREFIX } from './api-path.js';
+import { appBase, appVersionId } from './src/prototype-ui.mjs';
+import { PORTAL_HOME_ENDPOINT } from './src/portal-home.mjs';
 import {validateApplicationConfig} from './src/mock/application-data.js';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -8,14 +10,67 @@ import { createRequire } from 'node:module';
 import { validateModelDataset, validateSystemModelData } from './src/mock/model-data.js';
 import { copyFileSync, mkdirSync } from 'node:fs';
 
-const outDir = path.resolve(import.meta.dirname, '../../public/moma_5.12.0_estack');
+const outDir = path.resolve(import.meta.dirname, '../../dist', appVersionId);
+
+function portalStartup() {
+  let config;
+  return {
+    name: 'portal-startup',
+    configResolved(resolved) { config = resolved; },
+    transformIndexHtml() {
+      if (config.env.VITE_MOMA_PRIVATE_SITE !== '1') return;
+      return [{ tag: 'script', injectTo: 'head-prepend', children: `{
+        const base = ${JSON.stringify(config.base)};
+        const { pathname, search, hash, href } = location;
+        if (!search && !hash && [base, base.slice(0, -1), base + 'index.html'].includes(pathname)) {
+          const response = fetch(${JSON.stringify(API_PREFIX + PORTAL_HOME_ENDPOINT)}, {
+            credentials: 'omit', signal: AbortSignal.timeout(2500),
+          }).catch(() => null);
+          window.momaPortalStartup = { entry: href, response };
+        }
+      }` }];
+    },
+  };
+}
 const semiPackage = createRequire(import.meta.url).resolve('@douyinfe/semi-ui');
 const semiDate = (source, importer) => importer?.includes('/date-fns-tz/') && source.startsWith('date-fns/') ? createRequire(semiPackage).resolve(source) : null;
 
+const adminScope = ':where(.xa24-admin)';
+const documentElement = /^(?::root|body|html)(?![\w-])/;
+const isHaloeStyle = node => node.source?.input.file?.replaceAll(path.sep, '/')
+  .endsWith('/@cmss-bfs/haloe/dist/styles/haloe.css');
+const scopeHaloeStyles = {
+  postcssPlugin: 'xa24-scope-haloe',
+  OnceExit(root) {
+    const animations = new Set();
+    root.walkAtRules(/keyframes$/, atRule => {
+      if (!isHaloeStyle(atRule)) return;
+      animations.add(atRule.params);
+      atRule.params = 'xa24-' + atRule.params;
+    });
+    root.walkDecls(/^(?:-webkit-)?(?:animation(?:-name)?|font-family)$/, declaration => {
+      if (!isHaloeStyle(declaration)) return;
+      declaration.value = declaration.value.replace(/[\w-]+/g, token =>
+        (declaration.prop === 'font-family' ? token === 'iconfont' : animations.has(token))
+          ? 'xa24-' + token : token);
+    });
+    root.walkRules(rule => {
+      if (!isHaloeStyle(rule) || /keyframes$/.test(rule.parent?.name || '')) return;
+      rule.selectors = rule.selectors.map(selector => {
+        const normalized = selector.replace(/\s+\/deep\/\s+/g, ' ');
+        return documentElement.test(normalized)
+          ? normalized.replace(documentElement, adminScope)
+          : adminScope + ' ' + normalized;
+      });
+    });
+  },
+};
+
 export default defineConfig({
   root: import.meta.dirname,
-  base: '/moma_5.12.0_estack/',
+  base: appBase,
   resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
+  css: { postcss: { plugins: [scopeHaloeStyles] } },
   optimizeDeps: { esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
     build.onResolve({ filter: /^date-fns\// }, ({ path: source, importer }) => {
       const path = semiDate(source, importer); if (path) return { path };
@@ -34,10 +89,10 @@ export default defineConfig({
     resolveId(source, importer) {
       return semiDate(source, importer);
     },
-  }, react(), tailwindcss(), {
+  }, react(), tailwindcss(), portalStartup(), {
     name: 'standalone-order-entry',
     buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
-    closeBundle() {
+    writeBundle() {
       const orderDir = path.join(outDir, 'order/serviceOrder');
       mkdirSync(orderDir, { recursive: true });
       copyFileSync(path.join(outDir, 'index.html'), path.join(orderDir, 'index.html'));

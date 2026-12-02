@@ -3,6 +3,7 @@ export { shanghaiDate } from './shanghai-date.mjs';
 import mockConfig from './mock/catalogues.json' with {type:'json'};
 import { usagePreset } from "./admin-v2/usage-analysis.js";
 import { maskApiKey } from './api-key-utils.mjs';
+import { modelTypeLabel } from './model-types.mjs';
 export const defaultLogFilters = { range: '7', billing: '', model: '', key: '', source: '', status: '', resource: '', query: '', start: '', end: '' };
 export const logStatuses = {
   200: ['成功', '', ''],
@@ -37,9 +38,13 @@ export function filterLogRecords(records, billing, filters, today = shanghaiDate
   const end = period ? period.end : filters.range === 'custom' ? filters.end : today;
   return records.filter(row => (billing === '全部' ? !filters.billing || row.billing === filters.billing : row.billing === billing) &&
     (!start || row.time.slice(0, 10) >= start) && (!end || row.time.slice(0, 10) <= end) &&
+    (!filters.startTime || row.time >= filters.startTime) && (!filters.endTime || row.time <= filters.endTime) &&
     (!filters.model || row.model === filters.model) && (!filters.key || row.keyId === filters.key) &&
     (!filters.source || row.source === filters.source) && (!filters.resource || row.resource === filters.resource) &&
-    (!filters.status || String(row.status) === filters.status) && row.id.toLowerCase().includes(filters.query.trim().toLowerCase())
+    (!filters.status || String(row.status) === filters.status) && row.id.toLowerCase().includes(filters.query.trim().toLowerCase()) &&
+    (!filters.provider || row.provider === filters.provider) &&
+    (!filters.modelType || row.modelType === filters.modelType) &&
+    (!filters.result || (row.status >= 200 && row.status < 300 ? '成功' : '失败') === filters.result)
   ).sort((a, b) => b.time.localeCompare(a.time));
 }
 
@@ -66,6 +71,12 @@ export function logsCSV(rows) {
   return '\ufeff' + values.map(row => row.map(escape).join(',')).join('\r\n');
 }
 
-export function tenantLogRecords({requests=[],models=[],keys=[],logKeys=keys}) {
-  return requests.map(row=>{const usage=row.usage||{},key=logKeys.find(item=>item.id===row.keyId),model=models.find(item=>item.id===row.modelId),input=usage.input??null,output=usage.output??null;return {id:row.requestId||row.id,billing:row.billingType||'按量付费',time:new Date(row.createdAt).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai',hour12:false}),model:row.publicModelId||model?.modelId||row.modelId,source:row.source==='网页端调用'?'模型体验':row.source||'API 调用',keyId:row.keyId||'',keyName:key?.name||'',apiKey:key?.secretPreview||'',resource:row.subscriptionId||null,input,output,total:input!==null&&output!==null?input+output:null,cache:usage.cached??null,first:row.ttftMs??null,duration:row.durationMs??null,status:row.httpStatus,error:row.error,finishedAt:row.updatedAt ? new Date(row.updatedAt).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai',hour12:false}) : null,requestBody:row.requestBody,responseBody:row.responseBody,stream:row.stream??null,endpointId:row.serviceId||null};});
+export function tenantLogRecords({requests=[],models=[],keys=[],logKeys=keys,services=[]}) {
+  const serviceById = new Map(services.map(service=>[service.id,service]));
+  return requests.map(row=>{const usage=row.usage||{},key=logKeys.find(item=>item.id===row.keyId),model=models.find(item=>item.id===row.modelId),input=usage.input??null,output=usage.output??null;
+    const service=serviceById.get(row.serviceId);
+    return {id:row.requestId||row.id,billing:row.billingType||'按量付费',time:new Date(row.createdAt).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai',hour12:false}),model:row.publicModelId||model?.modelId||row.modelId,
+      modelName:model?.name || row.publicModelId || row.modelId,provider:service?.providerName || '',modelType:modelTypeLabel(model?.type) || '',
+      source:row.source==='网页端调用'?'模型体验':row.source||'API 调用',keyId:row.keyId||'',keyName:key?.name||'',apiKey:key?.secretPreview||'',resource:row.subscriptionId||null,input,output,total:input!==null&&output!==null?input+output:null,cache:usage.cached??null,
+      images:usage.images??null,seconds:usage.seconds??null,characters:usage.characters??null,first:row.ttftMs??null,duration:row.durationMs??null,status:row.httpStatus,error:row.error,finishedAt:row.updatedAt ? new Date(row.updatedAt).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai',hour12:false}) : null,requestBody:row.requestBody,responseBody:row.responseBody,stream:row.stream??null,endpointId:row.serviceId||null};});
 }

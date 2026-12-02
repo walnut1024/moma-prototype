@@ -40,18 +40,18 @@ test('5.12.0 has its own source, styles, public assets and storage keys', () => 
 });
 
 test('the built 5.12.0 entry loads only its own JS and CSS', () => {
-  const html = fs.readFileSync(path.join(root, 'dist/client/moma_5.12.0_estack/index.html'), 'utf8');
-  assert.equal(fs.readFileSync(path.join(root, 'dist/client/moma_5.12.0_estack/order/serviceOrder/index.html'), 'utf8'), html);
+  const html = fs.readFileSync(path.join(root, 'dist/client/ui-modified/index.html'), 'utf8');
+  assert.equal(fs.readFileSync(path.join(root, 'dist/client/ui-modified/order/serviceOrder/index.html'), 'utf8'), html);
   const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
   assert.equal(assets.length, 2);
   for (const asset of assets) {
-    assert.ok(asset.startsWith('/moma_5.12.0_estack/assets/'), asset);
+    assert.ok(asset.startsWith('/ui-modified/assets/'), asset);
     assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)));
   }
 });
 
 test('the built 5.12.0 keeps order table, checkout and confirmation layout', () => {
-  const assets = path.join(root, 'dist/client/moma_5.12.0_estack/assets/compiled');
+  const assets = path.join(root, 'dist/client/ui-modified/assets/compiled');
   const orderStylesheet = fs.readdirSync(assets).find(file => /^ModelOrderList-.*\.css$/.test(file));
   assert.ok(orderStylesheet, 'Missing model order route CSS');
   const css = fs.readFileSync(path.join(assets, orderStylesheet), 'utf8');

@@ -136,6 +136,19 @@
 .role-demo-project-form label { display: grid; gap: 4px; width: min(360px, 100%); }
 :is(.role-demo-project-form,.role-demo-project-detail) .role-demo-switch-row { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
 .role-demo-save-status { color: #157d3a; }
+
+.xa26-project-settings-dialog .role-demo-project-detail { margin: 0; gap: 16px; }
+.xa26-project-settings-dialog .role-demo-project-detail .role-demo-card-heading h2 { margin: 0; font-size: 16px; }
+.xa26-project-settings-dialog .role-demo-project-detail .role-demo-project-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  margin: 0;
+}
+.xa26-project-settings-dialog .xa26-project-detail-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.role-demo-project-form-overlay .role-demo-project-form { gap: 16px; margin: 0; }
+.role-demo-project-form-overlay .role-demo-project-form label { gap: 6px; width: 100%; }
+.role-demo-project-form-overlay .semi-modal-footer { padding-top: 12px; border-top: 1px solid #eff1f4; }
+
 @media (max-width: 700px) {
   .role-demo-overview-title .role-demo-overview-filters { width: 100%; }
   .role-demo-overview-filters > .semi-select { flex: 1 1 132px; min-width: 0; }

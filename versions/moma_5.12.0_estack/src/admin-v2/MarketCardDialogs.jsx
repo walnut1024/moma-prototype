@@ -1,9 +1,11 @@
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, DatePicker, Input, InputNumber, RadioGroup, Select, Space, TagInput, TextArea, Typography, Upload } from '@douyinfe/semi-ui';
-import { IconSearch, IconUpload } from '@douyinfe/semi-icons';
+import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Typography } from './xa24/HaloUI.jsx';
+import { TagInput, Upload } from './xa24/HaloUI.jsx';
+import { IconSearch, IconUpload } from './xa24/HaloIcons.jsx';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
+import { AdminSideSheet } from './AdminOverlay';
 import { CopyId, Field, Modal, Notice } from './ServiceUI';
 import { marketCardFeatures, marketCardFieldError, marketCardFieldValues, marketCardIssues, marketCardOutputOptions,
   marketCardDeleteIssue, marketCardLinkableServices, marketCardServices, marketCardStatus, marketCardStatuses, marketScopeOptions } from '../market-cards.mjs';
@@ -121,84 +123,88 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
       value={values[key]} onChange={value => update(key, value === '' ? '' : Number(value))}/>;
     const multi = (key, choices) => <Select multiple style={{ width: '100%' }} optionList={modalityOptions(choices)}
       value={values[key]} onChange={value => update(key, value)}/>;
-    return <Modal wide centered title={creating ? '新建模型卡片' : '编辑信息'} onClose={cancel}
-      footer={creating ? <>
-        <Button disabled={busy} onClick={cancel}>{translateLabel("取消")}</Button>
-        <Button form={formId} htmlType="submit" disabled={disabled}>{translateLabel("仅创建")}</Button>
-        <Button theme="solid" loading={busy} disabled={disabled} onClick={() => submit(true)}>{translateLabel("创建并关联模型服务")}</Button>
-      </> : <>
-        <Button disabled={busy} onClick={cancel}>{translateLabel("取消")}</Button>
+    const CardEditor = AdminSideSheet;
+    const fillOptions = options({ manual: '手动填写', import: '从基础资料导入' });
+    const changeFill = value => {
+      setImportMaterial(value === 'import');
+      setSourceId('');
+      ops.dirty(true);
+    };
+    const source = importMaterial && <Field label="模型资料" required>
+      <Select filter style={{ width: '100%' }} placeholder={translateLabel("请选择模型资料")} value={sourceId || undefined} disabled={unavailable || uploading}
+        optionList={materials.map(item => ({ value: item.id, label: `${item.name} · ${item.modelId}` }))}
+        onChange={chooseModel}/>
+    </Field>;
+    const name = <Field label="模型展示名称" required><Input value={values.name} maxLength={100} onChange={value => update('name', value)}/></Field>;
+    const heat = <Field label={"热度"}>{numberField('heat', { min: 0 })}</Field>;
+    const logo = <Field label={"模型图标"} hint="支持 PNG、JPEG、WebP，最大 1 MB。" error={logoError}>
+      <Space>
+        {values.logo && <img src={values.logo} alt="模型卡片图标预览" width={64} height={64}
+          style={{ objectFit: 'contain' }} referrerPolicy="no-referrer"/>}
+        <Upload accept="image/png,image/jpeg,image/webp" uploadTrigger="custom" fileList={[]} showUploadList={false}
+          disabled={unavailable || uploading} onFileChange={uploadLogo}>
+          <Button icon={<IconUpload aria-hidden/>} loading={uploading} disabled={unavailable}>
+            {values.logo ? translateLabel('更换图片') : translateLabel('上传图片')}
+          </Button>
+        </Upload>
+        {values.logo && <Button theme="borderless" disabled={unavailable || uploading}
+          onClick={() => { setLogoError(''); update('logo', ''); }}>{translateLabel("移除图片")}</Button>}
+      </Space>
+    </Field>;
+    const author = <Field label="模型作者"><Input aria-label={translateLabel("模型作者")} value={values.author} maxLength={100} onChange={value => update('author', value)}/></Field>;
+    const description = <Field label="模型中文简介" required><TextArea rows={3} value={values.description} maxLength={5000} onChange={value => update('description', value)}/></Field>;
+    const englishDescription = <Field label="模型英文简介" required><TextArea rows={3} value={values.description_en} maxLength={5000} onChange={value => update('description_en', value)}/></Field>;
+    const modelType = <Field label="模型类型" required><Select style={{ width: '100%' }} optionList={options(MODEL_TYPE_LABELS)}
+      placeholder={translateLabel("请选择模型类型")} value={modelCategory(values.type) || undefined}
+      onChange={value => { if (value !== modelCategory(values.type)) update('type', value); }}/></Field>;
+    const contextAmount = <Input aria-label={translateLabel("上下文长度")} aria-required inputMode="decimal" value={context.amount}
+      onChange={amount => { setContext({ ...context, amount }); ops.dirty(true); }}/>;
+    const contextUnit = <Select aria-label={translateLabel("上下文长度单位")} value={context.unit} optionList={contextOptions}
+      onChange={unit => {
+        setContext({ unit, amount: Number.isFinite(tokens) ? String(tokens / materialContextUnits[unit]) : context.amount });
+        ops.dirty(true);
+      }}/>;
+    const series = <Field label="模型系列" required><Input value={values.family} maxLength={100} onChange={value => update('family', value)}/></Field>;
+    const precision = <Field label="模型精度" required><Input value={values.precision} maxLength={100} onChange={value => update('precision', value)}/></Field>;
+    const input = <Field label="输入模态" required>{multi('input_modalities', INPUT_MODALITY_OPTIONS)}</Field>;
+    const output = <Field label="输出模态" required>{multi('output_modalities', marketCardOutputOptions)}</Field>;
+    const tags = <Field label="模型标签" required><TagInput aria-label={translateLabel("模型标签")} max={20} maxLength={50} addOnBlur
+      placeholder={translateLabel("输入后按回车添加")} value={values.tags} onChange={value => update('tags', value)}/></Field>;
+    const release = <Field label={<span id={formId + '-release'}>{translateLabel("模型发布日期")}</span>} required><DatePicker style={{ width: '100%' }}
+      aria-labelledby={formId + '-release'} aria-required type="date" onChangeWithDateFirst={false} format="yyyy-MM-dd"
+      value={values.release_date.length === 10 ? values.release_date : undefined}
+      placeholder={values.release_date || '选择日期'} onChange={value => update('release_date', value || '')}/></Field>;
+    const parameters = <Field label={"参数量（B）"}>{numberField('parameters', { min: 0, step: 0.1, suffix: undefined })}</Field>;
+    const cancelButton = <Button disabled={busy} onClick={cancel}>{translateLabel("取消")}</Button>;
+    const createOnly = <Button form={formId} htmlType="submit" theme={"solid"} disabled={disabled}>{translateLabel("仅创建")}</Button>;
+    const createAndLink = <Button theme="solid" loading={busy} disabled={disabled} onClick={() => submit(true)}>{translateLabel("创建并关联模型服务")}</Button>;
+    return <CardEditor title={translateLabel(creating ? '新建模型卡片' : '编辑信息')}
+      {...({ visible: true, placement: 'right', width: 'min(760px, 100vw)', onCancel: cancel })}
+      footer={creating ? (<>{createAndLink}{cancelButton}{createOnly}</>) : <>
+        {cancelButton}
         <Button form={formId} htmlType="submit" theme="solid" loading={busy} disabled={disabled}>{translateLabel("保存修改")}</Button>
       </>}>
-      <form id={formId} onSubmit={event => { event.preventDefault(); submit(); }}>
-        <div className="ss-form-grid">
-          <Field label="模型展示名称" required><Input value={values.name} maxLength={100} onChange={value => update('name', value)}/></Field>
-          <Field label="热度设置">{numberField('heat', { min: 0 })}</Field>
-        </div>
-        <Field label="图标" hint="支持 PNG、JPEG、WebP，最大 1 MB。" error={logoError}>
-          <Space>
-            {values.logo && <img src={values.logo} alt="模型卡片图标预览" width={64} height={64}
-              style={{ objectFit: 'contain' }} referrerPolicy="no-referrer"/>}
-            <Upload accept="image/png,image/jpeg,image/webp" uploadTrigger="custom" fileList={[]} showUploadList={false}
-              disabled={unavailable || uploading} onFileChange={uploadLogo}>
-              <Button icon={<IconUpload aria-hidden/>} loading={uploading} disabled={unavailable}>
-                {values.logo ? translateLabel('更换图片') : translateLabel('上传图片')}
-              </Button>
-            </Upload>
-            {values.logo && <Button theme="borderless" disabled={unavailable || uploading}
-              onClick={() => { setLogoError(''); update('logo', ''); }}>{translateLabel("移除图片")}</Button>}
-          </Space>
-        </Field>
-        <Space wrap style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <Typography.Title heading={6}>{translateLabel("卡片信息")}</Typography.Title>
-          <RadioGroup type="button" aria-label="卡片信息填写方式" disabled={unavailable || uploading}
-            value={importMaterial ? 'import' : 'manual'} options={options({ manual: '手动填写', import: '从基础资料导入' })}
-            onChange={event => {
-              setImportMaterial(event.target.value === 'import');
-              setSourceId('');
-              ops.dirty(true);
-            }}/>
-        </Space>
-        {importMaterial && <Field label="模型资料" required>
-          <Select filter style={{ width: '100%' }} placeholder={translateLabel("请选择模型资料")} value={sourceId || undefined} disabled={unavailable || uploading}
-            optionList={materials.map(item => ({ value: item.id, label: `${item.name} · ${item.modelId}` }))}
-            onChange={chooseModel}/>
-        </Field>}
-        <div className="ss-form-grid">
-          <Field label="模型作者"><Input aria-label={translateLabel("模型作者")} value={values.author} maxLength={100} onChange={value => update('author', value)}/></Field>
-          <Field label="模型中文简介" required><TextArea rows={3} value={values.description} maxLength={5000} onChange={value => update('description', value)}/></Field>
-          <Field label="模型英文简介" required><TextArea rows={3} value={values.description_en} maxLength={5000} onChange={value => update('description_en', value)}/></Field>
-          <Field label="模型类型" required><Select style={{ width: '100%' }} optionList={options(MODEL_TYPE_LABELS)}
-            value={modelCategory(values.type) || undefined} onChange={value => { if (value !== modelCategory(values.type)) update('type', value); }}/></Field>
-          <Field label="上下文长度" required>
-            <div className="market-context-field">
-              <Input aria-label={translateLabel("上下文长度")} aria-required inputMode="decimal" value={context.amount}
-                onChange={amount => { setContext({ ...context, amount }); ops.dirty(true); }}/>
-              <Select aria-label={translateLabel("上下文长度单位")} value={context.unit} optionList={contextOptions}
-                onChange={unit => {
-                  setContext({ unit, amount: Number.isFinite(tokens) ? String(tokens / materialContextUnits[unit]) : context.amount });
-                  ops.dirty(true);
-                }}/>
-            </div>
-          </Field>
-          <Field label="模型系列" required><Input value={values.family} maxLength={100} onChange={value => update('family', value)}/></Field>
-          <Field label="模型精度" required><Input value={values.precision} maxLength={100} onChange={value => update('precision', value)}/></Field>
-          <Field label="输入模态" required>{multi('input_modalities', INPUT_MODALITY_OPTIONS)}</Field>
-          <Field label="输出模态" required>{multi('output_modalities', marketCardOutputOptions)}</Field>
-          <Field label="模型标签" required><TagInput aria-label={translateLabel("模型标签")} max={20} maxLength={50} addOnBlur
-            placeholder={translateLabel("输入后按回车添加")} value={values.tags} onChange={value => update('tags', value)}/></Field>
-          <Field label={<span id={formId + '-release'}>{translateLabel("模型发布日期")}</span>} required><DatePicker style={{ width: '100%' }}
-            aria-labelledby={formId + '-release'} aria-required type="date" onChangeWithDateFirst={false} format="yyyy-MM-dd"
-            value={values.release_date.length === 10 ? values.release_date : undefined}
-            placeholder={values.release_date || '选择日期'} onChange={value => update('release_date', value || '')}/></Field>
-          <Field label="参数量">{numberField('parameters', { min: 0, step: 0.1, suffix: 'B' })}</Field>
-        </div>
+      <form id={formId} className={"market-card-editor"} onSubmit={event => { event.preventDefault(); submit(); }}>
+        <>
+          <Field label="填写方式"><Select style={{ width: '100%' }} aria-label={translateLabel("填写方式")} disabled={unavailable || uploading}
+            value={importMaterial ? 'import' : 'manual'} optionList={fillOptions} onChange={changeFill}/></Field>
+          {source}
+          <div className="market-card-editor-fields">
+            {name}{modelType}
+            <div className="market-card-editor-wide">{description}</div>
+            <div className="market-card-editor-wide">{englishDescription}</div>
+            {logo}{tags}
+            <Field label="上下文长度" required>{contextAmount}</Field>
+            <Field label="上下文长度单位">{contextUnit}</Field>
+            {author}{series}{precision}{input}{output}{release}{heat}{parameters}
+          </div>
+        </>
         <Typography.Title heading={6}>{translateLabel("功能")}</Typography.Title>
         <Space wrap>{Object.entries(marketCardFeatures).map(([key, label]) => <Checkbox key={key} checked={values.features[key] === true}
           onChange={event => update('features', { ...values.features, [key]: event.target.checked })}>{label}</Checkbox>)}</Space>
         {errors}
       </form>
-    </Modal>;
+    </CardEditor>;
   }
 
   const listing = status === 'formal' || status === 'gray';

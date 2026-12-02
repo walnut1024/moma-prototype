@@ -135,6 +135,15 @@
 .gateway-route-actions button:disabled { opacity: .48; cursor: default; }
 .gateway-route-empty { padding: 24px 18px; text-align: center; }
 
+.xa28-admin .gateway-route-panel { container: gateway-route-panel / inline-size; }
+.xa28-admin .gateway-route-search .haloe-input { font-size: 13px; line-height: 20px; }
+.xa28-admin .gateway-route-toolbar-actions .gateway-route-create:enabled:hover { background: var(--xa24-primary-hover); }
+.xa28-admin .gateway-route-toolbar-actions .gateway-route-refresh:enabled:hover { background: #e7ebf4; }
+
+@container gateway-route-panel (min-width: 1016px) {
+  .xa28-admin .gateway-route-table .haloe-table-fixed-right.haloe-table-fixed-shadow { box-shadow: none; }
+}
+
 @media (min-width: 901px) {
   .app-shell:not(.xa24-admin) .admin-v2:has(main[data-admin-page="routes"]) > .v2-sidebar-desktop[data-collapsed="false"] { width: 180px; }
   .app-shell:not(.xa24-admin) .v2-content:has(> main[data-admin-page="routes"]) > .admin-context-bar { display: none; }

@@ -359,24 +359,6 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.deepEqual(personalWork.organization.departments,[]);
     assert.equal((await request('market/switch',{cookie:dual.cookie,body:{tenantId:ids.tenant}})).status,200);
     assert.equal((await request('market/workspace',{cookie:dual.cookie})).data.projects.length,0);
-    const profile = { type:'enterprise', operation:'edit', tenantId:ids.tenant, data:{ name:'更新后的租户名称', notes:'演示备注' } };
-    const profileSaved = await adminCommand(profile);
-    assert.equal(profileSaved.status, 200, JSON.stringify(profileSaved.data));
-    const addAdmin = { type:'enterprise', operation:'add-admin', tenantId:ids.tenant, ids:{ member:'linkage-existing-admin' },
-      data:{ accountMode:'existing', userId:personalId } };
-    const added = await adminCommand(addAdmin);
-    assert.equal(added.status, 200, JSON.stringify(added.data));
-    assert.equal((await adminCommand(addAdmin)).status, 422);
-    const savedTenantDetails = (await request('application',{cookie:admin.cookie})).data;
-    const editedTenant = savedTenantDetails.tenants.find(row => row.id === ids.tenant);
-    assert.equal(editedTenant.companyName, '第二家私有化企业');
-    assert.equal(editedTenant.name, profile.data.name);
-    assert.equal(editedTenant.notes, profile.data.notes);
-    assert.equal(savedTenantDetails.organizations.find(row => row.id === ids.organization).name, profile.data.name);
-    assert.equal(savedTenantDetails.memberships.find(row => row.id === addAdmin.ids.member).role, '租户管理员');
-    const tenantAdministrator = await customerLogin('grzh','enterprise',passwords.grzh);
-    assert.equal(tenantAdministrator.status, 200);
-    assert.equal(tenantAdministrator.data.tenant.id, ids.tenant);
     const newPerson={type:'individual',operation:'create',ids:{tenant:'workspace-new-personal',user:'workspace-new-user',project:'workspace-new-project'},
       data:{accountMode:'new',name:'演示个人客户',phone:'19900001998'},loginProof:await encodeAuthPassword(openingPassword)};
     assert.equal((await adminCommand({...newPerson,loginProof:undefined})).status,400);

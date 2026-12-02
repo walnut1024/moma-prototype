@@ -95,7 +95,7 @@ const detailRows = [
   ['17:16', flash, '27', '3,883,811', '0', '100.00%', '143440.22', '404.63', '5927.24', '5219.00'],
   ['17:15', idb, '126', '16,823,938', '0', '99.21%', '133574.97', '1016.54', '1974.54', '1379.50'],
   ['17:15', flash, '31', '3,392,608', '0', '100.00%', '109084.77', '354.19', '5497.30', '4842.00'],
-];
+].map(([time, ...row]) => ['2026-11-19 ' + time + ':00', ...row]);
 const indicators = [
   'TPM', 'RPM', '请求数', '总 Token', '成功率', '平均输入 Token', '平均输出 Token',
   '平均 TTFT', 'P50 TTFT', 'P90 TTFT', 'P99 TTFT', '平均 TPOT', '平均 E2E', '缓存命中率',
@@ -108,6 +108,28 @@ const liveStates = [
 ];
 const growthRanks = swings(gains);
 const declineRanks = swings(drops);
+const liveUsageByTenant = new Map(liveCustomers.map(([, name, value]) => [name, value]));
+const tenantNames = [...new Set([
+  ...liveUsageByTenant.keys(),
+  ...[...usageRanks, ...growthRanks, ...declineRanks].map(([name]) => name),
+])];
+export const demoTenants = tenantNames.map((name, index) => {
+  const id = 'demo-' + (index + 1);
+  return { id, name, displayId: name === beijing ? 'CIDC-A-e99586…22556' : id, liveTokens: liveUsageByTenant.get(name) };
+});
+export const demoCallUser = { id: 'demo-user-7', label: 'CIDC-U-e5993c8b…' };
+
+export function lookupDemoTenants(field, input) {
+  const keyword = input.trim().toLowerCase();
+  if (!keyword) return [];
+  if (field === 'tenantId') return demoTenants.filter(({ id, displayId }) => id === keyword || displayId.toLowerCase() === keyword);
+  if (field === 'tenantName') return demoTenants.filter(({ name }) => name.toLowerCase().includes(keyword));
+  if (field === 'userId' && [demoCallUser.id, demoCallUser.label.toLowerCase()].includes(keyword)) {
+    return demoTenants.filter(({ name }) => name === beijing);
+  }
+  return [];
+}
+
 export {
   liveCustomers, usageRanks, growthRanks as gains, declineRanks as drops,
   metrics, categories, requestStates, tokenParts, clientMix, models, detailRows, indicators,

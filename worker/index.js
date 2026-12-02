@@ -1,10 +1,11 @@
 import { isApiPath } from '../versions/moma_5.12.0_estack/api-path.js';
 import { handleModelOperations } from '../versions/moma_5.12.0_estack/server/api.js';
+import { appBase } from '../versions/moma_5.12.0_estack/src/prototype-ui.mjs';
 
 export default {
   async fetch(request, env) {
     const pathname = new URL(request.url).pathname;
-    if (pathname === '/moma_5.12.0_estack/templates/supplier-offers.xlsx') {
+    if (pathname === appBase + 'templates/supplier-offers.xlsx' || pathname === '/moma_5.12.0_estack/templates/supplier-offers.xlsx') {
       return new Response(null, { status: 410, headers: { 'Cache-Control': 'no-store' } });
     }
     if (isApiPath(pathname)) return handleModelOperations(request, env);
@@ -16,8 +17,8 @@ export default {
     }
 
     const indexUrl = new URL(request.url);
-    indexUrl.pathname = indexUrl.pathname.startsWith("/moma_5.12.0_estack/")
-      ? "/moma_5.12.0_estack/index.html"
+    indexUrl.pathname = pathname.startsWith(appBase)
+      ? appBase + "index.html"
       : "/index.html";
     indexUrl.search = "";
     return env.ASSETS.fetch(new Request(indexUrl, request));

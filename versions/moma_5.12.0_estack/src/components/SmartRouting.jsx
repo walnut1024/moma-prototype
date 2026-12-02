@@ -1,11 +1,16 @@
-import { useEffect, useId, useState } from 'react';
-import { Banner, Button, Checkbox, Input, InputNumber, Modal, RadioGroup, Select, Table, Tabs, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
-import { ArrowLeft, Route } from 'lucide-react';
+import { useContext, useEffect, useId, useState } from 'react';
+import { Banner, Button, Checkbox, Dropdown, Input, InputNumber, Modal, RadioGroup, Select, SideSheet, Table, Tabs, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
+import { ArrowLeft, ChevronDown, Plus, RefreshCw, Route, Search } from 'lucide-react';
 import FrontPageHeader from './FrontPageHeader';
+import { useProjectDialogAria } from './ProjectConfiguration';
 import ProjectRoutes from './ProjectRoutes';
+import { FilterPagination } from './FilterControls';
 import { displaySmartRouteName } from '../display-copy.mjs';
+import { shanghaiDate } from '../shanghai-date.mjs';
+import { maskApiKey } from '../api-key-utils.mjs';
 import { projectModelEnabled } from '../project-access.mjs';
 import { activeTenantVersion, autoStrategies, providerSorts, routeConfiguration, routeModels, routeParameters, routeTargets, tenantRouteLabel } from '../tenant-routing.mjs';
+import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 import './smart-routing.css';
 
 const empty = { models: [], providers: [], excludedProviders: [], excludedModels: [], allowProviderFallbacks: true,
@@ -17,6 +22,15 @@ const copy = async value => {
   try { await navigator.clipboard.writeText(value); Toast.success('已复制'); }
   catch { Toast.error('复制失败，请手动复制'); }
 };
+function routingModelPatch(config, models, selected) {
+  const available = new Set(models.filter(model => selected.includes(model.id)).flatMap(model =>
+    model.services.filter(row => row.callable && row.providerId).map(row => row.providerId)));
+  const providerOrder = config.providerOrder.filter(id => available.has(id));
+  return { models: selected, providers:config.providers.filter(id => available.has(id)),
+    excludedProviders:config.excludedProviders.filter(id => available.has(id)), providerOrder,
+    sort: !providerOrder.length && config.sort === 'manual' ? 'default' : config.sort,
+    fallbackModel: selected.includes(config.fallbackModel) ? config.fallbackModel : '' };
+}
 
 function OrderedSelection({ label, options, values, onChange, reorder = true, role }) {
   const labelId = useId();
@@ -51,15 +65,7 @@ function RoutingConfig({ config, models, auto, callId, onChange, onOrder }) {
     const callable = row.services.some(service => service.callable);
     return option(row.id, row.name + (callable ? '' : row.services.some(service => service.ordered) ? ' · 暂不可用' : ' · 未订购'), !callable);
   });
-  const changeModels = selected => {
-    const available = new Set(models.filter(model => selected.includes(model.id)).flatMap(model =>
-      model.services.filter(row => row.callable && row.providerId).map(row => row.providerId)));
-    const providerOrder = config.providerOrder.filter(id => available.has(id));
-    onChange({ models: selected, providers:config.providers.filter(id => available.has(id)),
-      excludedProviders:config.excludedProviders.filter(id => available.has(id)), providerOrder,
-      sort: !providerOrder.length && config.sort === 'manual' ? 'default' : config.sort,
-      fallbackModel: selected.includes(config.fallbackModel) ? config.fallbackModel : '' });
-  };
+  const changeModels = selected => onChange(routingModelPatch(config,models,selected));
   return <>
     {callId === 'moma/auto' && <section><h3>成本偏好</h3>
       <RadioGroup type="button" aria-label="默认成本偏好" value={config.costTier}
@@ -156,7 +162,10 @@ function ApiExample({ route, apiUrl, openKeys, projectId }) {
   </div>;
 }
 
-function RouteEditor({ route, services, models, revision, saveRoute, openOrders, close, setDirty }) {
+function RouteEditor({ route, services, models, revision, saveRoute, openOrders, close, setDirty, modal = false }) {
+  const modalRender = useProjectDialogAria(modal);
+  const confirmRender = useProjectDialogAria(modal);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const auto = route?.kind === 'auto';
   const [expectedRevision, setExpectedRevision] = useState(revision);
   const [original] = useState(() => {
@@ -191,21 +200,29 @@ function RouteEditor({ route, services, models, revision, saveRoute, openOrders,
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
+  const discard = () => { setDirty(false); close(route?.callId); };
   const cancel = () => {
     if (!dirty) { close(route?.callId); return; }
+    if (modal) { setConfirmingCancel(true); return; }
     Modal.confirm({
       title:'放弃未保存的修改？', content:'返回后，本次修改将丢失。',
       okText:'放弃修改', cancelText:'继续编辑', okButtonProps:{type:'danger'},
-      onOk:() => { setDirty(false); close(route?.callId); },
+      onOk:discard,
     });
   };
-  return <div className="sr-editor">
+  const fields = <div className="sr-editor">
+    {!modal && <>
     <Button className="sr-back" theme="borderless" icon={<ArrowLeft size={16}/>} disabled={busy} onClick={cancel}>
       {auto ? '返回路由设置' : route ? '返回预设详情' : '返回模型预设'}
     </Button>
     <div className="sr-heading"><div><h2>{auto ? route.name : route ? '编辑模型预设' : '新建模型预设'}</h2>
-      {route && <code>{route.callId}</code>}</div></div>
+      {route && <code>{route.callId}</code>}</div></div></>}
+    {modal && <Banner type="info" closeIcon={null} description="路由生效后，可在列表中打开 API 调用示例。" />}
     {!auto && <section className="sr-form-section">
+      {modal && <label className="sr-field">路由名称<Input aria-label="路由名称" value={name} readonly={Boolean(route)}
+        placeholder="请输入路由名称" maxLength={50} showClear={!route} onChange={value => { setName(value); setError(''); }} />
+        <small>可使用字母、数字、连字符、下划线、冒号和点，长度为 2–50 个字符。</small></label>}
+      {!modal && <>
       <div className="sr-editor-fields">
         <label className="sr-field">名称<Input aria-label="预设名称" value={config.label}
           placeholder={route?.name || '选填'} maxLength={50} onChange={label => change({label})} /></label>
@@ -214,6 +231,7 @@ function RouteEditor({ route, services, models, revision, saveRoute, openOrders,
       </div>
       <label className="sr-field">说明（选填）<TextArea aria-label="预设说明" value={config.description} maxLength={200} rows={2}
         onChange={description => change({description})} /></label>
+      </>}
     </section>}
     {!models.length && <Banner type="info" description="当前项目暂无可配置的语言模型。" />}
     {revision !== expectedRevision && <div className="sr-stack">
@@ -223,15 +241,50 @@ function RouteEditor({ route, services, models, revision, saveRoute, openOrders,
         <Button disabled={busy} onClick={() => { setExpectedRevision(revision); setError(''); }}>保留当前修改</Button>
       </div>
     </div>}
-    <RoutingConfig config={config} models={models} auto={auto} callId={route?.callId} onOrder={openOrders} onChange={change} />
+    {modal && <>
+      <section className="xa27-route-candidates"><h3>模型备选集</h3>
+        <div className="xa27-route-models">
+          {models.length ? models.map(model => {
+            const selected = config.models.includes(model.id);
+            const callable = model.services.some(service=>service.callable);
+            return <Checkbox key={model.id} checked={selected} disabled={!callable && !selected}
+              onChange={event=>{
+                const ids = event.target.checked ? [...config.models,model.id] : config.models.filter(id=>id!==model.id);
+                change(routingModelPatch(config,models,ids));
+              }}>{model.name} <Tag size="small" color={callable?'green':'grey'}>{callable?'已开通':'不可用'}</Tag></Checkbox>;
+          }) : <p>暂无可选模型</p>}
+        </div>
+      </section>
+      <details className="xa27-route-advanced">
+        <summary>高级设置</summary>
+        <label className="sr-field">显示名称<Input aria-label="预设名称" value={config.label} placeholder="选填"
+          maxLength={50} onChange={label => change({label})} /></label>
+        <label className="sr-field">说明（选填）<TextArea aria-label="预设说明" value={config.description} maxLength={200} rows={2}
+          onChange={description => change({description})} /></label>
+        <RoutingConfig config={config} models={models} auto={auto} callId={route?.callId} onOrder={openOrders} onChange={change} />
+      </details>
+    </>}
+    {!modal && <RoutingConfig config={config} models={models} auto={auto} callId={route?.callId} onOrder={openOrders} onChange={change} />}
     {error && <Banner type="danger" description={error} />}
-    <div className="sr-row sr-editor-actions">
-      <Button onClick={cancel} disabled={busy}>取消</Button>
+    </div>;
+  const actions = <>
+      <Button onClick={cancel} disabled={busy}>{modal ? '返回' : '取消'}</Button>
       {auto && <Button onClick={() => save('draft')} disabled={busy || revision !== expectedRevision}>保存草稿</Button>}
       <Button theme="solid" onClick={() => save('publish')} loading={busy}
-        disabled={!config.models.length || !name.trim() || revision !== expectedRevision}>保存并生效</Button>
-    </div>
-  </div>;
+        disabled={!config.models.length || !name.trim() || revision !== expectedRevision}>{modal ? '确认' : '保存并生效'}</Button>
+  </>;
+  return modal ? <><Modal visible width={860} className="xa26-project-overlay xa27-route-editor"
+    title={<><span>{route ? '编辑智能路由' : '智能模型路由'}</span><small>配置候选模型、路由顺序与生成参数。</small></>}
+    modalRender={modalRender} maskStyle={{background:'rgba(31,31,33,.4)'}}
+    maskClosable={false} closeOnEsc={!busy && !confirmingCancel} closable={!busy} onCancel={cancel} footer={actions}>{fields}</Modal>
+    <Modal visible={confirmingCancel} title="放弃未保存的修改？" width={440}
+      className="xa26-project-overlay xa27-route-editor" modalRender={confirmRender}
+      maskClosable={false} maskStyle={{background:'rgba(31,31,33,.4)'}} okText="放弃修改" cancelText="继续编辑"
+      okButtonProps={{type:'danger','aria-label':'放弃修改'}} cancelButtonProps={{'aria-label':'继续编辑'}}
+      onCancel={()=>setConfirmingCancel(false)} onOk={discard}>
+      <p>返回后，本次修改将丢失。</p>
+    </Modal></>
+    : <>{fields}<div className="sr-row sr-editor-actions">{actions}</div></>;
 }
 
 function RouteHistory({ route, models, changeStatus, busy, canWrite }) {
@@ -254,9 +307,13 @@ function RouteHistory({ route, models, changeStatus, busy, canWrite }) {
 
 export default function SmartRouting({ tenant, projectId, projectRules, embedded = false, view, navigate, setDirty, saveRoute,
   openKeys, openOrders, openExperience, apiUrl, projectCallId }) {
+  const xa26 = useContext(TenantXa26Context);
   const [query, setQuery] = useState('');
   const [api, setApi] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [routeForm, setRouteForm] = useState(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
   const [error, setError] = useState('');
   const [awaiting, setAwaiting] = useState(null);
   const project = tenant.projects.find(row => row.id === projectId);
@@ -307,6 +364,7 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
     return <Button theme="solid" disabled={Boolean(reason)} title={reason || undefined} onClick={() => openExperience(row)}>对话试用</Button>;
   };
   const mainConfig = activeTenantVersion(router)?.config;
+  const autoPreference = autoStrategies.find(row => row.costTier === (mainConfig?.costTier || 'medium'))?.name;
   const autoColumns = [
     { title:'策略', dataIndex:'name' },
     { title:'调用 ID', dataIndex:'callId', render:id => <code>{id}</code> },
@@ -330,27 +388,105 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
       {row.callId && <Button size="small" theme="borderless" aria-label={'复制 ' + row.callId} onClick={() => copy(row.callId)}>复制</Button>}</div> },
   ];
 
-  const editor = (row,close) => <RouteEditor key={row?.callId || 'new'} route={row} revision={tenant.revision}
-    services={services} models={models} openOrders={openOrders} setDirty={setDirty} saveRoute={saveRoute} close={close} />;
+  const editor = (row,close,modal = false) => <RouteEditor key={row?.callId || 'new'} route={row} revision={tenant.revision}
+    services={services} models={models} openOrders={openOrders} setDirty={setDirty} saveRoute={saveRoute} close={close} modal={modal} />;
   const openPreset = callId => {
     setAwaiting(callId ? {callId,revision:tenant.revision} : null);
     navigate({routeType:'preset',...(callId && {preset:callId})},true);
   };
   const detailTab = view.panel || 'config';
+  const routeKeys = api && (tenant.keys || []).filter(key=>key.projectId===(api.projectId || projectId)
+    && (key.billingType || '按量付费')==='按量付费' && !key.subscriptionId)
+    .sort((a,b)=>(b.createdAt || '').localeCompare(a.createdAt || '')).slice(0,3);
+  const apiOverlay = api && (xa26
+    ? <SideSheet visible closeOnEsc title="API调用" width="min(820px, 100vw)" className="xa27-route-api" onCancel={() => setApi(null)}>
+      <Banner type="info" closeIcon={null} description={<><strong>计费与调用地址说明</strong><br/>使用当前项目匹配计费方式的 API Key。套餐用户可前往
+        <Button size="small" theme="borderless" onClick={openOrders}>模型订购</Button>查看权益。</>} />
+      <details open><summary>获取 API Key</summary>
+        <p>API Key 是访问模型服务的凭证。明文仅在创建或重置后展示一次，请妥善保管。</p>
+        <Table dataSource={routeKeys} rowKey="id" pagination={false} size="small" empty="当前项目暂无业务密钥"
+          columns={[{title:'API Key 名称',dataIndex:'name'},
+            {title:'API Key',dataIndex:'secretPreview',render:value=><code>{maskApiKey(value)}</code>},
+            {title:'创建时间',dataIndex:'createdAt',render:value=>value ? shanghaiDate(new Date(value)) : '—'}]} />
+        <Button theme="borderless" onClick={() => openKeys(api.projectId || projectId)}>前往 API Key 管理</Button>
+      </details>
+      <details open><summary>调用模型服务</summary>
+        <ApiExample route={api} apiUrl={apiUrl} openKeys={openKeys} projectId={projectId} />
+        <dl className="xa27-route-endpoint"><div><dt>接入点</dt><dd><code>{api.callId}</code></dd></div>
+          <div><dt>请求地址</dt><dd><code>{apiUrl}</code></dd></div></dl>
+      </details>
+    </SideSheet>
+    : <Modal visible title="API 示例" footer={null} onCancel={() => setApi(null)} width={660} className="smart-routing-dialog">
+      <ApiExample route={api} apiUrl={apiUrl} openKeys={openKeys} projectId={projectId} />
+    </Modal>);
   if (projectRules) return <div className={embedded ? "smart-routing" : "route-page smart-routing"}>
     {!embedded && <FrontPageHeader title="项目分流" icon={Route} description={project?.name}
       actions={<Button theme="borderless" onClick={()=>navigate({})}>返回智能路由</Button>} />}
     <ProjectRoutes key={projectId} tenant={tenant} projectId={projectId} openApi={row=>setApi({...row,callId:projectCallId(row.code),projectRoute:true,
       hasUserRule:row.rules.some(rule=>rule.field==='metadata._user')})}/>
-    {api && <Modal visible title="API 示例" footer={null} onCancel={()=>setApi(null)} width={660} className="smart-routing-dialog">
-      <ApiExample route={api} apiUrl={apiUrl} openKeys={openKeys} projectId={projectId}/></Modal>}
+    {apiOverlay}
   </div>;
+  if (xa26 && !view.settings && !view.preset && !view.create) {
+    const matchingAuto = [title(router),router.callId].some(value => value.toLowerCase().includes(query.trim().toLowerCase()));
+    const rows = [...(matchingAuto ? [router] : []),...presets];
+    const currentPage = Math.min(page,Math.max(1,Math.ceil(rows.length/size)));
+    const columns = [
+      {title:'智能路由名称',width:260,render:(_,row)=>row.kind === 'preset'
+        ? <Button size="small" theme="borderless" onClick={()=>navigate({routeType:'preset',preset:row.callId})}>{title(row)}</Button>
+        : title(row)},
+      {title:'路由策略',width:160,render:(_,row)=>row.kind === 'auto'
+        ? (autoPreference === '均衡模式' ? '平衡模式' : autoPreference)
+        : providerSorts.find(option=>option.value===activeTenantVersion(row)?.config.sort)?.label || '—'},
+      {title:'状态',width:155,render:(_,row)=>status(row)},
+      {title:'创建时间',width:210,render:(_,row)=>row.versions?.[0]?.at ? shanghaiDate(new Date(row.versions[0].at)) : '—'},
+      {title:'操作',width:160,render:(_,row)=><div className="sr-row">
+        {(row.callId || row.id) && <Button theme="borderless" size="small" onClick={()=>setApi({...row,callId:row.callId || row.id})}>API调用</Button>}
+        <Dropdown trigger="click" position="bottomRight" clickToHide render={<Dropdown.Menu>
+          {row.kind === 'auto' && <Dropdown.Item onClick={()=>navigate({routing:'settings'})}>路由设置</Dropdown.Item>}
+          {row.kind === 'preset' && <Dropdown.Item onClick={()=>navigate({routeType:'preset',preset:row.callId})}>详情</Dropdown.Item>}
+          {row.kind === 'preset' && canWrite && <Dropdown.Item onClick={()=>setRouteForm({route:row})}>编辑</Dropdown.Item>}
+          <Dropdown.Item disabled={!row.enabled || !validCount(row)} onClick={()=>openExperience(row)}>对话试用</Dropdown.Item>
+          {row.kind === 'preset' && canWrite && row.enabled && <Dropdown.Item onClick={()=>stop(row)}>停用</Dropdown.Item>}
+        </Dropdown.Menu>}>
+          <Button theme="borderless" size="small" icon={<ChevronDown size={12}/>} iconPosition="right">更多</Button>
+        </Dropdown>
+      </div>},
+    ];
+    return <div className="route-page smart-routing">
+      <FrontPageHeader title="智能路由" icon={Route}
+        description="根据输入请求的内容、上下文、性能需求或成本等因素，自动选择最优模型，实现 AI 资源的高效配置。" />
+      {tenant.error && <Banner type="warning" description={tenant.error} />}
+      {error && <Banner type="danger" description={error} />}
+      <section className="xa26-routing-list xa27-routing-list" aria-label="智能路由列表">
+        <div className="sr-toolbar">
+          <Button theme="solid" icon={<Plus size={14}/>} disabled={!canWrite} onClick={()=>setRouteForm({})}>新建智能路由</Button>
+          <div className="sr-row">
+            {project && <Button theme="borderless" type="tertiary" onClick={()=>navigate({routeType:'project'})}>项目分流</Button>}
+            <Input aria-label="搜索智能路由" placeholder="按名称搜索" suffix={<Search size={15}/>}
+              showClear value={query} onChange={value=>{setQuery(value);setPage(1);}} />
+            <Button theme="borderless" type="tertiary" aria-label="刷新智能路由" icon={<RefreshCw size={15}/>} onClick={tenant.reload}/>
+          </div>
+        </div>
+        <Table rowKey={row=>row.callId || row.id} columns={columns} dataSource={rows.slice((currentPage-1)*size,currentPage*size)}
+          size="small" pagination={false} scroll={{x:'max(760px, 100%)'}} empty="没有匹配的智能路由"/>
+        <FilterPagination total={rows.length} size={size} page={currentPage} pageSizes={[10,20,50,100]} onPageChange={setPage}
+          onSizeChange={value=>{setSize(value);setPage(1);}} />
+      </section>
+      {routeForm && editor(routeForm.route,()=>setRouteForm(null),true)}
+      {apiOverlay}
+    </div>;
+  }
   return <div className="route-page smart-routing">
-    <FrontPageHeader title="智能路由" icon={Route} description={project ? `所属项目 · ${project.name}` : undefined}
-      actions={project && <Button theme="borderless" onClick={()=>navigate({routeType:'project'})}>项目分流</Button>} />
+    <FrontPageHeader title="智能路由" icon={Route}
+      description={xa26 ? '根据输入请求的内容、上下文、性能需求或成本等因素，自动选择最优模型。' : project ? `所属项目 · ${project.name}` : undefined}
+      actions={<>
+        {xa26 && <Button theme="borderless" onClick={()=>{setQuery('');navigate(tab==='auto' ? {routeType:'preset'} : {});}}>{tab==='auto' ? '模型预设' : '智能匹配'}</Button>}
+        {project && <Button theme="borderless" onClick={()=>navigate({routeType:'project'})}>项目分流</Button>}
+      </>} />
     {tenant.error && type !== 'project' && <Banner type="warning" description={tenant.error} />}
     {error && <Banner type="danger" description={error} />}
-    <Tabs activeKey={tab} onChange={key => navigate(key === 'auto' ? {} : {routeType:'preset'})} keepDOM={false} tabPaneMotion={false}>
+    <Tabs className={xa26 ? 'xa26-routing-views' : undefined} activeKey={tab}
+      onChange={key => navigate(key === 'auto' ? {} : {routeType:'preset'})} keepDOM={false} tabPaneMotion={false}>
       <Tabs.TabPane itemKey="auto" tab="智能匹配">
         {view.settings ? <div className="sr-page">
           {strategy && canManage ? editor(strategy,() => navigate({routing:'settings'},true)) : <>
@@ -365,7 +501,7 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
               <Button onClick={() => setApi(router)}>API 示例</Button>{trial(router)}</div>
           </div>
           <dl className="sr-inline">
-            <div><dt>成本偏好</dt><dd>{autoStrategies.find(row => row.costTier === (mainConfig?.costTier || 'medium'))?.name}</dd></div>
+            <div><dt>成本偏好</dt><dd>{autoPreference}</dd></div>
             <div><dt>候选模型</dt><dd>{validCount(router)} 个</dd></div>
           </dl>
         </section>}
@@ -402,8 +538,6 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
             scroll={{ x: 580 }} empty={query ? '没有匹配的预设' : '暂无模型预设'} />}
       </Tabs.TabPane>
     </Tabs>
-    {api && <Modal visible title="API 示例" footer={null} onCancel={() => setApi(null)} width={660} className="smart-routing-dialog">
-      <ApiExample route={api} apiUrl={apiUrl} openKeys={openKeys} projectId={projectId} />
-    </Modal>}
+    {apiOverlay}
   </div>;
 }

@@ -77,6 +77,16 @@
 .role-tools-calc-results { display: grid; grid-template-rows: auto auto 1fr; gap: 12px; padding: 20px; background: linear-gradient(120deg, #eff6fc, #f0f2ff); border-radius: 16px; }
 .role-tools-calc-results > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .role-tools-calc-results dd { margin: 8px 0 0; font-size: 21px; }
+.xa27-token-calculator { grid-template-columns: minmax(0,2fr) minmax(0,1.04fr); min-height: min(744px,78dvh); }
+.xa27-token-calculator .role-tools-calc-input,
+.xa27-token-calculator .role-tools-calc-results > .role-tools-panel { padding: 24px; border: 0; border-radius: 14px; }
+.xa27-token-calculator .role-tools-calc-input .semi-input-textarea-wrapper { border: 0; }
+.xa27-token-calculator .role-tools-calc-input .semi-select { border: 0; background: transparent; }
+.xa27-token-calculator .role-tools-calc-results { margin-inline-start: -16px; padding-inline: 20px; }
+@media (max-width: 900px) {
+  .xa27-token-calculator { grid-template-columns: minmax(0,1fr); }
+  .xa27-token-calculator .role-tools-calc-results { margin-inline-start: 0; }
+}
 .role-tools-token-preview > p { margin: 0 0 12px; }
 .role-tools-token-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .role-tools-token-chips span { padding: 4px 8px; background: #e7efff; color: #263856; border-radius: 4px; }

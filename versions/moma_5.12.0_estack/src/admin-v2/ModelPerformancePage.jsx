@@ -1,9 +1,18 @@
 import { useId, useMemo, useState } from 'react';
-import { Button, DatePicker, Input, Radio, RadioGroup, Select, Table, Tabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
-import { AdminModal } from './AdminOverlay';
+import { EMessage } from '@cmss-bfs/haloe/dist/es/index.js';
+import TableFieldHelp from '../components/TableFieldHelp';
+import { XaButton as Button, XaInput as Input, XaModal as Modal, XaSelect as Select,
+  XaTabs as Tabs, XaTag as Tag } from './xa24/HaloComponents.jsx';
+import { XaRadio as Radio, XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
+import { XaDatePicker as DatePicker } from './xa24/HaloDatePicker.jsx';
+import Table from './xa24/HaloTable.jsx';
 import { callObservations, observationTime } from './call-observations.mjs';
+import AdminPageHeading from './AdminPageHeading.jsx';
+import { useChannelText } from './channel-language';
+import performanceArtwork from './xa27-artwork/modelObservationRealtimePerformance.png';
 import ModelPerformanceChart from './ModelPerformanceChart';
 import ModelPerformanceScenes from './ModelPerformanceScenes.jsx';
+import Xa28ChartIcon from './Xa28ChartIcon';
 import { chartColor, formatMetric, histogramCard, lineCard, ringCard } from './model-performance-charts';
 import { defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance, performanceBucketCount, performanceGrain, performanceOptions } from './model-performance-data.mjs';
 import { createModelPerformanceDemo } from './model-performance-demo.mjs';
@@ -12,8 +21,8 @@ import './model-performance.css';
 const minute = 60_000;
 const requestsUnit = '次';
 const rpmUnit = '次/分钟';
-const tokensUnit = '百万 Tokens';
-const tpmUnit = '百万 Tokens/分钟';
+const tokensUnit = '百万Tokens';
+const tpmUnit = '百万Tokens/分钟';
 const inMillions = value => Number.isFinite(value) ? value / 1_000_000 : null;
 const tokenSeries = [
   { key: 'prompt', label: '输入 Token', color: chartColor.primary },
@@ -26,6 +35,12 @@ const latencyLines = [
   ['avg', '平均', chartColor.primary], ['p99', 'P99', chartColor.fail], ['p95', 'P95', chartColor.orange],
   ['p90', 'P90', chartColor.warning], ['p50', 'P50', chartColor.success],
 ];
+const metricHelp = {
+  '平均 TPM': '在所选时间范围内的每分钟平均 Token 用量。',
+  '平均 TTFT': '从请求开始到收到首个输出 Token 的平均时间。',
+  '区间缓存命中率': '按输入 Token 加权计算缓存命中比例。',
+  '区间 Token 总量': '成功采集的输入 Token 与输出 Token 的合计用量。',
+};
 
 function performanceCharts(tab, report, histogramMode, histogramVisibility) {
   const { points, summary, distribution } = report;
@@ -63,8 +78,10 @@ function performanceCharts(tab, report, histogramMode, histogramVisibility) {
 
 function MetricTiles({ items, context = false }) {
   return <div className={`performance-metrics${context ? ' context-metrics' : ''}`}>
-    {items.map(([label, value, unit, caption, tooltip]) => <div className="metric-tile" key={label}>
-      <div className="metric-label">{tooltip ? <Tooltip content={tooltip}><span tabIndex={0}>{label}</span></Tooltip> : label}</div>
+    {items.map(([label, value, unit, caption, tooltip]) => <div className="metric-tile xa24-metric-card" key={label}>
+      <div className="metric-label">
+        <TableFieldHelp name={label} description={tooltip || metricHelp[label]}/>
+      </div>
       <div className="metric-value">
         <strong>{formatMetric(value, unit)}</strong>
         {unit && unit !== '%' && <span>{unit}</span>}
@@ -74,9 +91,14 @@ function MetricTiles({ items, context = false }) {
   </div>;
 }
 
-const tabs = [['volume', '调用与 Token 汇总'], ['context', '上下文与 Token 分布'], ['latency', '延迟与耗时']];
+const tabs = [
+  ['volume', '调用与 Token 汇总', 'trend'],
+  ['context', '上下文与 Token 分布', 'distribution'],
+  ['latency', '延迟与耗时', 'time'],
+];
 
 export default function ModelPerformancePage({ state }) {
+  const t = useChannelText();
   const labelId = useId();
   const recordedAttempts = useMemo(() => callObservations(state).attempts.filter(row => row.purpose === 'customer'), [state]);
   const [demoAt, setDemoAt] = useState(Date.now);
@@ -111,11 +133,11 @@ export default function ModelPerformancePage({ state }) {
     event.preventDefault();
     if (!Number.isFinite(draft.start) || !Number.isFinite(draft.end) || draft.end <= draft.start
         || draft.end > defaultPerformanceFilters().end) {
-      Toast.warning('请选择有效的时间范围');
+      EMessage.warning('请选择有效的时间范围');
       return;
     }
     if (performanceBucketCount(draft) > maxPerformanceBuckets) {
-      Toast.warning('请缩短时间范围');
+      EMessage.warning('请缩短时间范围');
       return;
     }
     setApplied(draft);
@@ -128,7 +150,7 @@ export default function ModelPerformancePage({ state }) {
   }
 
   function selectUpstream(upstream) {
-    setDraft(current => ({ ...current, upstream }));
+    setDraft(current => ({ ...current, upstream: upstream || '' }));
   }
 
   const overview = [
@@ -149,15 +171,17 @@ export default function ModelPerformancePage({ state }) {
     { title: '占失败比例', dataIndex: 'failures', key: 'share', align: 'right', render: value => formatMetric(value * 100 / summary.failedCalls, '%') },
   ];
 
-  return <div className="model-performance">
-    <form className="performance-filters" aria-label="模型性能筛选" onSubmit={query}>
+  return <div className="model-performance xa24-page">
+    <AdminPageHeading title={t('模型性能')} className="xa24-entry-header" artwork={performanceArtwork}
+      description={t('观察模型请求量、延迟和成功率等实时指标。', 'Monitor live model request volume, latency, and success rates.')}/>
+    <form className="performance-filters xa24-page-card xa24-toolbar" aria-label="模型性能筛选" onSubmit={query}>
       <div className="filter-field filter-granularity">
         <label htmlFor={`${labelId}-grain`}>显示粒度</label>
         <Input id={`${labelId}-grain`} value={performanceGrain(draft) === 'hour' ? '按小时' : '按天'} readOnly/>
       </div>
       <div className="filter-field filter-range">
         <span id={`${labelId}-range`}>时间范围</span>
-        <DatePicker aria-labelledby={`${labelId}-range`} type="dateTimeRange" format="yyyy-MM-dd HH:mm"
+        <DatePicker className="performance-range-picker" aria-labelledby={`${labelId}-range`} type="dateTimeRange" format="yyyy-MM-dd HH:mm"
           timeZone="Asia/Shanghai" timePickerOpts={{ format: 'HH:mm' }} needConfirm showClear={false} inputReadOnly
           rangeSeparatorNode="–"
           dropdownClassName={popupClass} value={rangeDates} onChangeWithDateFirst
@@ -167,22 +191,21 @@ export default function ModelPerformancePage({ state }) {
       </div>
       <div className="filter-field filter-model">
         <span id={`${labelId}-model`}>模型服务</span>
-        <Select aria-labelledby={`${labelId}-model`} placeholder="全部模型" filter showClear dropdownClassName={popupClass}
-          optionList={options.models} value={draft.model || undefined} onSelect={selectModel} onClear={() => selectModel('')}/>
+        <Select aria-labelledby={`${labelId}-model`} placeholder="全部模型" filter showClear
+          optionList={options.models} value={draft.model || undefined} onChange={selectModel}/>
       </div>
       <div className="filter-field filter-upstream-model">
         <span id={`${labelId}-upstream`}>上游模型</span>
-        <Select aria-labelledby={`${labelId}-upstream`} placeholder="全部上游模型" filter showClear dropdownClassName={popupClass}
-          optionList={options.upstreams} value={draft.upstream || undefined}
-          onSelect={selectUpstream} onClear={() => selectUpstream('')}/>
+        <Select aria-labelledby={`${labelId}-upstream`} placeholder="全部上游模型" filter showClear
+          optionList={options.upstreams} value={draft.upstream || undefined} onChange={selectUpstream}/>
       </div>
       <div className="filter-actions">
-        <Button theme="light" type="tertiary" onClick={reset}>重置</Button>
+        <Button type="tertiary" onClick={reset}>重置</Button>
         <Button theme="solid" htmlType="submit">查询</Button>
       </div>
     </form>
 
-    <section className="performance-overview" aria-labelledby={`${labelId}-overview`} aria-live="polite">
+    <section className="performance-overview xa24-page-card" aria-labelledby={`${labelId}-overview`} aria-live="polite">
       <div className="overview-heading">
         <h2 id={`${labelId}-overview`}>数据总览</h2>
         <div className="performance-mode">
@@ -196,9 +219,12 @@ export default function ModelPerformancePage({ state }) {
       <MetricTiles items={overview}/>
     </section>
 
-    <section className="performance-tabs-panel" aria-label="模型性能图表">
+    <section className="performance-tabs-panel xa24-page-card" aria-label="模型性能图表">
       <Tabs className="performance-tabs" activeKey={tab} onChange={setTab}>
-        {tabs.map(([key, label]) => <Tabs.TabPane itemKey={key} tab={label} key={key}>
+        {tabs.map(([key, label, iconKind]) => <Tabs.TabPane itemKey={key} key={key}
+          tab={<span className="xa24-tab-label">
+            <Xa28ChartIcon kind={iconKind}/>{label}
+          </span>}>
           {tab === key && <>
             {tab === 'context' && <MetricTiles items={context} context/>}
             <div className="performance-chart-grid">
@@ -224,10 +250,10 @@ export default function ModelPerformancePage({ state }) {
 
     {tab === 'context' && <ModelPerformanceScenes scenes={report.distribution.scenes}/>}
 
-    {errorOpen && <AdminModal visible centered closeOnEsc title="错误明细" className={popupClass} width="min(660px, calc(100vw - 32px))"
+    {errorOpen && <Modal visible closeOnEsc title="错误明细" className={popupClass} width="min(660px, calc(100vw - 32px))"
       onCancel={() => setErrorOpen(false)} footer={<Button onClick={() => setErrorOpen(false)}>关闭</Button>}>
       <Table columns={errorColumns} dataSource={errorUsers} rowKey={row => row.userId ?? ''} pagination={false} size="small"
         scroll={{ x: 515, y: 350 }}/>
-    </AdminModal>}
+    </Modal>}
   </div>;
 }

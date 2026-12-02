@@ -9,18 +9,19 @@ import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import ModelModuleHeading from './ModelModuleHeading';
 import Descriptions from './AdminDescriptions';
-import { Button, Card, Space, Spin, Tabs, Toast, Typography } from '@douyinfe/semi-ui';
+import { Button, Card, Space, Spin, Tabs, Toast, Typography } from './xa24/HaloUI.jsx';
 import { Notice, serviceOperationsUi } from './ServiceUI';
 import { useOperations } from './ModelOperationsUI';
 import { CommercialDialog } from './ServiceWorkspaceDialogs';
 import PricingFilters from './PricingFilters';
-import { priceRecords, filterPricingRecords, pricingTableRows, operationsReturn } from './model-pricing-workspace';
+import { priceRecords, filterPricingRecords, operationsReturn } from './model-pricing-workspace';
 import { offerSalesScope } from './service-sales';
 import { displayTime, moneyDisplay, priceItems } from './model-management';
 import { ModelServiceSaleDetail, ModelServiceSaleStatusDialog, modelServiceSaleAudience } from './ModelServiceSaleDialogs';
 import { activeModelServiceSalePrice, modelServiceSaleActive, modelServiceSaleStage } from './model-service-sale.mjs';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { resourceId } from '../resource-id.mjs';
+import artwork from './xa27-artwork/xaModelSales.png';
 import './model-pricing-workspace.css';
 
 const salePath = '/model-service-sales';
@@ -33,6 +34,7 @@ export default function ModelPrices(props) {
   const ops = { ...pageOps, can: pageOps.can && !readOnly };
   const { params, go } = ops;
   const [salesDialog, setSalesDialog] = useState(null);
+  const [expandedPriceId, setExpandedPriceId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [saleWorkspace, setSaleWorkspace] = useState({ rows: [], loading: true, error: '' });
   const activeRead = useRef(null), activeWrite = useRef(false), pendingWrite = useRef(null);
@@ -123,7 +125,7 @@ export default function ModelPrices(props) {
   const saleRow = salesDialog && services.find(row => row.id === salesDialog.row.id && !row.unavailable);
   const saleActions = row => {
     const active = row.independent ? modelServiceSaleActive(row) : onSale(row);
-    return <Space spacing={4} wrap>
+    return <Space spacing={12} wrap>
       {(!active || row.independent && row.stage === 'gray') && <Button size="small" theme="borderless" disabled={!ops.can || busy}
         onClick={() => showSales(row, 'formal')}>{translateLabel('开售')}</Button>}
       {active && <Button size="small" theme="borderless" disabled={!ops.can || busy}
@@ -132,14 +134,56 @@ export default function ModelPrices(props) {
         onClick={() => showSales(row, 'gray')}>{translateLabel('灰度开售')}</Button>}
     </Space>;
   };
-  const merged=render=>(_,row)=>({children:render(row),props:{rowSpan:row.recordSpan}});
+  const itemColumns = [
+    {title:'计费项',width:218,render:(_,row)=><div>{translateLabel(row.item?.name) || '—'}{row.item?.condition && <Typography.Paragraph type="tertiary">{row.item.condition}</Typography.Paragraph>}</div>},
+    {title:'模型刊例价',width:128,align:'right',render:(_,row)=>row.item?.amount == null
+      ? translateLabel(!row.price && !row.unavailable ? '待配置' : '—') : moneyDisplay(row.item.amount)},
+    {title:'计费单位',width:156,render:(_,row)=>translateLabel(row.item?.unit) || '—'},
+    {title:'货币',width:82,render:(_,row)=>row.item?.currency || '—'},
+  ];
+  const recordCell = render => (_, row) => render(row);
+  const columns = [
+    {title:'模型服务名称 / 模型服务 ID',width:196,render:recordCell(row=><div className="sp-model-service">
+      <Typography.Text link={{ href: detailHref(row) }}>{row.modelName}</Typography.Text>
+      <CopyId value={row.model_service_id} label="模型服务 ID" ellipsis={{showTooltip:true}}/>
+    </div>)},
+    {title:'模型 ID',width:151,render:recordCell(row=>row.callId ? <CopyId value={row.callId} label="模型 ID" ellipsis={{showTooltip:true}}/> : '待配置')},
+    { title:'服务状态',width:106,render:(_,row)=>row.unavailable ? '—' : <AdminStatus value={serviceStatus(row.service)}/> },
+    {title:'模型刊例价版本',width:126,render:recordCell(row=>{
+      if (row.unavailable) return '—';
+      if (!row.price) return translateLabel('待配置');
+      const label = `v${row.price.version}`;
+      return priceItems(row.price,row.model).length ? <Button theme="borderless" size="small"
+        className="sp-price-version" aria-label={translateLabel('查看刊例价明细') + ' ' + row.modelName + ' ' + label}
+        aria-expanded={expandedPriceId === row.id} onClick={()=>setExpandedPriceId(current=>current === row.id ? null : row.id)}>{label}</Button> : label;
+    })},
+    {title:'售卖状态',width:132,render:recordCell(row=><Space wrap spacing={4}>
+      <AdminStatus value={row.status} color={row.status === '灰度在售' ? 'blue' : undefined}/>
+      {!row.price && !row.unavailable && (<span className="sp-sale-unavailable">{translateLabel('不可售')}</span>)}
+    </Space>)},
+    {title:'销售对象',width:231,render:recordCell(row=>row.unavailable ? '—' : <Button theme="borderless" size="small" className="sp-sale-scope"
+      onClick={() => configure(row, 'scope')}>{translateLabel(row.independent ? modelServiceSaleAudience(state, row) : salesAudienceLabel(state, offerSalesScope(row.model, offerKey(row))))}</Button>)},
+    {title:'操作',width:236,className:"sp-sale-actions",render:recordCell(row=>row.unavailable ? '—' : <Space wrap spacing={12}>
+      <Button theme="borderless" size={undefined} onClick={() => configure(row)}>{translateLabel(readOnly ? '查看配置' : row.price ? '维护模型刊例价' : '配置模型刊例价')}</Button>
+      {saleActions(row)}
+    </Space>)},
+  ];
+  const detail = params.has('service');
+  const meteringButton = <Button onClick={()=>go({returnTo:location.hash,tab:'scenario'},{base:'tariff-dictionary',reset:true})}>{translateLabel("计量配置")}</Button>;
+  const detailActions = <>
+    {!back && <Button onClick={() => go({ service: null, tab: null, edit: null }, { preserveScroll: true })}>{translateLabel('返回模型售卖')}</Button>}
+    {back && <Button onClick={()=>ops.proceed(()=>{location.hash=back;})}>{translateLabel("返回来源页面")}</Button>}
+    {meteringButton}
+  </>;
   return <div className="admin-page-stack semi-services">
-    <ModelModuleHeading module="prices" title={service?.name || translateLabel('模型售卖')}><div className="sp-actions">{params.has('service') && !back && <Button
-        onClick={() => go({ service: null, tab: null, edit: null }, { preserveScroll: true })}>{translateLabel('返回模型售卖')}</Button>
-      }{back && <Button onClick={()=>ops.proceed(()=>{location.hash=back;})}>{translateLabel("返回来源页面")}</Button>}<Button onClick={()=>go({returnTo:location.hash,tab:'scenario'},{base:'tariff-dictionary',reset:true})}>{translateLabel("计量配置")}</Button></div></ModelModuleHeading>
+    {(!detail || !service?.independent || service.unavailable) && <ModelModuleHeading module="prices" className={detail ? 'xa24-detail-header' : 'xa24-entry-header'}
+      artwork={detail ? undefined : artwork} title={service?.name || translateLabel('模型售卖')}
+      description={!detail ? translateLabel('查看模型售卖状态，配置价格和销售范围。', 'Review sale status, configure pricing and sales scope.') : undefined}>
+      {detail && <div className="sp-actions">{detailActions}</div>}
+    </ModelModuleHeading>}
     {saleWorkspace.error && <Notice error>{saleWorkspace.error}<Button theme="borderless" onClick={refreshSales}>载入最新售卖</Button></Notice>}
-    {params.has('service') ? service ? service.unavailable ? <Notice error>暂无法读取该模型服务的原售卖配置。</Notice> : service.independent ? <Card>
-      <ModelServiceSaleDetail state={state} row={service} ops={ops} actions={saleActions(service)} change={changeSale} busy={busy} tab={tab}/>
+    {detail ? service ? service.unavailable ? <Notice error>暂无法读取该模型服务的原售卖配置。</Notice> : service.independent ? <Card padding={20}>
+      <ModelServiceSaleDetail state={state} row={service} ops={ops} actions={<>{detailActions}{saleActions(service)}</>} change={changeSale} busy={busy} tab={tab}/>
     </Card> : <Card>
       <div className="ss-body">
       <div className="ss-section-bar"><Typography.Title heading={5}>{translateLabel("模型售卖")}</Typography.Title>{saleActions(service)}</div>
@@ -152,26 +196,18 @@ export default function ModelPrices(props) {
         <Tabs.TabPane itemKey="history" tab={translateLabel("变更记录")}><div className="ss-tab-content ss-body"><Typography.Title heading={5}>{translateLabel("模型刊例价版本")}</Typography.Title><Table size="small" rowKey="id" dataSource={versions} pagination={false} scroll={{x:760,y:420}} empty="尚无模型刊例价版本。" columns={[{title:'模型刊例价版本 ID',dataIndex:'id',width:280,render:value=><CopyId value={value} label="模型刊例价版本 ID"/>},{title:'版本',dataIndex:'version',width:80},{title:'生效时间',dataIndex:'effectiveAt',width:180,render:displayTime},{title:'计费项与模型刊例价',render:(_,version)=>priceItems(version,model).map((item,index)=><Typography.Paragraph key={index}>{item.name}：{moneyDisplay(item.amount)} {item.currency} / {item.unit}</Typography.Paragraph>)}]}/></div></Tabs.TabPane>
       </Tabs>
       </div>
-    </Card> : saleWorkspace.loading ? <Spin /> : <Notice error>指定售卖不存在或已归档，请返回模型售卖列表。</Notice> : <Card>
-      <PricingFilters records={services} ops={ops} kind="price"/>
-      <Table size="small" rowKey="tableKey" pagination={false} scroll={{x:1600,y:'calc(100vh - 330px)'}} dataSource={pricingTableRows(pageRows,row=>priceItems(row.price,row.model))} empty={saleWorkspace.loading ? '正在加载模型售卖' : '没有符合条件的记录'} columns={[
-        {title:'模型服务名称',width:160,render:merged(row=><Typography.Text link={{ href: detailHref(row) }}>{row.modelName}</Typography.Text>)},
-        {title:'模型服务 ID',width:190,render:merged(row=><CopyId value={row.model_service_id} label="模型服务 ID" ellipsis={{showTooltip:true}}/>)},
-        {title:'模型 ID',width:160,render:merged(row=>row.callId ? <CopyId value={row.callId} label="模型 ID" ellipsis={{showTooltip:true}}/> : '待配置')},
-        {title:'计费项',width:130,render:(_,row)=><div>{translateLabel(row.item?.name) || '—'}{row.item?.condition && <Typography.Paragraph type="tertiary">{row.item.condition}</Typography.Paragraph>}</div>},
-        {title:'模型刊例价',width:110,align:'right',render:(_,row)=>row.item?.amount == null
-          ? translateLabel(!row.price && !row.unavailable ? '待配置' : '—') : moneyDisplay(row.item.amount)},
-        {title:'计费单位',width:140,render:(_,row)=>translateLabel(row.item?.unit) || '—'},
-        {title:'货币',width:90,render:(_,row)=>row.item?.currency || '—'},
-        {title:'模型刊例价版本',width:100,render:merged(row=>row.unavailable ? '—' : row.price ? `v${row.price.version}` : '待配置')},
-        {title:'售卖状态',width:120,render:merged(row=><Space><AdminStatus value={row.status}/>{!row.price && !row.unavailable && <AdminStatus value="不可售"/>}</Space>)},
-        {title:'销售对象',width:140,render:merged(row=>row.unavailable ? '—' : <Button theme="borderless" size="small" onClick={() => configure(row, 'scope')}>{translateLabel(row.independent ? modelServiceSaleAudience(state, row) : salesAudienceLabel(state, offerSalesScope(row.model, offerKey(row))))}</Button>)},
-        {title:'操作',width:230,fixed:'right',render:merged(row=>row.unavailable ? '—' : <Space wrap spacing={4}>
-          <Button theme="borderless" size="small" onClick={() => configure(row)}>{translateLabel(readOnly ? '查看配置' : row.price ? '维护模型刊例价' : '配置模型刊例价')}</Button>
-          {saleActions(row)}
-        </Space>)},
-      ]}/>
-      <AdminPagination total={rows.length} pageSize={salesPageSize} currentPage={page} hideOnSinglePage
+    </Card> : saleWorkspace.loading ? <Spin /> : <Notice error>指定售卖不存在或已归档，请返回模型售卖列表。</Notice> : <Card padding={20}>
+      <PricingFilters records={services} ops={ops} kind="price" action={meteringButton}/>
+      <Table className="sp-sales-table" size="small" rowKey={'id'} pagination={false}
+        scroll={{x:'max(100%, 1178px)',y:'calc(100vh - 330px)'}}
+        dataSource={pageRows}
+        empty={saleWorkspace.loading ? '正在加载模型售卖' : '没有符合条件的记录'} columns={columns}
+        expandedRowKeys={expandedPriceId ? [expandedPriceId] : []} hideExpandedColumn
+        expandedRowRender={row => <div className="sp-sale-items">
+          <Table rowKey={(_, index)=>index} pagination={false} aria-label={translateLabel('刊例价明细') + ' ' + row.modelName}
+            columns={itemColumns} dataSource={priceItems(row.price,row.model).map(item=>({ ...row, item }))}/>
+        </div>}/>
+      <AdminPagination total={rows.length} pageSize={salesPageSize} currentPage={page}
         onPageChange={next => go({ page: next }, { replace: true, preserveScroll: true })}/>
     </Card>}
     {salesDialog && saleRow?.independent && !readOnly && <ModelServiceSaleStatusDialog

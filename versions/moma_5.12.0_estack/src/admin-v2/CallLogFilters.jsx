@@ -1,9 +1,8 @@
 import { useChannelText } from './channel-language';
-import { useId, useRef, useState } from 'react';
-import { Button, DatePicker, Input, Select, Tag, Toast } from '@douyinfe/semi-ui';
-import { IconFilter, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { useId, useState } from 'react';
+import { Button, DatePicker, Input, Select, Tag, Toast } from './xa24/HaloUI.jsx';
 import { ObservationIdentitySearch, ObservationSupplyPick, useObservationSupply } from './CallObservationControls';
-import { logMinuteRange } from './call-log-filters.mjs';
+import { logMinuteRange, logWindow } from './call-log-filters.mjs';
 import { callPresets, changeObservationTenant, httpLabel, modelTypes, observationKey, observationOptions,
   observationTime, observationWindow, outcomes, preflightTypes } from './call-observations.mjs';
 
@@ -59,7 +58,7 @@ function LogFilterField({ id, view, pool, values, window, errors, onChange }) {
   const value = values[id];
   const supply = useObservationSupply(id === 'supply' ? pool : [], id === 'supply' ? value : null);
   const change = patch => onChange('tenant' in patch ? changeObservationTenant(pool, values, patch.tenant) : patch);
-  if (id === 'query') return <Input aria-label={label} prefix={<IconSearch aria-hidden="true"/>}
+  if (id === 'query') return <Input aria-label={label}
     placeholder={view === 'upstream' ? '请求 ID 或上游请求 ID' : '搜索 Request ID'} value={value} showClear
     onChange={query => change({ query, request: '' })}/>;
   if (id === 'period') return <CallLogPeriod view={view} filters={values} window={window} change={change}/>;
@@ -89,21 +88,29 @@ function LogFilterField({ id, view, pool, values, window, errors, onChange }) {
     value={value || []} onChange={ids => change({ [id]: ids?.length ? ids : null, ...(id === 'model' && { callId: null }) })}/>;
 }
 
-export default function CallLogFilters({ view, pool, filters, window, errors, onChange, onReset, onRefresh, refreshing }) {
-  const translateLabel = useChannelText();
-  const [draft, setDraft] = useState(null);
+export default function CallLogFilters({ view, pool, filters, window, errors, onChange, onReset }) {
+  const [expanded, setExpanded] = useState(false);
+  const [draft, setDraft] = useState({});
   const moreId = useId();
-  const moreButton = useRef(null);
-  const [primary, extra] = layouts[view];
-  const active = Object.keys(labels).filter(id => !primary.includes(id) && id !== 'query' && id !== 'period' && Boolean(filters[id]));
-  const supply = useObservationSupply(pool, filters.supply);
-  const closeDraft = () => { setDraft(null); moreButton.current?.focus(); };
+  const [primary, extra] = view === 'upstream' ? [layouts.requests[0], layouts.upstream[1].slice(1)] : layouts[view];
+  const values = { ...filters, ...draft };
+  const draftWindow = 'period' in draft ? logWindow(values) : window;
+  const active = Object.keys(labels).filter(id => !primary.includes(id) && id !== 'query' && id !== 'period' && Boolean(values[id]));
+  const supply = useObservationSupply(pool, values.supply);
+  const updateDraft = patch => setDraft(current => ({ ...current, ...patch }));
+  const apply = () => {
+    if ('tenant' in draft && Object.keys(changeObservationTenant(pool, filters, draft.tenant)).length > 1) {
+      Toast.info('已移除新租户范围之外的调用方条件');
+    }
+    onChange(draft);
+    setDraft({});
+  };
   const fields = (ids, values, change) => ids.map(id => <div key={id} className={'admin-log-filter-field field-' + id}>
     <span>{labels[id]}</span>
-    <LogFilterField id={id} view={view} pool={pool} values={values} window={window} errors={errors} onChange={change}/>
+    <LogFilterField id={id} view={view} pool={pool} values={values} window={draftWindow} errors={errors} onChange={change}/>
   </div>);
   const describe = id => {
-    const value = filters[id];
+    const value = values[id];
     if (id === 'supply') return supply.group.items?.join('、') || '未选择';
     if (Array.isArray(value)) {
       const names = new Map(observationOptions(pool, id).map(item => [item.id, item.name]));
@@ -114,40 +121,25 @@ export default function CallLogFilters({ view, pool, filters, window, errors, on
   };
   return <section className="admin-log-filters" aria-label="查询条件">
     <div className="admin-log-primary">
-      {fields(primary, filters, patch => onChange(patch))}
+      {fields(primary, values, updateDraft)}
       <div className="admin-log-filter-actions">
-        <Button icon={<IconFilter aria-hidden="true"/>} aria-expanded={draft !== null} aria-controls={moreId}
-          onClick={event => {
-            moreButton.current = event.currentTarget;
-            setDraft(draft === null ? {} : null);
-          }}>{draft === null ? '更多筛选' : '收起筛选'}{active.length ? ' · ' + active.length : ''}</Button>
-        <Button type="tertiary" theme="borderless" onClick={() => { setDraft(null); onReset(); }}>重置</Button>
-        {onRefresh && <Button className="admin-log-refresh" aria-label="刷新" title="刷新" theme="borderless"
-          icon={<IconRefresh aria-hidden="true"/>} loading={refreshing} onClick={onRefresh}/>}
+        <Button aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(!expanded)}>{expanded ? '收起筛选' : '更多筛选'}{active.length ? ' · ' + active.length : ''}</Button>
+        <Button theme="solid" onClick={apply}>应用筛选</Button>
+        <Button onClick={() => { setExpanded(false); setDraft({}); onReset(); }}>重置</Button>
       </div>
     </div>
-    <div id={moreId} hidden={draft === null}>
-      {draft !== null && <div className="admin-log-filter-draft">
+    <div id={moreId} hidden={!expanded}>
+      {expanded && <div className="admin-log-filter-draft">
         <div className={`admin-log-extra-fields${view === 'requests' ? ' admin-log-extra-fields-inline' : ''}`}>
-          {fields(extra, { ...filters, ...draft }, patch => setDraft(current => ({ ...current, ...patch })))}
-        </div>
-        <div className="admin-log-filter-actions admin-log-apply">
-          <Button theme="borderless" onClick={closeDraft}>{translateLabel("取消")}</Button>
-          <Button theme="solid" onClick={() => {
-            if ('tenant' in draft && Object.keys(changeObservationTenant(pool, filters, draft.tenant)).length > 1) {
-              Toast.info('已移除新租户范围之外的调用方条件');
-            }
-            onChange(draft);
-            closeDraft();
-          }}>应用筛选</Button>
+          {fields(extra, values, updateDraft)}
         </div>
       </div>}
     </div>
     {(active.length > 0 || filters.period === 'custom' && window) && <div className="admin-log-active-values" role="group" aria-label="已选条件">
       {filters.period === 'custom' && window && <span>{observationTime(window.start)} 至 {observationTime(Math.max(window.start, window.end - 1))}</span>}
       {active.map(id => <Tag key={id} color="blue" closable onClose={() => {
-        setDraft(null);
-        onChange(id === 'tenant' ? changeObservationTenant(pool, filters, null) : { [id]: Array.isArray(filters[id]) ? null : '' });
+        const patch = id === 'tenant' ? changeObservationTenant(pool, values, null) : { [id]: Array.isArray(values[id]) ? null : '' };
+        updateDraft(patch);
       }}>{labels[id]} · {describe(id)}</Tag>)}
     </div>}
   </section>;

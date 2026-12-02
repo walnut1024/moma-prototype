@@ -32,8 +32,8 @@ test('sidebar follows the operations and maintenance groups in order', () => {
   assert.equal(canAccessPage('运维人员', 'global-routing'), false);
 });
 
-test('platform announcement, account and audit entries use their existing administrator-only routes', () => {
-  const platform = adminSections.find(group => group.id === 'platform');
+test('platform announcement, account and audit pages keep their administrator-only routes', () => {
+  const platform = sections.find(group => group.id === 'platform');
   for (const [itemId, route, label] of [
     ['announcements', 'announcements', '公告管理'], ['accounts', 'admins', '后台账号'], ['audit-logs', 'audit-logs', '审计日志'],
   ]) {
@@ -154,6 +154,10 @@ test('section breadcrumbs open a real landing page and current pages remain plai
   assert.deepEqual(build('dashboard'), [{ label: '首页' }]);
   assert.deepEqual(build('listing-new'), [{ label: '模型运营' }, { label: '模型服务' }]);
   assert.deepEqual(build('model-links'), [{ label: '模型运营' }, { label: '模型链路' }]);
+  assert.equal(pageFromHash('#/admin-2/model-links', '运营人员'), 'model-links');
+  assert.equal(canAccessPage('平台管理员', 'model-links'), true);
+  assert.equal(canAccessPage('运营人员', 'model-links'), true);
+  assert.equal(canAccessPage('运维人员', 'model-links'), false);
   assert.deepEqual(labels(build('logs')), ['运行分析', '调用日志']);
   assert.equal(build('logs')[0].href, '#/admin-2/model-performance');
   assert.deepEqual(labels(build('global-routing')), ['网关管理', '路由设置（全局）']);

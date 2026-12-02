@@ -1,9 +1,10 @@
 import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import { useEffect, useRef, useState } from 'react';
-import { Banner, Button, Card, Descriptions, Input, Space, Table, Tabs, Tag, Toast, Tooltip, Typography } from '@douyinfe/semi-ui';
+import { Banner, Button, Card, Input, Space, Table, Tabs, Tag, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
+import { Descriptions } from './xa24/HaloUI.jsx';
 import { AdminModal } from './AdminOverlay';
-import { IconPlus, IconSearch } from '@douyinfe/semi-icons';
+import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { FilterReset } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
 import AdminActionMenu from './AdminActionMenu';
@@ -17,6 +18,7 @@ import { changeInfrastructure, INFRASTRUCTURE_STORAGE, readInfrastructure } from
 import { labelMap, RESOURCE_PAGES } from './ops-resources';
 import { canMutate } from './state-transaction';
 import { useChannelText } from './channel-language';
+import resourceArtwork from './xa28-artwork/inference-resources.png';
 import './semi-inference.css';
 
 export { default as ModelDeployments } from './DeploymentManagement';
@@ -28,7 +30,7 @@ const clusterTimestamp = value => value ? new Date(value).toLocaleString('zh-CN'
 const canExpandPools = cluster => isCloudCluster(cluster.provider) && Boolean(cluster.nodePools?.length);
 
 export function ClusterManagement({
-  state, dispatch, onNavigate, dirtyRef, refreshShared, params = new URLSearchParams(),
+  state, dispatch, onNavigate, dirtyRef, refreshShared, workspaceTabs, params = new URLSearchParams(),
   inferenceDemo = false, interactiveDemo = false, demoInfrastructure, changeDemoInfrastructure,
 }) {
   const t = useChannelText();
@@ -312,16 +314,25 @@ export function ClusterManagement({
   const actionTitle = action?.kind === 'delete' ? '删除集群' : action?.kind === 'default' ? '设为默认集群'
     : action?.kind === 'pool-delete' ? '删除节点池' : action?.status === '运行中' ? '恢复集群服务' : '将集群置于维护状态';
   const actionObject = action?.kind === 'delete' ? action.ids.map(id => lookup(id)?.name).filter(Boolean).join('、') : action?.pool?.name || actionTarget?.name;
+  const listActions = <Space wrap>{!inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/clusters' }}>{t('进入可操作演示')}</Text>}
+    <Button onClick={() => setMonitoringId('all')}>监控</Button>
+    <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={writeDisabled} onClick={() => edit()}>添加集群</Button>
+  </Space>;
+  const metrics = <div className="admin-analysis-metrics admin-analysis-metrics-three">
+    <AnalysisMetric title="GPU 总量" value={state.clusters.reduce((sum, item) => sum + item.totalGpu, 0)}/>
+    <AnalysisMetric title="已分配 GPU" value={state.clusters.reduce((sum, item) => sum + item.allocatedGpu, 0)}/>
+    <AnalysisMetric title="运行集群" value={state.clusters.filter(item => item.status === '运行中').length}/>
+  </div>;
   return <div className="admin-page-stack">
-    <AdminPageHeading title={detail ? detail.name : '集群'}>
+    <AdminPageHeading title={detail ? detail.name : '集群'} artwork={!detail ? resourceArtwork : undefined}
+      description={!detail ? t('管理集群、节点和 GPU。', 'Manage clusters, nodes, and GPUs.') : undefined}>
       {detail ? <Space><Button onClick={() => onNavigate('clusters')}>返回列表</Button>
         <Button disabled={writeDisabled} onClick={() => edit(detail)}>编辑集群</Button>
         <Button disabled={writeDisabled || !changeResources} onClick={() => setTopologyId(detail.id)}>集群拓扑</Button></Space>
-        : <Space>{!inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/clusters' }}>{t('进入可操作演示')}</Text>}
-          <Button onClick={() => setMonitoringId('all')}>监控</Button>
-          <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={writeDisabled} onClick={() => edit()}>添加集群</Button></Space>}
+        : !workspaceTabs && listActions}
     </AdminPageHeading>
     {detail ? <>
+      {workspaceTabs}
       <Card><Space wrap><Choice label="切换集群" options={state.clusters.map(item => [item.id, item.name])} value={detail.id}
         onChange={id => {
           const row = lookup(id);
@@ -356,13 +367,11 @@ export function ClusterManagement({
       </Tabs>
     </> : <>
       {params.get('view') === 'detail' && <Banner type="warning" closeIcon={null} description="集群不存在，请返回列表核对。"/>}
-      <div className="admin-analysis-metrics admin-analysis-metrics-three">
-        <AnalysisMetric title="GPU 总量" value={state.clusters.reduce((sum, item) => sum + item.totalGpu, 0)}/>
-        <AnalysisMetric title="已分配 GPU" value={state.clusters.reduce((sum, item) => sum + item.allocatedGpu, 0)}/>
-        <AnalysisMetric title="运行集群" value={state.clusters.filter(item => item.status === '运行中').length}/>
-      </div>
-      <Card>
+      {!workspaceTabs && metrics}
+      <Card className={workspaceTabs ? 'inference-resource-panel' : undefined}>
+        {workspaceTabs}
         <div className="admin-list-toolbar" role="group" aria-label="集群筛选">
+          {workspaceTabs && listActions}
           <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} showClear aria-label="搜索集群" value={query} onChange={setQuery} placeholder="搜索 Cluster ID、名称或可用区"/>
           <Choice label="集群提供商" options={[[ 'all', '全部提供商' ], ...CLUSTER_PROVIDERS.map(value => [value, value])]} value={provider} onChange={setProvider}/>
           <Choice label="集群状态" options={[[ 'all', '全部状态' ], ...clusterStatus.map(value => [value, value])]} value={status} onChange={setStatus}/>
@@ -377,10 +386,11 @@ export function ClusterManagement({
           </Button>
         </div>
         <Table columns={columns} dataSource={rows} rowKey="id" scroll={{ x: 'max(100%, 1080px)' }} expandedRowRender={poolRows}
-          rowExpandable={canExpandPools} expandedRowKeys={expanded} onExpandedRowsChange={setExpanded}
+          rowExpandable={canExpandPools} expandedRowKeys={expanded} onExpandedRowsChange={rows => setExpanded(rows.map(row => row.id))}
           rowSelection={readOnlyDemo ? undefined : { selectedRowKeys: rowSelection, onChange: setSelected }}
           pagination={{ pageSize: 10, size: 'small', showTotal: true, showSizeChanger: true }} empty="没有符合条件的集群"/>
       </Card>
+      {workspaceTabs && metrics}
     </>}
     {editor && <ClusterResourceEditor existing={editor.id ? lookup(editor.id) || editor : null} clusters={state.clusters}
       busy={pending} error={error} onRefresh={refresh}

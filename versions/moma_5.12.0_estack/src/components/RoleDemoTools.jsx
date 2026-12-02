@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Button, CheckboxGroup, Dropdown, Input, Modal, RadioGroup, Select, Table, Tag, TextArea } from '@douyinfe/semi-ui';
 import { ArrowRight, ExternalLink, GitBranch, Info, RotateCcw, Search, Trophy } from 'lucide-react';
 import { shanghaiDate } from '../shanghai-date.mjs';
 import { ROLE_DEMOS } from '../role-demo-data.mjs';
+import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 import { TimeSeriesChart } from './AnalyticsCharts';
+import FrontPageHeader from './FrontPageHeader';
 import { ExampleCopy, toolGuides } from './tool-access-guides';
 import './role-demo-tools.css';
 
@@ -209,20 +211,22 @@ const samples = [
 
 function TokenCalculator({ english }) {
   const t = (zh, en) => english ? en : zh;
+  const xa26 = useContext(TenantXa26Context);
   const [sample, setSample] = useState(0);
-  const [text, setText] = useState(samples[0]);
+  const [text, setText] = useState(xa26 ? '一站式模型服务平台汇聚优质模型、智能体，依托智算平台算力打造智能体工厂，预置知识库、插件、工作流等能力，助力客户零代码开发、调试、发布和管理企业级Agent、RAG应用。' : samples[0]);
   const [model, setModel] = useState(calculatorModels[0].value);
   const { letters } = calculatorModels.find(item => item.value === model);
   const units = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[A-Za-z0-9]+|[^\s]/gu) || [];
   const tokens = units.flatMap(unit => Array.from({length:Math.ceil(unit.length / letters)}, (_, index) =>
     unit.slice(index * letters, (index + 1) * letters)));
+  const description = t('估算输入文本的 Token 消耗。实际值以调用返回的用量为准。',
+    'Estimate token usage for your text. Check the model response for actual usage.');
   return <>
-    <header className="role-tools-panel role-tools-calc-heading">
+    {xa26 ? <FrontPageHeader title="Token 计算器" description={description} /> : <header className="role-tools-panel role-tools-calc-heading">
       <h1>{t('欢迎使用 ', 'Welcome to the ')}<span>{t('Token计算器', 'Token Calculator')}</span></h1>
-      <p>{t('估算输入文本的 Token 消耗。实际值以调用返回的用量为准。',
-        'Estimate token usage for your text. Check the model response for actual usage.')}</p>
-    </header>
-    <div className="role-tools-calculator">
+      <p>{description}</p>
+    </header>}
+    <div className={`role-tools-calculator${xa26 ? ' xa27-token-calculator' : ''}`}>
       <section className="role-tools-panel role-tools-calc-input" aria-labelledby="role-tools-input">
         <div className="role-tools-row">
           <h2 id="role-tools-input">{t('文本输入', 'Text Input')}</h2>

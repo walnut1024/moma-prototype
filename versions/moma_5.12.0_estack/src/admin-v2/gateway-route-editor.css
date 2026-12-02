@@ -19,7 +19,7 @@
 .gateway-route-editor :is(.semi-input-wrapper-disabled, .haloe-input-disabled) { background: #f3f3f5; }
 .gateway-route-editor .gateway-route-name-input { position: relative; }
 .gateway-route-editor .gateway-route-name-input input { padding-inline-end: 52px; }
-.gateway-route-name-input > span {
+.gateway-route-name-input > span[aria-hidden] {
   position: absolute;
   top: 6px;
   right: 8px;
@@ -93,24 +93,51 @@
 .gateway-route-error { margin: 0; color: #b42318; }
 .gateway-route-editor-actions { display: flex; justify-content: end; gap: 8px; }
 .gateway-route-editor-sheet, .gateway-route-editor-sheet .semi-sidesheet-inner { max-inline-size: 100vw; }
-.gateway-route-editor-sheet :is(.semi-sidesheet-inner, .haloe-drawer) {
+.gateway-route-editor-sheet .semi-sidesheet-inner {
   inset-block-start: 50px;
   block-size: calc(100dvh - 50px);
   max-block-size: calc(100dvh - 50px);
 }
-.gateway-route-editor-sheet :is(.semi-sidesheet-header, .haloe-drawer-header) { padding: 12px 16px; }
-.gateway-route-editor-sheet :is(.semi-sidesheet-body, .haloe-drawer-body) { padding: 16px; }
+.gateway-route-editor-sheet .semi-sidesheet-header { padding: 12px 16px; }
+.gateway-route-editor-sheet .semi-sidesheet-body { padding: 16px; }
 .gateway-route-editor-sheet .semi-sidesheet-footer { padding: 16px 24px; }
-.gateway-route-editor-sheet .haloe-drawer-content,
-.gateway-route-editor-sheet .haloe-drawer-body { display: flex; flex-direction: column; }
-.gateway-route-editor-sheet .haloe-drawer-body { flex: 1; min-block-size: 0; overflow: auto; padding-block-end: 0; }
-.gateway-route-editor-sheet .xa24-drawer-footer {
-  position: sticky;
-  bottom: 0;
-  margin-block-start: auto;
-  padding: 16px 8px 16px 0;
+
+.xa28-admin .gateway-route-editor { font-size: 14px; line-height: 22px; color: #0f0f10; }
+.xa28-admin .gateway-route-name-input > span[aria-hidden] { color: #3e3f43; font-size: 12px; line-height: 20px; }
+.xa28-admin .gateway-route-target-labels { padding-block-start: 7px; color: #808080; font-size: 13px; line-height: 20px; }
+.xa28-admin .gateway-route-target { border-color: #dcdee2; background: #fafafa; }
+.xa28-admin .gateway-route-mapping-input { gap: 4px; }
+.xa28-admin .gateway-route-mapping-input .haloe-btn { inline-size: 32px; padding-inline: 0; }
+.xa28-admin .gateway-route-editor .gateway-route-add {
+  border-color: #ccd5e5;
   background: #fff;
+  color: #22252c;
 }
+.xa28-admin .gateway-route-editor .gateway-route-add:hover {
+  border-color: var(--xa24-primary);
+  color: var(--xa24-primary);
+}
+.xa28-admin .gateway-route-mapping-form { padding-block-end: 8px; }
+.xa28-admin .gateway-route-mapping-form label { gap: 10px; color: #808080; font-size: 13px; line-height: 20px; }
+.xa28-admin .gateway-route-mapping-modal .haloe-modal-footer { padding-inline-end: 26px; }
+
+@media (min-width: 681px) {
+  .xa28-admin .gateway-route-mapping-form {
+    grid-template-columns: minmax(0, 1fr) 130px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 901px) {
+  .xa28-admin .gateway-route-editor-sheet .xa24-drawer-layout {
+    display: block;
+    padding: 16px 16px 24px;
+    overflow: auto;
+  }
+  .xa28-admin .gateway-route-editor-sheet .xa24-drawer-main { padding: 0; overflow: visible; }
+  .xa28-admin .gateway-route-editor { padding-block-end: 86px; }
+  .xa28-admin .gateway-route-editor-sheet .xa24-drawer-footer { border: 0; padding: 0 8px; }
+}
+
 @media (max-width: 680px) {
   .gateway-route-target-labels { display: none; }
   .gateway-route-target, .gateway-route-degrade, .gateway-route-mapping-form { grid-template-columns: 1fr; }

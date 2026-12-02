@@ -14,12 +14,17 @@ test('a portal only replaces a fresh visit to the version home', () => {
     assert.equal(isPortalHomeEntry(new URL(path, origin)), true);
     assert.equal(portalHomeUrl(origin + path, origin), '');
   }
+  for (const path of ['/', '/index.html', '/moma_5.12.0_estack', '/moma_5.12.0_estack/index.html', '/moma_5.13.0_estack/retired']) {
+    assert.equal(portalHomeUrl(origin + path, origin), '', path);
+  }
   for (const path of ['/','?page=workspace','#/admin-2/dashboard','#/auth/login','#/agreements/terms','order/serviceOrder/']) {
     assert.equal(isPortalHomeEntry(new URL(path, origin + LOGIN_BASE)), false, path);
   }
   assert.equal(portalHomeUrl(' https://portal.example.test/landing ', origin), 'https://portal.example.test/landing');
   assert.equal(portalHomeUrl(origin + '/landing', origin), origin + '/landing');
   assert.equal(portalHomeUrl(origin + LOGIN_BASE + '?page=workspace', origin), origin + LOGIN_BASE + '?page=workspace');
+  const savedPlanningLink = origin + '/moma_5.12.0_estack/#/admin-2/dashboard';
+  assert.equal(portalHomeUrl(savedPlanningLink, origin), savedPlanningLink);
 });
 
 test('site settings accept image data and web URLs and render agreement text as data', () => {

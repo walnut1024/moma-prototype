@@ -11,5 +11,9 @@ export function portalHomeUrl(value, origin) {
   const address = siteUrl(value);
   if (!address) return '';
   const target = new URL(address);
-  return target.origin === origin && isPortalHomeEntry(target) ? '' : address;
+  if (target.origin !== origin || target.search || target.hash) return address;
+  // These entry aliases redirect back to the same home through the Pages rules.
+  const path = target.pathname.replace(/\/index(?:\.html|\/)?$/, '/').replace(/\/$/, '');
+  const retired = /^\/moma_5\.(?:10\.2|11\.0|13\.0)_estack(?:\/|$)/.test(path);
+  return retired || ['', LOGIN_BASE.slice(0, -1), '/moma_5.12.0_estack'].includes(path) ? '' : address;
 }
