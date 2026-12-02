@@ -832,7 +832,8 @@ function FilesHeader({ openEditor, selectedRows, clearSelection, ...props }) {
       <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!props.writable || props.busy}
         aria-label="添加模型文件">添加模型文件</Button>
     </Dropdown>
-    <Button type="danger" disabled={!props.writable || !selectedRows.length || props.busy}
+    <Button type="danger" theme={'solid'} icon={<IconDelete aria-hidden="true"/>}
+      disabled={!props.writable || !selectedRows.length || props.busy}
       onClick={() => setBatch(selectedRows)}>删除{selectedRows.length > 0 && `（${selectedRows.length}）`}</Button>
     {batch && <RemoveFiles {...props} rows={batch} onClose={() => setBatch(null)} onRemoved={clearSelection}/>}
   </Space>;
@@ -1043,8 +1044,10 @@ function FilePathCell({ row }) {
 }
 
 function FileStatusCell({ row }) {
-  const status = <span tabIndex={row.message ? 0 : undefined}><AdminStatus value={row.status}/>
-    {row.status === '下载中' && Number.isFinite(row.progress) && <Text type="secondary"> {row.progress}%</Text>}</span>;
+  const downloading = row.status === '下载中';
+  const hasProgress = downloading && Number.isFinite(row.progress);
+  const status = <span tabIndex={row.message ? 0 : undefined}><AdminStatus value={row.status} color={downloading ? 'orange' : undefined}/>
+    {hasProgress && (<progress className="infra-file-download-progress" max={100} value={row.progress} aria-label="模型文件下载进度"/>)}</span>;
   return row.message ? <Tooltip content={row.message}>{status}</Tooltip> : status;
 }
 

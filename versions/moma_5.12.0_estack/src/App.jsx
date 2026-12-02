@@ -1,16 +1,17 @@
-import PrototypeUiSwitch from './PrototypeUiSwitch.jsx';
-import { appBase, appVersionId, uiModified } from './prototype-ui.mjs';
+import { appBase } from './prototype-ui.mjs';
 import { ChannelLanguageContext } from './admin-v2/channel-language';
 import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
-import ConsoleNavigation from './components/ConsoleNavigation';
+import ConsoleNavigation, { Xa26NavigationIcon } from './components/ConsoleNavigation';
 import { consoleActiveItem } from './console-navigation.mjs';
 import { tenantXa26ActiveItem, tenantXa26Navigation, tenantXa26ProjectFilter } from './tenant-xa26-navigation.mjs';
 import { TenantXa26Context } from './tenant-xa26-context.mjs';
 import { projectServiceEnabled, tenantProjectAdmin } from './project-access.mjs';
 import { MarketAction, marketRequest, useCloudMarket } from './CloudMarket';
+import MarketCatalogue from './MarketCatalogue.jsx';
+import TenantXa26TrendPicker, { selectXa26TrendModels } from './components/TenantXa26TrendPicker.jsx';
 import { readModelDetail, modelDetailLocation } from './model-detail-route.mjs';
-import { Button as SemiButton, ConfigProvider, Modal, Input as SemiInput, Select as SemiSelect, Tabs as SemiTabs, Tag, Toast } from '@douyinfe/semi-ui';
+import { Button as SemiButton, ConfigProvider, Modal, Input as SemiInput, Select as SemiSelect, Tabs as SemiTabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import zhCN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN.js';
 import DevelopmentNotes from './admin-v2/DevelopmentNotes';
 import { AdminSideSheet as SideSheet } from './admin-v2/AdminOverlay';
@@ -28,21 +29,16 @@ import { MODEL_ORDER_BILLING_TYPES } from './model-order-display.mjs';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "./styles.css";
 import "./token-plan-keys.css";
-import "./version-index.css";
 import "./ranking.css";
 import { shanghaiDate } from "./shanghai-date.mjs";
 import {
   Activity,
-  ArrowRight,
   AudioLines,
-  Box,
   Calculator,
   ChevronLeft,
-  ChevronDown,
   ChartNoAxesCombined,
+  CircleHelp,
   FileText,
-  Flame,
-  Image,
   Images,
   KeyRound,
   History,
@@ -69,8 +65,7 @@ import "./tenant-xa26-shell.css";
 import "./tenant-xa26-modules.css";
 
 const A = appBase + 'assets/';
-const languageKey = uiModified ? 'moma-ui-modified-admin-guide-language' : 'moma-5120-admin-guide-language';
-const modalityIcons = { 文本: FileText, 图像: Image, 图片: Image, 视频: Video, 音频: AudioLines };
+const languageKey = 'moma-ui-modified-admin-guide-language';
 
 const ModelOrderList = lazy(() => import('./ModelOrderList'));
 const MarketModelDetail = lazy(() => import('./MarketModelDetail'));
@@ -96,6 +91,7 @@ const loadProjectConfiguration = () => import('./components/ProjectConfiguration
 const ProjectModels = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectModels })));
 const ProjectSettings = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectSettings })));
 const ProjectCreateDialog = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectCreateDialog })));
+const ProjectAllocationDialog = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectAllocationDialog })));
 const ProjectLifecycleDialog = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectLifecycleDialog })));
 const ToolConnection = lazy(() => import('./components/ToolConnection'));
 
@@ -124,18 +120,15 @@ const navIcons = {
   按量付费: KeyRound,
   "Token Plan": Calculator,
 };
-const prototypeVersions = [
-  {
-    id: "moma_5.12.0_estack",
-    state: "当前版本",
-    label: "5.12.0",
-    releaseDate: "10月8日",
-  },
-];
 
-function ModelRanking() {
+const rankColors = ['#1a6aff','#f0852c','#1ca79b','#8b58d8','#d95983','#66a432','#456393','#ba9921','#419bb4','#ce4b3d'];
+
+function ModelRanking({ xa26 }) {
   const [metric,setMetric]=useState('模型调用量'),[scale,setScale]=useState('log');
   const [range,setRange]=useState(7),[hotRange,setHotRange]=useState(7),[hidden,setHidden]=useState([]),[hovered,setHovered]=useState(null);
+  const [period, setPeriod] = useState('week');
+  const [rankPage, setRankPage] = useState(0);
+  const [trendSelection,setTrendSelection] = useState(null);
   const [view,setView]=useState({rows:[],error:'',loading:true});
   useEffect(()=>{
     const controller=new AbortController();
@@ -145,30 +138,107 @@ function ModelRanking() {
   },[]);
   const today=Date.parse(shanghaiDate(new Date())+'T00:00:00+08:00');
   const dayAt=offset=>shanghaiDate(new Date(today+offset*86400000));
-  const summed=new Map();
-  for(const row of view.rows.filter(item=>item.day>=dayAt(1-hotRange))) {
-    const prior=summed.get(row.id);
-    summed.set(row.id,{...row,tokens:row.tokens+(prior?.tokens || 0),calls:row.calls+(prior?.calls || 0)});
-  }
-  const hot=[...summed.values()].sort((a,b)=>b.tokens-a.tokens || b.calls-a.calls).slice(0,10);
-  const models=[...new Map(view.rows.map(row=>[row.id,row])).values()];
-  const color=id=>rankColors[models.findIndex(row=>row.id===id)%rankColors.length];
+  const periodDays = period === 'today' ? 1 : period === 'month' ? 30 : 7;
+  const daysShown = xa26 ? periodDays : range;
   const mode=metric==='模型调用量'?'tokens':metric==='模型性能'?'duration':'successes';
   const unit=mode==='tokens'?' Token':mode==='duration'?' ms':'%';
   const fmt=value=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1}).format(value)+unit;
-  const days=Array.from({length:range},(_,index)=>{
-    const day=dayAt(index+1-range), label=day.slice(5).replace(/^0/,'').replace('-','/');
-    const rows=view.rows.filter(row=>row.day===day && !hidden.includes(row.id));
+  const compact=value=>new Intl.NumberFormat('zh-CN',{notation:'compact',maximumFractionDigits:1}).format(value);
+  const rankTokens = value => {
+    const scales = [[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];
+    const scale = scales.find(([limit])=>value >= limit);
+    return scale ? (value/scale[0]).toFixed(1)+scale[1] : Math.round(value).toString();
+  };
+  const summed=new Map();
+  for(const row of view.rows.filter(item=>item.day>=dayAt(1-(xa26 ? mode === 'tokens' ? periodDays : 7 : hotRange)))) {
+    const prior=summed.get(row.id);
+    summed.set(row.id,{...row,tokens:row.tokens+(prior?.tokens || 0),calls:row.calls+(prior?.calls || 0),successes:row.successes+(prior?.successes || 0)});
+  }
+  const successRate = row => row.calls ? 100*row.successes/row.calls : 0;
+  const hot=[...summed.values()].sort(xa26 && mode === 'successes' ? (a,b)=>successRate(b)-successRate(a) || b.calls-a.calls :
+    (a,b)=>b.tokens-a.tokens || b.calls-a.calls).slice(0,xa26 ? 20 : 10);
+  const models=[...new Map(view.rows.map(row=>[row.id,row])).values()];
+  const color=id=>rankColors[models.findIndex(row=>row.id===id)%rankColors.length];
+  const trendModels = [...summed.values()].sort((a,b)=>b.tokens-a.tokens).map(row=>({id:row.id,name:row.name,color:color(row.id)}));
+  const shownModels = xa26 ? selectXa26TrendModels(trendModels,trendSelection) : models;
+  const shownOrder = new Map(shownModels.map((row,index)=>[row.id,index]));
+  const days=Array.from({length:daysShown},(_,index)=>{
+    const day=dayAt(index+1-daysShown), label=xa26 ? day : day.slice(5).replace(/^0/,'').replace('-','/');
+    const rows=view.rows.filter(row=>row.day===day && shownOrder.has(row.id) && !hidden.includes(row.id));
+    if (xa26) rows.sort((a,b)=>shownOrder.get(a.id)-shownOrder.get(b.id));
     const calls=rows.reduce((sum,row)=>sum+row.calls,0);
-    const segments=rows.map(row=>({...row,value:mode==='tokens'?row.tokens:mode==='duration'?(row.duration || 0)/calls:100*row.successes/calls}));
+    const segments=rows.map(row=>({...row,value:mode==='tokens'?row.tokens:!calls?0:mode==='duration'?(row.duration || 0)/calls:100*row.successes/calls}));
     return {day,label,segments,total:segments.reduce((sum,row)=>sum+row.value,0)};
   });
-  const max=Math.max(1,...days.map(row=>row.total));
+  const maximum=Math.max(1,...days.map(row=>row.total));
+  const magnitude = 10 ** Math.floor(Math.log10(maximum/5));
+  const tickSize = ([1,2,5,10].find(value=>value*magnitude >= maximum/5) || 10)*magnitude;
+  const max=xa26 ? Math.ceil(maximum/tickSize)*tickSize : maximum;
   const hover=hovered==null?null:days[hovered];
   const chooseRange=event=>{setHovered(null);setRange(Number(event.target.value));};
+  const metricTabs = <nav className="metric-tabs" aria-label="排行指标">{(xa26 ? ['模型调用量','模型稳定性'] : ['模型调用量','模型性能','模型稳定性']).map(label=><button type="button" key={label} className={metric===label?'active':''}
+    aria-pressed={metric===label} onClick={()=>{setMetric(label);setHovered(null);setRankPage(0);}}>{label}</button>)}</nav>;
+  const legend = <div className="chart-legend">{shownModels.map(row=><button type="button" key={row.id} className={hidden.includes(row.id)?'muted':''} aria-pressed={!hidden.includes(row.id)}
+    onClick={()=>setHidden(current=>current.includes(row.id)?current.filter(id=>id!==row.id):[...current,row.id])}>
+    <i style={{background:color(row.id)}} aria-hidden="true"/>{row.name}</button>)}</div>;
+  const rankArt = A+'tenant-xa26/ranking/';
+  const noData = message => <div className="xa26-ranking-empty" role="status">
+    {!view.loading && !view.error && !shownModels.length && <img src={rankArt+'noData.svg'} alt=""/>}<span>{message}</span>
+  </div>;
+  const isLogarithmic = !xa26 && scale === 'log';
+  const axisValues = xa26 ? Array.from({length:Math.round(max/tickSize)+1},(_,index)=>Math.max(0,max-index*tickSize)) : isLogarithmic ? [max,Math.expm1(Math.log1p(max)/2),0] : [max,max/2,0];
+  const plot = <div className={`stacked-chart ${xa26 ? 'linear' : scale}`} onMouseLeave={()=>setHovered(null)}>
+    <div className="chart-axis">{axisValues.map((value,index)=><span key={index}>{xa26 ? rankTokens(value).replace(/\.0(?=[A-Z]$)/,'') : fmt(value)}</span>)}</div>
+    <div className="chart-grid-lines" style={xa26 ? { '--xa26-grid-step':100/(axisValues.length-1)+'%' } : undefined}/>
+    <div className="chart-bars">{days.map(({label,day,total,segments},index)=><div key={day} className="chart-column">
+      <div className="stacked-bar" tabIndex={0} aria-label={day+'，'+fmt(total)} onMouseEnter={()=>setHovered(index)} onFocus={()=>setHovered(index)} onBlur={()=>setHovered(null)}
+        style={{height:100*(isLogarithmic?Math.log1p(total)/Math.log1p(max):total/max)+'%'}}>
+        {segments.filter(row=>row.value>0).map(row=><i key={row.id} style={{height:(100*row.value/total)+'%',background:color(row.id)}}/>)}
+      </div>
+      <small>{index===0 || index===days.length-1 || (xa26 && days.length<=7) || index%4===0?label:''}</small>
+    </div>)}</div>
+    {hover && <div className="chart-tooltip" style={{'--tip-x':((hovered+.5)/days.length*100)+'%'}}><b>{hover.day}</b>
+      {hover.segments.map(row=><span key={row.id}><i style={{background:color(row.id)}}/>{row.name}<strong>{fmt(row.value)}</strong></span>)}
+      <em>{fmt(hover.total)}</em></div>}
+  </div>;
+  if (xa26) {
+    const periodLabel = {today:'今天',week:'本周',month:'本月'};
+    return <section className="ranking-page xa26-ranking" style={{backgroundImage:`url(${rankArt}rankbg.svg)`}} aria-labelledby="xa26-ranking-title">
+      <header className="xa26-ranking-hero"><h1 id="xa26-ranking-title">模型<span>排行榜</span><img src={rankArt+'toptitle.svg'} alt=""/></h1>{metricTabs}</header>
+      {mode === 'tokens' && <section className="xa26-ranking-chart" aria-label="Token调用情况">
+        <div className="xa26-ranking-heading">
+          <img src={rankArt+'tokenrank.svg'} alt=""/><h2>Token调用情况</h2><small>展示{periodLabel[period]}的 Token 调用数据</small>
+          <div className="xa26-ranking-controls">
+            {!view.loading && trendModels.length > 0 && <TenantXa26TrendPicker models={trendModels} selectedIds={trendSelection}
+              onChange={ids=>{setTrendSelection(ids);setHidden([]);setHovered(null);}}/>}
+            <SemiSelect aria-label="调用时间范围" value={period} onChange={value=>{setPeriod(value);setHovered(null);setRankPage(0);}}
+              optionList={Object.entries(periodLabel).map(([value,label])=>({value,label}))}/>
+          </div>
+        </div>
+        {shownModels.length > 0 ? <>{legend}<span className="xa26-ranking-axis-title">消耗token</span>{plot}</> :
+          noData(view.loading?'正在加载…':view.error || (trendModels.length?'请选择模型查看趋势':'暂无数据'))}
+      </section>}
+      <section className="xa26-ranking-results" aria-label={mode === 'tokens'?'热门模型':'稳定性最高模型'}>
+        <div className="xa26-ranking-heading">
+          <img src={rankArt+'hotmodel.svg'} alt=""/><h2>{mode === 'tokens'?'热门模型':'稳定性最高模型'}</h2>
+          <Tooltip content={mode === 'tokens'?'按所选时间范围内的 Token 调用量排序。':'按最近 7 天已记录请求的成功率从高到低排序。'}>
+            <button className="xa27-ranking-help" type="button" aria-label="排行口径说明"><CircleHelp size={14} /></button>
+          </Tooltip>
+        </div>
+        {hot.length ? <ol className="xa26-rank-list" start={rankPage*10+1}>{hot.slice(rankPage*10,rankPage*10+10).map((row,index)=><li key={row.id}>
+          <b>{!rankPage && index < 3 ? <img src={rankArt+['topone.svg','toptwo.svg','topthree.svg'][index]} alt={String(index+1)}/> : rankPage*10+index+1}</b>
+          <span className="xa26-rank-letter" aria-hidden="true">{row.name.slice(0,1).toUpperCase()}</span>
+          <span className="xa26-rank-model" title={row.name}>{row.name}{row.maker && <small>by {row.maker}</small>}</span>
+          <strong>{mode === 'tokens' ? rankTokens(row.tokens)+' Tokens' : fmt(successRate(row))}</strong>
+        </li>)}</ol> : noData(view.loading?'正在加载…':view.error || '暂无数据')}
+        {hot.length > 10 && <SemiButton className="xa26-rank-more" theme="outline" icon={<ChevronLeft size={15}/>}
+          aria-label={rankPage ? '查看前十名' : '查看更多排行'} aria-expanded={Boolean(rankPage)} onClick={()=>setRankPage(value=>value ? 0 : 1)}/>}
+      </section>
+    </section>;
+  }
   return <div className="ranking-page">
     <FrontPageHeader title="模型排行榜" description="公开上架模型的模拟调用表现" icon={ChartNoAxesCombined}/>
-    <div className="metric-tabs">{['模型调用量','模型性能','模型稳定性'].map(label=><button key={label} className={metric===label?'active':''} onClick={()=>setMetric(label)}>{label}</button>)}</div>
+    {metricTabs}
     <section className="rank-panel trend-panel">
       <div className="panel-title"><div><h2>{mode==='tokens'?'Token 调用趋势':mode==='duration'?'平均耗时趋势':'调用成功率趋势'}</h2>
         <p>按北京时间统计，最多保留最近 7 天的模拟调用</p></div>
@@ -177,98 +247,30 @@ function ModelRanking() {
       </div>
       {view.error && <p role="alert">{view.error}</p>}
       {!view.error && !view.rows.length && <p role="status">{view.loading?'正在加载…':'暂无公开模型的模拟调用记录'}</p>}
-      <div className={`stacked-chart ${scale}`} onMouseLeave={()=>setHovered(null)}>
-        <div className="chart-axis">{(scale==='log'?[max,Math.expm1(Math.log1p(max)/2),0]:[max,max/2,0]).map((value,index)=><span key={index}>{fmt(value)}</span>)}</div>
-        <div className="chart-grid-lines"/>
-        <div className="chart-bars">{days.map(({label,day,total,segments},index)=><div key={day} className="chart-column">
-          <div className="stacked-bar" tabIndex={0} aria-label={day+'，'+fmt(total)} onMouseEnter={()=>setHovered(index)} onFocus={()=>setHovered(index)}
-            style={{height:100*(scale==='log'?Math.log1p(total)/Math.log1p(max):total/max)+'%'}}>
-            {segments.filter(row=>row.value>0).map(row=><i key={row.id} style={{height:(100*row.value/total)+'%',background:color(row.id)}}/>)}
-          </div>
-          <small>{index===0 || index===days.length-1 || index%4===0?label:''}</small>
-        </div>)}</div>
-        {hover && <div className="chart-tooltip" style={{'--tip-x':((hovered+.5)/days.length*100)+'%'}}><b>{hover.day}</b>
-          {hover.segments.map(row=><span key={row.id}><i style={{background:color(row.id)}}/>{row.name}<strong>{fmt(row.value)}</strong></span>)}
-          <em>{fmt(hover.total)}</em></div>}
-      </div>
-      <div className="chart-legend">{models.map(row=><button key={row.id} className={hidden.includes(row.id)?'muted':''}
-        onClick={()=>setHidden(current=>current.includes(row.id)?current.filter(id=>id!==row.id):[...current,row.id])}>
-        <i style={{background:color(row.id)}}/>{row.name}</button>)}</div>
+      {plot}{legend}
     </section>
     <section className="rank-panel"><div className="panel-title"><div><h2>热门模型</h2><p>按 Token 用量排序</p></div>
       <select aria-label="热门模型时间范围" value={hotRange} onChange={event=>setHotRange(Number(event.target.value))}><option value={7}>近 7 日</option><option value={30}>近 30 日</option></select></div>
       <div className="rank-list">{hot.map((row,index)=><button key={row.id} type="button">
         <b>{index+1}</b><img alt="" src={A+'model-1.jpg'}/><span>{row.name}<small>{row.maker}</small></span>
-        <strong>{new Intl.NumberFormat('zh-CN',{notation:'compact'}).format(row.tokens)} Tokens</strong></button>)}</div>
+        <strong>{compact(row.tokens)} Tokens</strong></button>)}</div>
     </section>
   </div>;
 }
 
-function FilterSection({ title, count = 0, children }) {
+function FilterSection({ title, count = 0, icon, children }) {
   const [open, setOpen] = useState(true);
   return (
     <section className="filter-section">
       <SemiButton block theme="borderless" type="tertiary" className="filter-section-toggle"
         aria-expanded={open} onClick={() => setOpen(!open)}>
+        {icon && <img className="market-filter-icon" src={A+'tenant-xa26/market/'+icon} alt=""/>}
         <span>{title}</span>
         {count > 0 && <Tag size="small" color="blue">{count}</Tag>}
         <span className="filter-section-indicator" aria-hidden="true">{open ? "−" : "＋"}</span>
       </SemiButton>
       {open && <div className="filter-body">{children}</div>}
     </section>
-  );
-}
-
-function VersionIndex() {
-  return (
-    <div className="version-index">
-      <header className="version-header">
-        <div className="brand-mark">
-          <img src={`${A}jiangSuZhengWu.png`} />
-          <span>模型服务平台 MoMA 政企版</span>
-        </div>
-        <span>平台版本</span>
-      </header>
-      <main className="version-main">
-        <div className="version-intro">
-          <small>PROTOTYPE ARCHIVE</small>
-          <h1>平台版本</h1>
-          <p>
-            选择平台版本，查看对应的功能与服务。
-          </p>
-        </div>
-        <section className="version-table-wrap" aria-label="版本列表">
-          <table className="version-table">
-            <thead>
-              <tr>
-                <th>版本号</th>
-                <th>发布时间</th>
-                <th>状态</th>
-                <th><span className="sr-only">操作</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {prototypeVersions.map((version) => (
-                <tr key={version.id}>
-                  <td><strong>{version.label}</strong></td>
-                  <td><time>{version.releaseDate}</time></td>
-                  <td>
-                    <span className={`version-state ${version.state === "历史版本" ? "archived" : ""}`}>
-                      {version.state}
-                    </span>
-                  </td>
-                  <td>
-                    <a className="version-entry" href={appBase}>
-                      进入平台 <ArrowRight aria-hidden="true" />
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </main>
-    </div>
   );
 }
 
@@ -293,7 +295,7 @@ function frontDestination(label) {
   return task ? ['experience',{task}] : [Object.keys(frontPages).find(key=>frontPages[key]===label) || 'model-market',{}];
 }
 
-function PrototypeApp({ version }) {
+function PrototypeApp() {
   const site = useSiteConfig();
   const [english, setEnglish] = useState(() => {
     try { return localStorage.getItem(languageKey) === 'en'; }
@@ -312,11 +314,13 @@ function PrototypeApp({ version }) {
     location.hash.startsWith("#/admin") ? "v2" : "front";
   if (location.pathname.includes("/order/serviceOrder")) {
     const order = <Suspense fallback={<p className="route-loading" role="status">正在加载模型订购…</p>}>
-      <ModelOrderList standalone versionId={version.id} auth={auth} />
+      <ModelOrderList standalone auth={auth} />
     </Suspense>;
-    return uiModified ? <div className="tenant-xa26 tenant-xa26-standalone"><div className="front-main">{order}</div></div> : order;
+    return <TenantXa26Context.Provider value={true}>
+      <div className="tenant-xa26 tenant-xa26-standalone"><div className="front-main">{order}</div></div>
+    </TenantXa26Context.Provider>;
   }
-  const [catalogueScope, setCatalogueScope] = useState(uiModified ? 'all' : 'showcase');
+  const [catalogueScope, setCatalogueScope] = useState('all');
   const [entryService, setEntryService] = useState(() => new URLSearchParams(location.search).get('service') || '');
   const [marketAction,setMarketAction]=useState(null);
   const [entryChoice,setEntryChoice]=useState(null);
@@ -327,7 +331,7 @@ function PrototypeApp({ version }) {
     [query, setQuery] = useState(""),
     [filters, setFilters] = useState({}),
     [selected, setSelected] = useState(() => readModelDetail(location.search)),
-    [sortMode, setSortMode] = useState("latest");
+    [sortMode, setSortMode] = useState("updated");
   const license = useDeploymentLicense(admin === 'v2');
   const market=useCloudMarket(admin==='front');
   const waitingForSession=admin==='front' && auth.requiresSession && !market.tenant;
@@ -358,7 +362,7 @@ function PrototypeApp({ version }) {
   const internalProjectServices = internal && owner ? projectTenant.projectServices : undefined;
   const personal=market.tenant?.type==='个人';
   const [activeRoute, routeParams] = frontDestination(activePage);
-  const tenantXa26 = uiModified && admin === 'front' && !auth.route && Boolean(market.tenant);
+  const tenantXa26 = admin === 'front' && !auth.route && Boolean(market.tenant);
   const xaWelcome = tenantXa26 && activeRoute === 'home' && !personal;
   const xaProjectMode = tenantXa26 && (personal || Boolean(projectScope.id) ||
     (!projectScope.space && projectPages.has(activeRoute)));
@@ -421,7 +425,8 @@ function PrototypeApp({ version }) {
         await market.switchSpace(row.tenantId);
         routingDirty.current = false;
       }
-      if (openProjectTab(row,action ? projectScope.view || 'members' : 'members',projectList) && action) setProjectAction(action);
+      const view = action ? projectScope.view || 'members' : tenantXa26 ? 'overview' : 'members';
+      if (openProjectTab(row,view,projectList) && action) setProjectAction(action);
     } catch(error) { Toast.error(error.message); }
   };
   useEffect(() => {
@@ -601,10 +606,11 @@ function PrototypeApp({ version }) {
           );
         })
         .sort((a, b) =>
-          sortMode === "latest"
-            ? (b.releaseDate || b.date).localeCompare(a.releaseDate || a.date)
-            : (b.heat ?? 0) - (a.heat ?? 0) ||
-              models.indexOf(a) - models.indexOf(b),
+          sortMode === "recommended"
+            ? (b.heat ?? 0) - (a.heat ?? 0)
+            : sortMode === "updated"
+            ? (b.updatedAt || b.releaseDate || b.date).localeCompare(a.updatedAt || a.releaseDate || a.date)
+            : (b.releaseDate || b.date).localeCompare(a.releaseDate || a.date),
         ),
     [query, filters, sortMode, models],
   );
@@ -627,7 +633,7 @@ function PrototypeApp({ version }) {
                     重置
                   </SemiButton>
                 </div>
-                <FilterSection title="任务分类" count={filters.task ? 1 : 0}>
+                <FilterSection title="任务分类" count={filters.task ? 1 : 0} icon={tenantXa26 && 'modelFunc.svg'}>
                   {[
                     "多模态",
                     "文本与代码",
@@ -640,12 +646,12 @@ function PrototypeApp({ version }) {
                     "3D",
                   ].map((x) => option("task", x))}
                 </FilterSection>
-                <FilterSection title="输入" count={filters.input ? 1 : 0}>
+                <FilterSection title="输入" count={filters.input ? 1 : 0} icon={tenantXa26 && 'modelInput.svg'}>
                   {["文本", "图像", "音频", "视频"].map((x) =>
                     option("input", x),
                   )}
                 </FilterSection>
-                <FilterSection title="输出" count={filters.output ? 1 : 0}>
+                <FilterSection title="输出" count={filters.output ? 1 : 0} icon={tenantXa26 && 'modelOutput.svg'}>
                   {["文本", "图像", "音频", "视频"].map((x) =>
                     option("output", x),
                   )}
@@ -669,12 +675,13 @@ function PrototypeApp({ version }) {
                 <FilterSection title="模型作者" count={filters.author ? 1 : 0}>
                   {[...marketAuthors].map(([id, name]) => option("author", id, name))}
                 </FilterSection>
-                {marketSeries.size > 0 && <FilterSection title="模型系列" count={filters.series ? 1 : 0}>
+                {marketSeries.size > 0 && <FilterSection title="模型系列" count={filters.series ? 1 : 0} icon={tenantXa26 && 'modelSeries.svg'}>
                   {[...marketSeries].map(([id, name]) => option("series", id, name))}
                 </FilterSection>}
                 <FilterSection
                   title="推理服务商"
                   count={filters.provider ? 1 : 0}
+                  icon={tenantXa26 && 'modelProvider.svg'}
                 >
                   {[...marketProviders].map(([id, name]) => option("provider", id, name))}
                 </FilterSection>
@@ -682,12 +689,16 @@ function PrototypeApp({ version }) {
   const filterLabels = {task:'任务分类', input:'输入', output:'输出', context:'上下文上限', author:'模型作者', provider:'推理服务商', series:'模型系列'};
   const activeFilters = Object.entries(filters).filter(([, value]) => Boolean(value));
   const removeFilter = group => setFilters(current => { const next = {...current}; delete next[group]; return next; });
+  const requestMarketOrder = service => projectTenant.canManage ? setMarketAction({kind:'order',service}) :
+    setEntryChoice({kind:'blocked',message:'请联系企业管理员订购此模型服务。'});
+  const marketSortOptions = tenantXa26 ? [{value:'updated',label:'最近更新'},{value:'latest',label:'最近发布'},{value:'recommended',label:'最受欢迎'}] :
+    [{value:'latest',label:'最近发布'},{value:'recommended',label:'推荐'}];
   const catalogueToolbar = <section className="catalogue-tools" aria-label="模型查找">
     <div className="catalogue-toolbar">
-      <SemiButton id="catalogue-filter-toggle" type="tertiary" icon={<SlidersHorizontal size={16}/>}
+      <SemiButton id="catalogue-filter-toggle" type="tertiary" icon={tenantXa26 ? <img src={A+'tenant-xa26/market/filter.png'} width="16" height="16" alt=""/> : <SlidersHorizontal size={16}/>}
         aria-expanded={filtersExpanded} aria-controls={!compactFilters || filtersExpanded ? 'catalogue-filters' : undefined}
         onClick={() => setFiltersExpanded(value => !value)}>
-        {filtersExpanded ? '收起筛选' : '展开筛选'}{activeFilters.length > 0 && ' · ' + activeFilters.length}
+        {tenantXa26 ? filtersExpanded ? '收起筛选器' : '展开筛选器' : filtersExpanded ? '收起筛选' : '展开筛选'}{activeFilters.length > 0 && (tenantXa26 ? ` (${activeFilters.length})` : ' · ' + activeFilters.length)}
       </SemiButton>
       {compactFilters && <SideSheet visible={filtersExpanded} title="模型筛选" placement="left"
         width="min(320px, 90vw)" className="catalogue-filter-drawer" closeOnEsc
@@ -697,16 +708,17 @@ function PrototypeApp({ version }) {
       </SideSheet>}
       <SemiInput className="catalogue-search" aria-label="搜索模型"
         prefix={tenantXa26 ? undefined : <Search size={16} aria-hidden="true"/>}
-        suffix={tenantXa26 ? <Search size={16} aria-hidden="true"/> : undefined}
-        value={query} placeholder={tenantXa26 ? '请输入模型展示名称或模型 ID' : '搜索模型名称或模型 ID'} onChange={setQuery} showClear />
+        suffix={tenantXa26 ? <button className="market-search-submit" type="button" aria-label="搜索" onClick={market.refresh}><Search size={16} aria-hidden="true"/></button> : undefined}
+        onEnterPress={tenantXa26 ? market.refresh : undefined}
+        value={query} placeholder={tenantXa26 ? '请输入模型展示名称' : '搜索模型名称或模型 ID'} onChange={setQuery} showClear />
       <span id="catalogue-sort-label" className="sr-only">模型排序</span>
       <SemiSelect aria-labelledby="catalogue-sort-label" value={sortMode} onChange={setSortMode}
-        optionList={[{value:'latest',label:'最近发布'},{value:'recommended',label:'推荐'}]} />
+        optionList={marketSortOptions} />
       {!tenantXa26 && <><span id="catalogue-scope-label" className="sr-only">模型目录范围</span>
       <SemiSelect aria-labelledby="catalogue-scope-label" value={catalogueScope} onChange={setCatalogueScope}
         optionList={[{value:'showcase',label:'精选模型'},{value:'all',label:'全部模型'}]} /></>}
-      {!market.loading && !market.error && <span className="catalogue-count" role="status">
-        {query.trim() || activeFilters.length ? '找到 ' : '模型 '}{visible.length} 个
+      {(!market.loading || tenantXa26) && !market.error && <span className="catalogue-count" role="status">
+        {!tenantXa26 && (query.trim() || activeFilters.length) ? '找到 ' : '模型 '}{visible.length} 个
       </span>}
       {tenantXa26 && <SemiButton className="tenant-xa26-market-refresh" type="tertiary" icon={<RefreshCw size={15}/>}
         disabled={market.loading} onClick={market.refresh}>刷新</SemiButton>}
@@ -726,7 +738,8 @@ function PrototypeApp({ version }) {
     activeKey={activePage==='模型排行' ? 'model-ranking' : 'model-market'}
     tabList={[{itemKey:'model-market',tab:'模型列表'},{itemKey:'model-ranking',tab:'模型排行'}]}
     onChange={page=>openProjectPage(xaProjectMode ? project : undefined,page)} />;
-  const xaRail = collapsed => !personal && <div className="tenant-xa26-rail-context">
+  const xaRail = collapsed => !personal && <div className="tenant-xa26-rail-context" data-project-mode={xaProjectMode}>
+    <div className="tenant-xa26-rail-control">
     {xaProjectMode && <SemiButton className="tenant-xa26-rail-back" theme="borderless" type="tertiary"
       aria-label="返回全局概览" title="返回全局概览" icon={<ChevronLeft size={16} aria-hidden="true"/>}
       onClick={()=>openProjectPage(undefined,'home')}/>}
@@ -737,8 +750,9 @@ function PrototypeApp({ version }) {
       disabled={!owner || !(xaProjectMode ? activeProjects : xaScopeProjects).length}
       onChange={xaProjectMode ? changeCurrentProject : changeXaProjectFilter}
       dropdownMatchSelectWidth={false} dropdownStyle={{minWidth:160}}
-      prefix={collapsed ? <FolderKanban size={15} aria-hidden="true"/> : undefined}
+      prefix={collapsed || !xaProjectMode ? <Xa26NavigationIcon name="folder"/> : undefined}
       optionList={(xaProjectMode ? activeProjects : xaScopeProjects).map(row=>({value:row.id,label:row.name}))}/>
+    </div>
   </div>;
   const experienceTabs = tenantXa26 && <SemiTabs className="tenant-xa26-experience-tabs" aria-label="模型体验类型"
     activeKey={routeParams.task} tabList={Object.entries(experiencePages).map(([itemKey,tab])=>({itemKey,tab}))}
@@ -752,12 +766,14 @@ function PrototypeApp({ version }) {
     listMode={dialogProject ? xaHomeProjectList : projectList}
     projectId={dialogProject?.id || (detailRoute ? projectScope.id || detailProject?.id : undefined)}
     currentProjectId={selectedProject} onSelect={selectProject}
+    onAllocate={dialogProject?.canEdit ? () => setXaProjectDialog({owner,project:dialogProject,assign:true,fromDetail:true}) : undefined}
     initialAction={projectAction} onActionClose={()=>setProjectAction(null)}
     onOpen={enterProject} onList={dialogProject ? ()=>setXaProjectDialog(null) : ()=>openProjectPage(undefined,projectList)}
     onListModeChange={page=>openProjectPage(undefined,page)} onExperience={projectExperience}
     onNavigate={(row,page,params)=>page==='tab' ? openProjectTab(row,params.view,projectList)
       : page==='overview' ? openProjectTab(row,'overview',dialogProject ? xaHomeProjectList : projectList)
       : page==='keys' ? openProjectPage(row,'api-keys',params)
+      : page==='market' ? openProjectPage(row,'model-market')
       : page==='route' ? openProjectPage(row,'smart-route',{routeType:'project'}) : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)}
     renderRoutes={row=><SmartRouting tenant={projectTenant} projectId={row.id} projectRules embedded view={projectScope.routing}
       setDirty={setRoutingDirty} navigate={params=>openProjectPage(row,'smart-route',params)}
@@ -767,8 +783,9 @@ function PrototypeApp({ version }) {
       openKeys={()=>openProjectPage(row,'api-keys')} />} />;
   const siteLogo = <img src={site.logo || DEFAULT_SITE_LOGO} alt="" onError={event => restoreSiteImage(event, DEFAULT_SITE_LOGO)}/>;
   const xaClass = tenantXa26 ? ' tenant-xa26' + (xaWelcome ? ' tenant-xa26-welcome' : '') : '';
+  const adminBannerControls = admin === "v2" && <div className="admin-banner-controls" ref={setAdminBannerTarget}/>;
   const shell = (
-    <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
+    <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin xa28-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
       <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
         <div className="brand-mark">
           {admin === "v2"
@@ -776,22 +793,18 @@ function PrototypeApp({ version }) {
             : <>{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></>}
         </div>
         <div className="top-actions">
-          {admin === "v2" && (
-            <div className="admin-banner-controls" ref={setAdminBannerTarget}/>
-          )}
-          <div className="banner-version-tools">
-            {uiModified && <PrototypeUiSwitch admin={admin === "v2"}/>}
-            {!(uiModified && auth.route === "login") && <DevelopmentNotes admin={admin === "v2"}/>}
-          </div>
+          {auth.route !== "login" && <div className="banner-version-tools"><DevelopmentNotes admin={admin === "v2"}/></div>}
           {admin === "front" && !waitingForSession && auth.route !== 'login' ? (
             <SemiButton theme="borderless" onClick={() => navigateAdmin("v2")}>后台</SemiButton>
           ) : null}
           {admin === "v2" ? <AuthBanner auth={auth} market={market} admin/> : !waitingForSession && auth.route !== 'login' ? <AuthBanner auth={auth} market={market}
             demoHref={!auth.route && market.tenant ? '?' + new URLSearchParams({demo:'roles',role:demoRole,view:demoView}) : undefined}
             onSwitchSpace={()=>openProjectPage(undefined,'home',{},true)}/> : null}
+          {adminBannerControls}
         </div>
         {admin === "v2" && !auth.checkingAdmin && (
           <Suspense fallback={null}><AdminReturnButton className="admin-banner-return"
+            icon={<i className="haloe-icon haloe-icon-arrow-left" aria-hidden="true"/>}
             onClick={() => navigateAdmin("front")}>{english ? 'Return to Console' : '返回前台'}</AdminReturnButton></Suspense>
         )}
       </header>
@@ -799,10 +812,10 @@ function PrototypeApp({ version }) {
         <ConsoleNavigation personal={personal} internal={internal} canManage={projectTenant.canManage} canManageOrganization={Boolean(owner && projectTenant.canManageOrganization)} projectId={selectedProject}
           projects={activeProjects} enabled={Boolean(owner)} onProjectChange={changeCurrentProject}
           {...(tenantXa26 ? {
-            heading:'租户控制台', showProjectPicker:false, leading:xaRail,
+            xa26:true, heading:'租户控制台', showProjectPicker:false, leading:xaRail,
             groups:tenantXa26Navigation({personal,internal,canManage:projectTenant.canManage,
               canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode}),
-            labels:{'API 密钥':'密钥管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
+            labels:{'API 密钥':'API Key 管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
           } : {})}
           active={currentNav} navigate={navigateTenant} icons={navIcons}/>
       )}
@@ -845,9 +858,10 @@ function PrototypeApp({ version }) {
         ) : xaWelcome ? (
           <><TenantXa26Home tenant={projectTenant} internal={internal} projects={xaScopeProjects}
             projectIds={xaProjectIds} onProjectFilterChange={changeXaProjectFilter}
+            onOrder={!internal && projectTenant.canManage ? row => window.open(appBase+'order/serviceOrder/?'+new URLSearchParams({project:row.id}),'_blank','noopener,noreferrer') : undefined}
             onOpenProject={row=>openProjectTab(row,'overview',xaHomeProjectList)}
             onProjectSettings={row=>setXaProjectDialog({owner,project:row})}
-            onAssignProject={row=>setXaProjectDialog({owner,project:row,tab:'models'})}
+            onAssignProject={projectTenant.canCreateProject ? row=>setXaProjectDialog({owner,project:row,assign:true}) : undefined}
             onDeleteProject={row=>setXaProjectDialog({owner,project:row,delete:true})}
             onCreateProject={projectTenant.canCreateProject ? ()=>setXaProjectDialog({owner,create:true}) : undefined}
             onPage={(page,params={})=>openProjectPage(undefined,page === 'projects' && !projectTenant.canCreateProject ? 'my-projects' : page,
@@ -857,7 +871,9 @@ function PrototypeApp({ version }) {
             {xaDialog?.delete && projectTenant.canCreateProject &&
               <ProjectLifecycleDialog tenant={projectTenant} project={xaDialog.project} intent="delete"
                 onClose={()=>setXaProjectDialog(null)} onDone={()=>setXaProjectDialog(null)} />}
-            {xaDialog?.project && !xaDialog.delete && renderProjectWorkspace(xaDialog.project,xaDialog.tab || 'general')}
+            {xaDialog?.assign && xaDialog.project.canEdit && <ProjectAllocationDialog tenant={projectTenant} project={xaDialog.project}
+              onClose={()=>setXaProjectDialog(xaDialog.fromDetail ? {owner,project:xaDialog.project} : null)} />}
+            {xaDialog?.project && !xaDialog.delete && !xaDialog.assign && renderProjectWorkspace(xaDialog.project,'general')}
           </>
         ) : activePage === "首页" ? (
           <ConsoleHome tenant={projectTenant} personal={personal} internal={internal}
@@ -891,7 +907,13 @@ function PrototypeApp({ version }) {
           <>{market.loading || market.error ? <p className="content" role="status">{market.error || '正在加载模型广场…'}</p> : <MarketModelDetail
             usageRecords={owner ? projectTenant.requests : null} services={marketServices} cards={market.cards} selected={selected} onSelect={selectDetailService}
             onBack={returnToMarket} onExperience={beginExperience} onOpenKeys={owner ? ()=>navigateTenant('API 密钥') : undefined}
-            onOrder={service=>projectTenant.canManage ? setMarketAction({kind:'order',service}) : setEntryChoice({kind:'blocked',message:'请联系企业管理员订购此模型服务。'})}/>}
+            onRefreshKeys={tenantXa26 ? projectTenant.reload : undefined}
+            onOpenOrders={tenantXa26 && !internal && projectTenant.canManage ? ()=>openProjectPage(project,'model-order') : undefined}
+            projectKeys={tenantXa26 && project ? projectTenant.keys.filter(row=>row.projectId===project.id &&
+              (row.billingType || '按量付费')==='按量付费' && !row.subscriptionId)
+              .sort((a,b)=>(b.createdAt || '').localeCompare(a.createdAt || '')).slice(0,3)
+              .map(({id,name,description,createdAt,secretPreview})=>({id,name,description,createdAt,secretPreview})) : []}
+            onOrder={requestMarketOrder}/>}
           {marketAction && <MarketAction key={marketAction.kind+marketAction.service.id} action={marketAction} market={market} project={project} close={()=>setMarketAction(null)}/>}</>
         ) : activePage === "智能路由" ? (
           <SmartRouting key={JSON.stringify([owner, selectedProject])}
@@ -905,7 +927,7 @@ function PrototypeApp({ version }) {
             openExperience={route => openProjectPage(project, 'experience', { task:'text',service:route.callId })}
             openKeys={id => openProjectPage(projectTenant.projects.find(row => row.id === id), 'api-keys')} />
         ) : activePage === "模型排行" ? (
-          <>{!tenantXa26 && marketTabs}<ModelRanking /></>
+          <>{!tenantXa26 && marketTabs}<ModelRanking xa26={tenantXa26} /></>
         ) : tenantXa26 && activePage === "Token 计算器" ? (
           <RoleDemoTools page="token-calculator"/>
         ) : activePage === "工具接入" ? (
@@ -915,6 +937,7 @@ function PrototypeApp({ version }) {
         ) : activePage === "文本生成" ? (
           textCompare ? (
             <>{experienceTabs}<ModelComparison key={owner+':'+selectedProject} owner={owner} project={project} internalProjectServices={internalProjectServices}
+              initialModels={Array.isArray(textCompare) ? textCompare : undefined}
               onBack={() => setTextCompare(false)}
             /></>
           ) : (
@@ -926,7 +949,7 @@ function PrototypeApp({ version }) {
                 entryService === 'moma/auto' ? {} : {routing:'settings'})}
               imageUploadEnabled
               title="文本生成"
-              onCompare={() => setTextCompare(true)}
+              onCompare={models => setTextCompare(models || true)}
             />
           )
         ) : activePage === "图片生成" || activePage === "视频生成" ? (
@@ -947,12 +970,13 @@ function PrototypeApp({ version }) {
           <WorkspaceBilling key={owner} tenant={owner ? projectTenant : { ...projectTenant, identity: null }} orders={owner ? market.orders : []}
             onOrder={kind=>openProjectPage(undefined,'model-order',{ checkout:kind })}/>
         ) : activePage === "模型订购" ? (
-          <ModelOrderList key={owner + ':' + (checkoutKind || '')} versionId={version.id} auth={auth}
+          <ModelOrderList key={owner + ':' + (checkoutKind || '')} auth={auth} projectId={selectedProject}
             initialCheckout={Object.hasOwn(MODEL_ORDER_BILLING_TYPES, checkoutKind) ? MODEL_ORDER_BILLING_TYPES[checkoutKind] : undefined}/>
         ) : activePage === "账户管理" ? (
           <AuthExperience auth={{ ...auth, route:"account",close:()=>openProjectPage(undefined,'home') }} market={market} accountTitle="账户管理" />
         ) : activePage === "API 密钥" ? (
           <UnifiedApiKeys key={project?.id || "no-project"} project={project} internal={internal} onProjects={() => openProjectPage()}
+            onExperience={tenantXa26 && project ? () => openProjectPage(project,'experience',{task:'text'}) : undefined}
             onModels={project?.canManage ? () => openProjectPage(project,'project-models') : undefined}
             onAudit={() => openProjectPage(project,'project-audit')} />
         ) : activePage === "调用观测" || activePage === "用量统计" ? (
@@ -964,59 +988,12 @@ function PrototypeApp({ version }) {
             projectIds={tenantXa26 && spaceLogs ? xaProjectIds : undefined}
             openRetention={row=>openProjectPage(row,'project-logs')} />
         ) : (
-          <section className="model-catalogue" aria-labelledby="model-catalogue-title">
-            <div className="catalogue-heading">
-              <h1 id="model-catalogue-title">模型广场</h1>
-              {tenantXa26 ? <SemiButton className="tenant-xa26-market-featured" type="tertiary"
-                aria-pressed={catalogueScope==='showcase'} icon={<ChevronDown size={15}/>}
-                onClick={()=>setCatalogueScope(scope=>scope==='all' ? 'showcase' : 'all')}>
-                {catalogueScope==='all' ? '显示精选模型' : '显示全部模型'}</SemiButton> : marketTabs}
-            </div>
-            {catalogueToolbar}
-            <div className={`catalogue-layout ${!compactFilters && filtersExpanded ? 'catalogue-expanded' : ''}`}>
-              {!compactFilters && <div hidden={!filtersExpanded}>{catalogueFilters}</div>}
-              <div className="catalogue-results">
-                {(market.loading || market.error) && <p className="catalogue-state" role="status">{market.error || '正在加载模型广场…'}</p>}
-                {!visible.length && !market.loading && !market.error && <div className="catalogue-state">
-                  {query.trim() || activeFilters.length ? <>未找到符合条件的模型<SemiButton theme="borderless" onClick={resetFilters}>清空条件</SemiButton></> : '暂无可展示的模型'}
-                </div>}
-                {visible.length > 0 && <div className="catalogue-cards">
-                  {visible.map(m => {
-                    const { input, output } = meta(m);
-                    const availability = m.callable ? m.features?.online_experience !== false && '可体验' : m.reason;
-                    return <article className="model-card" key={m.modelKey}>
-                      <div className="model-card-labels">
-                        {!tenantXa26 && m.typeLabel && <Tag size="small" color="blue">{m.typeLabel}</Tag>}
-                        {m.preview ? <Tag className="model-card-indicator" size="small">敬请期待</Tag> :
-                          m.hot && <span className="model-card-indicator model-card-score" role="img" aria-label={`热度 ${m.score}`}><Flame size={14} aria-hidden="true"/>{m.score}</span>}
-                      </div>
-                      <h2 className="model-card-title">
-                        {m.logo ? <img src={m.logo} alt="" onError={event => { event.currentTarget.hidden = true; }}/>
-                          : tenantXa26 ? <Box aria-hidden="true" /> : <FileText aria-hidden="true" />}
-                        {m.preview ? <span>{m.name}</span> :
-                          <button className="model-card-link" type="button" data-model-key={m.modelKey}
-                            onClick={event => openModelDetails(event, m)}>{m.name}</button>}
-                      </h2>
-                      {m.desc && <p className="model-card-description">{m.desc}</p>}
-                      {m.provider && <small className="model-card-provider">服务商：{m.provider}</small>}
-                      <footer className="model-card-footer">
-                        <div className="model-card-facts">
-                          {(input.length > 0 || output.length > 0) &&
-                            <span className="model-card-modalities" role="img" aria-label={`输入 ${input.join('、') || '未填写'}，输出 ${output.join('、') || '未填写'}`}>
-                              {input.map(type => { const Icon = modalityIcons[type] || FileText; return <Icon key={'in-' + type} aria-hidden="true"/>; })}
-                              {input.length > 0 && output.length > 0 && <ArrowRight aria-hidden="true"/>}
-                              {output.map(type => { const Icon = modalityIcons[type] || FileText; return <Icon key={'out-' + type} aria-hidden="true"/>; })}
-                            </span>}
-                          {m.contextTokens != null && <span className="model-card-context">上下文长度：{m.context}</span>}
-                        </div>
-                        {!m.preview && (availability || m.date) && <small className="model-card-availability">{[availability, m.date && `发布于 ${m.date}`].filter(Boolean).join(' · ')}</small>}
-                      </footer>
-                    </article>;
-                  })}
-                </div>}
-              </div>
-            </div>
-          </section>
+          <><MarketCatalogue models={visible} featured={tenantXa26 ? models.filter(model=>!model.preview && model.services.length)
+            .sort((a,b)=>(b.heat ?? 0)-(a.heat ?? 0)).slice(0,4) : []} modelTabs={marketTabs} toolbar={catalogueToolbar}
+            filters={catalogueFilters} compactFilters={compactFilters} filterExpanded={filtersExpanded}
+            loading={market.loading} error={market.error} filtered={Boolean(query.trim() || activeFilters.length)}
+            onReset={resetFilters} onDetails={openModelDetails} onOrder={requestMarketOrder} onExperience={beginExperience}/>
+          {marketAction && <MarketAction key={marketAction.kind+marketAction.service.id} action={marketAction} market={market} project={project} close={()=>setMarketAction(null)}/>}</>
         )}
         </Suspense>
       </main>
@@ -1040,9 +1017,8 @@ function activeAgreementRoute() {
 
 export function App() {
   const documentKey = useSyncExternalStore(subscribeAgreementRoute, activeAgreementRoute);
-  const version = location.pathname.startsWith(appBase) ? { ...prototypeVersions[0], id: appVersionId } : null;
-  if (version && location.pathname === appBase && !location.hash && new URLSearchParams(location.search).get('demo') === 'roles') {
+  if (location.pathname === appBase && !location.hash && new URLSearchParams(location.search).get('demo') === 'roles') {
     return <Suspense fallback={<p role="status">正在加载角色演示…</p>}><RoleDemo icons={navIcons} /></Suspense>;
   }
-  return version ? (documentKey ? <Suspense fallback={null}><PublicAgreement documentKey={documentKey} /></Suspense> : <PrototypeApp version={version} />) : <VersionIndex />;
+  return documentKey ? <Suspense fallback={null}><PublicAgreement documentKey={documentKey} /></Suspense> : <PrototypeApp />;
 }

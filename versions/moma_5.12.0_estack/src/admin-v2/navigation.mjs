@@ -1,5 +1,4 @@
 import { PRIVATE_SITE } from '../site-config.mjs';
-import { uiModified } from '../prototype-ui.mjs';
 
 export const sections = [
   { id: "overview", workspace: "operations", title: "首页", direct: true, items: [
@@ -13,16 +12,16 @@ export const sections = [
   { id: "models", workspace: "operations", title: "模型运营", items: [
     { id: "channels-reference", label: "模型接入", children: [["providers-reference", "连接列表"], ["providers-health", "连接健康"]] },
     { id: "warehouse-new", label: "模型服务", children: [["listing-new", "模型服务"]] },
-    { id: "model-links", label: "模型链路", sidebar: false, children: [["model-links", "模型链路"]] },
+    { id: "model-links", label: "模型链路", children: [["model-links", "模型链路"]] },
     { id: "market", label: "模型广场", children: [["model-market", "模型广场"]] },
     { id: "materials", label: "基础资料", children: [["model-templates", "模型"], ["provider-materials", "服务商"], ["tariff-dictionary", "计费项"]] },
   ]},
   { id: "commerce", workspace: "operations", menuMode: "commercial", title: "商业运营", items: [
     { id: "prices", label: "模型售卖", children: [["model-prices", "模型售卖"]] },
     { id: "commerce-orders", label: "订购与账单", sidebar: false, children: [["orders", "订购记录"], ["bills", "账单"], ["metering", "消费明细"]] },
-    { id: "package-production", label: "套餐管理", sidebar: false, children: [["package-production", "套餐管理"]] },
+    { id: "package-production", label: "套餐管理", children: [["package-production", "套餐管理"]] },
     { id: "package-data", label: "套餐数据", children: [["package-data", "套餐数据"]] },
-    { id: "site-agreements", label: "协议管理", sidebar: false, children: [["site-agreements", "协议管理"]] },
+    { id: "site-agreements", label: "协议管理", children: [["site-agreements", "协议管理"]] },
     { id: "business-analysis", label: "经营分析", sidebar: false, children: [["business-analysis", "经营分析"]] },
   ]},
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
@@ -30,14 +29,14 @@ export const sections = [
   ]},
   { id: "customers", workspace: "operations", menuMode: "internal", title: "访问控制", items: [
     { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
-    { id: "projects", label: "项目管理", sidebar: !uiModified, children: [["projects", "项目管理"]] },
+    { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
   ]},
-  { id: "platform", workspace: "operations", title: "平台管理", home: "license", sidebar: !uiModified, items: [
+  { id: "platform", workspace: "operations", title: "平台管理", home: "license", items: [
     { id: "site-configuration", label: "站点配置", children: [["site-configuration", "站点配置"]] },
     { id: "announcements", label: "公告管理", children: [["announcements", "公告管理"]] },
     { id: "license", label: "授权管理", children: [["license", "授权管理"]] },
     { id: "accounts", label: "后台账号", children: [["admins", "后台账号"]] },
-    { id: "audit-logs", label: "审计日志", sidebar: false, children: [["audit-logs", "审计日志"]] },
+    { id: "audit-logs", label: "审计日志", children: [["audit-logs", "审计日志"]] },
   ]},
   { id: "runtime", workspace: "maintenance", title: "运行分析", items: [
     { id: "model-performance", label: "模型性能", children: [["model-performance", "模型性能"]] },
@@ -45,7 +44,7 @@ export const sections = [
   ]},
   { id: "ops-model-service", workspace: "maintenance", title: "模型推理", items: [
     { id: "clusters", label: "集群管理", children: [["clusters", "集群"], ["ops-nodes", "节点"], ["ops-gpus", "GPU"]] },
-    { id: "ops-model-library", label: "模型库", sidebar: !uiModified, children: [["ops-model-library", "模型库"]] },
+    { id: "ops-model-library", label: "模型库", children: [["ops-model-library", "模型库"]] },
     { id: "deployments", label: "模型部署", children: [["deployments", "模型部署"]] },
     { id: "ops-benchmarks", label: "基准测试", children: [["ops-benchmarks", "基准测试"]] },
     { id: "ops-inference-backends", label: "推理后端", children: [["ops-inference-backends", "推理后端"]] },

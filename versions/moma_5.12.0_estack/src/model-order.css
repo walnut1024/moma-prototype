@@ -45,10 +45,40 @@ body:has(:is(.service-order-page,.model-orders-page)) { min-width: 0; }
 .order-quote > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
 .order-quote dt { color: var(--semi-color-text-2); }
 .order-quote dd { margin: 0; }
+.tenant-xa26 .xa27-service-order { max-width: none; gap: 20px; background: #f4f6f8; }
+.tenant-xa26 .xa27-service-order .service-order-title {
+  margin: -16px -16px 0;
+  padding: 18px 24px;
+  background: #fff;
+  box-shadow: 0 2px 6px #1c27441a;
+}
+.tenant-xa26 .xa27-service-order .service-order-panel,
+.tenant-xa26 .xa27-service-order .order-meta { padding: 24px; border-radius: 4px; }
+.xa27-order-context { display: grid; gap: 18px; margin: 0 0 20px; }
+.xa27-order-context > div { display: grid; grid-template-columns: min(130px,24%) minmax(0,1fr); gap: 16px; align-items: start; }
+.xa27-order-context dt { padding-block: 8px; }
+.xa27-order-context dd { margin: 0; overflow-wrap: anywhere; }
+.xa27-order-context dd:has(strong) { width: min(360px,100%); padding: 20px; border: 1px solid #8daefa; border-radius: 4px; background: linear-gradient(115deg,#e9f1ff,#f6f8fc); }
+.xa27-order-context dd small, .xa27-billing-options small { display: block; margin-top: 5px; color: #657086; font-size: 12px; }
+.xa27-service-order .billing-choice { align-items: flex-start; gap: 14px; }
+.xa27-service-order .billing-choice > strong { flex: 0 0 min(130px,24%); padding-top: 8px; }
+.xa27-billing-options { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; }
+.xa27-billing-options .semi-radio { min-width: min(210px,100%); padding: 14px; border: 1px solid #dce2ec; border-radius: 4px; background: #f8f9fc; }
+.xa27-billing-options .semi-radio:has(input:checked) { border-color: #4474ff; background: #eaf1ff; }
+.xa27-order-spec-title { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
+.xa27-order-spec-title button { display: grid; place-items: center; padding: 4px; border: 0; background: none; color: #657086; cursor: help; }
+.xa27-service-order .service-order-footer { position: sticky; bottom: 0; z-index: 2; margin-inline: -16px; box-shadow: 0 -2px 8px #1c274412; }
+.xa27-service-order .service-order-footer b { color: #c93e2d; font-size: 20px; }
+.xa27-order-actions { display: flex; gap: 4px; white-space: nowrap; }
+.xa27-order-dialog .semi-modal-footer { padding: 12px 18px; margin: 0; border-top: 1px solid #eff1f4; }
 @media (max-width: 600px) {
   .service-order-page { padding: 8px; }
   .service-order-panel, .order-meta { padding: 12px; }
   .model-order-tools .semi-input-wrapper { margin-left: 0; }
   .service-order-footer { justify-content: flex-end; }
   .service-order-footer small { display: block; margin: 4px 0; }
+  .tenant-xa26 .xa27-service-order .service-order-panel, .tenant-xa26 .xa27-service-order .order-meta { padding: 12px; }
+  .tenant-xa26 .xa27-service-order .service-order-title { margin: -8px -8px 0; padding: 12px; }
+  .xa27-service-order .service-order-footer { position: static; margin-inline: -8px; }
+  .xa27-billing-options .semi-radio { width: 100%; }
 }

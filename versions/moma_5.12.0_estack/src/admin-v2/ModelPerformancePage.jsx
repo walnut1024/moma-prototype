@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { EMessage } from '@cmss-bfs/haloe/dist/es/index.js';
-import { ChartNoAxesCombined, CircleDot, Clock } from 'lucide-react';
-import { XaButton as Button, XaHelp, XaInput as Input, XaModal as Modal, XaSelect as Select,
+import TableFieldHelp from '../components/TableFieldHelp';
+import { XaButton as Button, XaInput as Input, XaModal as Modal, XaSelect as Select,
   XaTabs as Tabs, XaTag as Tag } from './xa24/HaloComponents.jsx';
 import { XaRadio as Radio, XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
 import { XaDatePicker as DatePicker } from './xa24/HaloDatePicker.jsx';
@@ -12,6 +12,7 @@ import { useChannelText } from './channel-language';
 import performanceArtwork from './xa27-artwork/modelObservationRealtimePerformance.png';
 import ModelPerformanceChart from './ModelPerformanceChart';
 import ModelPerformanceScenes from './ModelPerformanceScenes.jsx';
+import Xa28ChartIcon from './Xa28ChartIcon';
 import { chartColor, formatMetric, histogramCard, lineCard, ringCard } from './model-performance-charts';
 import { defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance, performanceBucketCount, performanceGrain, performanceOptions } from './model-performance-data.mjs';
 import { createModelPerformanceDemo } from './model-performance-demo.mjs';
@@ -34,6 +35,12 @@ const latencyLines = [
   ['avg', '平均', chartColor.primary], ['p99', 'P99', chartColor.fail], ['p95', 'P95', chartColor.orange],
   ['p90', 'P90', chartColor.warning], ['p50', 'P50', chartColor.success],
 ];
+const metricHelp = {
+  '平均 TPM': '在所选时间范围内的每分钟平均 Token 用量。',
+  '平均 TTFT': '从请求开始到收到首个输出 Token 的平均时间。',
+  '区间缓存命中率': '按输入 Token 加权计算缓存命中比例。',
+  '区间 Token 总量': '成功采集的输入 Token 与输出 Token 的合计用量。',
+};
 
 function performanceCharts(tab, report, histogramMode, histogramVisibility) {
   const { points, summary, distribution } = report;
@@ -72,7 +79,9 @@ function performanceCharts(tab, report, histogramMode, histogramVisibility) {
 function MetricTiles({ items, context = false }) {
   return <div className={`performance-metrics${context ? ' context-metrics' : ''}`}>
     {items.map(([label, value, unit, caption, tooltip]) => <div className="metric-tile xa24-metric-card" key={label}>
-      <div className="metric-label">{label}{tooltip && <XaHelp label={label + '说明'}>{tooltip}</XaHelp>}</div>
+      <div className="metric-label">
+        <TableFieldHelp name={label} description={tooltip || metricHelp[label]}/>
+      </div>
       <div className="metric-value">
         <strong>{formatMetric(value, unit)}</strong>
         {unit && unit !== '%' && <span>{unit}</span>}
@@ -82,7 +91,11 @@ function MetricTiles({ items, context = false }) {
   </div>;
 }
 
-const tabs = [['volume', '调用与 Token 汇总', ChartNoAxesCombined], ['context', '上下文与 Token 分布', CircleDot], ['latency', '延迟与耗时', Clock]];
+const tabs = [
+  ['volume', '调用与 Token 汇总', 'trend'],
+  ['context', '上下文与 Token 分布', 'distribution'],
+  ['latency', '延迟与耗时', 'time'],
+];
 
 export default function ModelPerformancePage({ state }) {
   const t = useChannelText();
@@ -208,8 +221,10 @@ export default function ModelPerformancePage({ state }) {
 
     <section className="performance-tabs-panel xa24-page-card" aria-label="模型性能图表">
       <Tabs className="performance-tabs" activeKey={tab} onChange={setTab}>
-        {tabs.map(([key, label, TabIcon]) => <Tabs.TabPane itemKey={key} key={key}
-          tab={<span className="xa24-tab-label"><TabIcon size={16} className="xa24-outline-icon" aria-hidden="true"/>{label}</span>}>
+        {tabs.map(([key, label, iconKind]) => <Tabs.TabPane itemKey={key} key={key}
+          tab={<span className="xa24-tab-label">
+            <Xa28ChartIcon kind={iconKind}/>{label}
+          </span>}>
           {tab === key && <>
             {tab === 'context' && <MetricTiles items={context} context/>}
             <div className="performance-chart-grid">

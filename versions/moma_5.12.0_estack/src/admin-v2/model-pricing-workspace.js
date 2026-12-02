@@ -40,17 +40,6 @@ export function pricingFilterOptions(records) {
   };
 }
 
-export function pricingTableRows(records,itemsFor) {
-  const groups=new Map();
-  for(const record of records){
-    if(!groups.has(record.modelKey))groups.set(record.modelKey,[]);
-    const items=itemsFor(record);
-    const lines=items.length?items:[null];
-    groups.get(record.modelKey).push(...lines.map((item,index)=>({...record,item,tableKey:(record.key || record.id)+':'+index,recordSpan:index===0?lines.length:0})));
-  }
-  return [...groups.values()].flatMap(group=>group.map((row,index)=>({...row,modelSpan:index===0?group.length:0})));
-}
-
 export function operationsReturn(value) {
   return typeof value === 'string' && value.length <= 5000 && /^#\/admin-2\/(providers-reference|listing-new|model-market|model-prices|model-templates|provider-materials|tariff-dictionary)(?:\?[^\s#]*)?$/.test(value) ? value : null;
 }

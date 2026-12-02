@@ -275,6 +275,21 @@
   font-size: 14px;
 }
 
+.xa28-admin .package-report-table .haloe-table {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.package-report-account-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.package-report-entitlement { white-space: nowrap; }
+
 .package-report-table thead > tr > th {
   background: var(--package-report-muted);
   color: var(--xa24-text);

@@ -2,9 +2,9 @@
 
 ## 版本与修改范围
 
-- 默认目标是独立 5.12.0；用户明确指定其他版本时按指定版本修改。5.12.0 源码和资源在 `versions/moma_5.12.0_estack/{src,public}`，须先读[版本规则](versions/moma_5.12.0_estack/AGENTS.md)。仓库只承载 5.12.0：5.11.0 与 5.10.2 已退役，根 `index.html` 是自动打开 5.12.0 的静态入口，`public/` 只含 5.12.0 的生成产物。
+- 仓库只维护统一的 5.12.0 原型，使用演示版的租户控制台和管理工作台。源码和资源在 `versions/moma_5.12.0_estack/{src,public}`，须先读[版本规则](versions/moma_5.12.0_estack/AGENTS.md)。
 - 新增版本须物理隔离：不跨版本导入源码、样式或资源，不在构建时重新复制旧版本；浏览器存储键独立。共用文档和已安装构建依赖不改变此边界。
-- `/` 直接跳转到当前版本，各版本使用独立 URL 根路径；生成的 `public/moma_5.12.0_estack/` 不手改，`scripts/prepare-sites-build.mjs` 负责把它、根入口页和跳转规则组装进 `dist/client`。版本菜单在所属应用内维护。
+- `/` 打开 `/ui-modified/`。原规划版路径跳转到同一个原型。构建生成的 `dist/ui-modified/` 不手改，`scripts/prepare-sites-build.mjs` 将原型、根入口页和跳转规则组装进 `dist/client`。
 - 页面改造不授权恢复已删除模块、批量改造其他版本或执行规格中的未完成任务。
 
 ## 按任务读取

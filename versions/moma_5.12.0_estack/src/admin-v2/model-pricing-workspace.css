@@ -18,6 +18,19 @@
 .sp-model-service { display: grid; gap: 2px; min-inline-size: 0; }
 .sp-model-service > :last-child { color: var(--xa24-muted); font-size: 12px; }
 .xa24-admin .sp-sales-table .haloe-table-cell { word-break: normal; overflow-wrap: anywhere; }
+.xa28-admin .sp-sales-table :is(.sp-sale-scope,.sp-price-version,.sp-sale-actions .haloe-btn-text) {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+.xa28-admin .sp-sales-table .sp-price-version { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.xa28-admin .sp-sales-table .sp-sale-unavailable {
+  padding: 1px 6px;
+  border-radius: var(--xa24-control-radius);
+  background: var(--xa24-secondary);
+  color: var(--xa24-muted);
+  font-size: 12px;
+}
+.sp-sale-items { padding: 12px 18px; }
 .sp-detail-header h1 { margin: 0; color: var(--xa24-title); font-size: 16px; line-height: 24px; font-weight: 600; }
 .sp-detail-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sp-detail-facts dt { font-size: 12px; line-height: 18px; }

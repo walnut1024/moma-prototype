@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Banner, Button, Card, Empty, Input, Select, Space, Tabs, Tag, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
-import { IconCopy, IconGlobe, IconMinus, IconPlus, IconServerStroked, IconUpload } from './xa24/HaloIcons.jsx';
+import { IconCopy, IconGlobe, IconMinus, IconPlus, IconUpload } from './xa24/HaloIcons.jsx';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import AdminDescriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
@@ -25,6 +25,7 @@ const blankVersion = () => ({ version: '', image: '', framework: '', entrypoint:
 const nameWithoutSuffix = name => name.replace(/-custom$/, '');
 const sourceColor = { 内置: 'blue', 社区: 'cyan', 自定义: 'purple' };
 const frameworkColor = { CUDA: 'green', ROCm: 'red', CANN: 'orange', DTK: 'pink', MUSA: 'cyan', CoreX: 'purple', MACA: 'blue', Neuware: 'yellow' };
+const featuredFrameworks = ['CUDA', 'ROCm', 'CANN', 'MUSA', 'CPU'];
 
 function BackendMarket({ records, commit, busy, writable, empty }) {
   const t = useChannelText();
@@ -54,22 +55,36 @@ function BackendCard({ row, actions, openDetail }) {
   const t = useChannelText();
   const index = backendFrameworkIndex(row, backendAvailableVersions(row));
   const open = () => openDetail(row, 'versions');
-  return <Card className="inference-backend-card" onClick={open} style={{ cursor: 'pointer' }}>
+  const name = row.source === '自定义' ? nameWithoutSuffix(row.name) : row.name;
+  const frameworks = Object.entries(index);
+  const orderedFrameworks = [...featuredFrameworks.filter(framework => Object.hasOwn(index, framework)).map(framework => [framework, index[framework]]),
+      ...frameworks.filter(([framework]) => !featuredFrameworks.includes(framework))];
+  const shownFrameworks = orderedFrameworks.slice(0, 4);
+  const remainingFrameworks = frameworks.length - shownFrameworks.length;
+  const frameworkTags = shownFrameworks.map(([framework, versions]) => <Tooltip key={framework} content={versions.join('、')}>
+    <Tag size="small" color={frameworkColor[framework]}>{framework}</Tag>
+  </Tooltip>);
+  const tone = row.source === '社区' ? 'green' : sourceColor[row.source];
+  const openCard = event => {
+    if (!event.target.closest('button, a, [role="menuitem"]')) open();
+  };
+  return <Card className="inference-backend-card" onClick={openCard} style={{ cursor: 'pointer' }} padding={16}>
     <div className="inference-backend-card-heading">
-      <IconServerStroked aria-hidden="true" className="inference-backend-icon"/>
-      <div onClick={event => event.stopPropagation()}>{actions}</div>
+      <span className="inference-backend-mark" data-source={row.source} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
+      <div>{actions}</div>
     </div>
     <div className="inference-backend-card-name">
       <Button theme="borderless" onClick={event => { event.stopPropagation(); open(); }}>
-        {row.source === '自定义' ? nameWithoutSuffix(row.name) : row.name}
+        {name}
       </Button>
-      <Tag size="small" color={sourceColor[row.source]}>{t(row.source)}</Tag>
+      <Tag size="small" color={tone}>{t(row.source)}</Tag>
     </div>
-    {Object.keys(index).length > 0 && <div className="inference-backend-frameworks">
+    {frameworks.length > 0 && <div className="inference-backend-frameworks">
       <Text size="small" type="tertiary">{t('支持框架')}</Text>
-      {Object.entries(index).map(([framework, versions]) => <Tooltip key={framework} content={versions.join('、')}>
-        <Tag size="small" color={frameworkColor[framework]}>{framework}</Tag>
-      </Tooltip>)}
+      <div className="inference-backend-framework-tags">{frameworkTags}
+        {remainingFrameworks > 0 && <Button size="small" theme="borderless" aria-label={t('查看全部支持框架', 'View all supported frameworks')}
+          onClick={event => { event.stopPropagation(); open(); }}>+{remainingFrameworks}</Button>}
+      </div>
     </div>}
   </Card>;
 }

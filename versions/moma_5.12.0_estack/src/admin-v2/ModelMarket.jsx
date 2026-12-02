@@ -313,7 +313,7 @@ export default function ModelMarket(live) {
       {demo && <p className="market-demo-note" role="status">模拟数据仅用于当前页面，退出后清除。</p>}
       <div className="market-toolbar xa24-toolbar">
         <Space wrap spacing={4}>
-          <Button theme="solid" icon={<IconPlus/>} disabled={!ops.can || busy}
+          <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!ops.can || busy}
             onClick={event => openCard('create', null, event.currentTarget)}>{t('新建模型卡片')}</Button>
           <Button onClick={toggleDemo}>{t(demo ? '退出模拟' : '模拟数据')}</Button>
         </Space>
@@ -384,7 +384,7 @@ export default function ModelMarket(live) {
         { title: '模型类型', width: 145, render: (_, row) => t(MODEL_CATALOGUE_TYPES[modelCategory(row.type)] || row.type) },
         { title: '序号', width: 109, render: (_, row) => orderButton(row) },
         { title: '关联模型服务', width: 150, render: (_, row) => row.card.linked.length
-          ? <Button size="small" theme="borderless" onClick={event => openCard('link', row.cardId, event.currentTarget)}>{t(row.card.linked.length === 1 ? '1 个服务' : '{count} 个服务').replace('{count}', row.card.linked.length)}</Button>
+          ? <Button size="small" theme="borderless" className="market-linked-count" onClick={event => openCard('link', row.cardId, event.currentTarget)}>{t('{count} 个', '{count}').replace('{count}', row.card.linked.length)}</Button>
           : t('未关联') },
         { title: '可见范围', width: 173, render: (_, row) => scopeLabel(row.card, t) },
         { title: '操作', width: 220, render: (_, row) => listActions(row) },

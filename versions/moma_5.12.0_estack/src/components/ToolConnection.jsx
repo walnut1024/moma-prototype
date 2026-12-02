@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Button, Input } from '@douyinfe/semi-ui';
-import { Check, ExternalLink, Plug, Search } from 'lucide-react';
+import { useContext, useState } from 'react';
+import { Banner, Button, Input } from '@douyinfe/semi-ui';
+import { ArrowRight, Check, ExternalLink, Plug, Search } from 'lucide-react';
 import FrontPageHeader from './FrontPageHeader';
 import { apiHost, apiKey, baseUrl, chatEndpoint, ExampleCopy, modelId, toolGuides } from './tool-access-guides';
+import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 import './tool-access.css';
 
 const translations = {
@@ -47,6 +48,7 @@ const translations = {
 };
 
 export default function ToolConnection({ onModels, onKeys }) {
+  const xa26 = useContext(TenantXa26Context);
   const [language, setLanguage] = useState('zh');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('workbuddy');
@@ -71,16 +73,22 @@ export default function ToolConnection({ onModels, onKeys }) {
     "  -d '" + JSON.stringify({ model: modelId, messages: [{ role: 'user', content: message }], stream: false }) + "'",
   ].join('\n');
 
-  return <div className="tool-access-page" lang={english ? 'en' : 'zh-CN'}>
-    <FrontPageHeader title={t.title} description={t.subtitle} icon={Plug}
-      actions={<Button theme="outline" lang={english ? 'zh-CN' : 'en'} onClick={() => setLanguage(english ? 'zh' : 'en')}>
+  const search = <Input type="search" prefix={<Search size={16} aria-hidden="true" />} aria-label={t.search}
+    placeholder={t.search} value={query} onChange={setQuery} showClear />;
+  return <div className={`tool-access-page${xa26 ? ' xa27-tool-access' : ''}`} lang={english ? 'en' : 'zh-CN'}>
+    <FrontPageHeader title={t.title}
+      description={xa26 && !english ? '将平台模型接入常用智能体，开始你的 AI 工作流。' : t.subtitle}
+      icon={xa26 ? undefined : Plug}
+      actions={<>{xa26 && search}<Button theme="outline" lang={english ? 'zh-CN' : 'en'} onClick={() => setLanguage(english ? 'zh' : 'en')}>
         {english ? '简体中文' : 'English'}
-      </Button>} />
+      </Button></>} />
+    {xa26 && <Banner className="xa27-tool-protocol" type="info" closeIcon={null} description={english
+      ? 'Protocol: use OpenAI Chat Completions. For Claude Code, turn on local routing in CC Switch.'
+      : <><strong>协议说明</strong>　平台支持 OpenAI Chat Completions。使用 Claude Code 时，通过 CC Switch 的本地路由转换协议。</>} />}
     <section aria-labelledby="tool-access-tools" className="tool-access-picker">
       <div className="tool-access-row">
-        <h2 id="tool-access-tools">{t.tools}</h2>
-        <Input type="search" prefix={<Search size={16} aria-hidden="true" />} aria-label={t.search}
-          placeholder={t.search} value={query} onChange={setQuery} showClear />
+        <h2 id="tool-access-tools">{xa26 && !english ? '选择接入工具' : t.tools}</h2>
+        {xa26 ? <span className="xa27-tool-count" role="status">{english ? visibleTools.length+' tools' : visibleTools.length+' 个工具'}</span> : search}
       </div>
       <div className="tool-access-options" role="group" aria-label={t.tools}>
         {visibleTools.map(tool => <Button key={tool.id} theme="outline" type="tertiary"
@@ -90,6 +98,7 @@ export default function ToolConnection({ onModels, onKeys }) {
             <strong>{tool.name}</strong>
             {active.id === tool.id && <Check className="tool-access-check" size={16} aria-hidden="true" />}
             <span className="tool-access-description">{tool[language].description}</span>
+            {xa26 && <ArrowRight className="xa27-tool-arrow" size={14} aria-hidden="true" />}
           </span>
         </Button>)}
       </div>
@@ -99,7 +108,7 @@ export default function ToolConnection({ onModels, onKeys }) {
       <article aria-labelledby="tool-access-guide-title" className="tool-access-guide">
         <div className="tool-access-row">
           <div>
-            <h2 id="tool-access-guide-title">{english ? 'Use MoMA in ' + active.name : '在 ' + active.name + ' 中使用 MoMA'}</h2>
+            <h2 id="tool-access-guide-title">{english ? 'Use MoMA in ' + active.name : '在 ' + active.name + (xa26 ? ' 中使用平台模型' : ' 中使用 MoMA')}</h2>
             <p>{guide.intro}</p>
           </div>
           <Button theme="outline" href={guide.url} target="_blank" rel="noopener noreferrer"
@@ -107,10 +116,17 @@ export default function ToolConnection({ onModels, onKeys }) {
         </div>
         <section id="tool-access-prepare" aria-labelledby="tool-access-prepare-title">
           <h3 id="tool-access-prepare-title">{t.prepare}</h3>
-          <ul className="tool-access-preparation">
+          {xa26 ? <ol className="xa27-tool-preparation">
+            <li><strong>{english ? 'Enable a model service' : '开通模型服务'}</strong><p>{english ? 'Complete a model order on the platform.' : '在平台完成模型订购。'}</p>
+              <Button size="small" theme="borderless" onClick={onModels}>{t.market}</Button></li>
+            <li><strong>{english ? 'Get an API key' : '获取 API Key'}</strong><p>{t.keyPreparation}</p>
+              <Button size="small" theme="borderless" onClick={onKeys}>{english ? t.keys : 'API Key 管理'}</Button></li>
+            <li><strong>{english ? 'Find the model ID' : '确认调用模型名'}</strong>
+              <p>{english ? 'Copy the model field in the request example.' : '从模型详情页调用示例复制 model 字段，保留服务商前缀。'}</p></li>
+          </ol> : <ul className="tool-access-preparation">
             <li>{t.modelPreparation} <Button size="small" theme="borderless" onClick={onModels}>{t.market}</Button></li>
             <li>{t.keyPreparation} <Button size="small" theme="borderless" onClick={onKeys}>{t.keys}</Button></li>
-          </ul>
+          </ul>}
         </section>
         <section id="tool-access-parameters" aria-labelledby="tool-access-parameters-title">
           <h3 id="tool-access-parameters-title">{t.parameters}</h3>

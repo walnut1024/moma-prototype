@@ -1,7 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { XaButton, XaCheckbox, XaInput, XaPopover, XaSpace } from '../admin-v2/xa24/HaloComponents';
 import HaloTable from '../admin-v2/xa24/HaloTable';
-import { uiModified } from '../prototype-ui.mjs';
 import { AdminUIContext } from './admin-ui-context';
 import * as echarts from 'echarts/core';
 import { LineChart, BarChart, PieChart, HeatmapChart } from 'echarts/charts';
@@ -152,11 +151,11 @@ export function TimeSeriesChart({ labels, series, unit = '', label, axisUnit, ti
         showAllSymbol: item.showPoints === true || showIsolated ? true : 'auto', symbolSize: compact ? 6 : undefined,
         stack: stacked && type !== 'line' && !item.rightAxis ? 'total' : undefined,
         areaStyle: type === 'area' && !item.dashed ? {
-          opacity: workbenchOverview && !uiModified ? .16 : .12,
+          opacity: .12,
           ...(workbenchOverview && { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
             colorStops: [
               { offset: 0, color: seriesColor(item) },
-              { offset: 1, color: uiModified ? echarts.color.modifyAlpha(seriesColor(item), 0) : 'transparent' },
+              { offset: 1, color: echarts.color.modifyAlpha(seriesColor(item), 0) },
             ],
           } }),
         } : undefined,

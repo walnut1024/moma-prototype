@@ -40,6 +40,25 @@ export function serviceChannelShares(channels, contextTokens = null) {
   return new Map(preferred.map(row => [row.id, row.weight / total]));
 }
 
+export function groupWeights(rows) {
+  if (rows.length > 100) throw Error('每组最多支持 100 个上游模型');
+  const total = rows.reduce((sum, row) => sum + row.weight, 0);
+  const shares = rows.map(row => row.weight * 100 / total);
+  const weights = shares.map(value => Math.max(1, Math.floor(value)));
+  let remaining = 100 - weights.reduce((sum, value) => sum + value, 0);
+  while (remaining && rows.length) {
+    const step = Math.sign(remaining);
+    let best = -1;
+    for (let index = 0; index < weights.length; index++) {
+      if (step < 0 && weights[index] === 1) continue;
+      if (best < 0 || step * (shares[index] - weights[index]) > step * (shares[best] - weights[best])) best = index;
+    }
+    weights[best] += step;
+    remaining -= step;
+  }
+  return Object.fromEntries(rows.map((row, index) => [row.id, weights[index]]));
+}
+
 export function simulatedServiceChannels(service, registeredChannels) {
   if (!service) return [];
   const hasUsableChannel = registeredChannels.some(channel => !channel.reason);

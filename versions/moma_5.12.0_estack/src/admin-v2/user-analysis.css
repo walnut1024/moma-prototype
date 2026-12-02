@@ -86,6 +86,17 @@
   line-height: 32px;
   font-variant-numeric: tabular-nums;
 }
+.xa28-admin .user-analysis-page .user-analysis-query { gap: 16px; border-color: #eef0f5; }
+.xa28-admin .user-analysis-page .user-analysis-field > :is(label, span:first-child) {
+  color: #1f1f21;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.xa28-admin .user-analysis-page .user-analysis-metrics { border-color: #eeeff1; }
+.xa28-admin .user-analysis-page .user-analysis-metric { border-color: #f0f0f0; }
+.xa28-admin .user-analysis-page .user-analysis-metric dt { gap: 6px; color: #7d7e87; }
+.xa28-admin .user-analysis-page .user-analysis-metric dt svg { color: #5c83c5; }
+.xa28-admin .user-analysis-page .user-analysis-metric dd { color: #1f1f21; }
 
 .user-analysis-details { display: grid; gap: var(--xa24-page-gap); padding-block-start: 12px; min-inline-size: 0; }
 .user-analysis-details .user-analysis-active { grid-template-columns: repeat(2, minmax(0, 1fr)); }

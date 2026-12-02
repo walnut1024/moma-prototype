@@ -5,7 +5,6 @@ import { IconSearch } from './xa24/HaloIcons.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import { activeCustomer } from '../service-access.mjs';
 import { internalSpace } from '../operating-space.mjs';
-import { uiModified } from '../prototype-ui.mjs';
 import AdminStatus from './AdminStatus';
 import AdminTable from './AdminTable';
 import { TENANT_SERVICE_LEVELS, tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from './tenant-service-settings.mjs';
@@ -20,7 +19,7 @@ const levelOptions = TENANT_SERVICE_LEVELS.map(level=>({value:level,label:level}
 
 export function TenantServiceSettings(props) {
   const { section, state, tenant } = props;
-  if (uiModified && section==='models' && tenant.source==='内置演示' && activeCustomer(tenant)) {
+  if (section==='models' && tenant.source==='内置演示' && activeCustomer(tenant)) {
     const catalogue = tenantModelCatalogue(state,tenant.id);
     if (!tenantModelRules(state,tenant,catalogue).length && ![...catalogue.values()].some(row=>row.availability)) {
       return <TenantModelAuthorizationDemo key={tenant.id} {...props}/>;

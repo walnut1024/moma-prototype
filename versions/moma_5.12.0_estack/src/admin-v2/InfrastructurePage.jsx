@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, Card, Checkbox, Empty, Input, InputNumber, Select, Space, Switch, Tabs, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
-import { IconArrowDown, IconArrowUp, IconPlus, IconRefresh, IconSearch } from './xa24/HaloIcons.jsx';
+import { IconArrowDown, IconArrowUp, IconPlus, IconRefresh, IconSearch, IconSort } from './xa24/HaloIcons.jsx';
 import AdminDescriptions from './AdminDescriptions';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import AdminActionMenu from './AdminActionMenu';
@@ -20,6 +20,11 @@ import { canMutate } from './state-transaction';
 import { isInfrastructurePage } from './navigation.mjs';
 import { changeInfrastructure, INFRASTRUCTURE_STORAGE, infrastructurePages, readInfrastructure } from './infrastructure-state';
 import { readInferenceDemoInfrastructure } from './inference-demo-infrastructure.js';
+import resourceArtwork from './xa28-artwork/inference-resources.png';
+import backendArtwork from './xa28-artwork/inference-backends.png';
+import benchmarkArtwork from './xa27-artwork/modelObservationRealtimePerformance.png';
+import cacheArtwork from './xa27-artwork/xaMaterials.png';
+import fileArtwork from './xa27-artwork/modelObservationCallLogs.png';
 import './infrastructure.css';
 
 const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
@@ -35,6 +40,20 @@ const labelOf = (row) => row.displayName || row.name;
 const normalized = value => typeof value === 'string' ? value.trim() : value;
 const emptyRecords = Object.fromEntries(Object.keys(infrastructurePages).map(id => [id, []]));
 const views = { ...MODEL_SERVICE_VIEWS, ...RESOURCE_VIEWS };
+const benchmarkColumnWidths = { name: 260, modelName: 160, profile: 150, loadType: 110, gpu: 150, status: 133 };
+const modelFileColumnWidths = { source: 220, workerId: 150, mountPath: 220, createdAt: 180 };
+const benchmarkFilterPlaceholders = {
+  modelName: ['模型查询', 'Search models'], profile: ['按模式筛选', 'Filter by mode'], gpu: ['GPU 查询', 'Search GPUs'],
+  targetMode: ['按目标形态过滤', 'Filter by target type'], loadType: ['按负载类型过滤', 'Filter by load type'],
+};
+const inferencePresentation = {
+  'ops-nodes': { artwork: resourceArtwork, description: ['查看推理节点及运行状态。', 'View inference nodes and their status.'] },
+  'ops-gpus': { artwork: resourceArtwork, description: ['查看 GPU 及分配状态。', 'View GPUs and their allocation status.'] },
+  'ops-benchmarks': { artwork: benchmarkArtwork, description: ['配置压测任务，查看吞吐与延迟结果。', 'Configure load tests and review throughput and latency.'] },
+  'ops-inference-backends': { artwork: backendArtwork, description: ['维护推理引擎、版本和启动参数。', 'Manage inference engines, versions, and launch parameters.'] },
+  'ops-cache-acceleration': { artwork: cacheArtwork, description: ['管理供模型实例复用的缓存服务。', 'Manage cache services shared by model instances.'] },
+  'ops-model-files': { artwork: fileArtwork, description: ['管理节点上的模型文件并查看下载状态。', 'Manage model files on nodes and track download status.'] },
+};
 const changesInfrastructure = action => Boolean(action.apply || action.editor || action.deployModelFile ||
   action.panel === 'delete' || action.target?.mode === 'create');
 const ModelFileDeploymentDrawer = lazy(() => import('./DeploymentManagement').then(module => ({ default:module.ModelFileDeploymentDrawer })));
@@ -226,11 +245,15 @@ function saveFile({ name, content, type }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function InfrastructurePage({ pageId, state, params, navigate, dirtyRef, dispatch, conflict,
+export default function InfrastructurePage({ pageId, state, params, navigate, dirtyRef, dispatch, conflict, workspaceTabs,
   inferenceDemo = false, interactiveDemo = false, demoInfrastructure, changeDemoInfrastructure }) {
   const t = useChannelText();
   const headingId = useId();
   const page = infrastructurePages[pageId];
+  const backendLayout = pageId === 'ops-inference-backends';
+  const benchmarkLayout = pageId === 'ops-benchmarks';
+  const modelFilesLayout = pageId === 'ops-model-files';
+  const actionsAtStart = modelFilesLayout || (pageId === 'ops-cache-acceleration');
   const keepActionsVisible = isInfrastructurePage(pageId);
   const columnsKey = INFRASTRUCTURE_STORAGE + ':columns:' + pageId;
   const { Header, Detail, Extra, ExpandedRow, Fields, Cells, FormNotice, Card: CardView, Editor, Empty: EmptyView, afterCreate } = views[pageId] ?? {};
@@ -264,9 +287,11 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState(() => page.views?.includes(params.get('layout')) ? params.get('layout') : page.views?.[0] ?? 'table');
+  const [backendColumns, setBackendColumns] = useState('3');
   const [selected, setSelected] = useState([]);
   const [hidden, setHidden] = useState(() => {
-    const defaults = page.defaultHiddenColumns ?? [];
+    const defaults = benchmarkLayout ? page.columns.filter(column => !Object.hasOwn(benchmarkColumnWidths, column.key))
+      .map(column => column.key) : page.defaultHiddenColumns ?? [];
     if (inferenceDemo) return defaults;
     try {
       const stored = JSON.parse(localStorage.getItem(columnsKey));
@@ -539,6 +564,7 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     for (const action of page.actions ?? []) {
       if (!allowed(action.visible, row, records)) continue;
       const actionAllowed = allowed(action.when, row, records);
+      if (modelFilesLayout && !actionAllowed) continue;
       if (!keepActionsVisible && (!actionAllowed || inferenceDemo && changesInfrastructure(action))) continue;
       if (action.label === '删除') hasDeleteAction = true;
       const changesRecord = keepActionsVisible ? changesInfrastructure(action) : Boolean(action.apply || action.editor);
@@ -556,14 +582,27 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
       } });
     }
     if (!items.length) return null;
+    if (backendLayout || benchmarkLayout || modelFilesLayout) {
+      const keys = backendLayout ? ['edit', '导出 YAML'] : ['查看日志', 'edit'];
+      const direct = modelFilesLayout ? items.slice(0, 2) : keys.map(key => items.find(item => item.key === key)).filter(Boolean);
+      const more = items.filter(item => !direct.includes(item));
+      return <div className="inference-inline-actions">
+        {direct.map(item => <Button key={item.key} size="small" type={item.type} theme="borderless" disabled={item.disabled}
+          onClick={event => item.onClick(event.currentTarget)}>{item.name}</Button>)}
+        {more.length > 0 && <AdminActionMenu label={`${labelOf(row)} ${t('更多')}`}
+          items={more.map(item => ({ node: 'item', ...item }))}>{t('更多')}</AdminActionMenu>}
+      </div>;
+    }
     return page.actionMenu || keepActionsVisible ? <AdminActionMenu label={`${labelOf(row)} ${t('操作')}`}
       items={items.map(item=>({node:'item',...item}))}>{keepActionsVisible ? t('操作') : undefined}</AdminActionMenu> : <Space wrap spacing={4}>
       {items.map(({ key, name, ...props }) => <Button key={key} theme="borderless" size="small" {...props}>{name}</Button>)}
     </Space>;
   };
+  const widthOverrides = benchmarkLayout ? benchmarkColumnWidths : modelFilesLayout ? modelFileColumnWidths : {};
   const columns = page.columns.filter(column => !hidden.includes(column.key) || column.key === 'name').map(column => {
     const sorted = sort?.key === column.key;
-    const sortIcon = sorted && (sort.direction === 1 ? <IconArrowUp aria-hidden="true"/> : <IconArrowDown aria-hidden="true"/>);
+    const sortIcon = sorted ? (sort.direction === 1 ? <IconArrowUp aria-hidden="true"/> : <IconArrowDown aria-hidden="true"/>)
+      : modelFilesLayout && column.sorter ? <IconSort aria-hidden="true"/> : undefined;
     return {
       dataIndex: column.key,
       title: column.sorter || column.tip ? <TableFieldHelp name={column.label} description={column.tip}
@@ -572,7 +611,7 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
           setCurrentPage(1);
         } : undefined}/> : column.label,
       onHeaderCell: () => ({ scope: 'col', 'aria-sort': sorted ? sort.direction === 1 ? 'ascending' : 'descending' : undefined }),
-      width: column.width,
+      width: widthOverrides[column.key] ?? column.width ?? (benchmarkLayout ? 120 : undefined),
       align: column.align,
       render: (_, row) => {
         const Custom = Cells?.[column.key];
@@ -584,6 +623,10 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
         const content = display(column, row, records);
         if (column.status) return <AdminStatus value={content}
           color={typeof column.color === 'function' ? column.color(content, row) : column.color}/>;
+        if (modelFilesLayout && column.key === 'createdAt' && typeof content === 'string' && content.includes('T')) {
+          const instant = Date.parse(content);
+          if (Number.isFinite(instant)) return timestamp.format(instant);
+        }
         if (column.key !== 'name') return content;
         return <div className="admin-table-record">
           <Button theme="borderless" size="small" onClick={() => openDetail(row)}>{content}</Button>
@@ -594,13 +637,14 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     };
   });
   if (page.actions?.length || page.editable && page.fields?.length || page.deletable || !hasNameColumn) {
-    columns.push({ key: 'actions', title: '操作', width: keepActionsVisible ? 88 : page.actionWidth ?? 178,
+    columns.push({ key: 'actions', title: '操作', width: benchmarkLayout ? 176 : modelFilesLayout ? 174 : keepActionsVisible ? 88 : page.actionWidth ?? 178,
       fixed: keepActionsVisible ? 'right' : undefined, render: (_, row) => renderActions(row) });
   }
   const selectable = (!inferenceDemo || keepActionsVisible) && (page.rowSelection || page.batchActions?.length > 0);
-  const rowSelection = selectable ? { selectedRowKeys: selected, onChange: setSelected,
+  const rowSelection = selectable ? { width: benchmarkLayout || modelFilesLayout ? 40 : undefined, selectedRowKeys: selected, onChange: setSelected,
     getCheckboxProps: row => ({ disabled: !allowed(page.rowSelection, row, records) }) } : undefined;
-  const tableWidth = page.tableWidth ?? columns.reduce((width, column) => width + (column.width ?? 106), selectable ? 42 : 0);
+  const columnWidth = columns.reduce((width, column) => width + (column.width ?? 106), selectable ? rowSelection.width ?? 42 : 0);
+  const tableWidth = benchmarkLayout ? columnWidth : page.tableWidth ?? columnWidth;
   const info = detailContext?.fields ?? page.detail ?? page.columns;
   const widgetProps = { pageId, page, records, rows, filtered, selectedRows, clearSelection: () => setSelected([]), params, navigate, listQuery, commit, refresh, openDetail, openEditor, closeEditor, dispatch: readOnlyDemo ? undefined : dispatch, t, busy: busy || readOnlyDemo, inferenceDemo, interactiveDemo, writable };
   const renderDetail = selectedDetail && (Detail && !detailContext?.fields ?
@@ -624,68 +668,100 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     : action?.confirm || (confirmation?.batch ? `对选中的 ${confirmation.batch.length} 条记录执行${action.label}？`
       : action ? `对「${labelOf(confirmation.row)}」执行${action.label}？` : confirmation
         ? `删除「${labelOf(confirmation.row)}」？` : '');
-  const pageActions = <Space wrap>
+  const createAction = (!inferenceDemo || keepActionsVisible) && page.createLabel && !page.hideCreate &&
+    <Button type="primary" theme="solid" icon={<IconPlus/>} disabled={!writable} onClick={() => openEditor()}>{t(page.createLabel)}</Button>;
+  const refreshAction = <Button className={benchmarkLayout ? 'inference-benchmark-refresh' : undefined}
+    icon={<IconRefresh/>} theme="borderless" type="tertiary" aria-label={t('刷新')}
+    onClick={() => { refresh(); if (page.loadOnScroll) setCurrentPage(1); }}/>;
+  const resetFilters = !page.hideResetFilter && <Button theme="borderless" type="tertiary" disabled={!hasFilters}
+    onClick={() => { setKeyword(''); setFilters({}); setCurrentPage(1); }}>{t('重置')}</Button>;
+  const pageActions = <Space wrap spacing={backendLayout || benchmarkLayout ? 12 : undefined}>
+    {benchmarkLayout && createAction}
+    {backendLayout && <>{createAction}<Select className="inference-backend-column-select" aria-label={t('每行列数', 'Cards per row')}
+      value={backendColumns} onChange={setBackendColumns}
+      optionList={['2', '3', '4'].map(value => ({ value, label: t(`每行 ${value} 列`, `${value} per row`) }))}/></>}
     {Header && (!inferenceDemo || keepActionsVisible) && <Header {...widgetProps}/>}
     {page.quickLinks?.map(link => <Button key={link.page} onClick={() => navigate(link.page)}>{t(link.label)}</Button>)}
-    {(!inferenceDemo || keepActionsVisible) && page.createLabel && !page.hideCreate && <Button type="primary" theme="solid" icon={<IconPlus/>} disabled={!writable}
-      onClick={() => openEditor()}>{t(page.createLabel)}</Button>}
+    {!backendLayout && !benchmarkLayout && createAction}
     {page.batchInToolbar && page.batchActions?.map(action => <Button key={action.label} type={action.danger ? 'danger' : 'primary'}
       disabled={!writable || !selectedRows.length || !allowed(action.when, selectedRows, records)}
       onClick={() => runBatch(action)}>{t(action.toolbarLabel || action.label)}{selectedRows.length > 0 && `（${selectedRows.length}）`}</Button>)}
+    {(backendLayout || modelFilesLayout) && refreshAction}
   </Space>;
+  const presentation = !standalone ? inferencePresentation[pageId] : undefined;
+  const description = !standalone && (page.description ? t(page.description) : presentation && t(...presentation.description));
+  const columnSettings = page.columnSettings && view === 'table' && <Button theme={benchmarkLayout ? undefined : 'borderless'}
+    onClick={() => { setDraftHidden(hidden); setShowColumns(true); }}>{t('列设置')}</Button>;
+  const extra = Extra && (!inferenceDemo || keepActionsVisible) && <Extra {...widgetProps}/>;
+  const benchmarkBatchActions = benchmarkLayout && page.batchActions.map(action => ({ node: 'item', name: t(action.label),
+    disabled: !selectedRows.length || (!writable && !(inferenceDemo && action.download)) || !allowed(action.when, selectedRows, records),
+    onClick: () => runBatch(action), type: action.danger ? 'danger' : undefined }));
 
-  return <div className="admin-page-stack infra-page">
+  return <div className={`admin-page-stack infra-page${backendLayout ? ' xa28-inference-backends' : ''}${benchmarkLayout ? ' xa28-inference-benchmark' : ''}${modelFilesLayout ? ' xa28-inference-files' : ''}`}>
     <AdminPageHeading title={<span id={headingId}>{standalone && selectedDetail ? labelOf(selectedDetail) : t(page.title)}</span>}
-      description={!standalone && page.description ? t(page.description) : undefined}>
-      {standalone ? <Button onClick={closeDetail}>{t('返回列表')}</Button> : !page.actionsInToolbar && pageActions}
+      description={description} artwork={presentation?.artwork}>
+      {standalone ? <Button onClick={closeDetail}>{t('返回列表')}</Button> : !page.actionsInToolbar && !benchmarkLayout && pageActions}
     </AdminPageHeading>
     {storageError && <Banner type="danger" closeIcon={null} description={t(storageError)}/>}
-    {standalone ? selectedDetail ? renderDetail : <Banner type="warning" closeIcon={null} description={t('记录不存在')}/> : <Card>
+    {standalone && workspaceTabs}
+    {standalone ? selectedDetail ? renderDetail : <Banner type="warning" closeIcon={null} description={t('记录不存在')}/> :
+      <Card className={workspaceTabs ? 'inference-resource-panel' : presentation ? 'inference-list-panel' : undefined}>
+      {workspaceTabs}
       {tabs.length > 0 && <Tabs activeKey={String(tab)} onChange={key => { setTab(Number(key)); setCurrentPage(1); }}>
         {tabs.map((item, index) => <Tabs.TabPane key={item.label} itemKey={String(index)} tab={t(item.label)}/>)}
       </Tabs>}
+      {benchmarkLayout && <div className="inference-benchmark-actions">
+        {pageActions}
+        <AdminActionMenu label={t('批量操作')} disabled={!selectedRows.length} items={benchmarkBatchActions}>{t('批量操作')}</AdminActionMenu>
+        {extra}
+        {selectedRows.length > 0 && <Button theme="borderless" onClick={() => setSelected([])}>{t('清空选择')}</Button>}
+        {hasFilters && resetFilters}
+        <div className="inference-benchmark-column-settings">{columnSettings}</div>
+      </div>}
       <div className="admin-list-toolbar">
-        <Input className="admin-list-search" prefix={<IconSearch/>} showClear
+        {backendLayout && <div className="inference-backend-toolbar-start">{pageActions}</div>}
+        {actionsAtStart && <div className="infra-toolbar-actions-start">{pageActions}</div>}
+        <Input className="admin-list-search" prefix={backendLayout || benchmarkLayout || modelFilesLayout ? undefined : <IconSearch/>}
+          suffix={backendLayout || modelFilesLayout ? <IconSearch aria-hidden="true"/> : undefined} showClear
           placeholder={t(page.searchPlaceholder ?? '搜索名称或 ID')} aria-label={t(page.searchPlaceholder ?? '搜索名称或 ID')}
           value={keyword} onChange={value => { setKeyword(value); setCurrentPage(1); }}/>
         {page.filters?.map(filter => {
           const labelId = `${headingId}-${filter.key}`;
+          const placeholder = backendLayout && filter.key === 'source' ? ['按来源过滤', 'Filter by source']
+            : benchmarkLayout && benchmarkFilterPlaceholders[filter.key] || [filter.label];
           return <Fragment key={filter.key}>
             <span className="sr-only" id={labelId}>{t(filter.label)}</span>
-            <Select aria-labelledby={labelId} placeholder={t(filter.label)}
+            <Select aria-labelledby={labelId} placeholder={t(...placeholder)}
               value={filters[filter.key] ?? undefined} multiple={filter.multiple} filter={filter.searchable}
               showClear className="infra-filter"
               optionList={getOptions(filter.options, records, filters).map(item => ({ ...item, label: t(item.label) }))}
               onChange={value => { setFilters(previous => ({ ...previous, [filter.key]: value })); setCurrentPage(1); }}/>
           </Fragment>;
         })}
-        {!page.hideResetFilter && <Button theme="borderless" type="tertiary" disabled={!hasFilters}
-          onClick={() => { setKeyword(''); setFilters({}); setCurrentPage(1); }}>{t('重置')}</Button>}
-        <Button icon={<IconRefresh/>} theme="borderless" type="tertiary" aria-label={t('刷新')}
-          onClick={() => { refresh(); if (page.loadOnScroll) setCurrentPage(1); }}/>
+        {!benchmarkLayout && resetFilters}
+        {!backendLayout && !modelFilesLayout && refreshAction}
         {page.views?.length > 1 && <Space>
           {page.views.map(item => <Button key={item} aria-pressed={item === view} type={item === view ? 'primary' : 'tertiary'}
             theme={item === view ? 'light' : 'borderless'} onClick={() => { setView(item); setCurrentPage(1); }}>
             {t(item === 'cards' ? '卡片视图' : '列表视图')}
           </Button>)}
         </Space>}
-        {page.columnSettings && view === 'table' && <Button theme="borderless" onClick={() => { setDraftHidden(hidden); setShowColumns(true); }}>
-          {t('列设置')}
-        </Button>}
+        {!benchmarkLayout && columnSettings}
         {ExpandedRow && !page.hideExpandAll && view === 'table' && displayed.length > 0 && <Button theme="borderless"
           onClick={() => setExpanded(expanded.length ? [] : displayed.map(row => row.id))}>
           {t(expanded.length ? '全部收起' : '全部展开')}
         </Button>}
-        {page.actionsInToolbar && <div className="infra-toolbar-actions">{pageActions}</div>}
+        {page.actionsInToolbar && !backendLayout && !benchmarkLayout && !actionsAtStart && <div className="infra-toolbar-actions">{pageActions}</div>}
       </div>
-      {Extra && (!inferenceDemo || keepActionsVisible) && <Extra {...widgetProps}/>}
-      {(selectedRows.length > 0 || keepActionsVisible && page.batchActions?.length > 0) && !page.batchInToolbar && !page.hideSelectionSummary && <Space wrap className="infra-batch-actions">
+      {!benchmarkLayout && extra}
+      {!benchmarkLayout && (selectedRows.length > 0 || keepActionsVisible && page.batchActions?.length > 0) && !page.batchInToolbar && !page.hideSelectionSummary && <Space wrap className="infra-batch-actions">
         {selectedRows.length > 0 && <Typography.Text>{`已选 ${selectedRows.length} 条`}</Typography.Text>}
         {page.batchActions?.map(action => <Button key={action.label} type={action.danger ? 'danger' : 'primary'}
           disabled={!selectedRows.length || (!writable && !(inferenceDemo && action.download)) || !allowed(action.when, selectedRows, records)} onClick={() => runBatch(action)}>{t(action.label)}</Button>)}
         {selectedRows.length > 0 && <Button theme="borderless" onClick={() => setSelected([])}>{t('清空选择')}</Button>}
       </Space>}
-      {view === 'cards' ? displayed.length > 0 ? <div className="infra-card-grid">
+      {view === 'cards' ? displayed.length > 0 ? <div className="infra-card-grid"
+        style={backendLayout ? { '--inference-backend-columns': backendColumns } : undefined}>
         {displayed.map(row => CardView ? <CardView key={row.id} {...widgetProps} row={row} actions={renderActions(row)}/> :
           <Card key={row.id} title={<Button theme="borderless" onClick={() => openDetail(row)}>{labelOf(row)}</Button>}
             footer={renderActions(row)}>

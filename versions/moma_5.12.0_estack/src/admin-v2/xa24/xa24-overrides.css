@@ -365,6 +365,16 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.xa28-admin .haloe-table :is(th, td).admin-table-actions {
+  text-align: start;
+}
+.xa28-admin .haloe-table .admin-table-actions .haloe-btn-text {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+.xa28-admin .haloe-table .admin-table-actions .haloe-btn-text + .haloe-btn-text {
+  margin-inline-start: 12px;
+}
 .xa24-admin .haloe-table .haloe-table-row > td:last-child .haloe-btn-text {
   padding-inline: 0;
   background: transparent;
@@ -388,6 +398,8 @@
 .xa24-admin .xa24-status[data-tone="orange"] { --xa24-status-tone: #e88a12; }
 .xa24-admin .xa24-status[data-tone="red"] { --xa24-status-tone: var(--xa24-danger); }
 .xa24-admin .xa24-status[data-tone="blue"] { --xa24-status-tone: var(--xa24-primary); }
+.xa28-admin .xa24-status { --xa24-status-tone: #7383a8; }
+.xa28-admin .xa24-status[data-tone="orange"] { --xa24-status-tone: #f2a005; }
 
 .xa24-admin :is(.haloe-modal-mask, .haloe-drawer-mask) { background: var(--xa24-overlay-mask); }
 .xa24-admin .haloe-modal-wrap { z-index: 3100; }
@@ -500,6 +512,7 @@
 }
 .xa24-admin .xa24-pagination .haloe-page__opts { white-space: nowrap; }
 .xa24-admin .xa24-pagination .haloe-page__opts .haloe-select-single { inline-size: 60px; }
+.xa28-admin .xa24-pagination .haloe-page__list { font-size: 14px; }
 .xa24-admin .xa24-pagination .haloe-page__list { margin-block: 0; margin-inline-start: auto; padding: 0; }
 .xa24-admin .xa24-pagination .haloe-page__list button {
   display: grid;

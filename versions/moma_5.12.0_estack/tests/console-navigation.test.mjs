@@ -90,6 +90,13 @@ test('the sidebar shows access control only in internal mode and commerce only i
   assert.deepEqual(ids('maintenance','internal'),ids('maintenance','commercial'));
 });
 
+test('restored package and model library entries respect license and workspace restrictions',()=>{
+  assert(canAccessPage('运营人员', 'package-production', { commercial: true }));
+  assert(!canAccessPage('运营人员', 'package-production', { commercial: false }));
+  assert(canAccessPage('运维人员', 'ops-model-library', { commercial: true }));
+  assert(!canAccessPage('运营人员', 'ops-model-library', { commercial: true }));
+});
+
 test('XA 2.6 tenant navigation separates global and project views and preserves role restrictions',()=>{
   const tenant={personal:false,internal:false,canManage:true,canManageOrganization:true};
   const global=labels(tenantXa26Navigation({...tenant,projectMode:false}));

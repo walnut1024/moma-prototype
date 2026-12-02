@@ -566,7 +566,7 @@ function dialogControls(dialog) {
 }
 
 export function XaModal({
-  children, title, visible, footer, width, closable = true, closeOnEsc = true, onCancel, onOk,
+  children, title, visible, footer, width, style, closable = true, closeOnEsc = true, onCancel, onOk,
   okText = '确定', cancelText = '取消', okButtonProps, cancelButtonProps, confirmLoading, bodyStyle, className,
   drawer = false, placement, size, mask = true, maskClosable = false, label, centered,
 }) {
@@ -637,7 +637,7 @@ export function XaModal({
   }} vueProps={{
     modelValue: visible, transfer: false, mask, maskClosable: false, closable: false,
     className: [className, centered && 'xa24-modal-centered'].filter(Boolean).join(' '),
-    ...(drawer ? { placement, width: drawerWidth } : { footerHide: footer === null, styles: { width: modalWidth } }),
+    ...(drawer ? { placement, width: drawerWidth } : { footerHide: footer === null, styles: { width: modalWidth, ...style } }),
   }} slots={{
     header: <div className="xa24-modal-heading"><h2 id={titleId} className={drawer ? 'haloe-drawer-header-inner' : 'haloe-modal-header-inner'}>{title}</h2>
       {closable && <XaButton theme="borderless" aria-label="关闭弹窗" icon={<X size={16} aria-hidden="true"/>} onClick={onCancel}/>}

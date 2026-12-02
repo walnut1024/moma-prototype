@@ -39,6 +39,44 @@
 .global-routing .fp-parameter-caption { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .global-routing .fp-title { margin-block: 20px 12px; font-size: 14px; font-weight: 600; }
 .global-routing .fp-parameter :is(.haloe-input-number, span:has(> .haloe-input-number)) { max-inline-size: 100%; }
+.xa28-admin .global-routing { gap: 16px; }
+.xa28-admin .global-routing > .admin-page-heading { margin-block-end: 4px; }
+.xa28-admin .global-routing-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 0;
+  border: 0;
+  line-height: 24px;
+}
+.xa28-admin .global-routing-title h2::before {
+  content: "";
+  flex: 0 0 4px;
+  block-size: 18px;
+  border-radius: 0 2px 2px 0;
+  background: var(--xa24-primary);
+}
+.xa28-admin .global-routing .fp-groups section { gap: 14px; }
+.xa28-admin .global-routing .fp-groups h3 { line-height: 22px; }
+.xa28-admin .global-routing .fp-parameter-caption { display: flex; }
+.xa28-admin .global-routing .fp-groups .xa24-help-anchor .haloe-btn {
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding: 0;
+  color: var(--xa24-muted);
+}
+.xa28-admin .global-routing .fp-groups .xa24-help-anchor .haloe-btn svg { inline-size: 12px; block-size: 12px; }
+.xa28-admin .global-routing .fp-parameter strong {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.xa28-admin .global-routing .fp-parameter strong small { line-height: 18px; }
+.xa28-admin .global-routing .fp-title { line-height: 22px; }
+.xa28-admin .global-routing .fp-retry-table .haloe-table { border: 0; }
+.xa28-admin .global-routing-strategy > strong { font-size: 14px; line-height: 22px; }
+.xa28-admin .global-routing-strategy .xa24-select-host { inline-size: min(100%, 320px); }
 @container (max-width: 390px) {
   .global-routing .fp-groups section { grid-template-columns: minmax(0, 1fr); }
 }

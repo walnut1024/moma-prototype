@@ -20,35 +20,33 @@ test('retired 5.13.0, 5.11.0 and 5.10.2 have no source, public output, deployed 
   assert.ok(!read('.oxlintrc.json').includes('moma_5.13.0_estack'));
   const { scripts } = JSON.parse(read('package.json'));
   assert.ok(!Object.entries(scripts).some(([name, command]) => /5\.13\.0|5\.11\.0|5\.10\.2|test:admin|test:usage/.test(name + command)));
+  assert.ok(!Object.hasOwn(scripts, 'build:ui-modified'));
 });
 
-test('the version app lists only 5.12.0 and the static root opens it automatically', () => {
-  const versions = read('versions/moma_5.12.0_estack/src/App.jsx').match(/const prototypeVersions = \[([\s\S]*?)\n\];/)[1];
-  assert.deepEqual([...versions.matchAll(/id: "([^"]+)"/g)].map(match => match[1]), ['moma_5.12.0_estack']);
-  assert.match(versions, /id: "moma_5\.12\.0_estack",\s*state: "当前版本"/);
+test('the static root opens the only packaged version', () => {
   const index = read('index.html');
-  assert.match(index, /http-equiv="refresh" content="0; url=\/moma_5\.12\.0_estack\/"/);
-  assert.ok(index.includes('href="/moma_5.12.0_estack/"'));
-  for (const id of retiredVersions) {
-    const version = id.split('_')[1];
-    assert.ok(!index.includes(version), version);
-    assert.ok(!versions.includes(version), version);
-  }
+  assert.equal(read('dist/client/index.html'), index);
+  assert.match(index, /http-equiv="refresh" content="0; url=\/ui-modified\/"/);
+  assert.ok(index.includes('href="/ui-modified/"'));
+  const packagedDirectories = fs.readdirSync(path.join(root, 'dist/client'), { withFileTypes: true })
+    .filter(entry => entry.isDirectory()).map(entry => entry.name);
+  assert.deepEqual(packagedDirectories, ['ui-modified']);
 });
 
-test('Pages opens the current version at the root and keeps retired version redirects', () => {
+test('Pages opens the current version and carries planning deep links to it', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
-    '/ /moma_5.12.0_estack/ 302',
+    '/ /ui-modified/ 302',
+    '/moma_5.12.0_estack /ui-modified/ 301',
+    '/moma_5.12.0_estack/ /ui-modified/ 301',
+    '/moma_5.12.0_estack/* /ui-modified/:splat 301',
     ...retiredVersions.flatMap(id =>
-      ['', '/', '/*'].map(suffix => `/${id}${suffix} /moma_5.12.0_estack/ 301`)),
+      ['', '/', '/*'].map(suffix => `/${id}${suffix} /ui-modified/ 301`)),
   ].sort());
 });
 
-test('the root and isolated 5.12.0 build retain resolvable runtime assets', () => {
-  const html = read('dist/client/index.html');
-  assert.equal(html, read('index.html'));
-  const entry = read('dist/client/moma_5.12.0_estack/index.html');
+test('the unified 5.12.0 build retains resolvable runtime assets', () => {
+  const entry = read('dist/client/ui-modified/index.html');
   const assets = [...entry.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
   assert.ok(assets.length >= 2);
   for (const asset of assets) {

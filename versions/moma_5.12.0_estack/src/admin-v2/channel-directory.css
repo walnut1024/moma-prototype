@@ -45,6 +45,10 @@
 
 .channel-directory-create-dialog .haloe-modal { max-width: 720px; margin-block: clamp(16px, 4dvh, 40px); }
 .channel-directory-create-dialog .haloe-modal-body { max-height: calc(100dvh - 190px); overflow-y: auto; }
+.xa28-admin .channel-directory-create-dialog.haloe-modal-wrap { display: grid; place-items: center; }
+.xa28-admin .channel-directory-create-dialog.haloe-modal-wrap > .haloe-modal { inset-block-start: auto; margin-block: 0; }
+.xa28-admin .channel-directory-create-dialog .haloe-modal-content { max-block-size: 92dvh; }
+.xa28-admin .channel-directory-create-dialog .haloe-modal-body { max-height: none; }
 .channel-directory-create-dialog .admin-form-field { padding-block: 4px; }
 .channel-create-section { display: grid; min-width: 0; gap: 8px; }
 .channel-create-section > * { min-width: 0; }
@@ -81,6 +85,33 @@
   gap: 8px 12px;
   max-inline-size: 100%;
   margin-inline-start: auto;
+}
+.xa28-admin .channel-management-list-card .channel-management-toolbar .xa24-channel-search {
+  width: 255px;
+  max-width: 100%;
+}
+.xa28-admin .channel-management-toolbar-filters .connection-provider-filter { width: 168px; }
+.xa28-admin .channel-management-toolbar-actions .haloe-btn-primary .xa24-button-content { gap: 5px; }
+.xa28-admin .channel-management-toolbar-actions .xa24-help-anchor .haloe-btn {
+  padding-inline: 4px;
+  color: #7d7e87;
+}
+.xa28-admin .channel-management-toolbar-actions .xa24-help-anchor svg { width: 12px; height: 12px; }
+.xa28-admin .channel-management-list-card .channel-name-link strong { font-weight: 400; }
+.xa28-admin .channel-management-list-card .channel-management-endpoint code { font-family: inherit; }
+.xa28-admin .channel-management-list-card .channel-management-endpoint .xa24-copy .haloe-btn { color: #7d7e87; }
+.xa28-admin .channel-management-list-card .channel-management-endpoint .xa24-copy { gap: 2px; }
+.xa28-admin .channel-management-list-card :is(th, td).channel-list-actions {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+}
+.xa28-admin .channel-management-list-card td.channel-list-actions { background: var(--xa24-surface); }
+.xa28-admin .channel-management-list-card .haloe-table-row:hover td.channel-list-actions { background: var(--xa24-page-bg); }
+.xa28-admin .channel-management-list-card .channel-list-actions .haloe-btn-text:not(:disabled) { color: var(--xa24-primary); }
+.xa28-admin .channel-management-list-card .channel-list-actions .haloe-btn-text {
+  padding-inline: 0;
+  border-inline-width: 0;
 }
 .channel-management-endpoint {
   display: grid;

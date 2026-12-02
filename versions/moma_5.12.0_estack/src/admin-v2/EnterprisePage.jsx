@@ -226,7 +226,8 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     </form>
     {discard && serviceOperationsUi.renderLeaveDialog({ cancel: () => { pendingLeave.current = null; setDiscard(false); }, discard: abandon })}
   </>;
-  return inline ? content : <EnterpriseDialog wide title={translateLabel(addAdmin ? '添加租户管理员' : '开通政企租户')}
+  return inline ? content : <EnterpriseDialog wide width={create ? 540 : undefined}
+    title={translateLabel(addAdmin ? '添加租户管理员' : '开通政企租户')}
     close={requestClose} closeOnEsc={!discard && !busy && !adminPickerOpen} footer={buttons}
     description={create ? '建立政企主体，并开通首位企业管理员。' : undefined}>{content}</EnterpriseDialog>;
 }

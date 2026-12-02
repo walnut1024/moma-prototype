@@ -50,7 +50,11 @@ export default function ModelMaterialDrawer({state,record,ops,initial,onClose,on
     state={state} record={record} initial={initial} onboardingId={ops.params.get('returnDraft')} ops={ops} readOnly={!editing}
     onCancel={record && editing ? () => ops.proceed(() => changeMode('view')) : onClose}
     onSaved={(next,id) => { scroll.current=body.current?.scrollTop || 0; onSaved(next,id); }}/>;
-  return <SideSheet visible className="semi-materials" label={record?.name || '新建模型资料'} title={<Space><Typography.Text strong>{record?.name || '新建模型资料'}</Typography.Text>{!editing && !suppliers && <Button disabled={!ops.can} onClick={()=>changeMode('edit')}>{translateLabel("编辑")}</Button>}</Space>} placement={ops.params.get('drawerSide')==='left'?'left':'right'} width="min(880px, 100vw)" closeOnEsc onCancel={onClose} footer={suppliers ? null : <div className="admin-sheet-actions" ref={setFooterTarget}/>} bodyStyle={{overflow:'hidden',padding:24}}>
+  return <SideSheet visible className="semi-materials" label={record?.name || '新建模型资料'} title={<Space><Typography.Text strong>{record?.name || '新建模型资料'}</Typography.Text>{!editing && !suppliers && <Button disabled={!ops.can} onClick={()=>changeMode('edit')}>{translateLabel("编辑")}</Button>}</Space>}
+    placement={'right'}
+    width={'min(785px, 100vw)'}
+    closeOnEsc onCancel={onClose} footer={suppliers ? null : <div className="admin-sheet-actions" ref={setFooterTarget}/>}
+    bodyStyle={{overflow:'hidden',padding:0}}>
     <div ref={body} className="materials-editor-body" tabIndex={-1}>
       {editing ? metadata : <Tabs activeKey={suppliers ? 'suppliers' : 'profile'}
         onChange={tab => ops.go({ materialTab: tab === 'suppliers' ? tab : null }, { preserveScroll: true })} aria-label="模型详情">

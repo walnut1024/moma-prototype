@@ -4,8 +4,8 @@ import Table from './xa24/HaloTable.jsx';
 import { XaButton as Button, XaCard as Card, XaHelp as AnalysisHelp, XaModal as Modal,
   XaSelect as Select, XaSpace as Space, XaTabs as Tabs, XaTypography as Typography } from './xa24/HaloComponents.jsx';
 import { XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
-import { uiModified } from '../prototype-ui.mjs';
 import { dayOf } from './analytics';
+import { useChannelText } from './channel-language';
 import { compactCount, overviewChange, overviewCustomers, overviewDateTime, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline, overviewTokenDisplay } from './overview';
 import './overview.css';
 
@@ -13,7 +13,6 @@ const { Title, Text } = Typography;
 const countFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const number = value => value == null ? '—' : countFormat.format(value);
 const percent = (value, total) => value != null && total > 0 ? number(value / total * 100) + '%' : '—';
-const overviewIllustration = import.meta.env.BASE_URL + 'assets/xa-overview.png';
 const overviewPeriods = [
   { value: 'today', label: '今日' }, { value: 'yesterday', label: '昨日' },
   { value: '7d', label: '近 7 日' }, { value: '30d', label: '近 30 日' },
@@ -46,6 +45,7 @@ function OverviewChart({ component: Chart, height, ...props }) {
 }
 
 export default function OperationsOverview({ state, workbenchName, shortcuts, onNavigate }) {
+  const t = useChannelText();
   const [now] = useState(() => Date.now());
   const [period, setPeriod] = useState('30d');
   const [history, setHistory] = useState(null);
@@ -53,8 +53,7 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
   const range = overviewRange(period, now);
   const summary = useMemo(() => overviewSummary(state, { start: range.start, end: range.end }, now),
     [state, range.start, range.end, now]);
-  const token = (value, withTokenUnit) => uiModified ? overviewTokenDisplay(value, withTokenUnit)
-    : { value: value == null ? '—' : compactCount(value), unit: 'Token' };
+  const token = (value, withTokenUnit) => overviewTokenDisplay(value, withTokenUnit);
   const spend = summary.spend.length
     ? summary.spend.map(({ value, currency }) => new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(value)).join(' · ')
     : '—';
@@ -78,13 +77,12 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
   const historyActivity = { start: summary.start, end: summary.end, rows: summary.rows, totals: summary.totals };
   const interval = summary.hourly ? '按小时汇总（单小时颗粒度）' : '按天汇总';
   const labels = summary.trend.map(item => item.label);
-  return <div className="admin-page-stack xa24-page ov-page" data-overview-v27={uiModified || undefined}>
+  return <div className="admin-page-stack xa24-page ov-page" data-overview-demo>
     <section className="ov-hero xa24-entry-header" aria-labelledby="ov-welcome">
-      <div>
-        <Title heading={1} component="h1" id="ov-welcome">概览</Title>
-        <p>查看平台用户、模型和调用用量的整体情况。</p>
+      <div className="ov-hero-copy">
+        <Title heading={1} component="h1" id="ov-welcome"><><span>{t('欢迎使用', 'Welcome to the')}</span><span className="ov-hero-title">{t('管理工作台', 'Admin Workbench')}</span></></Title>
+        <p>{t('查看平台用户、模型和调用用量的整体情况。')}</p>
       </div>
-      <img src={overviewIllustration} className="xa24-entry-art" alt="" width="80" height="80"/>
     </section>
 
     <div className="ov-summary">
@@ -157,7 +155,7 @@ function OverviewTop({ kind, rows, total, onOpen }) {
   const title = label + '用量 Top 10';
   const top = rows.slice(0, 10);
   const columns = [
-    { title: '排名', key: 'rank', width: 70, fixed: uiModified ? 'left' : undefined, align: 'center', render: (_, __, index) =>
+    { title: '排名', key: 'rank', width: 70, fixed: 'left', align: 'center', render: (_, __, index) =>
       <span className="ov-rank" data-medal={index < 3 ? index + 1 : undefined}>
         {rankMedals[index] && <svg viewBox="0 0 20 20" aria-hidden="true">{rankMedals[index]}</svg>}
         <span>{index + 1}</span>

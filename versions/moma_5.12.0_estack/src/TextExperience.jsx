@@ -2,7 +2,7 @@ import { marketRequest } from './CloudMarket';
 import { useServiceDirectory, useExperienceSettings, beginExperience, finishExperience } from './useServiceDirectory';
 import { readExperienceDraft, saveExperienceDraft } from './experience-drafts.mjs';
 import FrontPageHeader from "./components/FrontPageHeader";
-import { Languages } from "lucide-react";
+import { CircleHelp, Languages } from "lucide-react";
 import { displayBusinessCopy } from './display-copy.mjs';
 import { useEffect, useRef, useState } from "react";
 import {
@@ -18,6 +18,7 @@ import {
   ImagePlus,
   Image as ImageIcon,
   RefreshCw,
+  Search,
   SlidersHorizontal,
   Square,
   ThumbsDown,
@@ -26,14 +27,90 @@ import {
   X,
 } from "lucide-react";
 import ModelSelectDialog from "./ModelSelectDialog";
+import { MarketModelIcon } from './MarketCatalogue.jsx';
+import { appBase } from './prototype-ui.mjs';
 import { IMAGE_ACCEPT, supportsImageInput, imageInputError } from "./text-image-input.mjs";
-import { Button, Modal, Select, Slider, TextArea } from '@douyinfe/semi-ui';
+import { Button, Input, InputNumber, Modal, Select, Slider, Tag, TextArea, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { AdminSideSheet as SideSheet } from './admin-v2/AdminOverlay.jsx';
+import { serviceGuideCode } from './admin-v2/service-guide.js';
 import { activeTenantVersion, autoStrategies, isTenantRouteCall, routeTargets, tenantRouteLabel } from './tenant-routing.mjs';
 import "./experience.css";
 import "./experience-refinements.css";
+import './tenant-xa26-experience.css';
 
+const experienceArt = appBase+'assets/tenant-xa26/experience/';
+export const xa26Prompts = [
+  ['写一封催进度也不伤和气的邮件', '写一封请同事反馈初稿的邮件，交付可直接复制的邮件：主题行、第一段说明事项现在走到哪一步、第二段给出希望对方回复的具体时间点、第三段说明怎么做能让对方省事（比如只回哪几项）。礼貌但明确，同事姓名和日期留空。'],
+  ['帮我写一份有重点、不流水账的周报', '帮我写一份项目工作周报，以某AI平台产品迭代为背景，包含本周关键成果、项目进展、风险与待协调事项、下周工作计划。突出工作价值和实际成果，避免简单罗列事项。语言专业精练，不编造具体数据，未知信息用待补充标注。'],
+  ['把一个初步想法整理成完整方案', '我计划在公司内部推广AI智能体，希望通过智能问答、知识检索、文档生成等能力提升员工日常办公效率。请帮我撰写一份简洁、可落地的推广方案，包含建设背景、核心目标、典型应用场景、实施步骤、推广策略、效果评估指标及潜在风险，要求结构完整、逻辑清晰、措施具体。'],
+  ['把生硬的工作通知改得自然得体', '请帮我优化下面这段工作通知：“大家注意，下周要交材料，没交的赶紧交，不然影响整体进度。”在保持原意的基础上，分别输出正式通知版、友好提醒版和简洁群消息版。要求表达清晰、语气得体，既能明确传达要求，又不会让接收者感到生硬，不擅自增加截止日期。'],
+];
 
-function ModelPicker({ value, onChange, models, disabled }) {
+const parameterFields = [
+  ['temperature', 'temperature', 2, '取值越高，生成结果越多样。'],
+  ['topP', 'top_p', 1, '控制生成时参与采样的候选词范围。'],
+];
+
+export function ExperienceParameters({ model, values, onCancel, onApply, previewOnly = false }) {
+  const [next, setNext] = useState(values);
+  const change = (field, value) => setNext(current => ({ ...current, [field]: value }));
+  const code = model?.guideRequest && serviceGuideCode({ ...model.guideRequest, codes:undefined, body:{...model.guideRequest.body,
+    messages:[...(next.systemPrompt.trim() ? [{role:'system',content:next.systemPrompt}] : []), {role:'user',content:'你好，请介绍一下你自己'}],
+    temperature:Number(next.temperature), top_p:Number(next.topP), stream:true,
+  } }, 'Python');
+  const help = label => <Tooltip content={label}><Button type="tertiary" theme="borderless" size="small"
+    aria-label={label} icon={<CircleHelp size={13} aria-hidden="true"/>}/></Tooltip>;
+  return <SideSheet visible title="参数配置" width="min(620px, 100vw)" className="xa27-text-parameters"
+    maskStyle={{backgroundColor:'rgb(31 31 33 / 40%)'}} maskClosable={false} closeOnEsc onCancel={onCancel} footer={<><Button type="tertiary" onClick={onCancel}>取消</Button>
+      <Button theme="solid" disabled={next.temperature === '' || next.topP === ''} onClick={()=>onApply(next)}>确定</Button></>}>
+    <section className="xa27-text-parameter-fields" aria-label="模型参数">
+      <div className="xa27-parameter-heading"><h3>参数配置</h3><Button type="tertiary" icon={<RefreshCw size={14}/>}
+        onClick={()=>setNext({systemPrompt:'',temperature:'0.7',topP:'0.8'})}>重置</Button></div>
+      {previewOnly && <p role="note">参数修改会更新调用示例。演示回复使用模拟数据。</p>}
+      <div className="xa27-system-prompt">
+        <div>System Prompt {help('为模型提供角色、约束或输出格式。')}</div>
+        <TextArea aria-label="System Prompt" rows={4} maxLength={8000} value={next.systemPrompt}
+          placeholder="请输入 System 描述文案" onChange={value=>change('systemPrompt',value)}/>
+        <div><Button type="tertiary" size="small" onClick={()=>change('systemPrompt','你是一个大模型领域的专家。')}>你是一个大模型领域的专家。</Button>
+          <span>{next.systemPrompt.length}/8000</span></div>
+      </div>
+      {parameterFields.map(([field,label,max,description])=><div className="xa27-parameter" key={field}>
+        <div>{label} {help(description)}</div>
+        <div><Slider aria-label={label} min={0} max={max} step={0.001} value={Number(next[field])}
+          onChange={value=>change(field,String(value))}/>
+          <InputNumber aria-label={`${label} 数值`} min={0} max={max} step={0.001} precision={3} hideButtons
+            value={next[field]} onChange={value=>change(field,String(value ?? ''))}/></div>
+      </div>)}
+      {model?.output > 0 && <div className="xa27-parameter"><div>max_tokens {help('模型支持的最大输出 Token 数。')}</div>
+        <output>{model.output}</output></div>}
+      {code && <section className="xa27-parameter-code" aria-label="示例代码">
+        <h3>示例代码</h3><div><span>Python</span><Button type="tertiary" theme="borderless" icon={<Copy size={16}/>}
+          aria-label="复制示例代码" onClick={async()=>{
+            try { await navigator.clipboard.writeText(code); Toast.success('已复制示例代码'); }
+            catch { Toast.error('复制失败，请重试'); }
+          }}/></div><pre>{code}</pre>
+      </section>}
+    </section>
+  </SideSheet>;
+}
+
+function ExperienceHistory({ conversations, currentId, onCancel, onSelect }) {
+  const [query,setQuery] = useState('');
+  const match = query.trim().toLowerCase();
+  const rows = conversations.filter(row=>[row.title,row.modelName].some(label=>label?.toLowerCase().includes(match)));
+  return <SideSheet visible title="历史对话" width="min(600px, 100vw)" className="xa27-experience-history"
+    maskStyle={{backgroundColor:'rgb(31 31 33 / 30%)',backdropFilter:'blur(4px)'}} maskClosable closeOnEsc onCancel={onCancel}>
+    <Input aria-label="搜索历史对话" placeholder="搜索历史对话" prefix={<Search size={15} aria-hidden="true"/>}
+      value={query} maxLength={50} onChange={setQuery} showClear/>
+    <div className="xa26-experience-history">
+      {rows.length ? rows.map(row=><button type="button" key={row.id} aria-current={row.id===currentId ? 'true' : undefined}
+        onClick={()=>onSelect(row)}><strong>{row.title}</strong>{row.modelName && <Tag>{row.modelName}</Tag>}</button>)
+        : <p role="status">{match ? '没有匹配的历史对话' : '暂无历史对话'}</p>}
+    </div>
+  </SideSheet>;
+}
+
+function ModelPicker({ value, onChange, models, disabled, experienceTabs }) {
   const [open, setOpen] = useState(false);
   const selected = models.find(item => item.id === value);
   return (
@@ -49,12 +126,14 @@ function ModelPicker({ value, onChange, models, disabled }) {
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <span>{selected ? `${selected.name} · ${selected.provider}` : "请选择模型"}</span>
+        {experienceTabs && selected && <MarketModelIcon logo={selected.logo}/>}
+        <span>{selected ? experienceTabs ? selected.name : `${selected.name} · ${selected.provider}` : experienceTabs ? '选择模型' : '请选择模型'}</span>
       </Button>
       <ModelSelectDialog
         open={open}
         models={models}
         value={value}
+        modeTabs={experienceTabs}
         onApply={(next) => {
           if (onChange(next) === false) return false;
           setOpen(false);
@@ -80,7 +159,7 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
   const routeEntry = isTenantRouteCall(initialServiceId);
   const draftKind = routeEntry ? `text-route:${project?.id || ''}:${initialServiceId}` : 'text';
   const {settings,error:settingsError}=useExperienceSettings('text');
-  const recommendations=settings?.recommendations || [];
+  const recommendations=experienceTabs ? xa26Prompts : settings?.recommendations || [];
   const [draft] = useState(() => { try { return readExperienceDraft(owner, draftKind); } catch { return { storageError: '草稿读取失败，请核对本地存储' }; } });
   const ticket = useRef(null);
   const [model, setModel] = useState(initialServiceId || draft.model || models.find(item => item.callable)?.id || '');
@@ -109,6 +188,8 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
   const timer = useRef();
   const end = useRef();
   const [newDialog, setNewDialog] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [compareOpen,setCompareOpen] = useState(false);
 
   currentModel.current = model;
   const selectedModel = models.find(item => item.id === model);
@@ -341,16 +422,20 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
     speechSynthesis.speak(new SpeechSynthesisUtterance(value));
   };
   const answerText = (item) => [displayBusinessCopy(item.answer), ...(item.points || []).map(displayBusinessCopy)].join("\n");
-  const modelPicker = <ModelPicker disabled={busy} models={models} value={model} onChange={changeModel} />;
+  const modelPicker = <ModelPicker disabled={busy} models={models} value={model} onChange={changeModel} experienceTabs={experienceTabs}/>;
   const historyPicker = <Select aria-label="恢复历史对话" placeholder="历史对话" value="" disabled={busy}
     optionList={conversations.map(row => ({value:row.id,label:row.title}))}
     onChange={id => { const row = conversations.find(item => item.id === id); if (row && !busy) restoreConversation(row); }} />;
   const suggestedPrompts = <div className="tx-suggestions">
     {recommendations.map(([label, prompt]) => (
       <Button theme="borderless" type="tertiary" key={label} onClick={() => choosePrompt(prompt)}>
-        <span>{label}</span><ArrowDownRight size={14} />
+        <span>{label}</span>{experienceTabs ? <img src={experienceArt+'prompt-arrow.svg'} alt=""/> : <ArrowDownRight size={14} aria-hidden="true"/>}
       </Button>
     ))}
+  </div>;
+  const conversationControls = experienceTabs && <div className="tenant-xa26-conversation-actions">
+    <Button theme="borderless" type="tertiary" aria-label="新建对话" title="新建对话" icon={<img src={experienceArt+'clear-context.svg'} alt=""/>} onClick={requestBlank}/>
+    <Button theme="borderless" type="tertiary" aria-label="历史对话" title="历史对话" icon={<img src={experienceArt+'history.svg'} alt=""/>} disabled={busy} onClick={()=>setHistoryOpen(true)}/>
   </div>;
   return (
     <section
@@ -358,14 +443,14 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
     >
       {experienceTabs && <div className="tenant-xa26-experience-bar">
         {modelPicker}
-        {!selectedRoute && <Button type="tertiary" icon={<SlidersHorizontal size={15}/>}
+        {!selectedRoute && <Button className="xa26-experience-params" type="tertiary" icon={<img src={experienceArt+'parameters.svg'} alt=""/>}
           onClick={()=>setSettingsOpen(true)}>参数配置</Button>}
-        {experienceTabs}
         <span>{project?.name || '当前项目'} · 仅我的记录</span>
       </div>}
       {routeEntry && onReturnToRouting && <div className="tx-route-back"><Button theme="borderless" type="tertiary" onClick={onReturnToRouting}>返回智能路由</Button></div>}
-      {(directory.error || settingsError || directory.identityError || !selectedModel?.callable) && <p role="status">{directory.error || settingsError || directory.identityError || selectedModel?.reason || "请选择可体验的模型"}</p>}
-      {conversationActive ? (
+      {(directory.error || settingsError || directory.identityError || (experienceTabs ? selectedModel?.reason : !selectedModel?.callable)) &&
+        <p className={experienceTabs ? 'xa26-experience-status' : undefined} role="status">{directory.error || settingsError || directory.identityError || selectedModel?.reason || '请选择可体验的模型'}</p>}
+      {conversationActive && !experienceTabs ? (
         <div className="tx-topbar">
           <Button theme="borderless" type="tertiary" onClick={blank}>
             <ArrowLeft size={17} />
@@ -502,12 +587,11 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
               {experienceTabs ? <h2>欢迎体验 <em>文本生成</em>，今天你有什么新想法？</h2> : <><h2>有什么可以帮你？</h2>
                 <p>{imageUploadEnabled ? (canUploadImages ? "输入文字，或上传图片进行问答、创作和翻译。" : "输入文字完成问答、创作和翻译。") : "输入文字完成问答、创作和翻译，也可添加图片或视频进行理解。"}</p></>}
             </div>
-            {experienceTabs ? <div className="tenant-xa26-conversation-actions">{historyPicker}
-              <Button theme="borderless" type="tertiary" onClick={requestBlank}>新建对话</Button>
-            </div> : suggestedPrompts}
+            {!experienceTabs && suggestedPrompts}
           </>
         )}
 
+        {conversationControls}
         <form
           className="pg-composer tx-composer"
           onSubmit={(event) => {
@@ -560,8 +644,8 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
                 <SlidersHorizontal size={18} />
               </Button>}</>}
             </div>
-            {experienceTabs && onCompare && <Button theme="borderless" type="tertiary" icon={<Plus size={14}/>}
-              onClick={onCompare}>添加模型对比</Button>}
+            {experienceTabs && onCompare && <Button className="xa26-add-compare" theme="borderless" type="tertiary" icon={<Plus size={14}/>}
+              aria-haspopup="dialog" aria-expanded={compareOpen} onClick={()=>setCompareOpen(true)}>添加模型对比</Button>}
             <div className="pg-primary-actions">
               {autoConfig && <Select aria-label="本次成本偏好" size="small" disabled={busy || autoConfig.preventOverrides}
                 value={autoConfig.preventOverrides ? '' : requestTier} onChange={setRequestTier}
@@ -584,24 +668,37 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
                   aria-label="发送"
                   disabled={!selectedModel?.callable || (!text.trim() && !images.length) || readingImages}
                 >
-                  <ArrowUp size={18} />
+                  {experienceTabs ? <img className="xa26-send-icon" src={experienceArt+(selectedModel?.callable && (text.trim() || images.length) && !readingImages ? 'send.svg' : 'send-disabled.svg')} alt=""/> : <ArrowUp size={18} />}
                 </Button>
               )}
             </div>
           </div>
         </form>
         {experienceTabs && !conversationActive && suggestedPrompts}
-        <p className="pg-quota-note">
+        {!experienceTabs && <p className="pg-quota-note">
           AI
           回复可能存在偏差，使用前请自行核实。{directory.internal ? '用量与成本计入当前项目。' : '用量与费用以当前项目的调用记录为准。'}
-        </p>
+        </p>}
       </div>
+      {experienceTabs && <p className="pg-quota-note xa26-experience-note">
+        {directory.internal ? '用量与成本计入当前项目。' : '模型调用体验会消耗 Token，并可能产生费用，实际费用按模型计费规则计算。'}<br/>
+        回复由人工智能模型生成，使用前请自行核实内容的准确性。
+      </p>}
 
+      {experienceTabs && onCompare && <ModelSelectDialog open={compareOpen} models={directory.models.filter(item=>item.id !== model)}
+        onApply={next=>onCompare([...new Set([selectedModel?.callable && model,next].filter(Boolean))])} onClose={()=>setCompareOpen(false)}/>}
+
+      {experienceTabs && historyOpen && <ExperienceHistory conversations={conversations} currentId={conversationId}
+        onCancel={()=>setHistoryOpen(false)} onSelect={row=>{restoreConversation(row);setHistoryOpen(false);}}/>}
       <Modal visible={newDialog} title="新建对话？" okText="确认新建" cancelText="取消"
         maskClosable={false} onCancel={() => setNewDialog(false)} onOk={() => { setNewDialog(false); blank(); }}>
         <p>{images.length ? "确认后将移除未发送的图片；已发送的对话仍可从历史记录恢复。" : "当前草稿、生成状态或对话内容不会删除，仍可从历史记录恢复。"}</p>
       </Modal>
-      <Modal visible={settingsOpen} title="参数设置" width="min(480px, calc(100vw - 24px))"
+      {experienceTabs && settingsOpen && <ExperienceParameters model={selectedModel} values={{systemPrompt,temperature,topP}}
+        onCancel={()=>setSettingsOpen(false)} onApply={values=>{
+          setSystemPrompt(values.systemPrompt); setTemperature(values.temperature); setTopP(values.topP); setSettingsOpen(false);
+        }}/>}
+      {!experienceTabs && <Modal visible={settingsOpen} title="参数设置" width="min(480px, calc(100vw - 24px))"
         onCancel={() => setSettingsOpen(false)} footer={<>
           <Button type="tertiary" onClick={() => { setSystemPrompt(""); setTemperature("0.7"); setTopP("0.8"); }}>恢复推荐值</Button>
           <Button theme="solid" onClick={() => setSettingsOpen(false)}>完成</Button>
@@ -619,7 +716,7 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
             <small>通常只调整 Temperature 或 Top P 其中一个。</small>
           </div>
         </div>
-      </Modal>
+      </Modal>}
       {notice && (
         <div className="copy-toast" role="status">
           {notice === "已复制" && <Check size={15} />}

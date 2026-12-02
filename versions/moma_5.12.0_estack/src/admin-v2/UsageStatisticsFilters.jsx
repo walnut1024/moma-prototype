@@ -27,10 +27,10 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
   const options = items => items.map(({ id: value, name }) => ({ value, label: name }));
   const matches = (query, option) => [option.label, option.code, option.value].some(value =>
     value?.toLowerCase().includes(query.trim().toLowerCase()));
-  const control = (key, heading, children) => <div className="ua-statistics-field">
+  const control = (key, heading, children) => <div className="ua-statistics-field" data-filter={key}>
     <span className="ua-statistics-field-label" id={id + key}>{t(heading)}</span>{children}
   </div>;
-  return <Card className="ua-statistics-filters">
+  return <Card className="ua-statistics-filters" padding={16}>
     <form onSubmit={event => { event.preventDefault(); if (days) onApply(draft); }}>
       {live ? <div className="ua-statistics-live">
         <span>数据截至 {new Date(clock).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}（北京时间）</span>

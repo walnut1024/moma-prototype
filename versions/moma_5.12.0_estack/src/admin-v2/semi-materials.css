@@ -17,6 +17,32 @@
   width: 145px;
   min-inline-size: min(100%, 136px);
 }
+.xa28-admin .materials-content-card .materials-toolbar {
+  justify-content: space-between;
+  gap: 12px;
+}
+.xa28-admin .materials-content-card .haloe-tabs-line .haloe-tabs-tab { padding-block: 8px 7px; }
+.xa28-admin .materials-toolbar-actions .haloe-btn-primary .xa24-button-content { gap: 5px; }
+.xa28-admin .materials-content-card .materials-toolbar-actions { margin-inline-start: 0; }
+.xa28-admin .materials-content-card .materials-toolbar > .materials-filters {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.xa28-admin .materials-content-card .materials-filters > :is(.haloe-input-wrapper, span:has(> .haloe-input-wrapper)) {
+  width: min(255px, 100%);
+}
+.xa28-admin .materials-content-card .materials-filters > .xa24-select-host { width: min(168px, 100%); }
+.xa28-admin .semi-materials .materials-model-name .materials-logo {
+  width: 32px;
+  height: 32px;
+  margin-inline-end: 8px;
+  padding: 4px;
+  border-radius: var(--xa24-control-radius);
+  background-color: var(--xa24-secondary);
+}
+.xa28-admin .materials-model-table .materials-code .haloe-btn-text { color: #7d7e87; }
+.xa28-admin .materials-model-table .materials-row-actions .haloe-btn-text { padding-inline: 0; border-inline-width: 0; }
+.xa28-admin .materials-model-table .materials-row-actions .haloe-btn-text:not(:disabled) { color: var(--xa24-primary); }
 .materials-code { overflow-wrap: anywhere; }
 .semi-materials .materials-model-name { height: auto; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .materials-classification-fields { display: grid; gap: 16px; }

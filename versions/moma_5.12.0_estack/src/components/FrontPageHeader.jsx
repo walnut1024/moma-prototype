@@ -5,6 +5,7 @@ import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 
 const moduleArtwork = {
   'API 密钥': 'apiKeyManage',
+  'API Key 管理': 'apiKeyManage',
   '用量统计': 'statisticsList',
   '空间用量': 'statisticsList',
   '调用观测': 'statisticsList',
@@ -18,6 +19,7 @@ const moduleArtwork = {
 const moduleTitles = {
   'API 密钥': 'API 密钥管理',
   '模型订购': '订购模型管理',
+  'Token 计算器': 'Token计算器',
 };
 
 export default function FrontPageHeader({ title, description, icon: Icon, actions, className = '' }) {

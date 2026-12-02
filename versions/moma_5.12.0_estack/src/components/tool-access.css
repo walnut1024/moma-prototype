@@ -136,6 +136,32 @@
 .tool-access-guide pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool-access-guide .cc-table-scroll { overflow: auto; }
 .tool-access-guide .cc-model-table { width: 100%; border-collapse: collapse; text-align: left; }
+
+.tenant-xa26 .xa27-tool-access { padding: 24px; background: transparent; }
+.xa27-tool-access > .front-page-header { margin-bottom: 20px; padding: 24px; border: 0; border-radius: 16px; background: #fff; }
+.xa27-tool-access .front-page-header-actions .semi-input-wrapper { width: min(280px,100%); }
+.xa27-tool-protocol { margin-bottom: 24px; border: 1px solid #dbe5f7; border-radius: 6px; background: #edf3ff; }
+.xa27-tool-access .tool-access-picker { padding: 0; border: 0; background: none; }
+.xa27-tool-access .tool-access-options { grid-template-columns: repeat(auto-fit,minmax(min(208px,100%),1fr)); gap: 16px; margin-top: 16px; }
+.xa27-tool-access .tool-access-options .semi-button {
+  min-height: 124px;
+  padding: 20px 24px;
+  border-color: #fff;
+  border-radius: 14px;
+  background: #fff;
+}
+.xa27-tool-access .tool-access-options .semi-button[aria-pressed="true"] { border-color: #809dec; }
+.xa27-tool-count, .xa27-tool-arrow { color: #657086; font-size: 12px; }
+.xa27-tool-arrow { grid-column: 3; justify-self: end; }
+.xa27-tool-access .tool-access-layout { margin-top: 24px; }
+.xa27-tool-access :is(.tool-access-guide,.tool-access-toc) { padding: 24px; border: 0; border-radius: 16px; }
+.xa27-tool-preparation { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 12px 20px; padding-left: 22px; }
+.xa27-tool-preparation > li::marker { color: #2b63e9; font-weight: 600; }
+.xa27-tool-preparation > li > strong { display: inline-block; margin-bottom: 6px; }
+@media (max-width: 600px) {
+  .tenant-xa26 .xa27-tool-access { padding: 12px; }
+  .xa27-tool-access :is(.tool-access-guide,.tool-access-toc,.front-page-header) { padding: 16px; }
+}
 .tool-access-guide .cc-model-table :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--semi-color-border); overflow-wrap: anywhere; }
 .tool-access-guide .faq { margin-top: 12px; }
 .tool-access-guide .faq details { border-bottom: 1px solid var(--semi-color-border); padding-block: 8px; }

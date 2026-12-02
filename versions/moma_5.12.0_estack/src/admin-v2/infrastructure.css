@@ -9,6 +9,38 @@
 .infra-page .infra-load-more { display: flex; margin: 12px auto 0; }
 .infra-page .infra-load-marker { min-height: 1px; }
 .infra-page .infra-toolbar-actions { margin-inline-start: auto; }
+.xa28-admin .infra-page .infra-toolbar-actions-start { margin-inline-end: auto; }
+.xa28-admin .xa28-inference-files .admin-list-search { inline-size: min(100%, 300px); }
+.xa28-admin .xa28-inference-files .xa24-select-host:has(> .infra-filter) { inline-size: min(100%, 190px); }
+.xa28-admin .xa28-inference-files .infra-filter { inline-size: 100%; }
+.xa28-admin .xa28-inference-files th .haloe-btn-text { color: inherit; padding-inline: 0; }
+.xa28-admin .xa28-inference-files th .haloe-btn-text svg { color: var(--xa24-muted); }
+.xa28-admin .xa28-inference-files .infra-file-download-progress {
+  display: block;
+  inline-size: min(100%, 92px);
+  block-size: 4px;
+  margin-block-start: 4px;
+  accent-color: var(--xa24-primary);
+}
+.xa28-admin .infra-page .inference-inline-actions { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.xa28-admin .infra-page .inference-inline-actions .haloe-btn-text { padding: 0; }
+.xa28-inference-benchmark .inference-benchmark-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-end: 12px;
+}
+.xa28-inference-benchmark .inference-benchmark-actions .infra-batch-actions { margin-block-end: 0; }
+.xa28-inference-benchmark .inference-benchmark-column-settings { margin-inline-start: auto; }
+.xa28-inference-benchmark :is(.admin-list-search, .xa24-select-host:has(> .infra-filter)) {
+  inline-size: min(100%, 179px);
+}
+.xa28-admin .xa28-inference-benchmark .infra-filter { inline-size: 100%; }
+.xa28-inference-benchmark .inference-benchmark-refresh { inline-size: 32px; min-inline-size: 32px; padding-inline: 0; }
+.xa28-admin .xa28-inference-benchmark .haloe-table thead th { height: 64px; }
+.xa28-admin .xa28-inference-benchmark .xa24-pagination { justify-content: flex-end; }
+.xa28-admin .xa28-inference-benchmark .xa24-pagination .haloe-page__list { margin-inline-start: 0; }
 .infra-page .infra-catalogue-card { position: relative; }
 .infra-catalogue-card .haloe-card-body { display: grid; min-height: 112px; align-content: start; gap: 10px; }
 .infra-catalogue-card .infra-catalogue-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }

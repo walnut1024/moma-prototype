@@ -35,15 +35,19 @@ export const modelColumns = [
   col('P50 TTFT (ms)', 'p50', 112), col('P90 TTFT (ms)', 'p90', 112), col('P99 TTFT (ms)', 'p99', 112),
   col('前 3 区间分布', 'distribution', 142, (value, row) => <div className="ca-distribution" role="img"
     aria-label={'演示区间占比 ' + value.join('%、') + '%'}>
-    {value.map((width, i) => <i key={i} style={{ width: width + '%', backgroundColor: distributionColors[row.model][i] }}/>)}
+    {value.map((width, i) => <i key={i} style={{ width: width + '%', backgroundColor: (distributionColors[row.model] ?? distributionColors[idb])[i] }}/>)}
   </div>),
 ];
 const num = value => Number(String(value).replace(/[,%]/g, ''));
-const average = (rows, key, requests) => rows.reduce((total, row) => total + row[key] * row.requests, 0) / requests;
+const optionalNumber = value => value == null ? null : num(value);
+const average = (rows, key, requests) => requests && rows.every(row => Number.isFinite(row[key]))
+  ? rows.reduce((total, row) => total + row[key] * row.requests, 0) / requests : null;
 function bucketRows(source, grain) {
-  const rows = source.map(([time, model, requests, total, limited, success, input, output, ttft, p50]) => ({
-    time: '2026-11-19 ' + time + ':00', model, requests: num(requests), total: num(total), limited: num(limited),
+  const rows = source.map(([time, model, requests, total, limited, success, input, output, ttft, p50, p90, p99, tpot, e2e, cache]) => ({
+    time, model, requests: num(requests), total: num(total), limited: num(limited),
     success: num(success), input: num(input), output: num(output), ttft: num(ttft), p50: num(p50),
+    p90: optionalNumber(p90), p99: optionalNumber(p99), tpot: optionalNumber(tpot),
+    e2e: optionalNumber(e2e), cache: optionalNumber(cache),
   }));
   if (grain === 'minute') return rows;
   const span = grain === 'hour' ? 13 : 10;
@@ -57,6 +61,9 @@ function bucketRows(source, grain) {
       success: average(group, 'success', requests), input: average(group, 'input', requests),
       output: average(group, 'output', requests), ttft: average(group, 'ttft', requests),
       p50: group.length === 1 ? group[0].p50 : null,
+      p90: group.length === 1 ? group[0].p90 : null,
+      p99: group.length === 1 ? group[0].p99 : null,
+      tpot: average(group, 'tpot', requests), e2e: average(group, 'e2e', requests), cache: average(group, 'cache', requests),
     };
   });
 }
@@ -76,11 +83,13 @@ export function exportCalls(rows, grain, end, download) {
 }
 const chartKeys = {
   请求数: 'requests', '总 Token': 'total', 成功率: 'success', '平均输入 Token': 'input', '平均输出 Token': 'output',
-  '平均 TTFT': 'ttft', 'P50 TTFT': 'p50',
+  '平均 TTFT': 'ttft', 'P50 TTFT': 'p50', 'P90 TTFT': 'p90', 'P99 TTFT': 'p99',
+  '平均 TPOT': 'tpot', '平均 E2E': 'e2e', 缓存命中率: 'cache',
 };
 const chartUnits = {
   TPM: 'Token / 分钟', RPM: '次 / 分钟', 请求数: '次', '总 Token': 'Token', 成功率: '%',
   '平均输入 Token': 'Token', '平均输出 Token': 'Token', '平均 TTFT': 'ms', 'P50 TTFT': 'ms',
+  'P90 TTFT': 'ms', 'P99 TTFT': 'ms', '平均 TPOT': 'ms', '平均 E2E': 'ms', 缓存命中率: '%',
 };
 function sampleMinuteTrend() {
   let seed = 15401;
@@ -102,13 +111,13 @@ function sampleMinuteTrend() {
   });
 }
 const demoTrend = sampleMinuteTrend();
-function observationSeries(rows, metric, grain) {
+function observationSeries(rows, metric, grain, modelIds) {
   const times = [...new Set(rows.map(row => row.time))].sort();
   const data = new Map(rows.map(row => [row.time + '|' + row.model, row]));
   const minutes = grain === 'day' ? 1440 : grain === 'hour' ? 60 : 1;
   return times.map(time => ({
     time: time.slice(5, grain === 'day' ? 10 : 16),
-    values: models.map(model => {
+    values: modelIds.map(model => {
       const row = data.get(time + '|' + model);
       if (!row) return null;
       if (metric === 'TPM' || metric === 'RPM') return row[metric === 'TPM' ? 'total' : 'requests'] / minutes;
@@ -116,18 +125,21 @@ function observationSeries(rows, metric, grain) {
     }),
   }));
 }
-function Trend({ rows, metric, grain, showSampleTrend, matchesModel }) {
+function Trend({ rows, metric, grain, showSampleTrend, matchesModel, modelLimits, serviceNames }) {
   const illustrative = metric === 'TPM' && grain === 'minute' && showSampleTrend;
-  const points = illustrative ? demoTrend : observationSeries(rows, metric, grain);
-  const series = models.flatMap((model, index) => {
+  const modelIds = serviceNames?.size ? [...serviceNames.keys()] : models;
+  const points = illustrative ? demoTrend : observationSeries(rows, metric, grain, modelIds);
+  const series = modelIds.flatMap((model, index) => {
     const data = points.map(point => point.values[index]);
     if (!matchesModel(model) || !data.some(Number.isFinite)) return [];
+    const configured = modelLimits ? Number(String(modelLimits.find(row => row.model === model)?.tpm).replaceAll(',', '')) : limits[index];
+    const color = colors[index % colors.length];
     return [{
       name: model, type: 'line', data, showSymbol: points.length < 12,
-      lineStyle: { width: 1.5 }, itemStyle: { color: colors[index] },
-      ...(metric === 'TPM' && { markLine: {
+      lineStyle: { width: 1.5 }, itemStyle: { color },
+      ...(metric === 'TPM' && Number.isFinite(configured) && { markLine: {
         symbol: 'none', label: { show: false }, silent: true,
-        lineStyle: { color: colors[index], type: 'dashed' }, data: [{ yAxis: limits[index] }],
+        lineStyle: { color, type: 'dashed' }, data: [{ yAxis: configured }],
       } }),
     }];
   });
@@ -138,7 +150,7 @@ function Trend({ rows, metric, grain, showSampleTrend, matchesModel }) {
     tooltip: { trigger: 'axis', confine: true, valueFormatter: value => format(value, metric === '成功率' ? 2 : 0) },
     xAxis: { type: 'category', data: points.map(row => row.time), boundaryGap: false, axisTick: { show: false },
       axisLabel: { hideOverlap: true, interval: points.length > 12 ? Math.ceil(points.length / 11) : 'auto' } },
-    yAxis: { type: 'value', min: 0, max: metric === 'TPM' ? 150000000 : metric === '成功率' ? 100 : undefined,
+    yAxis: { type: 'value', min: 0, max: metric === 'TPM' && !modelLimits ? 150000000 : chartUnits[metric] === '%' ? 100 : undefined,
       axisLabel: { formatter: value => format(value) }, splitLine: { lineStyle: { color: '#eaf0f6' } } },
     dataZoom: [{ type: 'slider', bottom: 4, height: 18, showDetail: false }],
     series,
@@ -148,15 +160,15 @@ function Trend({ rows, metric, grain, showSampleTrend, matchesModel }) {
     {series.length ? <>
       <div className="ca-trend-key">{series.map(item => <span key={item.name}>
         <i style={{ borderColor: item.itemStyle.color }}/>{item.name}
-      </span>)}{metric === 'TPM' && series.map(item => <span key={item.name + '-limit'}>
-        <i className="ca-dash" style={{ borderColor: item.itemStyle.color }}/>{item.name} · 当前 TPM 限流 {format(limits[models.indexOf(item.name)])}
+      </span>)}{series.filter(item => item.markLine).map(item => <span key={item.name + '-limit'}>
+        <i className="ca-dash" style={{ borderColor: item.itemStyle.color }}/>{item.name} · 当前 TPM 限流 {format(item.markLine.data[0].yAxis)}
       </span>)}</div>
       <Chart height={266} option={chart} label={name}/>
     </> : <Empty description="所选条件下暂无此指标的样本"/>}
   </section>;
 }
 
-export default function CustomerCallDetail({ rows, grain, setGrain, showSampleTrend, matchesModel }) {
+export default function CustomerCallDetail({ rows, grain, setGrain, showSampleTrend, matchesModel, modelLimits, serviceNames }) {
   const [metric, setMetric] = useState('TPM');
   const data = useMemo(() => bucketRows(rows, grain), [rows, grain]);
   return <div className="ca-call">
@@ -167,7 +179,7 @@ export default function CustomerCallDetail({ rows, grain, setGrain, showSampleTr
       <Select aria-label="趋势指标" prefix="趋势指标" value={metric} onChange={setMetric}
         optionList={indicators.map(label => ({ label, value: label }))}/>
     </div>
-    <Trend rows={data} metric={metric} grain={grain} showSampleTrend={showSampleTrend} matchesModel={matchesModel}/>
+    <Trend rows={data} metric={metric} grain={grain} showSampleTrend={showSampleTrend} matchesModel={matchesModel} modelLimits={modelLimits} serviceNames={serviceNames}/>
     <section className="ca-trend">
       <Typography.Title heading={5} component="h3">租户调用明细</Typography.Title>
       <Table size="small" columns={callColumns} dataSource={data.map(row => ({ ...row, id: row.time + '|' + row.model }))}

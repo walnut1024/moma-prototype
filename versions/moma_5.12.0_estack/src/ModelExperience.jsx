@@ -3,7 +3,7 @@ import { appBase } from './prototype-ui.mjs';
 import { readExperienceDraft, saveExperienceDraft } from './experience-drafts.mjs';
 import FrontPageHeader from "./components/FrontPageHeader";
 import { displayBusinessCopy } from './display-copy.mjs';
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -22,13 +22,23 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { Button, Checkbox, Input, Modal, Select, Slider, TextArea } from '@douyinfe/semi-ui';
+import { Button, Checkbox, Input, Modal, Select, Slider, TextArea, Toast } from '@douyinfe/semi-ui';
 import ModelSelectDialog from "./ModelSelectDialog";
 import SpeechRecorder from "./SpeechRecorder";
+import { TenantXa26Context } from "./tenant-xa26-context.mjs";
 import "./experience.css";
 import "./experience-refinements.css";
+import "./tenant-media-experience.css";
 
 const emptyVideoProfile={modes:[],resolutions:[],aspects:[],durations:[],accept:'',add:'添加参考文件',sound:false};
+const planningVideoParameters = {
+  modes: ["全能模式", "首帧生视频", "参考生视频"],
+  resolutions: ["1080P", "720P"],
+  aspects: ["16:9", "9:16", "1:1"],
+  durations: ["5秒", "10秒"],
+  sound: true,
+};
+const selectOptions = values => values.map(value => ({ value, label: value }));
 
 function ExperienceSelect({ label, ...props }) {
   const id=useId();
@@ -72,10 +82,12 @@ export default function ModelExperience({
   onKindChange,
   onCompare, initialServiceId = "", owner = "", project, internalProjectServices,
 }) {
+  const demo = useContext(TenantXa26Context);
   const mode = "语音识别";
   const directory = useServiceDirectory(kind,project,internalProjectServices), models = directory.models;
   const {settings,error:settingsError}=useExperienceSettings(kind);
   const voiceCatalog=settings?.voices || [],videoProfile=settings?.video || emptyVideoProfile;
+  const videoParameters = demo ? videoProfile : planningVideoParameters;
   const [draft] = useState(() => { try { return readExperienceDraft(owner, kind); } catch { return { storageError: '草稿读取失败，请核对本地存储' }; } });
   const ticket = useRef(null);
   const [model, setModel] = useState(initialServiceId || draft.model || models.find(item => item.callable)?.id || '');
@@ -121,6 +133,7 @@ export default function ModelExperience({
   const [duration, setDuration] = useState(draft.duration || "");
   const [sound, setSound] = useState(true);
   const [previewing, setPreviewing] = useState(-1);
+  const [mediaPreview, setMediaPreview] = useState(null);
   const [newDialog, setNewDialog] = useState(false);
   const [notice, setNotice] = useState("");
   const [ratings, setRatings] = useState({});
@@ -136,6 +149,7 @@ export default function ModelExperience({
   const asr = kind === "voice" && mode === "语音识别";
   const tts = kind === "voice" && !asr;
   const visualGeneration = kind === "image" || kind === "video";
+  const demoMedia = demo && (visualGeneration || asr);
   const upload = kind === "text" || visualGeneration;
   const label =
     groupLabel ||
@@ -189,6 +203,10 @@ export default function ModelExperience({
     if (messages.length)
       end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, busy]);
+  function showSuccess(message) {
+    if (demoMedia) Toast.success(message);
+    else setNotice(message);
+  }
   function reset() {
     clearTimeout(timer.current); ticket.current=null;
     recordSession.current += 1;
@@ -206,6 +224,7 @@ export default function ModelExperience({
     setMessages([]);
     setRatings({});
     setPreviewing(-1);
+    setMediaPreview(null);
     setText("");
     setFile(null);
     setError("");
@@ -223,12 +242,12 @@ export default function ModelExperience({
       return;
     }
     reset();
-    setNotice("已创建新对话");
+    showSuccess("已创建新对话");
   }
   function confirmConversation() {
     setNewDialog(false);
     reset();
-    setNotice("已创建新对话");
+    showSuccess("已创建新对话");
   }
   function parameterDefaults(value = model) {
     if (value.startsWith("DeepSeek/"))
@@ -252,7 +271,7 @@ export default function ModelExperience({
     setTemperature(defaults.temperature);
     setTopP(defaults.topP);
     setThinkingBudget(defaults.thinkingBudget);
-    setNotice(`已切换至 ${models.find(item => item.id === value)?.name || '所选模型'}`);
+    showSuccess(`已切换至 ${models.find(item => item.id === value)?.name || '所选模型'}`);
   }
   function openModelSettings() {
     setSettingsDraft({
@@ -413,6 +432,11 @@ export default function ModelExperience({
         return;
       }
       if(ticket.current!==current)return;
+      if (demoMedia && result.invocationError) {
+        setError(result.invocationError.message);
+        setBusy(false);
+        return;
+      }
       setMessages((items) => [
         ...items,
         {
@@ -445,7 +469,7 @@ export default function ModelExperience({
       await navigator.clipboard.writeText(
         markdown ? body : body.replace(/[#>*]/g, ""),
       );
-      setNotice(markdown ? "已复制 Markdown" : "已复制结果");
+      showSuccess(markdown ? "已复制 Markdown" : "已复制结果");
     } catch {
       setError("复制失败，请手动选择文本复制。");
     }
@@ -515,9 +539,9 @@ export default function ModelExperience({
           : "输入问题";
   return (
     <section
-      className={`playground pg-${kind}-experience ${asr ? "pg-asr-experience" : ""} ${messages.length ? "has-messages" : ""}`}
+      className={`playground pg-${kind}-experience ${asr ? "pg-asr-experience" : ""} ${messages.length ? "has-messages" : ""}${demoMedia ? " pg-demo-media" : ""}`}
     >
-      <FrontPageHeader className="pg-heading" title={label} description={headingCopy} icon={kind === "voice" ? Mic : Image} actions={<div className="pg-heading-actions">{kind === "text" && <Button theme="borderless" type="tertiary"  className="pg-compare-entry" onClick={onCompare}>模型对比</Button>}<Button theme="solid" onClick={createConversation}>新建对话</Button></div>} />
+      <FrontPageHeader className="pg-heading" title={label} description={demoMedia && asr ? undefined : headingCopy} icon={kind === "voice" ? Mic : Image} actions={<div className="pg-heading-actions">{kind === "text" && <Button theme="borderless" type="tertiary"  className="pg-compare-entry" onClick={onCompare}>模型对比</Button>}<Button theme="solid" onClick={createConversation}>新建对话</Button></div>} />
       {(directory.error || settingsError || directory.identityError || !selectedModel?.callable) && <p role="status">{directory.error || settingsError || directory.identityError || selectedModel?.reason || "请选择可体验的模型"}</p>}
       {onKindChange && (
         <div className="pg-tabs" aria-label="视觉体验模式">
@@ -579,18 +603,14 @@ export default function ModelExperience({
                     <div
                       className={`pg-generation-result ${kind === "video" ? "is-video" : ""}`}
                     >
-                      {(message.artifacts || []).map(
-                        (artifact, resultIndex) => (
+                      {(message.artifacts || []).map((artifact, resultIndex) => {
+                        const {url} = artifact;
+                        const src = demoMedia ? url?.replace(/^\/moma_5\.12\.0_estack\/assets\//, appBase + 'assets/') : url;
+                        const alt = kind === 'image' ? `生成图片 ${resultIndex + 1}` : '生成视频封面';
+                        return (
                           <figure key={resultIndex}>
-                            <img
-                              src={artifact.url}
-                              alt={
-                                kind === "image"
-                                  ? `生成图片 ${resultIndex + 1}`
-                                  : "生成视频封面"
-                              }
-                            />
-                            {kind === "video" && (
+                            <img src={src} alt={alt} />
+                            {kind === "video" && !demoMedia && (
                               <Button theme="borderless" type="tertiary"
 
                                 aria-label={
@@ -615,18 +635,18 @@ export default function ModelExperience({
                               <span>
                                 {kind === "image"
                                   ? `${message.imageSize} · 图片 ${resultIndex + 1}`
-                                  : `${message.videoMode} · ${message.sound ? "包含声音" : "静音"}`}
+                                  : demoMedia ? "示例封面" : `${message.videoMode} · ${message.sound ? "包含声音" : "静音"}`}
                               </span>
-                              <a
-                                href={artifact.url}
-                                download
-                              >
-                                下载
-                              </a>
+                              <span className="pg-result-actions">
+                                {demoMedia && <Button theme="borderless" size="small"
+                                  aria-label={kind === 'image' ? `预览图片 ${resultIndex + 1}` : '预览视频封面'}
+                                  onClick={() => setMediaPreview({src,alt})}>预览</Button>}
+                                <a href={src} download>{demoMedia ? kind === 'image' ? '下载图片' : '下载封面' : '下载'}</a>
+                              </span>
                             </figcaption>
                           </figure>
-                        ),
-                      )}
+                        );
+                      })}
                     </div>
                   ) : (
                     <>
@@ -844,29 +864,29 @@ export default function ModelExperience({
                       <div className="pg-api-grid">
                         <label>
                           <span>生成模式</span>
-                          <ExperienceSelect label="生成模式" value={videoMode} onChange={next => setVideoMode(next)} optionList={[{"value":"全能模式","label":"全能模式"},{"value":"首帧生视频","label":"首帧生视频"},{"value":"参考生视频","label":"参考生视频"}]} />
+                          <ExperienceSelect label="生成模式" value={videoMode} onChange={setVideoMode} optionList={selectOptions(videoParameters.modes)} />
                         </label>
                         <label>
                           <span>分辨率</span>
-                          <ExperienceSelect label="视频分辨率" value={resolution} onChange={next => setResolution(next)} optionList={[{"value":"1080P","label":"1080P"},{"value":"720P","label":"720P"}]} />
+                          <ExperienceSelect label="视频分辨率" value={resolution} onChange={setResolution} optionList={selectOptions(videoParameters.resolutions)} />
                         </label>
                         <label>
                           <span>画面比例</span>
-                          <ExperienceSelect label="视频比例" value={aspect} onChange={next => setAspect(next)} optionList={[{"value":"16:9","label":"16:9"},{"value":"9:16","label":"9:16"},{"value":"1:1","label":"1:1"}]} />
+                          <ExperienceSelect label="视频比例" value={aspect} onChange={setAspect} optionList={selectOptions(videoParameters.aspects)} />
                         </label>
                         <label>
                           <span>视频时长</span>
-                          <ExperienceSelect label="视频时长" value={duration} onChange={next => setDuration(next)} optionList={[{"value":"5秒","label":"5秒"},{"value":"10秒","label":"10秒"}]} />
+                          <ExperienceSelect label="视频时长" value={duration} onChange={setDuration} optionList={selectOptions(videoParameters.durations)} />
                         </label>
                       </div>
-                      <label className="pg-check">
+                      {videoParameters.sound && <label className="pg-check">
                         <Checkbox aria-label="生成声音" checked={sound} onChange={(e) => setSound(e.target.checked)} />
                         <span>
                           <b>生成声音</b>
                         </span>
-                      </label>
+                      </label>}
                       <p className="pg-param-tip">
-                        可添加一张参考图，帮助模型理解画面内容与风格。
+                        {demo ? `可${videoProfile.add}，帮助模型理解画面内容与风格。` : '可添加一张参考图，帮助模型理解画面内容与风格。'}
                       </p>
                     </>
                   ) : tts ? (
@@ -1074,6 +1094,7 @@ export default function ModelExperience({
             </div>
           </div>
         </form>
+        {demoMedia && error && <p role="alert" className="pg-feedback">{error}</p>}
         <p className="pg-quota-note">
           {visualGeneration
             ? "AI 生成内容可能存在偏差，使用前请自行核实。用量以当前项目的调用记录为准。"
@@ -1111,7 +1132,7 @@ export default function ModelExperience({
             </div>
           </section>
         )}
-        {error && (
+        {!demoMedia && error && (
           <p role="status" className="pg-feedback">
             {error}
           </p>
@@ -1121,9 +1142,9 @@ export default function ModelExperience({
             {notice}
           </p>
         )}
-        {messages.length > 0 && (
+        {messages.length > 0 && !(demoMedia && asr) && (
           <p className="pg-disclaimer">
-            AI 生成内容仅供参考。Enter 发送，Shift + Enter 换行。
+            {demoMedia ? 'Enter 发送，Shift + Enter 换行。' : 'AI 生成内容仅供参考。Enter 发送，Shift + Enter 换行。'}
           </p>
         )}
       </div>
@@ -1240,9 +1261,16 @@ export default function ModelExperience({
         </Modal>
       )}
       <Modal visible={newDialog} title="开始新对话？" width="min(440px, calc(100vw - 24px))"
+        okButtonProps={demoMedia ? {'aria-label':'确认新建'} : undefined}
+        cancelButtonProps={demoMedia ? {'aria-label':'取消'} : undefined}
         okText="确认新建" cancelText="取消" onCancel={() => setNewDialog(false)} onOk={confirmConversation}>
         <p>{busy ? "当前回复仍在生成。新建后将停止生成并清空当前内容。" : "新建后将清空当前对话和未发送的内容。"}</p>
       </Modal>
+      {mediaPreview && <Modal visible className="pg-demo-media-preview"
+        title={kind === 'image' ? '图片预览' : '视频封面预览'} width="min(760px, calc(100vw - 32px))"
+        onCancel={() => setMediaPreview(null)} footer={null} closeOnEsc>
+        <img src={mediaPreview.src} alt={mediaPreview.alt} />
+      </Modal>}
     </section>
   );
 }

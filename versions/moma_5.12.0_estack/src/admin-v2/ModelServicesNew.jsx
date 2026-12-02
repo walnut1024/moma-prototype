@@ -4,6 +4,7 @@ import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Descriptions from './AdminDescriptions';
+import { AdminSideSheet } from './AdminOverlay';
 import { Banner, Button, Card, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { resourceId } from '../resource-id.mjs';
@@ -25,7 +26,7 @@ import { additionalMappingOptions, registeredServiceUpstreams, mappingInterfaces
 import { pages } from './navigation.mjs';
 import { DEFAULT_ROUTING_STRATEGY, ROUTING_STRATEGIES } from './service-routing-strategies.mjs';
 import {
-  channelSetupIssue, contextRoutingEnabled, preferredServiceChannels, readNewServices, SERVICE_DESCRIPTION_LIMIT,
+  channelSetupIssue, contextRoutingEnabled, groupWeights, preferredServiceChannels, readNewServices, SERVICE_DESCRIPTION_LIMIT,
   MODEL_ID_LABEL, MODEL_SERVICE_TYPES, modelServiceType, serviceStatus,
   serviceChannelShares, serviceFormIssue, simulatedServiceChannels, validContextLength,
 } from './model-services-new';
@@ -44,7 +45,7 @@ const priorityHelp = <>
 const endpointLabel = '接口端点';
 const blank = { name: '', callId: '', type: '', note: '', description: '' };
 const typeOptions = Object.entries(MODEL_SERVICE_TYPES).map(([value, [label]]) => ({ value, label }));
-const pagination = { pageSize: 10, hideOnSinglePage: true };
+const pagination = { pageSize: 20, showSizeChanger: true, pageSizeOpts: [10, 20, 50, 100] };
 const typeLabel = type => MODEL_SERVICE_TYPES[modelServiceType(type)]?.[0] || '—';
 const detailHref = (id, tab) => pageHref + '?' + new URLSearchParams({ service: id, ...(tab !== 'basic' && { tab }) });
 const searchMatches = (query, ...fields) => fields.join(' ').toLowerCase().includes(query.trim().toLowerCase());
@@ -115,25 +116,6 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
       ]}/>
     <Text type="secondary">已选 {values.ids.length} 个上游模型。{!weighted && '添加后组内权重合计为 100。'}</Text>
   </>;
-}
-
-function groupWeights(rows) {
-  if (rows.length > 100) throw Error('每组最多支持 100 个上游模型');
-  const total = rows.reduce((sum, row) => sum + row.weight, 0);
-  const shares = rows.map(row => row.weight * 100 / total);
-  const weights = shares.map(value => Math.max(1, Math.floor(value)));
-  let remaining = 100 - weights.reduce((sum, value) => sum + value, 0);
-  while (remaining && rows.length) {
-    const step = Math.sign(remaining);
-    let best = -1;
-    for (let index = 0; index < weights.length; index++) {
-      if (step < 0 && weights[index] === 1) continue;
-      if (best < 0 || step * (shares[index] - weights[index]) > step * (shares[best] - weights[best])) best = index;
-    }
-    weights[best] += step;
-    remaining -= step;
-  }
-  return Object.fromEntries(rows.map((row, index) => [row.id, weights[index]]));
 }
 
 function routingNumberColumn(label, dataIndex, width, help, muted = false) {
@@ -343,6 +325,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   };
   const importable = legacy.rows.filter(row => !data.rows.some(current => current.id === row.id) && !data.deletedIds.includes(row.id));
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [editState, setEditState] = useState(null);
   const formId = useId();
   const opener = useRef(null);
@@ -549,35 +532,44 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   };
 
   const endpointValues = row => [...serviceEndpoints(row, usableRegisteredSources(row)).supported];
+  const endpointColumn = { title: endpointLabel, width: 158, render: (_, row) => {
+    const paths = endpointValues(row);
+    return paths.length ? <div className="new-service-cell">{paths.map(path => <CopyId key={path} label={endpointLabel}
+      value={platformEndpoint(path)} ellipsis copyAtStart={false}/>)}</div> : '—';
+  } };
+  const typeColumn = { title: '模型类型', width: 107, render: (_, row) => {
+    const type = MODEL_SERVICE_TYPES[modelServiceType(row.type)];
+    if (!type) return '—';
+    return <Tooltip content={type[1]}><span tabIndex={0} aria-label={type.join('，')}>{t(type[0])}</span></Tooltip>;
+  } };
   const columns = [
-    { title: '模型服务名称 / 模型服务 ID', width: 230, fixed: 'left', render: (_, row) => <div className="new-service-cell">
-      <Space spacing={4}><Text strong link={{ href: detailHref(row.id, 'basic') }}>{row.name}</Text><CopyId label="模型服务名称" value={row.name} displayValue="" copyAtStart/></Space>
-      <CopyId label="模型服务 ID" value={row.id} ellipsis copyAtStart/>
+    { title: '模型服务名称 / 模型服务 ID', width: 207, fixed: 'left', render: (_, row) => <div className="new-service-cell">
+      <Space spacing={4} className="new-service-name"><Text strong={false} link={{ href: detailHref(row.id, 'basic') }}>{row.name}</Text><CopyId label="模型服务名称" value={row.name} displayValue="" copyAtStart/></Space>
+      <CopyId label="模型服务 ID" value={row.id} ellipsis copyAtStart={false}/>
     </div> },
     {
       title: <TableFieldHelp name={MODEL_ID_LABEL} description={callLogFieldHelp.callId}/>,
-      width: 155, render: (_, row) => <CopyId label={MODEL_ID_LABEL} value={row.callId} ellipsis copyAtStart/>,
+      width: 137, render: (_, row) => <CopyId label={MODEL_ID_LABEL} value={row.callId} ellipsis copyAtStart={false}/>,
     },
-    { title: endpointLabel, width: 200, render: (_, row) => {
-      const paths = endpointValues(row);
-      return paths.length ? <div className="new-service-cell">{paths.map(path => <CopyId key={path} label={endpointLabel} value={platformEndpoint(path)} ellipsis copyAtStart/>)}</div> : '—';
-    } },
-    { title: '模型类型', width: 110, render: (_, row) => {
-      const type = MODEL_SERVICE_TYPES[modelServiceType(row.type)];
-      return type ? <Tooltip content={type[1]}><Tag color="blue" tabIndex={0} aria-label={type.join('，')}>{t(type[0])}</Tag></Tooltip> : '—';
-    } },
+    typeColumn, endpointColumn,
     { title: <TableFieldHelp name="服务状态" description="服务状态用于控制模型服务是否可在模型广场、项目授权和调用链路中使用。"/>,
-      width: 150, render: (_, row) => <div className="new-service-cell">
+      width: 113, render: (_, row) => <div className="new-service-cell">
         <AdminStatus value={serviceStatus(row)} label={t(serviceStatus(row))}/>
-        {!usableRegisteredSources(row).length && <Text type="warning">{t('无可用上游模型', 'No Available Provider Models')}</Text>}
+        {!usableRegisteredSources(row).length && <Text type={'tertiary'}>{t('无可用上游模型', 'No Available Provider Models')}</Text>}
       </div> },
-    { title: '创建人/时间', width: 155, render: (_, row) => <div className="new-service-cell"><Text>{row.createdBy}</Text><Text type="tertiary">{displayTime(row.createdAt)}</Text></div> },
-    { title: '备注', dataIndex: 'note', width: 100, ellipsis: true, render: value => value || '—' },
-    { title: '操作', width: 164, fixed: 'right', render: (_, row) => <Space spacing={2}>
-      <Button theme="borderless" size="small" disabled={!canEdit} onClick={() => open(row.listed ? 'unlist' : 'list', { target: row.id })}>{t(row.listed ? '停止服务' : '启动服务')}</Button>
-      <Button theme="borderless" size="small" disabled={!canEdit} onClick={() => open('edit', { name: row.name, target: row.id })}>{t("编辑")}</Button>
-      <Button theme="borderless" type="danger" size="small" disabled={!canEdit || row.listed} onClick={() => open('remove', { target: row.id })}>{t("删除")}</Button>
-    </Space> },
+    { title: '创建人/时间', width: 178, render: (_, row) => <div className="new-service-cell"><Text>{row.createdBy}</Text><Text type="tertiary">{displayTime(row.createdAt)}</Text></div> },
+    { title: '备注', dataIndex: 'note', width: 93, ellipsis: true, render: value => value || '—' },
+    { title: '操作', width: 184, fixed: 'right', className: 'new-service-list-actions', render: (_, row) => {
+      const toggle = <Button theme="borderless" disabled={!canEdit}
+        onClick={() => open(row.listed ? 'unlist' : 'list', { target: row.id })}>{t(row.listed ? '停止服务' : '启动服务')}</Button>;
+      const edit = <Button theme="borderless" disabled={!canEdit}
+        onClick={() => open('edit', { name: row.name, target: row.id })}>{t("编辑")}</Button>;
+      return <Space spacing={12} wrap>
+        <>{edit}{toggle}</>
+        <Button theme="borderless" type="danger" disabled={!canEdit || row.listed}
+          onClick={() => open('remove', { target: row.id })}>{t("删除")}</Button>
+      </Space>;
+    } },
   ];
 
   const { kind, values } = dialog || {};
@@ -614,6 +606,13 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     removeChannel: '移除关联上游模型', removeGroup: t('移除优先级组', 'Remove Priority Group'),
     weights: '配置优先级与权重', remove: '删除模型服务', failover: '配置故障转移策略',
   };
+  const useEditorSheet = ['create', 'edit', 'editDetails'].includes(kind);
+  const ServiceEditor = useEditorSheet ? AdminSideSheet : Modal;
+  const dismissEditor = () => {
+    if (saving) return;
+    if (dirty) setEditState(current => ({ ...current, discard: true }));
+    else close();
+  };
   return <div className="admin-page-stack new-model-services">
     {data.error && <Banner type="danger" closeIcon={null} description={<Space>{data.error}
       <Button onClick={reload}>重新加载</Button></Space>}/>}
@@ -626,11 +625,16 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       {legacy.error && <Banner type="warning" description={legacy.error} closeIcon={null}/>}
       <Card padding={20} className="xa24-page-card">
         <div className="new-service-toolbar xa24-toolbar">
-          <Button theme="solid" icon={<IconPlus/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
-          <Input className="new-service-search" icon="search" showClear
-            aria-label={t("搜索模型服务")} placeholder={`搜索服务名称 / 服务 ID / ${MODEL_ID_LABEL}`} value={query} onChange={setQuery}/>
+          <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
+          <div className="new-service-filters">
+            <Input className="new-service-search" icon="search" showClear aria-label={t("搜索模型服务")}
+              placeholder={t('搜索模型服务名称、模型服务 ID 或模型 ID', 'Search service name, service ID, or model ID')} value={query} onChange={setQuery}/>
+            <Choice label="服务状态" className="new-service-status-filter" value={statusFilter} translateOptions
+              options={[[ '', '全部服务状态' ], [ '服务中', '服务中' ], [ '已停服', '已停服' ]]} onChange={setStatusFilter}/>
+          </div>
         </div>
-        <Table columns={columns} dataSource={data.rows.filter(row => searchMatches(query, row.name, row.id, row.callId))}
+        <Table className="new-service-list" columns={columns} dataSource={data.rows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
+          (!statusFilter || serviceStatus(row) === statusFilter))}
           rowKey="id" scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination} empty={t("暂无匹配的模型服务")}/>
       </Card>
     </> : service ? <>
@@ -669,11 +673,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         </Tabs>
       </Card>
     </> : <Card><Empty description="未找到指定模型服务"><Button onClick={() => { location.hash = pageHref; }}>返回{pageTitle}</Button></Empty></Card>}
-    {dialog && kind !== 'failover' && <Modal title={titles[kind]} wide={kind === 'weights' || kind === 'addChannels'} onClose={() => {
-      if (saving) return;
-      if (dirty) setEditState(current => ({ ...current, discard: true }));
-      else close();
-    }}
+    {dialog && kind !== 'failover' && <ServiceEditor title={t(titles[kind])}
+      {...(useEditorSheet ? { visible: true, placement: 'right', width: 'min(740px, 100vw)', onCancel: dismissEditor }
+        : { wide: kind === 'weights' || kind === 'addChannels', onClose: dismissEditor })}
       maskClosable={false} footer={<>
         <Button disabled={saving} onClick={() => dirty ? setEditState(current => ({ ...current, discard: true })) : close()}>{t("取消")}</Button>
         <Button theme="solid" type={kind === 'removeGroup' ? 'danger' : undefined}
@@ -757,6 +759,6 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           <Button type="danger" onClick={close}>放弃修改</Button>
         </Space>}/>}
       </form>
-    </Modal>}
+    </ServiceEditor>}
   </div>;
 }

@@ -1,14 +1,24 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, CalendarDays, ChartNoAxesCombined, Repeat2, TrendingUp } from 'lucide-react';
-import { HorizontalBarChart, TimeSeriesChart } from '../components/AnalyticsCharts';
+import { Chart } from '../components/AnalyticsCharts';
+import { dayOf } from './analytics';
 import { Card, Button } from './xa24/HaloUI.jsx';
+import Xa28ChartIcon from './Xa28ChartIcon';
 import { useChannelText } from './channel-language';
 import { requestOutcome } from './call-observations.mjs';
 import { usageBuckets, usageGroups, usageRates } from './usage-analysis';
 import { usageTokenValue } from './usage-distributions';
+import totalTokensIcon from './xa28-artwork/metricTotalTokens.svg';
+import totalCallsIcon from './xa28-artwork/metricTotalCalls.svg';
+import dailyAvgTokensIcon from './xa28-artwork/metricDailyAvgTokens.svg';
+import peakTokensIcon from './xa28-artwork/metricPeakTokens.svg';
+import avgTokensIcon from './xa28-artwork/metricAvgTokens.svg';
+import noChartArtwork from './xa28-artwork/noChart.png';
 
 const displayNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const format = value => Number.isFinite(value) ? displayNumber.format(value) : '—';
+const trendColor = '#4787ff';
+const trendAxisColor = '#cdd3e3';
+const trendAxisText = { color: '#5e5e65', fontSize: 12 };
 const confirmedToken = row => row.usageConfirmed !== false && usageTokenValue(row) !== null;
 const modalities = [
   ['text', '语言模型用量趋势'],
@@ -30,19 +40,55 @@ function quantitySeries(buckets, unit, category) {
 
 function EmptyChart() {
   const t = useChannelText();
-  return <p className="ua-statistics-empty">{t('所选范围暂无可展示数据')}</p>;
+  return <p className="ua-statistics-empty">
+    <img src={noChartArtwork} alt="" width="120"/>
+    <span>{t('所选范围暂无可展示数据')}</span>
+  </p>;
 }
 
-function TrendCard({ title, unit, labels, values, area = true, domain, controls }) {
+function UsageTrendChart({ title, unit, labels, values, name, domain }) {
+  const percent = unit === '%';
+  const option = {
+    animation: false,
+    color: [trendColor],
+    grid: { top: 40, left: 36, right: 36, bottom: 2, containLabel: true },
+    tooltip: { trigger: 'axis', confine: true, valueFormatter: value => `${format(value)} ${unit}` },
+    legend: { data: [name], top: 0, left: 0, icon: 'rect', itemWidth: 8, itemHeight: 8, itemGap: 16, textStyle: trendAxisText },
+    xAxis: {
+      type: 'category', data: labels, boundaryGap: false,
+      axisLine: { lineStyle: { color: trendAxisColor } },
+      axisTick: { show: true, inside: true, lineStyle: { color: trendAxisColor } },
+      axisLabel: { ...trendAxisText, lineHeight: 16, formatter: value => value.replace(' ', '\n') },
+    },
+    yAxis: {
+      type: 'value',
+      min: percent ? ({ min }) => Math.max(0, Math.floor(Number.isFinite(min) ? min : 0) - 1) : domain?.[0] ?? 0,
+      max: domain?.[1], splitNumber: 4,
+      minInterval: unit === '次' ? 1 : undefined,
+      axisLabel: { ...trendAxisText, formatter: value => format(value) + (percent ? '%' : '') },
+      splitLine: { lineStyle: { type: 'dashed', color: trendAxisColor } },
+    },
+    series: [{
+      name, type: 'line', data: values, smooth: .25, showSymbol: values.filter(Number.isFinite).length === 1,
+      symbol: 'circle', symbolSize: 6, lineStyle: { width: 2 },
+      areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+        colorStops: [{ offset: 0, color: '#4787ff29' }, { offset: 1, color: '#4787ff00' }] } },
+    }],
+  };
+  return <Chart option={option} height={238} label={`${title}图表`}/>;
+}
+
+function TrendCard({ title, unit, labels, values, domain, controls }) {
   const t = useChannelText();
-  return <Card className="ua-statistics-plot">
+  const hasData = values.some(Number.isFinite);
+  return <Card className="ua-statistics-plot ua-statistics-trend" padding={16}>
     <div className="ua-statistics-card-heading">
-      <h2><TrendingUp size={16} aria-hidden="true"/>{t(title)} <small>（{t('单位')}：{unit}）</small></h2>
+      <h2><Xa28ChartIcon kind="trend"/>
+        {t(title)}{hasData && <small>（{t('单位')}：{unit}）</small>}
+      </h2>
       {controls}
     </div>
-    {values.some(Number.isFinite) ? <TimeSeriesChart compact legendAtTop type={area ? 'area' : 'line'} showData={false}
-      height={238} label={t(title)} unit={unit} labels={labels} domain={domain}
-      series={[{ label: t('总量'), total: true, values }]}/> : <EmptyChart/>}
+    {hasData ? (<UsageTrendChart title={t(title)} name={t('总量')} unit={unit} labels={labels} values={values} domain={domain}/>) : <EmptyChart/>}
   </Card>;
 }
 
@@ -62,15 +108,29 @@ function ModalityChart({ group, title, choices, labels, buckets, tokenUnit, toke
 
 function RankingCard({ id, rows, title, denominator, unit, onChoose }) {
   const t = useChannelText();
+  const name = t(title);
   const fraction = denominator > 0 ? format(rows.reduce((total, row) => total + row.raw, 0) * 100 / denominator) + '%' : '—';
-  return <section id={id} tabIndex={-1} aria-label={t(title)} className="ua-statistics-ranking">
-    <Card className="xa24-page-card ua-statistics-plot">
+  return <section id={id} tabIndex={-1} aria-label={name} className="ua-statistics-ranking">
+    <Card className="xa24-page-card ua-statistics-plot" padding={16}>
       <div className="ua-statistics-card-heading">
-        <h2><BarChart3 size={16} aria-hidden="true"/>{t(title)} <small>（{t('单位')}：{unit}）</small></h2>
-        <span className="ua-statistics-share">{t('Top 10 占比')} <strong>{fraction}</strong></span>
+        <h2><Xa28ChartIcon kind="bars"/>
+          {name}{rows.length > 0 && <small>（{t('单位')}：{unit}）</small>}
+        </h2>
+        {(rows.length > 0 && <span className="ua-statistics-share">Top {rows.length} {t('占比')} {fraction}</span>)}
       </div>
-      {rows.length ? <HorizontalBarChart rows={rows} height={340} label={t(title)} unit={unit}
-        onChoose={onChoose} showData/> : <EmptyChart/>}
+      {rows.length ? (<ol className="ua-statistics-ranking-list">
+        {rows.map((row, index) => <li key={row.id}>
+          <button type="button" className="ua-statistics-ranking-row" onClick={() => onChoose(row.id)}
+            aria-label={`${index + 1}. ${row.name} ${format(row.value)} ${unit}`}>
+            <span>{index + 1}</span>
+            <span title={row.name}>{row.name}</span>
+            <span aria-hidden="true" className="ua-statistics-ranking-track">
+              <span style={{ width: `${Math.max(row.value / rows[0].value * 100, 1.5)}%` }}/>
+            </span>
+            <span>{format(row.value)}</span>
+          </button>
+        </li>)}
+      </ol>) : <EmptyChart/>}
     </Card>
   </section>;
 }
@@ -89,7 +149,11 @@ export default function UsageStatisticsOverview({ result, state, million, onChoo
     const ranked = current.map(row => row.unit === 'Token' && row.usageConfirmed === false
       ? { ...row, value: { ...row.value, complete: false } } : row);
     return {
-      labels: ranges.map(row => row.label), buckets: groups,
+      labels: ranges.map(row => {
+        if (period.weekly) return row.label;
+        const day = dayOf(row.start).replaceAll('-', '/');
+        return period.hourly ? `${day} ${row.label}` : day;
+      }), buckets: groups,
       tokens: quantitySeries(groups, 'Token'),
       calls: groups.map(rows => current.length ? rows.length : null),
       success: groups.map(rows => {
@@ -108,11 +172,11 @@ export default function UsageStatisticsOverview({ result, state, million, onChoo
   const tokenScale = million ? 1e6 : 1e3;
   const tokenDisplay = value => value == null ? null : value / tokenScale;
   const metricCards = [
-    ['Token 调用总量', tokenDisplay(tokenTotal), abbreviation, BarChart3],
-    ['模型调用次数', current.length, '次', Repeat2],
-    ['日均 Token 调用量', tokenDisplay(rates.averageTpd), abbreviation, CalendarDays],
-    ['每分钟 Token 调用量峰值', tokenDisplay(rates.peakTpm), abbreviation, TrendingUp],
-    ['每分钟 Token 调用量均值', tokenDisplay(rates.averageTpm), abbreviation, ChartNoAxesCombined],
+    ['Token 调用总量', tokenDisplay(tokenTotal), abbreviation, totalTokensIcon],
+    ['模型调用次数', current.length, '次', totalCallsIcon],
+    ['日均 Token 调用量', tokenDisplay(rates.averageTpd), abbreviation, dailyAvgTokensIcon],
+    ['每分钟 Token 调用量峰值', tokenDisplay(rates.peakTpm), abbreviation, peakTokensIcon],
+    ['每分钟 Token 调用量均值', tokenDisplay(rates.averageTpm), abbreviation, avgTokensIcon],
   ];
   const ranking = (groups, collection, metric, scale) => {
     const names = new Map(collection.map(item => [item.id, item.name || item.modelId || item.id]));
@@ -124,29 +188,35 @@ export default function UsageStatisticsOverview({ result, state, million, onChoo
       }));
   };
   return <>
-    <Card className="ua-statistics-summary">
+    <Card className="ua-statistics-summary" padding={16}>
       <h2>{t('指标总览')}</h2>
       <dl>
-        {metricCards.map(([title, value, unit, Icon]) => <div key={title}>
-          <dt><Icon size={14} aria-hidden="true"/>{t(title)}</dt>
+        {metricCards.map(([title, value, unit, artwork]) => <div key={title}>
+          <dt><img src={artwork} width="14" height="14" alt=""/>
+            <span>{t(title)}</span>
+          </dt>
           <dd>{format(value)}{Number.isFinite(value) && <small>{t(unit)}</small>}</dd>
         </div>)}
       </dl>
     </Card>
-    <TrendCard title="Token 调用量趋势" unit={tokenUnit} labels={labels} values={tokens.map(tokenDisplay)}/>
-    <TrendCard title="模型调用次数趋势" unit={t('次')} labels={labels} values={calls}/>
-    <TrendCard title="成功率趋势" unit="%" labels={labels} values={success} area={false} domain={[0, 100]}/>
-    {modalities.map(([group, title, choices]) => <ModalityChart key={group} group={group} title={title} choices={choices}
-      labels={labels} buckets={buckets} tokenUnit={tokenUnit} tokenScale={tokenScale}/>)}
-    {[
-      ['Token 用量 Top 10 客户', customerGroups, state.tenants, 'total', tokenUnit, tokenScale, 'tenantId'],
-      ['Token 用量 Top 10 模型', modelGroups, state.models, 'total', tokenUnit, tokenScale, 'modelId'],
-      ['模型调用次数 Top 10 客户', customerGroups, state.tenants, 'calls', t('次'), 1, 'tenantId'],
-      ['模型调用次数 Top 10 模型', modelGroups, state.models, 'calls', t('次'), 1, 'modelId'],
-    ].map(([title, groups, collection, metric, unit, scale, dimension]) => {
-      const cardId = `usage-${dimension}-${metric}-ranking`;
-      return <RankingCard key={cardId} id={cardId} title={title} rows={ranking(groups, collection, metric, scale)} unit={unit}
-        denominator={metric === 'total' ? tokenTotal : current.length} onChoose={id => onChoose(dimension, id, cardId)}/>;
-    })}
+    <div className="ua-statistics-grid">
+      <TrendCard title="Token 调用量趋势" unit={tokenUnit} labels={labels} values={tokens.map(tokenDisplay)}/>
+      <TrendCard title="模型调用次数趋势" unit={t('次')} labels={labels} values={calls}/>
+      <TrendCard title="成功率趋势" unit="%" labels={labels} values={success} domain={[0, 100]}/>
+      {modalities.map(([group, title, choices]) => <ModalityChart key={group} group={group} title={title} choices={choices}
+        labels={labels} buckets={buckets} tokenUnit={tokenUnit} tokenScale={tokenScale}/>)}
+    </div>
+    <div className="ua-statistics-grid">
+      {[
+        ['Token 用量 Top 10 客户', customerGroups, state.tenants, 'total', tokenUnit, tokenScale, 'tenantId'],
+        ['Token 用量 Top 10 模型', modelGroups, state.models, 'total', tokenUnit, tokenScale, 'modelId'],
+        ['模型调用次数 Top 10 客户', customerGroups, state.tenants, 'calls', t('次'), 1, 'tenantId'],
+        ['模型调用次数 Top 10 模型', modelGroups, state.models, 'calls', t('次'), 1, 'modelId'],
+      ].map(([title, groups, collection, metric, unit, scale, dimension]) => {
+        const cardId = `usage-${dimension}-${metric}-ranking`;
+        return <RankingCard key={cardId} id={cardId} title={title} rows={ranking(groups, collection, metric, scale)} unit={unit}
+          denominator={metric === 'total' ? tokenTotal : current.length} onChoose={id => onChoose(dimension, id, cardId)}/>;
+      })}
+    </div>
   </>;
 }
