@@ -5,13 +5,17 @@ import config from '../vite.config.mjs';
 
 test('Semi date-fns-tz resolves version two in both Vite builds and development without changing app version four',()=>{
   const require=createRequire(import.meta.url),source='date-fns/_lib/cloneObject/index.js',importer='/node_modules/date-fns-tz/esm/zonedTimeToUtc/index.js';
-  const resolver=config.plugins.find(plugin=>plugin.name==='semi-date-fns');
   const expected=createRequire(require.resolve('@douyinfe/semi-ui')).resolve(source);
-  assert.equal(resolver.resolveId(source,importer),expected);
-  assert.equal(resolver.resolveId(source,'/app/other.js'),null);
-  let handler;config.optimizeDeps.esbuildOptions.plugins[0].setup({onResolve:(_filter,callback)=>{handler=callback;}});
-  assert.deepEqual(handler({path:source,importer}),{path:expected});
-  assert.equal(handler({path:source,importer:'/app/other.js'}),undefined);
+  for (const mode of ['development', 'production', 'planning']) {
+    const settings = config({mode});
+    const resolver = settings.plugins.find(plugin => plugin.name === 'semi-date-fns');
+    assert.equal(resolver.resolveId(source, importer), expected);
+    assert.equal(resolver.resolveId(source, '/app/other.js'), null);
+    let handler;
+    settings.optimizeDeps.esbuildOptions.plugins[0].setup({onResolve: (_filter, callback) => { handler = callback; }});
+    assert.deepEqual(handler({path: source, importer}), {path: expected});
+    assert.equal(handler({path: source, importer: '/app/other.js'}), undefined);
+  }
   assert.match(require('date-fns/package.json').version,/^4\./);
 });
 
