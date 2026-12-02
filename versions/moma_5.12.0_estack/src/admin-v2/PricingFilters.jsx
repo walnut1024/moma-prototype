@@ -4,12 +4,16 @@ import { Button, Input } from './xa24/HaloUI.jsx';
 import { IconSearch } from './xa24/HaloIcons.jsx';
 import { Choice, Field } from './ServiceUI';
 import { pricingFilterOptions } from './model-pricing-workspace';
+import { appProfile } from '../prototype-ui.mjs';
 
 export default function PricingFilters({records,ops,kind,action}) {
   const translateLabel = useChannelText();
   const search = useRef(null);
   const {params,go}=ops,options=pricingFilterOptions(records);
-  const statuses=kind==='cost'?['已配置','待配置','已失效']:['未开售','在售','灰度在售','已停售'];
+  const showGray = appProfile.features.graySales || params.get('filterStatus') === '灰度在售'
+    || records.some(row => row.status === '灰度在售');
+  const statuses = kind === 'cost' ? ['已配置','待配置','已失效']
+    : ['未开售','在售',...(showGray ? ['灰度在售'] : []),'已停售'];
   const change=patch=>go({...patch,page:null},{replace:true,preserveScroll:true});
   const placeholder=translateLabel(kind==='cost'?'搜索模型展示名称 / 服务商 / 连接':'搜索模型服务名称 / 模型服务 ID / 模型 ID');
   const salesPreview = kind === 'price';

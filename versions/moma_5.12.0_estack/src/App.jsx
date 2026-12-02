@@ -1,4 +1,4 @@
-import { appBase } from './prototype-ui.mjs';
+import { appBase, appProfile, profileAllowsTenantPage } from './prototype-ui.mjs';
 import { ChannelLanguageContext } from './admin-v2/channel-language';
 import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
@@ -65,7 +65,7 @@ import "./tenant-xa26-shell.css";
 import "./tenant-xa26-modules.css";
 
 const A = appBase + 'assets/';
-const languageKey = 'moma-ui-modified-admin-guide-language';
+const languageKey = appProfile.languageKey;
 
 const ModelOrderList = lazy(() => import('./ModelOrderList'));
 const MarketModelDetail = lazy(() => import('./MarketModelDetail'));
@@ -288,6 +288,7 @@ const projectReportPages = new Set(['usage-statistics','call-observation','call-
 
 function frontPage(params) {
   const page=params.get('page');
+  if (!profileAllowsTenantPage(appProfile, page)) return '首页';
   return (page==='experience' ? experiencePages[params.get('task')] : frontPages[page]) || '首页';
 }
 function frontDestination(label) {
@@ -392,6 +393,7 @@ function PrototypeApp() {
     (projectReportPages.has(activeRoute) ? !spaceLogs && !xaSpaceUsage && !reportScope.id : detailRoute ? personal && !detailProject : !project);
   const openProjectPage = (row, page = 'my-projects', extra = {}, replace = false) => {
     const query = new URLSearchParams({page,...(row ? {project:row.id} : {}),...extra});
+    if (!profileAllowsTenantPage(appProfile, query.get('page'))) return false;
     const next = location.pathname + '?' + query + location.hash;
     if (next !== location.pathname + location.search + location.hash) {
       if (routingDirty.current && !window.confirm('放弃未保存的修改？')) return;
@@ -507,11 +509,13 @@ function PrototypeApp() {
   const tenantShell = useRef(null);
   const getTenantPopupContainer = useCallback(() => tenantShell.current ?? document.body, []);
   const currentNav = tenantXa26 ? tenantXa26ActiveItem(activePage,personal,xaProjectMode) : consoleActiveItem(activePage,personal);
-  const navigateTenant = item => {
-    if (tenantXa26 && xaProjectMode && item === '首页' && project) return openProjectTab(project,'overview');
-    const [page, params]=item === '项目管理' ? [tenantXa26 && projectTenant.canCreateProject ? 'projects' : 'my-projects',{}]
+  const tenantNavigationDestination = item =>
+    item === '项目管理' ? [tenantXa26 && projectTenant.canCreateProject ? 'projects' : 'my-projects',{}]
       : tenantXa26 && item === '模型体验' ? ['experience',{task:'text'}]
       : item === '使用设置' ? ['project-settings',{}] : frontDestination(item);
+  const navigateTenant = item => {
+    if (tenantXa26 && xaProjectMode && item === '首页' && project) return openProjectTab(project,'overview');
+    const [page, params] = tenantNavigationDestination(item);
     if (tenantXa26) {
       if (!xaProjectMode && ['usage-statistics','call-logs'].includes(page)) return openProjectPage(undefined,page,{scope:'space'});
       if (!['home','projects','my-projects','organization-members'].includes(page)) {
@@ -535,7 +539,7 @@ function PrototypeApp() {
     }
     else if (projectPages.has(activeRoute) && !spaceLogs) {
       openProjectPage(next,activeRoute,{...routeParams,...(projectScope.view ? {view:projectScope.view} : {}),
-        ...(activeRoute==='smart-route' ? (projectScope.projectRules ? {routeType:'project'} : projectScope.routing.type==='preset' ? {routeType:'preset'} :
+        ...(activeRoute==='smart-route' ? (projectScope.routing.type==='preset' ? {routeType:'preset'} :
           projectScope.routing.settings ? {routing:'settings',strategy:projectScope.routing.strategy} : {}) : {})});
     } else selectProject(next.id);
   };
@@ -774,13 +778,7 @@ function PrototypeApp() {
       : page==='overview' ? openProjectTab(row,'overview',dialogProject ? xaHomeProjectList : projectList)
       : page==='keys' ? openProjectPage(row,'api-keys',params)
       : page==='market' ? openProjectPage(row,'model-market')
-      : page==='route' ? openProjectPage(row,'smart-route',{routeType:'project'}) : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)}
-    renderRoutes={row=><SmartRouting tenant={projectTenant} projectId={row.id} projectRules embedded view={projectScope.routing}
-      setDirty={setRoutingDirty} navigate={params=>openProjectPage(row,'smart-route',params)}
-      saveRoute={(input,revision)=>projectTenant.command('routes',input,revision)} projectCallId={code=>'project@'+code}
-      apiUrl={location.origin+'/api/v1/chat/completions'} openOrders={()=>openProjectPage(undefined,'billing')}
-      openExperience={route=>openProjectPage(row,'experience',{task:'text',service:route.callId})}
-      openKeys={()=>openProjectPage(row,'api-keys')} />} />;
+      : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)} />;
   const siteLogo = <img src={site.logo || DEFAULT_SITE_LOGO} alt="" onError={event => restoreSiteImage(event, DEFAULT_SITE_LOGO)}/>;
   const xaClass = tenantXa26 ? ' tenant-xa26' + (xaWelcome ? ' tenant-xa26-welcome' : '') : '';
   const adminBannerControls = admin === "v2" && <div className="admin-banner-controls" ref={setAdminBannerTarget}/>;
@@ -814,7 +812,9 @@ function PrototypeApp() {
           {...(tenantXa26 ? {
             xa26:true, heading:'租户控制台', showProjectPicker:false, leading:xaRail,
             groups:tenantXa26Navigation({personal,internal,canManage:projectTenant.canManage,
-              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode}),
+              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode})
+              .map(group => ({ ...group, items: group.items.filter(item => profileAllowsTenantPage(appProfile, tenantNavigationDestination(item)[0])) }))
+              .filter(group => group.items.length),
             labels:{'API 密钥':'API Key 管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
           } : {})}
           active={currentNav} navigate={navigateTenant} icons={navIcons}/>
@@ -918,10 +918,9 @@ function PrototypeApp() {
         ) : activePage === "智能路由" ? (
           <SmartRouting key={JSON.stringify([owner, selectedProject])}
             tenant={projectTenant} projectId={selectedProject}
-            projectRules={projectScope.projectRules} view={projectScope.routing} setDirty={setRoutingDirty}
+            view={projectScope.routing} setDirty={setRoutingDirty}
             navigate={(params,replace) => openProjectPage(project,'smart-route',params,replace)}
             saveRoute={(input, revision) => projectTenant.command('routes', {...input,projectId:selectedProject}, revision)}
-            projectCallId={code => 'project@' + code}
             apiUrl={location.origin + '/api/v1/chat/completions'}
             openOrders={() => openProjectPage(undefined,'billing')}
             openExperience={route => openProjectPage(project, 'experience', { task:'text',service:route.callId })}

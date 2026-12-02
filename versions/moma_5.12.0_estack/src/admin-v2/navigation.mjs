@@ -1,4 +1,5 @@
 import { PRIVATE_SITE } from '../site-config.mjs';
+import { profileAllowsAdminPage } from '../prototype-ui.mjs';
 
 export const sections = [
   { id: "overview", workspace: "operations", title: "首页", direct: true, items: [
@@ -57,7 +58,6 @@ export const sections = [
   ]},
   { id: "getting-started", workspace: "operations", title: "研发须知", items: [
     { id: "model-operations-guide", label: "平台术语", children: [["model-operations-guide", "平台术语"]] },
-    { id: "model-operations-requirements", label: "需求文档", children: [["model-operations-requirements", "需求文档"]] },
   ]},
 ];
 
@@ -91,8 +91,16 @@ export const adminSections = sections.filter(group => group.sidebar !== false).m
   items: group.items.filter(item => item.sidebar !== false),
 }));
 
-export function adminMenuSections(workspace, mode) {
-  return adminSections.filter(group => group.workspace === workspace && (!group.menuMode || group.menuMode === mode));
+export function adminMenuSections(workspace, mode, profile) {
+  return adminSections
+    .filter(group => group.workspace === workspace && (!group.menuMode || group.menuMode === mode))
+    .map(group => ({
+      ...group,
+      items: group.items
+        .map(item => ({ ...item, children: item.children.filter(([id]) => profileAllowsAdminPage(profile, id)) }))
+        .filter(item => item.children.length),
+    }))
+    .filter(group => group.items.length);
 }
 
 export function isOrganizationPage(id, internalSite) {
@@ -120,7 +128,9 @@ export function channelManagementListRoute(id, params, query) {
   return id + (list.size ? '?' + list : '');
 }
 
-export function pageFromHash(hash, role) {
+export function pageFromHash(hash, role, profile) {
   const id = hash.match(/^#\/admin-2\/([^/?]+)/)?.[1];
-  return Object.hasOwn(pages, id) ? id : WORKSPACE_HOME[availableWorkspaces(role)[0]] || 'dashboard';
+  const params = new URLSearchParams(hash.split('?')[1] || '');
+  return Object.hasOwn(pages, id) && profileAllowsAdminPage(profile, id, params)
+    ? id : WORKSPACE_HOME[availableWorkspaces(role)[0]] || 'dashboard';
 }

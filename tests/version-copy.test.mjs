@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { DEMO_BASE, PLANNING_BASE, prototypeProfile } from '../versions/moma_5.12.0_estack/src/prototype-ui.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const version = path.join(root, 'versions/moma_5.12.0_estack');
@@ -24,7 +25,7 @@ test('5.12.0 has its own source, styles, public assets and storage keys', () => 
   assert.ok(fs.existsSync(path.join(version, 'public/assets/jiangSuZhengWu.png')));
   assert.ok(fs.readFileSync(path.join(version, 'vite.config.mjs'), 'utf8').includes("path.join(import.meta.dirname, 'src')"));
   for (const [file, key] of [
-    ['workspace-storage.mjs', 'moma-5120-workspace-v2:'],
+    ['workspace-storage.mjs', 'appProfile.storagePrefix'],
     ['admin-v2/store.js', 'ADMIN_DATA_KEY'],
     ['auth-state.mjs', 'AUTH_DATA_KEY'],
     ['experience-drafts.mjs', 'workspaceStoragePrefix}draft:'],
@@ -34,19 +35,27 @@ test('5.12.0 has its own source, styles, public assets and storage keys', () => 
   ]) {
     assert.ok(fs.readFileSync(path.join(version, 'src', file), 'utf8').includes(key));
   }
+  const demo = prototypeProfile(DEMO_BASE);
+  const planning = prototypeProfile(PLANNING_BASE);
+  assert.equal(demo.storagePrefix, 'moma-5120-workspace-v2:ui-modified:');
+  assert.equal(planning.storagePrefix, 'moma-5120-workspace-v2:');
+  assert.notEqual(demo.infrastructurePrefix, planning.infrastructurePrefix);
+  assert.notEqual(demo.languageKey, planning.languageKey);
   const textExperience=fs.readFileSync(path.join(version,'src/TextExperience.jsx'),'utf8');
   assert.match(textExperience,/marketRequest\('conversations'/);
   assert.doesNotMatch(textExperience,/localStorage/);
 });
 
-test('the built 5.12.0 entry loads only its own JS and CSS', () => {
-  const html = fs.readFileSync(path.join(root, 'dist/client/ui-modified/index.html'), 'utf8');
-  assert.equal(fs.readFileSync(path.join(root, 'dist/client/ui-modified/order/serviceOrder/index.html'), 'utf8'), html);
-  const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
-  assert.equal(assets.length, 2);
-  for (const asset of assets) {
-    assert.ok(asset.startsWith('/ui-modified/assets/'), asset);
-    assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)));
+test('each built 5.12.0 entry and standalone order use their own JS and CSS', () => {
+  for (const base of ['/planning/', '/ui-modified/']) {
+    const html = fs.readFileSync(path.join(root, 'dist/client', base, 'index.html'), 'utf8');
+    assert.equal(fs.readFileSync(path.join(root, 'dist/client', base, 'order/serviceOrder/index.html'), 'utf8'), html);
+    const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
+    assert.equal(assets.length, 2);
+    for (const asset of assets) {
+      assert.ok(asset.startsWith(base + 'assets/'), asset);
+      assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)));
+    }
   }
 });
 

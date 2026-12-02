@@ -15,7 +15,7 @@ test('engineering notes is the last operations group with role access and reload
     assert.equal(visible.at(-1).id, 'getting-started');
   }
   assert.equal(group.title, '研发须知');
-  assert.deepEqual(group.items.map(item => item.label), ['平台术语', '需求文档']);
+  assert.deepEqual(group.items.map(item => item.label), ['平台术语']);
   assert.equal(pageWorkspace('model-operations-guide'), 'operations');
   assert.equal(pageFromHash('#/admin-2/getting-started', '运营人员'), 'dashboard');
   assert.equal(pageFromHash('#/admin-2/model-operations-guide', '运营人员'), 'model-operations-guide');
@@ -55,22 +55,20 @@ test('model operations opens a single glossary with complete definitions in both
   for (const name of ['模型档案 ID', '模型 ID', '上游模型 ID', '模型连接', '上游模型', '关联上游模型']) assert(names.has(name));
 });
 
-test('requirements can be shared as a direct link and return to the document after allowed admin sign-in', () => {
+test('retired requirements links open the permitted workbench home after sign-in', () => {
   const route = 'model-operations-requirements';
   const hash = '#/admin-2/' + route;
   const target = LOGIN_BASE + hash;
   const signInHash = new URL(loginLocation(target), 'https://example.test').hash;
   const returnTo = new URLSearchParams(signInHash.split('?')[1]).get('returnTo');
-  assert.equal(pageWorkspace(route), 'operations');
-  assert.equal(pageFromHash(hash, '运营人员'), route);
-  assert.deepEqual(adminBreadcrumbs(route, new URLSearchParams()), [
-    { label: '研发须知', href: '#/admin-2/model-operations-guide' }, { label: '需求文档' },
-  ]);
-  for (const role of ['平台管理员', '运营人员']) {
-    assert.equal(canAccessPage(role, route), true);
-    assert.equal(loginDestination(returnTo, { role }), target);
+  assert.equal(pageWorkspace(route), undefined);
+  assert.equal(pageFromHash(hash, '运营人员'), 'dashboard');
+  for (const role of ['平台管理员', '运营人员', '运维人员', '未知角色']) {
+    assert.equal(canAccessPage(role, route), false);
   }
-  for (const role of ['运维人员', '未知角色']) assert.equal(canAccessPage(role, route), false);
+  for (const role of ['平台管理员', '运营人员']) {
+    assert.equal(loginDestination(returnTo, { role }), LOGIN_BASE + '#/admin-2/dashboard');
+  }
   assert.equal(loginDestination(returnTo, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
   assert.equal(loginDestination(returnTo), LOGIN_BASE + '?page=home');
 });

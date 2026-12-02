@@ -220,7 +220,7 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     }
     const order=(offerId,cookie=customer)=>request('/market/orders',{cookie,body:{offerIds:[offerId]}});
     const workspace=async cookie=>(await request('/market/workspace',{cookie})).data;
-    const project=(await workspace(customer)).projectRouting.projects.find(row=>row.canEdit);
+    const project=(await workspace(customer)).projects.find(row=>row.canEdit);
     assert(project);
     const serviceIds = services.map(row=>row.id);
     const setCardVisibility = (listing_stage, scope, expected) => command('marketCardSetStatus',
@@ -324,45 +324,29 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
       const expectedRevision=(await workspace(cookie)).revision;
       return request('/market/commands',{cookie,body:{operationId,tenantId,expectedRevision,action,data}});
     };
-    const routeWorkspace=await workspace(customer);
     const [firstService,backupService]=sources.slice(0,2).map(source=>services.find(service=>service.callId===source.callId));
-    const projectRoute={projectId:project.id,name:'客服路由验收',code:'support-contract',
-      defaultService:firstService.projectServiceId,fallback:[backupService.projectServiceId],
-      rules:[{field:'metadata._user',value:'vip',service:firstService.projectServiceId}]};
-    const invalidRule={field:'apikey',value:'foreign-key-id',service:services[0].projectServiceId};
-    const foreignKeyRoute=await tenantWrite(customer,a,'projectRoute',{route:{...projectRoute,rules:[invalidRule]}});
-    assert.equal(foreignKeyRoute.status,422);
-    assert.match(foreignKeyRoute.data.error.message,/当前项目/);
-    const projectOperation=crypto.randomUUID();
-    const projectBody={operationId:projectOperation,tenantId:a,expectedRevision:routeWorkspace.revision,
-      action:'projectRoute',data:{route:projectRoute}};
-    const savedRoute=await request('/market/commands',{cookie:customer,body:projectBody});
-    assert.equal(savedRoute.status,200,JSON.stringify(savedRoute.data));
-    assert.equal((await request('/market/commands',{cookie:customer,body:projectBody})).status,200);
-    const savedWorkspace=await workspace(customer);
-    assert.deepEqual(savedWorkspace.projectRouting.routes,[{id:'project-route-'+projectOperation,tenantId:a,...projectRoute}]);
-    assert.deepEqual(savedWorkspace.routes,routeWorkspace.routes);
-    assert.deepEqual((await workspace(other)).projectRouting.routes,[]);
+    const retiredRoute={id:'retired-project-route',tenantId:a,projectId:project.id,name:'历史项目路由',code:'support-contract',
+      defaultService:firstService.serviceModelId,fallback:[backupService.serviceModelId],
+      rules:[{field:'metadata._user',value:'vip',service:firstService.serviceModelId}]};
+    await local.db.prepare("UPDATE model_workspace SET reference_json=json_set(reference_json,'$.projectRoutes',json(?)) WHERE id=1")
+      .bind(JSON.stringify([retiredRoute])).run();
+    assert(!Object.hasOwn(await workspace(customer),'projectRouting'));
+    const rejectedRoute=await tenantWrite(customer,a,'projectRoute',{route:retiredRoute});
+    assert.equal(rejectedRoute.status,400);
+    assert.equal(rejectedRoute.data.error.code,'INVALID_INPUT');
     const routeKey={id:'route-test-key',name:'路由验收 Key',enabled:true,models:null,secretPreview:'sk-demo*****test'};
     assert.equal((await tenantWrite(customer,a,'keys',{projectId:project.id,billing:'按量付费',rows:[routeKey]})).status,200);
+    const retainedRoutes=await local.db.prepare("SELECT json_extract(reference_json,'$.projectRoutes') AS routes FROM model_workspace WHERE id=1").first();
+    assert.deepEqual(JSON.parse(retainedRoutes.routes),[retiredRoute]);
     const unpurchased=await apply({type:'simulateInvocation',data:{requestId:crypto.randomUUID(),keyId:routeKey.id,
       modelId:sources[2].callId,purpose:'gateway-test'}});
     assert.equal(unpurchased.data.request.error,'order_required');
     assert.equal(unpurchased.data.request.attempts[0].dispatched,false);
-    const routed=await apply({type:'simulateInvocation',data:{requestId:crypto.randomUUID(),keyId:routeKey.id,
-      modelId:'project@support-contract',purpose:'gateway-test',forceTimeout:true,metadata:{_user:'vip'}}});
-    assert.equal(routed.status,200,JSON.stringify(routed.data));
-    assert.equal(routed.data.request.httpStatus,200,JSON.stringify(routed.data.request));
-    assert.equal(routed.data.request.callId,backupService.callId);
-    assert.deepEqual(routed.data.request.routeMatch,{field:'metadata._user',ruleIndex:0});
-    const dispatched=routed.data.request.attempts.filter(attempt=>attempt.dispatched);
-    assert.deepEqual(dispatched.map(attempt=>[attempt.serviceId,attempt.error]),[
-      [firstService.projectServiceId,'upstream_timeout'],[backupService.projectServiceId,null],
-    ]);
-    assert(dispatched.every(attempt=>Number.isFinite(Date.parse(attempt.startedAt))));
-    assert(!(await workspace(customer)).requests.some(row=>row.requestId===routed.data.request.requestId));
-    assert.equal((await tenantWrite(customer,a,'projectRoute',{route:savedWorkspace.projectRouting.routes[0],remove:true})).status,200);
-    assert.deepEqual((await workspace(customer)).projectRouting.routes,[]);
+    const retiredModel='project@'+retiredRoute.code;
+    const rejectedSimulation=await apply({type:'simulateInvocation',data:{requestId:crypto.randomUUID(),keyId:routeKey.id,
+      modelId:retiredModel,purpose:'gateway-test'}});
+    assert.equal(rejectedSimulation.status,422);
+    assert.equal((await call(body(retiredModel))).status,400);
     assert.deepEqual((await request('/market/ranking')).data.rows,[],'灰度用量不可公开');
     const usage=(await workspace(customer)).requests;
     const projectUsage=usage.find(row=>row.requestId===successful[0].input.requestId);
@@ -467,17 +451,21 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     assert(!(await workspace(customer)).requests.some(row=>row.requestId===meteringId));
     assert(!JSON.stringify(await workspace(customer)).includes(planDigest));
     assert(!JSON.stringify(await application()).includes(planDigest));
-    assert.equal((await tenantWrite(customer,a,'projectRoute',{route:projectRoute})).status,200);
+    const rejectedInvocation=await bearer(planSecret,retiredModel);
+    assert.equal(rejectedInvocation.status,400);
+    assert.equal(rejectedInvocation.data.error.code,'INVALID_INPUT');
+    assert.equal((await bearer(planSecret,firstService.callId,{metadata:{_user:'vip'}})).status,400);
+    assert.equal((await packageState()).packageOrders[0].used,0);
     const planRequestId=crypto.randomUUID();
-    const routeInput={requestId:planRequestId,metadata:{_user:'vip'}};
-    const paidPlan=await bearer(planSecret,'project@support-contract',routeInput);
+    const planInput={requestId:planRequestId};
+    const paidPlan=await bearer(planSecret,firstService.callId,planInput);
     assert.equal(paidPlan.status,200,JSON.stringify(paidPlan.data));
     assert.equal(paidPlan.data.source,'mock');
     assert.equal(paidPlan.data.id,planRequestId);
     assert.equal(paidPlan.data.model,firstService.callId);
     const beforePlanCap=(await packageState()).packageOrders[0].used;
     assert(beforePlanCap>0);
-    assert.deepEqual((await bearer(planSecret,'project@support-contract',routeInput)).data,paidPlan.data);
+    assert.deepEqual((await bearer(planSecret,firstService.callId,planInput)).data,paidPlan.data);
     assert.equal((await packageState()).packageOrders[0].used,beforePlanCap);
     assert.equal(await monthly(a),initialMicros,'套餐抵扣不产生按量账单金额');
     assert.equal((await call({...body(sources[0].callId),requestId:planRequestId})).data.error.code,'REQUEST_ID_CONFLICT');
@@ -750,10 +738,6 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     assert.equal((await invoke({},other)).data.error.code,'project_unavailable');
     assert.equal((await configure('models',[{modelId:'foreign-model',rpm:1,tpm:null}])).status,422);
     assert.equal((await configure('models',[{modelId,rpm:1,tpm:99999}])).status,200);
-    const sharedCodeRoute={name:projectRoute.name,code:projectRoute.code,defaultService:third.projectServiceId,rules:[],fallback:[]};
-    assert.equal((await tenantWrite(customer,a,'projectRoute',{route:{...sharedCodeRoute,projectId}})).status,200);
-    assert.equal((await tenantWrite(other,b,'projectRoute',{route:{...sharedCodeRoute,projectId:otherProject.id}})).status,200);
-    assert.equal((await tenantWrite(customer,a,'projectRoute',{route:{...sharedCodeRoute,projectId}})).status,422);
     const settings={name:'项目策略验收',amount:'',warnAt:80,stop:false,retainContent:true};
     assert.equal((await configure('settings',settings)).status,200);
     const requestId=crypto.randomUUID();

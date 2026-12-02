@@ -14,7 +14,7 @@ test('a portal only replaces a fresh visit to the version home', () => {
     assert.equal(isPortalHomeEntry(new URL(path, origin)), true);
     assert.equal(portalHomeUrl(origin + path, origin), '');
   }
-  for (const path of ['/', '/index.html', '/moma_5.12.0_estack', '/moma_5.12.0_estack/index.html', '/moma_5.13.0_estack/retired']) {
+  for (const path of ['/', '/index.html', '/moma_5.12.0_estack', '/moma_5.12.0_estack/index.html', '/moma_5.13.0_estack/retired', '/planning', '/planning/', '/planning/index.html']) {
     assert.equal(portalHomeUrl(origin + path, origin), '', path);
   }
   for (const path of ['/','?page=workspace','#/admin-2/dashboard','#/auth/login','#/agreements/terms','order/serviceOrder/']) {

@@ -11,7 +11,7 @@ import { ProjectCreateDialog, ProjectLifecycleDialog, ProjectMembers, ProjectMod
 import './project-workspace.css';
 
 export default function ProjectWorkspace({ tenant, projectId, currentProjectId, onSelect, onOpen, onList, onListModeChange, onExperience, onAllocate,
-  onNavigate, view, initialTab, listMode, initialAction, onActionClose, renderRoutes, xa26, xa26Dialog, onBack }) {
+  onNavigate, view, initialTab, listMode, initialAction, onActionClose, xa26, xa26Dialog, onBack }) {
   const { identity, projects, organization, canCreateProject } = tenant;
   const modalRender = useProjectDialogAria(xa26Dialog);
   const [query, setQuery] = useState('');
@@ -50,7 +50,7 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
   </div>;
 
   const canConfigure = project?.canManage && project.status !== '已删除';
-  const available = personal ? ['settings','models','routes'] : canConfigure ? ['members','budget','models'] : ['members'];
+  const available = personal ? ['settings','models'] : canConfigure ? ['members','budget','models'] : ['members'];
   const tab = available.includes(initialTab) ? initialTab : available[0];
   const openTab = value => xa26Dialog ? setDialogTab(value) : onNavigate(project,'tab',{ view:value });
   const experience = project && tenant.projectServices.find(row => row.callable && projectServiceEnabled(project,row));
@@ -145,7 +145,6 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
       <Tabs key={project.id} className="project-tabs" aria-label="使用设置" activeKey={tab} onChange={openTab} keepDOM={false} tabPaneMotion={false}>
         <Tabs.TabPane itemKey="settings" tab="预算与日志"><ProjectSettings tenant={tenant} project={project} /></Tabs.TabPane>
         <Tabs.TabPane itemKey="models" tab="模型限流"><ProjectModels tenant={tenant} project={project} onExperience={onExperience ? service => onExperience(project, service) : undefined} /></Tabs.TabPane>
-        {renderRoutes && <Tabs.TabPane itemKey="routes" tab="项目分流">{renderRoutes(project)}</Tabs.TabPane>}
       </Tabs>
     </> : <Tabs key={project.id} className="project-tabs" aria-label="项目详情" activeKey={tab} onChange={openTab} keepDOM={false} tabPaneMotion={false}>
       <Tabs.TabPane itemKey="members" tab="项目成员"><ProjectMembers tenant={tenant} project={project} /></Tabs.TabPane>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Select, Table, Tag } from '@douyinfe/semi-ui';
 import { Chart, TimeSeriesChart } from './AnalyticsCharts';
-import { Activity, CircleCheck, Coins, Database, KeyRound, Route } from 'lucide-react';
+import { Activity, CircleCheck, Coins, Database, KeyRound } from 'lucide-react';
 import { shanghaiDate } from '../call-log-data.mjs';
 import { bucketLabel } from '../usage-data.mjs';
 import { tenantUsageMeter, tenantUsageReport, usageCacheRate, usageDimensionRows, usageMoney, usageRanking, usageSuccessRate, UNASSIGNED, USAGE_OVERVIEW } from '../tenant-usage-report.mjs';
@@ -110,7 +110,6 @@ function ClassicProjectOverview({ tenant, project, department, openTab, onNaviga
 function ProjectOverviewLinks({ tenant, project, department, openTab, onNavigate }) {
   const spend = tenant.projectBudgets[project.id];
   const budget = project.spendBudget?.amountMicros ? project.spendBudget : null;
-  const routes = tenant.projectRouting?.routes.filter(row => row.projectId === project.id) || [];
   const keys = tenant.keys.filter(row => row.projectId === project.id);
   const experience = tenant.logKeys.find(row => row.id === experienceKeyId(project.id));
   const enabled = new Set(tenant.projectServices.filter(row => projectServiceEnabled(project,row)).map(row => row.modelKey));
@@ -118,7 +117,6 @@ function ProjectOverviewLinks({ tenant, project, department, openTab, onNavigate
   const links = [
     ['预算', project.canManage && budget ? `${projectMoney(spend?.spent / 1_000_000)} / ${projectMoney(budget.amountMicros / 1_000_000)}` : project.canManage ? '不限' : '—', () => openTab('settings')],
     ['模型权限', `${enabled.size} 个可用模型`, () => openTab('models')],
-    ['项目分流', `${routes.length} 条`, () => onNavigate('route')],
     ['API Key', `${keys.length} 个可见 Key${experience ? ' · 在线体验已托管' : ''}`, () => openTab('keys')],
   ];
   const recentColumns = [
@@ -373,7 +371,6 @@ function Xa26ProjectOverview({ tenant, project, onNavigate, balance, personalPla
   }, [records, models, now, project.id, metricDays]);
   const resources = [
     [Database, '可用模型', new Set(tenant.projectServices.filter(row => projectServiceEnabled(project, row)).map(row => row.modelKey)).size, () => onNavigate('market')],
-    [Route, '智能路由策略', (tenant.projectRouting?.routes ?? empty).filter(row => row.projectId === project.id).length, () => onNavigate('route')],
     [KeyRound, '业务 API Key', tenant.keys.filter(row => row.projectId === project.id).length, () => onNavigate('keys')],
   ];
 

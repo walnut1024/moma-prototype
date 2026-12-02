@@ -42,35 +42,9 @@ export function activateOrder(state, orderId) {
 }
 
 export function simulateRequest(state, input) {
+  if (!isTenantRouteCall(input.modelId)) return simulateModelRequest(state, input);
   const key = state.apiKeys.find(row => row.id === input.keyId && row.kind !== 'experience');
-  if (isTenantRouteCall(input.modelId)) return simulateTenantRoute(state, input, key);
-  const code = input.modelId.startsWith('project@') ? input.modelId.slice('project@'.length) : null;
-  const route = code && (state.projectRoutes || []).find(row => row.code === code &&
-    row.projectId === key?.projectId && row.tenantId === key?.tenantId);
-  if (!route) return simulateModelRequest(state, { ...input, routeError:code ? 'project_route_forbidden' : undefined });
-  const services = new Map(routingServices(state).map(service => [service.id, service]));
-  const ruleIndex = route.rules.findIndex(rule => rule.value === (rule.field === 'apikey' ? key.id : input.metadata?._user));
-  const match = route.rules[ruleIndex];
-  const routeMatch = match ? { field:match.field, ruleIndex } : { field:'default' };
-  const targets = [...new Set([match?.service || route.defaultService, ...route.fallback])];
-  const previous = state.requests.find(row => row.tenantId === key.tenantId && row.requestId === input.requestId && row.projectRouteId === route.id);
-  if (previous) return simulateModelRequest(state, { ...input, modelId:previous.callId, projectRouteId:route.id });
-  let result;
-  let attempts = [];
-  for (const id of targets) {
-    const service = services.get(id);
-    if (!service) continue;
-    result = simulateModelRequest(state, { ...input, modelId:service.callId, projectRouteId:route.id, routeMatch, priorAttempts:attempts,
-      forceTimeout:input.forceTimeout && !attempts.some(attempt=>attempt.dispatched) });
-    attempts = result.request.attempts || attempts;
-    if (result.duplicate || result.request.httpStatus < 400 || ![
-      'model_unavailable', 'model_not_authorized', 'model_forbidden', 'project_model_not_enabled',
-      'provider_unavailable', 'provider_price_unavailable', 'model_price_unavailable', 'no_available_endpoint',
-      'project_model_rate_limit_exceeded', 'project_token_usage_unavailable', 'fallback_unavailable',
-      'order_required', 'plan_model_unavailable', 'plan_meter_unavailable', 'task_unsupported',
-    ].includes(result.request.error)) return result;
-  }
-  return result || simulateModelRequest(state, { ...input, projectRouteId:route.id, routeMatch, routeError:'project_route_unavailable' });
+  return simulateTenantRoute(state, input, key);
 }
 
 function simulateTenantRoute(state, input, key) {
@@ -108,7 +82,7 @@ function simulateTenantRoute(state, input, key) {
 
 function simulateModelRequest(state, { requestId, keyId, modelId:requestedModelId, usage = { input:1000, cached:0, output:200 },
   forceTimeout = false, cacheKey = 'demo-prompt', requirements = {}, purpose = 'customer',
-  projectRouteId, routeMatch, routeError, tenantRouteId, tenantRouteVersion, priorAttempts = [], content, marketOrders,
+  routeError, tenantRouteId, tenantRouteVersion, priorAttempts = [], content, marketOrders,
   allowedModelTypes, internal = false, allowMissingCost = false }) {
   const startedAt = Date.now(), services = routingServices(state);
   const selectedService=services.find(item=>item.callId && item.callId===requestedModelId);
@@ -123,7 +97,7 @@ function simulateModelRequest(state, { requestId, keyId, modelId:requestedModelI
   const access = lifecycleAccess(state, service || (model && { model }), key?.tenantId, { commercialOrder });
   const previous = state.requests.find(item => item.requestId === requestId && (marketOrders === undefined || item.tenantId === key?.tenantId));
   if (previous) {
-    const sameRequest=previous.keyId===keyId&&previous.tenantId===key?.tenantId&&previous.projectId===key?.projectId&&previous.modelId===modelId&&previous.serviceId===(service?.id || null)&&previous.projectRouteId===projectRouteId&&previous.tenantRouteId===tenantRouteId;
+    const sameRequest=previous.keyId===keyId&&previous.tenantId===key?.tenantId&&previous.projectId===key?.projectId&&previous.modelId===modelId&&previous.serviceId===(service?.id || null)&&!previous.projectRouteId&&previous.tenantRouteId===tenantRouteId;
     if(!sameRequest)return {state,request:{requestId,httpStatus:409,error:'request_id_conflict',attempts:[{dispatched:false,error:'request_id_conflict'}]},changes:[],duplicate:true};
     const error = projectAccessError(project, modelId, key, startedAt);
     const entitled = internal || marketOrders === undefined || key?.billingType === 'Token Plan' ||
@@ -217,7 +191,6 @@ function simulateModelRequest(state, { requestId, keyId, modelId:requestedModelI
   const changes = [{ type: "add", collection: "requests", record: request }];
   const price = saleFor(fulfilledSupply);
   request.error = error || null;
-  if (projectRouteId) Object.assign(request,{projectRouteId,routeMatch});
   if (tenantRouteId) Object.assign(request,{tenantRouteId,tenantRouteVersion});
   if (attempts.some(attempt => attempt.dispatched)) request.admittedAt = attempts.find(attempt=>attempt.dispatched).startedAt;
   if (internal) Object.assign(request, {settlement:'internal', departmentId:project?.organizationId || null,

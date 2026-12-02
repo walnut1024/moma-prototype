@@ -1,5 +1,5 @@
 import { API_PREFIX } from './api-path.js';
-import { appBase, appVersionId } from './src/prototype-ui.mjs';
+import { DEMO_BASE, PLANNING_BASE } from './src/prototype-ui.mjs';
 import { PORTAL_HOME_ENDPOINT } from './src/portal-home.mjs';
 import {validateApplicationConfig} from './src/mock/application-data.js';
 import { defineConfig } from 'vite';
@@ -9,8 +9,6 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { validateModelDataset, validateSystemModelData } from './src/mock/model-data.js';
 import { copyFileSync, mkdirSync } from 'node:fs';
-
-const outDir = path.resolve(import.meta.dirname, '../../dist', appVersionId);
 
 function portalStartup() {
   let config;
@@ -66,36 +64,40 @@ const scopeHaloeStyles = {
   },
 };
 
-export default defineConfig({
-  root: import.meta.dirname,
-  base: appBase,
-  resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
-  css: { postcss: { plugins: [scopeHaloeStyles] } },
-  optimizeDeps: { esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
-    build.onResolve({ filter: /^date-fns\// }, ({ path: source, importer }) => {
-      const path = semiDate(source, importer); if (path) return { path };
-    });
-  } }] } },
-  server: { host: '127.0.0.1', proxy: { [API_PREFIX]: { target:'http://127.0.0.1:'+Number(process.env.MOMA_5120_BACKEND_PORT || 15120), changeOrigin: false } } },
-  build: {
-    outDir,
-    assetsDir: "assets/compiled",
-    emptyOutDir: true,
-  },
-  plugins: [{
-    name: 'semi-date-fns',
-    // Semi's date-fns-tz 1.x needs Semi's date-fns 2.x, while the application uses 4.x.
-    enforce: 'pre',
-    resolveId(source, importer) {
-      return semiDate(source, importer);
+export default defineConfig(({ mode }) => {
+  const base = mode === 'planning' ? PLANNING_BASE : DEMO_BASE;
+  const outDir = path.resolve(import.meta.dirname, '../../dist', base.slice(1, -1));
+  return {
+    root: import.meta.dirname,
+    base,
+    resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
+    css: { postcss: { plugins: [scopeHaloeStyles] } },
+    optimizeDeps: { esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
+      build.onResolve({ filter: /^date-fns\// }, ({ path: source, importer }) => {
+        const path = semiDate(source, importer); if (path) return { path };
+      });
+    } }] } },
+    server: { host: '127.0.0.1', proxy: { [API_PREFIX]: { target:'http://127.0.0.1:'+Number(process.env.MOMA_5120_BACKEND_PORT || 15120), changeOrigin: false } } },
+    build: {
+      outDir,
+      assetsDir: "assets/compiled",
+      emptyOutDir: true,
     },
-  }, react(), tailwindcss(), portalStartup(), {
-    name: 'standalone-order-entry',
-    buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
-    writeBundle() {
-      const orderDir = path.join(outDir, 'order/serviceOrder');
-      mkdirSync(orderDir, { recursive: true });
-      copyFileSync(path.join(outDir, 'index.html'), path.join(orderDir, 'index.html'));
-    },
-  }],
+    plugins: [{
+      name: 'semi-date-fns',
+      // Semi's date-fns-tz 1.x needs Semi's date-fns 2.x, while the application uses 4.x.
+      enforce: 'pre',
+      resolveId(source, importer) {
+        return semiDate(source, importer);
+      },
+    }, react(), tailwindcss(), portalStartup(), {
+      name: 'standalone-order-entry',
+      buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
+      writeBundle() {
+        const orderDir = path.join(outDir, 'order/serviceOrder');
+        mkdirSync(orderDir, { recursive: true });
+        copyFileSync(path.join(outDir, 'index.html'), path.join(orderDir, 'index.html'));
+      },
+    }],
+  };
 });

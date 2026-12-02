@@ -11,6 +11,7 @@ import EnterprisePage from './EnterprisePage';
 import IndividualUsersPage from './IndividualUsersPage';
 import { isManagedCustomerAccount, accountDataSource, accountDataSourceOptions } from './account-data-source';
 import { tenantHref } from './access-control.mjs';
+import { appProfile } from '../prototype-ui.mjs';
 
 export default function CustomerPage(props) {
   const translateLabel = useChannelText();
@@ -24,7 +25,8 @@ export default function CustomerPage(props) {
     history.replaceState(null, '', '#/admin-2/tenants' + (next.size ? '?' + next : '')); setParams(next);
   };
   if (internal || params.has('enterprise') || params.get('create') === 'enterprise') return <EnterprisePage {...props}/>;
-  if (params.has('personal') || params.get('create') === 'personal') return <IndividualUsersPage state={state} transact={transactIndividual} conflict={conflict} dirtyRef={dirtyRef}/>;
+  const canOpenPersonal = appProfile.features.personalTenantCreation;
+  if (params.has('personal') || canOpenPersonal && params.get('create') === 'personal') return <IndividualUsersPage state={state} transact={transactIndividual} conflict={conflict} dirtyRef={dirtyRef}/>;
   const q = params.get('q') || '', type = params.get('type') || '', status = params.get('status') || '';
   const rows = state.tenants.filter(tenant => isManagedCustomerAccount(tenant) && (!params.get("source") || accountDataSource(tenant) === params.get("source")) && (!type || (type === '个人' ? tenant.type === '个人' : ['企业', '政府'].includes(tenant.type))) && (!status || tenant.status === status) && `${tenant.name} ${tenant.id}`.toLowerCase().includes(q.trim().toLowerCase()));
   const size = normalizePageSize(params.get('size')), page = Math.max(1, Math.min(Number(params.get('page')) || 1, Math.ceil(rows.length / size) || 1));
@@ -36,7 +38,7 @@ export default function CustomerPage(props) {
       description={translateLabel('查看租户信息和模型服务授权。', 'Review tenant information and model service authorizations.')}/>
     {(conflict || state.storageError) && <Banner type="warning" closeIcon={null} description={conflict ? '数据已变化，请载入新版本后再操作。' : '数据读取失败，请恢复数据后再操作。'}/>}
     <Card><FilterToolbar className="enterprise-list-toolbar">
-      {state.spacePolicy?.personalEnabled !== false && <Button disabled={!canWrite}
+      {canOpenPersonal && state.spacePolicy?.personalEnabled !== false && <Button disabled={!canWrite}
         onClick={() => { location.hash = '#/admin-2/tenants?create=personal'; }}>{translateLabel("开通个人租户")}</Button>}
       <Button theme="solid" icon={<IconPlus size={12} aria-hidden="true"/>} disabled={!canWrite}
         onClick={() => { location.hash = '#/admin-2/tenants?create=enterprise'; }}>{translateLabel("开通政企租户")}</Button>

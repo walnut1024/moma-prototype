@@ -30,7 +30,7 @@ test('routes API v1 to the backend and never serves its failures as HTML', async
 
 test('answers retired supplier-template URLs with 410 without looking up static assets', async () => {
   const env = { ASSETS: { fetch: () => { throw Error('Retired template must not read assets'); } } };
-  for (const base of ['ui-modified', 'moma_5.12.0_estack']) {
+  for (const base of ['ui-modified', 'planning', 'moma_5.12.0_estack']) {
     const url = 'https://example.test/' + base + '/templates/supplier-offers.xlsx';
     for (const request of [
       new Request(url),
@@ -88,16 +88,18 @@ test("does not turn missing API or write requests into the app shell", async () 
   }
 });
 
-test("uses the independent 5.12.0 shell for its nested routes", async () => {
-  const calls = [];
-  await worker.fetch(new Request('https://example.test/ui-modified/order/serviceOrder', {
-    headers: { accept: 'text/html' },
-  }), { ASSETS: { fetch: async request => {
-    const pathname = new URL(request.url).pathname;
-    calls.push(pathname);
-    return new Response('', { status: calls.length === 1 ? 404 : 200 });
-  } } });
-  assert.deepEqual(calls, ['/ui-modified/order/serviceOrder', '/ui-modified/index.html']);
+test('uses the matching 5.12.0 shell for each variant nested route', async () => {
+  for (const base of ['/planning/', '/ui-modified/']) {
+    const calls = [];
+    await worker.fetch(new Request('https://example.test' + base + 'order/serviceOrder', {
+      headers: { accept: 'text/html' },
+    }), { ASSETS: { fetch: async request => {
+      const pathname = new URL(request.url).pathname;
+      calls.push(pathname);
+      return new Response('', { status: calls.length === 1 ? 404 : 200 });
+    } } });
+    assert.deepEqual(calls, [base + 'order/serviceOrder', base + 'index.html']);
+  }
 });
 
 test("emits the files required by Sites packaging", async () => {
@@ -110,11 +112,13 @@ test('routes retired template URLs to the Worker and ships the shared model-mate
   const routes = JSON.parse(await readFile(new URL('../dist/client/_routes.json', import.meta.url), 'utf8'));
   assert.deepEqual(routes, {
     version: 1,
-    include: ['/api/v1', '/api/v1/*', '/ui-modified/templates/supplier-offers.xlsx', '/moma_5.12.0_estack/templates/supplier-offers.xlsx'],
+    include: ['/api/v1', '/api/v1/*', '/ui-modified/templates/supplier-offers.xlsx', '/planning/templates/supplier-offers.xlsx', '/moma_5.12.0_estack/templates/supplier-offers.xlsx'],
     exclude: [],
   });
-  const assets = new URL('../dist/client/ui-modified/templates/', import.meta.url);
-  await assert.rejects(access(new URL('supplier-offers.xlsx', assets)), { code: 'ENOENT' });
-  const workbook = await readFile(new URL('model-material-import.xlsx', assets));
-  assert.deepEqual(workbook.subarray(0, 4), Buffer.from([80, 75, 3, 4]));
+  for (const base of ['planning', 'ui-modified']) {
+    const assets = new URL('../dist/client/' + base + '/templates/', import.meta.url);
+    await assert.rejects(access(new URL('supplier-offers.xlsx', assets)), { code: 'ENOENT' });
+    const workbook = await readFile(new URL('model-material-import.xlsx', assets));
+    assert.deepEqual(workbook.subarray(0, 4), Buffer.from([80, 75, 3, 4]));
+  }
 });

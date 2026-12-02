@@ -23,17 +23,17 @@ test('retired 5.13.0, 5.11.0 and 5.10.2 have no source, public output, deployed 
   assert.ok(!Object.hasOwn(scripts, 'build:ui-modified'));
 });
 
-test('the static root opens the only packaged version', () => {
+test('the static root opens the published demo and both variants are packaged', () => {
   const index = read('index.html');
   assert.equal(read('dist/client/index.html'), index);
   assert.match(index, /http-equiv="refresh" content="0; url=\/ui-modified\/"/);
   assert.ok(index.includes('href="/ui-modified/"'));
   const packagedDirectories = fs.readdirSync(path.join(root, 'dist/client'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory()).map(entry => entry.name);
-  assert.deepEqual(packagedDirectories, ['ui-modified']);
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  assert.deepEqual(packagedDirectories, ['planning', 'ui-modified']);
 });
 
-test('Pages opens the current version and carries planning deep links to it', () => {
+test('Pages opens the demo and keeps the issued redirects from retired paths', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
     '/ /ui-modified/ 302',
@@ -45,12 +45,14 @@ test('Pages opens the current version and carries planning deep links to it', ()
   ].sort());
 });
 
-test('the unified 5.12.0 build retains resolvable runtime assets', () => {
-  const entry = read('dist/client/ui-modified/index.html');
-  const assets = [...entry.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
-  assert.ok(assets.length >= 2);
-  for (const asset of assets) {
-    for (const id of retiredVersions) assert.ok(!asset.includes(id));
-    assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
+test('both 5.12.0 builds retain resolvable runtime assets', () => {
+  for (const base of ['planning', 'ui-modified']) {
+    const entry = read('dist/client/' + base + '/index.html');
+    const assets = [...entry.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
+    assert.ok(assets.length >= 2);
+    for (const asset of assets) {
+      for (const id of retiredVersions) assert.ok(!asset.includes(id));
+      assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
+    }
   }
 });

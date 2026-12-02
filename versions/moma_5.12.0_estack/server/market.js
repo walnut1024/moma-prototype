@@ -193,7 +193,6 @@ export async function marketCatalogue(db, session, { display = false, projectId,
       canOrder:!internal && license?.commerceWritable !== false && !offer.paused && Boolean(prices) && offer.allowed,
       ordered:!internal && Boolean(row.order_id), orderedAt:internal ? null : row.order_created_at,
       callable:Boolean(prices && (internal && offer.allowed || tenant && row.order_id)), stage:row.listing_stage,
-      projectServiceId:serviceReferences({models:[offer.model]}).find(service => service.callId === row.call_id)?.id,
     }];
   });
   const orders=tenant && !internal?(await db.prepare(`SELECT purchase.id,purchase.offer_id AS offerId,offer.id AS callId,purchase.created_at AS createdAt,CASE WHEN purchase.cancelled_at IS NOT NULL THEN 'cancelled' WHEN offer.retired_at IS NULL THEN offer.listing_stage ELSE 'withdrawn' END AS stage

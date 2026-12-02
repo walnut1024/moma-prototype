@@ -12,7 +12,6 @@ const moduleArtwork = {
   '模型订购': 'orderManageList',
   '订购与账单': 'orderManageList',
   '智能路由': 'smartRouteList',
-  '项目分流': 'smartRouteList',
   'Token 计算器': 'tokenCalculator',
 };
 

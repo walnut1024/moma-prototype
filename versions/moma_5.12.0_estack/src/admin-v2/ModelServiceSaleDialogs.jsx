@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { appProfile } from '../prototype-ui.mjs';
 import { History, Tag, UserRound } from 'lucide-react';
 import { Button, Select, Space, Tabs, Typography } from './xa24/HaloUI.jsx';
 import AdminStatus from './AdminStatus';
@@ -20,7 +21,8 @@ function QuoteItems({ items }) {
 }
 
 export const modelServiceSaleAudience = (state, sale) => salesAudienceLabel(state, {
-  openScope: sale.stage === 'formal' ? 'all' : 'selected', tenantIds: sale.stage === 'gray' ? sale.grayTenantIds : [],
+  openScope: sale.stage === 'formal' ? 'all' : 'selected',
+  tenantIds: sale.grayTenantIds ?? [],
 });
 
 function TenantPicker({ choices, tenantIds, change, disabled }) {
@@ -79,7 +81,8 @@ function SaleAudience({ state, row, ops, change, busy }) {
   const [revision, setRevision] = useState(row.revision);
   const [preview, setPreview] = useState(false);
   const choices = tenantsForSale(state), stale = revision !== row.revision;
-  const canSave = ops.can && row.stage === 'gray' && !busy && !stale && hasValidTenants(tenantIds, choices);
+  const canEditScope = appProfile.features.graySales && row.stage === 'gray';
+  const canSave = canEditScope && ops.can && !busy && !stale && hasValidTenants(tenantIds, choices);
   const changed = tenantIds.length !== row.grayTenantIds.length || tenantIds.some(id => !row.grayTenantIds.includes(id));
   const current = modelServiceSaleAudience(state, row);
   const submit = async () => {
@@ -92,14 +95,14 @@ function SaleAudience({ state, row, ops, change, busy }) {
   };
   return <div className="ss-body">
     <Typography.Text>当前范围：{current}</Typography.Text>
-    {row.stage === 'gray' && <>
+    {canEditScope && <>
       {stale && <Notice error>售卖配置已更新，当前输入保留。
         <Button theme="borderless" disabled={busy} onClick={() => { setRevision(row.revision); setPreview(false); }}>按最新范围重新核对</Button>
       </Notice>}
       <TenantPicker choices={choices} tenantIds={tenantIds} disabled={!ops.can || busy} change={ids => { setTenantIds(ids); ops.dirty(true); }}/>
       <div className="ss-footer"><Button theme="solid" disabled={!canSave || !changed} onClick={() => setPreview(true)}>预览变更</Button></div>
     </>}
-    {preview && <Modal title="确认销售对象变更" description={row.callId} onClose={() => !busy && setPreview(false)} footer={<>
+    {appProfile.features.graySales && preview && <Modal title="确认销售对象变更" description={row.callId} onClose={() => !busy && setPreview(false)} footer={<>
       <Button disabled={busy} onClick={() => setPreview(false)}>返回修改</Button>
       <Button theme="solid" loading={busy} disabled={!canSave} onClick={submit}>确认保存</Button>
     </>}>

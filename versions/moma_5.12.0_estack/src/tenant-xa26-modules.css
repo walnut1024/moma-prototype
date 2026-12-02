@@ -55,7 +55,7 @@ body:has(.tenant-xa26) :is(.semi-modal, .semi-sidesheet, .semi-select-option-lis
 .tenant-xa26 .front-main .front-page-header-art { display: block; flex: 0 0 80px; width: 80px; height: 80px; object-fit: contain; pointer-events: none; }
 
 .tenant-xa26 .front-main :is(.tenant-key-tabs, .api-key-unified > .tenant-keys-panel, .model-order-panel, .service-order-panel, .order-meta,
-  .us-content, .us-chart, .us-chart-nav, .operation-panel, .smart-routing > .semi-tabs, .route-page > .route-list,
+  .us-content, .us-chart, .us-chart-nav, .operation-panel, .smart-routing > .semi-tabs,
   .cl-page.us-page > .cl-panel, .tool-access-picker, .tool-access-guide, .tool-access-toc) {
   min-width: 0;
   border: 0;
@@ -65,7 +65,7 @@ body:has(.tenant-xa26) :is(.semi-modal, .semi-sidesheet, .semi-select-option-lis
 }
 
 .tenant-xa26 .front-main :is(.tenant-key-tabs, .api-key-unified > .tenant-keys-panel, .operation-panel,
-  .smart-routing > .semi-tabs, .route-page > .route-list, .cl-page.us-page > .cl-panel, .tool-access-picker, .tool-access-guide) {
+  .smart-routing > .semi-tabs, .cl-page.us-page > .cl-panel, .tool-access-picker, .tool-access-guide) {
   padding: var(--xa26-padding);
 }
 

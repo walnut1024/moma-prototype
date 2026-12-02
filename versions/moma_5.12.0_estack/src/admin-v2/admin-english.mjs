@@ -430,7 +430,6 @@ const englishText = new Map(Object.entries({
   '对外商业运营': 'Commercial Operations',
   '研发须知': 'Engineering Notes',
   '平台术语': 'Platform Glossary',
-  '需求文档': 'Requirements',
   '编辑信息': 'Edit Details',
   '设置可见性': 'Set Visibility',
   '关联模型服务': 'Link Model Services',

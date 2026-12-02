@@ -18,7 +18,7 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     ['流量运营', '限流配置'],
     ['访问控制', '租户管理', '项目管理'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
-    ['研发须知', '平台术语', '需求文档'],
+    ['研发须知', '平台术语'],
   ]);
   assert.deepEqual(menu('maintenance'), [
     ['运行分析', '模型性能', '调用日志'],

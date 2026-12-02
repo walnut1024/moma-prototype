@@ -6,7 +6,7 @@ export const experiencePages = { text:'文本生成', image:'图片生成', vide
 export function readProjectScope(params = new URLSearchParams(location.search)) {
   const preset = params.get('preset') || '';
   const panel = params.get('panel');
-  return { id:params.get('project') || '', projectRules:params.get('routeType') === 'project', space:params.get('scope') === 'space', days:Number(params.get('days')) || 1,
+  return { id:params.get('project') || '', space:params.get('scope') === 'space', days:Number(params.get('days')) || 1,
     keyId:params.get('keyId') || '', modelId:params.get('modelId') || '', requestId:params.get('requestId') || '',
     view:params.get('view') || '',
     routing: { type:preset || params.get('routeType') === 'preset' ? 'preset' : 'auto', preset,

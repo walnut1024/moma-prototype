@@ -1,5 +1,5 @@
 import { availableWorkspaces, canAccessPage, WORKSPACE_HOME } from './admin-v2/navigation.mjs';
-import { appBase } from './prototype-ui.mjs';
+import { appBase, appProfile, profileAllowsAdminPage } from './prototype-ui.mjs';
 
 export const LOGIN_BASE = appBase;
 
@@ -22,7 +22,10 @@ export function loginDestination(returnTo, account) {
     const home = WORKSPACE_HOME[availableWorkspaces(account.role)[0]];
     if (!home) throw Error('当前账号没有可访问的后台工作区');
     const page = hash?.match(/^#\/admin-2\/([^/?]+)/)?.[1];
-    return target && new URL(target, 'https://moma.invalid').pathname === LOGIN_BASE && page && canAccessPage(account.role, page) ? target : LOGIN_BASE + '#/admin-2/' + home;
+    const params = new URLSearchParams(hash?.split('?')[1] || '');
+    return target && new URL(target, 'https://moma.invalid').pathname === LOGIN_BASE && page
+      && profileAllowsAdminPage(appProfile, page, params) && canAccessPage(account.role, page, undefined, params)
+      ? target : LOGIN_BASE + '#/admin-2/' + home;
   }
   return target && !hash.startsWith('#/admin') ? target : LOGIN_BASE + '?page=home';
 }

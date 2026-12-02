@@ -9,7 +9,7 @@ import { experienceOptions, marketCatalogue, marketRanking, marketCompletion, ma
 import { changeCustomerPassword, createMarketSession, customerIdentity, dualDemoAdminLogin, dualDemoUserId, issueCustomerChallenge, marketCookie, marketSession,
   resetCustomerPassword, verifiedCustomerCredential } from './customer-identity.js';
 import { acceptCustomerInvitation, applicationBootstrap, applicationCommand, customerInvocation, dualDemoIdentity, initializeApplication, inspectCustomerInvitation,
-  adminTenantSession, issueCustomerInvitation, tenantCommand, tenantWorkspace, validCallMetadata, validCallModel } from './application.js';
+  adminTenantSession, issueCustomerInvitation, tenantCommand, tenantWorkspace, validCallModel } from './application.js';
 import { API_PREFIX, isApiPath } from '../api-path.js';
 import { commercialModelWrite, deploymentLicense, LICENSE_UNAVAILABLE } from '../src/deployment-license.mjs';
 import { effectiveInstalledLicense, licenseDetails, readInstalledLicense, saveInstalledLicense, verifyDeploymentLicense } from './deployment-license.js';
@@ -25,7 +25,6 @@ import { loadModelWorkspace } from './model-repository.js';
 import { supplierDirectory } from '../src/admin-v2/moma-provider.js';
 import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
 import { channelHealthCatalogue } from '../src/admin-v2/channel-health-catalogue.mjs';
-import modelOperationsRequirementsContent from './model-operations-requirements-content.js';
 const COOKIE = 'moma5120_v2_session';
 const encoder = new TextEncoder();
 const MAX_BODY = 256 * 1024;
@@ -252,8 +251,7 @@ async function route(request, env, requestId) {
   const credentialPath = /^\/channels\/([A-Za-z0-9:_.-]{1,200})\/verify-credential$/.exec(path);
   const newServices = path === '/model-services-new';
   const serviceSalesPath = path === '/model-service-sales';
-  const requirementsPath = path === '/docs/model-operations';
-  const known = path === '/channel-health' || requirementsPath || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = path === '/channel-health' || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -299,8 +297,8 @@ async function route(request, env, requestId) {
     const sentId=request.headers.get('x-request-id');
     if (sentId!==null && !identifier(sentId)) fail(400,'INVALID_INPUT','请求 ID 无效');
     const body=await bodyJson(request,32*1024);
-    fields(body,['model','messages','metadata','stream','routing']);
-    if (!validCallModel(body.model) || !validCallMetadata(body.metadata) || !validRouteOptions(body.model,body.routing) ||
+    fields(body,['model','messages','stream','routing']);
+    if (!validCallModel(body.model) || !validRouteOptions(body.model,body.routing) ||
         body.stream!==undefined && body.stream!==false ||
         !Array.isArray(body.messages) || !body.messages.length || body.messages.length>20 ||
         body.messages.some(item=>!item || !['system','user','assistant'].includes(item.role) ||
@@ -529,7 +527,7 @@ async function route(request, env, requestId) {
         ['images','simulateDenied'].some(field=>body[field]!==undefined && typeof body[field]!=='boolean') ||
         (body.imageCount!==undefined && (body.task!=='image' || ![1,2,3,4].includes(body.imageCount))) ||
         (body.speechMode!==undefined && (body.task!=='voice' || !['asr','tts'].includes(body.speechMode)))) fail(400,'INVALID_INPUT','体验参数无效');
-    if (!identifier(body.requestId) || !validCallModel(body.model) || body.model.startsWith('project@') ||
+    if (!identifier(body.requestId) || !validCallModel(body.model) ||
         !validRouteOptions(body.model,body.routing) || isTenantRouteCall(body.model) && (body.task !== 'text' || body.images) ||
         !Array.isArray(body.messages) || body.messages.length!==1 || body.messages[0]?.role!=='user' ||
         typeof body.messages[0].content!=='string' || !body.messages[0].content.trim() || body.messages[0].content.length>2000 ||
@@ -547,14 +545,6 @@ async function route(request, env, requestId) {
     return json(await marketCompletion(db,session,body));
   }
   const actor = await authenticate(request, db);
-  if (requirementsPath) {
-    if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无权查看模型运营需求文档');
-    if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
-    if (!modelOperationsRequirementsContent) fail(503, 'DOCUMENT_UNAVAILABLE', '需求文档暂不可用');
-    const response = json({ html: modelOperationsRequirementsContent });
-    response.headers.set('Cache-Control', 'private, no-store');
-    return response;
-  }
   if (tenantResources) {
     if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定租户的资源');
     const [,tenantId,resource] = tenantResources;
@@ -574,7 +564,7 @@ async function route(request, env, requestId) {
       return json(await issueCustomerInvitation(db,session,body.membershipId),201);
     }
     fields(body,['operationId','tenantId','expectedRevision','action','data']);
-    if (!['organization','projectCreate','projectUpdate','projectRoute','keys'].includes(body.action)) {
+    if (!['organization','projectCreate','projectUpdate','keys'].includes(body.action)) {
       fail(403,'FORBIDDEN','此入口仅支持组织及项目管理');
     }
     if (session.tenant.internal && body.action !== 'organization') {

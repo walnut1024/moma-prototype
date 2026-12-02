@@ -1,2 +1,5 @@
 /ui-modified/assets/compiled/*
   Cache-Control: public, max-age=31536000, immutable
+
+/planning/assets/compiled/*
+  Cache-Control: public, max-age=31536000, immutable

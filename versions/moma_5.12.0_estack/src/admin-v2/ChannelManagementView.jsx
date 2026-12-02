@@ -16,6 +16,7 @@ import { workbenchProtocolLabel } from './workbench-protocol';
 import { channelRequestUrls, channelListPaths, channelListType, channelSourceTypeLabel } from './channel-connection-directory';
 import { demoConnectionDeploymentId } from './inference-demo-data.js';
 import { inferenceConnectionExample } from './inference-connection-example.mjs';
+import { appProfile } from '../prototype-ui.mjs';
 import { channelKeyMode, channelKeyStrategyLabel } from './ChannelCredentials';
 import { connectionKeys } from './connection-state';
 import { CHANNEL_PROCUREMENT_BATCH_LIMIT } from './channel-change-management';
@@ -225,7 +226,7 @@ export default function ChannelManagementView({ state, connections, ops, open, f
   };
   if (connectionId) {
     const saved = connections.find(row => row.id === connectionId);
-    const example = !saved && connectionId === inferenceConnectionExample.id;
+    const example = appProfile.features.inferenceConnectionSample && !saved && connectionId === inferenceConnectionExample.id;
     const channel = saved ?? (example ? inferenceConnectionExample : null);
     return <div className="admin-page-stack xa24-page xa24-channel-page" ref={focusTarget} tabIndex={-1} aria-label={channel?.name || '连接详情'}>
       {channel ? <ChannelDetails state={state} channel={channel} creation={saved && creationFor(saved)}
@@ -256,7 +257,7 @@ export default function ChannelManagementView({ state, connections, ops, open, f
     matches.unshift(demoConnection);
   }
   const example = inferenceConnectionExample;
-  if (!filtered && matchesQuery(example) && !connections.some(row =>
+  if (appProfile.features.inferenceConnectionSample && !filtered && matchesQuery(example) && !connections.some(row =>
     row.id === example.id || row.endpoint.inferenceSource?.deploymentId === demoConnectionDeploymentId)) {
     matches.unshift(example);
   }

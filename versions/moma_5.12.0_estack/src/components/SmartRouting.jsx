@@ -3,7 +3,6 @@ import { Banner, Button, Checkbox, Dropdown, Input, InputNumber, Modal, RadioGro
 import { ArrowLeft, ChevronDown, Plus, RefreshCw, Route, Search } from 'lucide-react';
 import FrontPageHeader from './FrontPageHeader';
 import { useProjectDialogAria } from './ProjectConfiguration';
-import ProjectRoutes from './ProjectRoutes';
 import { FilterPagination } from './FilterControls';
 import { displaySmartRouteName } from '../display-copy.mjs';
 import { shanghaiDate } from '../shanghai-date.mjs';
@@ -17,7 +16,6 @@ const empty = { models: [], providers: [], excludedProviders: [], excludedModels
   sort: 'default', fallbackModel: '', costTier: 'medium', preventOverrides: false, label: '', description: '', systemPrompt: '', parameters: {} };
 const option = (value, label, disabled = false) => ({ value, label, disabled });
 const title = row => row.kind ? tenantRouteLabel(row) : displaySmartRouteName(row);
-const scopeType = project => project ? 'project' : 'preset';
 const copy = async value => {
   try { await navigator.clipboard.writeText(value); Toast.success('已复制'); }
   catch { Toast.error('复制失败，请手动复制'); }
@@ -147,14 +145,12 @@ function ApiExample({ route, apiUrl, openKeys, projectId }) {
   const body = JSON.stringify({
     model: route.callId,
     messages: [{ role: 'user', content: '请总结这段文本' }],
-    ...(route.hasUserRule && { metadata: { _user: 'YOUR_USER_LABEL' } }),
     ...(override && mayOverride && { routing: { cost_tier: 'low' } }),
   }, null, 2);
   const curl = `curl '${apiUrl}' \\\n  -H "Authorization: Bearer $MOMA_API_KEY" \\\n  -H 'Content-Type: application/json' \\\n  --data '${body}'`;
   return <div className="sr-stack">
-    {!route.projectRoute && !route.enabled && <Banner type="info" description="请先启用该路由。" />}
+    {!route.enabled && <Banner type="info" description="请先启用该路由。" />}
     <p>使用当前项目的 API Key 发起文本请求。</p>
-    {route.hasUserRule && <p>按用户标签匹配时，在 <code>metadata._user</code> 填入规则中的值。</p>}
     {mayOverride && <Checkbox checked={override} onChange={event => setOverride(event.target.checked)}>包含单次成本偏好</Checkbox>}
     <div className="sr-row"><Button size="small" onClick={() => openKeys(route.projectId || projectId)}>前往 API 密钥</Button>
       <Button size="small" onClick={() => copy(curl)}>复制示例</Button></div>
@@ -305,8 +301,8 @@ function RouteHistory({ route, models, changeStatus, busy, canWrite }) {
   </div>;
 }
 
-export default function SmartRouting({ tenant, projectId, projectRules, embedded = false, view, navigate, setDirty, saveRoute,
-  openKeys, openOrders, openExperience, apiUrl, projectCallId }) {
+export default function SmartRouting({ tenant, projectId, view, navigate, setDirty, saveRoute,
+  openKeys, openOrders, openExperience, apiUrl }) {
   const xa26 = useContext(TenantXa26Context);
   const [query, setQuery] = useState('');
   const [api, setApi] = useState(null);
@@ -327,8 +323,7 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
   const [router] = auto;
   const strategy = auto.find(row => row.callId === view.strategy);
   const preset = routes.find(row => row.kind === 'preset' && row.callId === view.preset);
-  const tab = projectRules || view.type === 'preset' ? 'rules' : 'auto';
-  const type = scopeType(projectRules);
+  const tab = view.type === 'preset' ? 'preset' : 'auto';
   const validCount = row => {
     const config = activeTenantVersion(row)?.config;
     return config ? new Set(routeTargets(config,services,'').map(service => service.modelKey)).size : 0;
@@ -419,13 +414,6 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
     : <Modal visible title="API 示例" footer={null} onCancel={() => setApi(null)} width={660} className="smart-routing-dialog">
       <ApiExample route={api} apiUrl={apiUrl} openKeys={openKeys} projectId={projectId} />
     </Modal>);
-  if (projectRules) return <div className={embedded ? "smart-routing" : "route-page smart-routing"}>
-    {!embedded && <FrontPageHeader title="项目分流" icon={Route} description={project?.name}
-      actions={<Button theme="borderless" onClick={()=>navigate({})}>返回智能路由</Button>} />}
-    <ProjectRoutes key={projectId} tenant={tenant} projectId={projectId} openApi={row=>setApi({...row,callId:projectCallId(row.code),projectRoute:true,
-      hasUserRule:row.rules.some(rule=>rule.field==='metadata._user')})}/>
-    {apiOverlay}
-  </div>;
   if (xa26 && !view.settings && !view.preset && !view.create) {
     const matchingAuto = [title(router),router.callId].some(value => value.toLowerCase().includes(query.trim().toLowerCase()));
     const rows = [...(matchingAuto ? [router] : []),...presets];
@@ -461,7 +449,6 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
         <div className="sr-toolbar">
           <Button theme="solid" icon={<Plus size={14}/>} disabled={!canWrite} onClick={()=>setRouteForm({})}>新建智能路由</Button>
           <div className="sr-row">
-            {project && <Button theme="borderless" type="tertiary" onClick={()=>navigate({routeType:'project'})}>项目分流</Button>}
             <Input aria-label="搜索智能路由" placeholder="按名称搜索" suffix={<Search size={15}/>}
               showClear value={query} onChange={value=>{setQuery(value);setPage(1);}} />
             <Button theme="borderless" type="tertiary" aria-label="刷新智能路由" icon={<RefreshCw size={15}/>} onClick={tenant.reload}/>
@@ -479,11 +466,10 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
   return <div className="route-page smart-routing">
     <FrontPageHeader title="智能路由" icon={Route}
       description={xa26 ? '根据输入请求的内容、上下文、性能需求或成本等因素，自动选择最优模型。' : project ? `所属项目 · ${project.name}` : undefined}
-      actions={<>
-        {xa26 && <Button theme="borderless" onClick={()=>{setQuery('');navigate(tab==='auto' ? {routeType:'preset'} : {});}}>{tab==='auto' ? '模型预设' : '智能匹配'}</Button>}
-        {project && <Button theme="borderless" onClick={()=>navigate({routeType:'project'})}>项目分流</Button>}
-      </>} />
-    {tenant.error && type !== 'project' && <Banner type="warning" description={tenant.error} />}
+      actions={xa26 && <Button theme="borderless" onClick={()=>{setQuery('');navigate(tab==='auto' ? {routeType:'preset'} : {});}}>
+        {tab==='auto' ? '模型预设' : '智能匹配'}
+      </Button>} />
+    {tenant.error && <Banner type="warning" description={tenant.error} />}
     {error && <Banner type="danger" description={error} />}
     <Tabs className={xa26 ? 'xa26-routing-views' : undefined} activeKey={tab}
       onChange={key => navigate(key === 'auto' ? {} : {routeType:'preset'})} keepDOM={false} tabPaneMotion={false}>
@@ -506,9 +492,9 @@ export default function SmartRouting({ tenant, projectId, projectRules, embedded
           </dl>
         </section>}
       </Tabs.TabPane>
-      <Tabs.TabPane itemKey="rules" tab={projectRules ? "项目分流" : "模型预设"}>
+      <Tabs.TabPane itemKey="preset" tab="模型预设">
         <div className="sr-toolbar">
-          {type === 'preset' && !view.preset && !view.create && <div className="sr-row">
+          {!view.preset && !view.create && <div className="sr-row">
             <Input aria-label="搜索模型预设" placeholder="搜索名称或调用 ID" value={query} onChange={setQuery} />
             <Button theme="solid" disabled={!canWrite} onClick={() => navigate({routeType:'preset',edit:'new'})}>新建模型预设</Button>
           </div>}

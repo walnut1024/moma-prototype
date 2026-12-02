@@ -1988,13 +1988,6 @@ main:where(.front-main, .version-main) {
 .route-guide span:not(:last-child):after {
   display: none;
 }
-.route-list {
-  min-height: 532px;
-  margin-top: 20px;
-  padding: 20px;
-  border-radius: 16px;
-  background: #fff;
-}
 .route-tools {
   display: flex;
   justify-content: space-between;
@@ -2050,15 +2043,6 @@ main:where(.front-main, .version-main) {
   border: 0;
   background: none;
   color: #1a6aff;
-}
-.route-list > footer {
-  text-align: right;
-  margin-top: 20px;
-}
-.route-list > footer select {
-  height: 32px;
-  border: 1px solid #d9dee8;
-  border-radius: 4px;
 }
 .route-modal > div {
   width: 860px;
@@ -2994,7 +2978,6 @@ main:where(.front-main, .version-main) {
 .front-main .route-guide > div { height: 88px; gap: 8px; }
 .front-main .route-guide span { padding: 12px; }
 .front-main .route-guide strong { font-size: 14px; }
-.front-main .route-list { min-height: 0; margin-top: 8px; padding: 12px; border: 1px solid #e0e6f0; border-radius: 6px; }
 .front-main .route-tools > .primary { width: auto; min-width: 154px; height: 34px; padding: 0 12px; white-space: nowrap; }
 .front-main .route-table { margin-top: 10px; }
 .front-main > .ranking-page { padding: 8px; background: #f7f8fc; }

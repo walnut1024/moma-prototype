@@ -1,5 +1,6 @@
 import { useChannelText } from './channel-language';
 import { resourceId } from '../resource-id.mjs';
+import { appProfile } from '../prototype-ui.mjs';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { useId, useEffect, useState } from 'react';
@@ -292,7 +293,8 @@ export default function IndividualUsersPage({ state, transact, conflict }) {
     else location.hash = hash;
     setParams(next);
   };
-  const [opening,setOpening]=useState(() => new URLSearchParams(location.hash.split('?')[1] || '').get('create') === 'personal');
+  const canOpenPersonal = appProfile.features.personalTenantCreation;
+  const [opening,setOpening]=useState(() => canOpenPersonal && new URLSearchParams(location.hash.split('?')[1] || '').get('create') === 'personal');
   const userId = params.get('personal');
   const account = managedIndividualAccounts(state).find(item => item.tenant.ownerId === userId);
   const filters = { q: params.get('q') || '', status: params.get('status') || '', source: params.get('source') || '' };
@@ -333,7 +335,7 @@ export default function IndividualUsersPage({ state, transact, conflict }) {
           {account.tenant.status === '停用' ? '解冻租户' : '冻结租户'}
         </Button>
       </Space>}
-      {!userId && !selecting && state.spacePolicy?.personalEnabled && <Button theme="solid" disabled={!canWrite} onClick={()=>setOpening(true)}>{translateLabel("开通个人租户")}</Button>}
+      {canOpenPersonal && !userId && !selecting && state.spacePolicy?.personalEnabled && <Button theme="solid" disabled={!canWrite} onClick={()=>setOpening(true)}>{translateLabel("开通个人租户")}</Button>}
       {!userId && !selecting && <Button id="iu-bulk-action" disabled={!canWrite} onClick={() => { setSelected([]); setBulkMode(true); }}>批量操作</Button>}
     </AdminPageHeading>
     {!canWrite && <Banner type="info" closeIcon={null} description={conflict ? '数据已变化，请载入新版本后再操作。'
