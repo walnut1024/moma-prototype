@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { channelHttpProbeAddresses } from '../src/admin-v2/channel-connection-directory.js';
 import { channelTestModels, channelTestRequest, recentChannelTestJob, channelBatchProgress, channelBatchRunning, channelBatchTerminal, channelTestItem } from '../src/admin-v2/channel-test-jobs.js';
 const records = [{ associationId: 'a', modelId: 'master-a', upstreamModelId: 'vendor/chat', type: 'text' }, { associationId: 'b', modelId: 'master-b', upstreamModelId: 'vendor/embed', type: 'embedding' }, { associationId: 'c', modelId: 'master-c', upstreamModelId: 'vendor/video', type: 'video' }, { associationId: 'd', modelId: 'master-d', upstreamModelId: 'vendor/audio', type: 'audio' }];
+test('HTTP probe targets come from the connection before model registration and avoid credential URLs', () => {
+  const endpoint = { interfaceType: 'openai', baseUrl: 'https://probe.example.test/v1', endpointPath: '/chat/completions' };
+  assert.deepEqual(channelHttpProbeAddresses(endpoint), ['https://probe.example.test/v1/chat/completions']);
+  assert.deepEqual(channelHttpProbeAddresses({ interfaceType: 'custom', baseUrl: 'http://probe.example.test/api', addressMode: 'task' }), ['http://probe.example.test/api']);
+  assert.deepEqual(channelHttpProbeAddresses({ ...endpoint, baseUrl: 'https://user:secret@probe.example.test/v1' }), []);
+  assert.deepEqual(channelHttpProbeAddresses({ ...endpoint, adapterDraft: true }), []);
+});
 test('ordinary batch excludes paid media by default and keeps model identity distinct from association identity', () => {
   const models = channelTestModels(records); assert.equal(models.length, 2); assert.equal(models[0].id, 'master-a'); assert.equal(models[0].associationId, 'a'); assert.equal(models[0].upstreamModelId, 'vendor/chat');
   assert.deepEqual(channelTestModels(records, { check: 'tools' }).map(row => row.associationId), ['a']);

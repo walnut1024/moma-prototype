@@ -80,6 +80,19 @@ export function channelRequestUrls(row) {
   return [...new Set(urls.filter(Boolean))];
 }
 
+export function channelHttpProbeAddresses(endpoint) {
+  if (!endpoint?.baseUrl || endpoint.adapterDraft) return [];
+  const addresses = channelRequestUrls({ endpoint, models: [] });
+  return (addresses.length ? addresses : [endpoint.baseUrl]).filter(address => {
+    try {
+      const url = new URL(address);
+      return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function channelListPaths(row) {
   if (row.endpoint.endpointPath) return [row.endpoint.endpointPath];
   return [...new Set(channelRequestUrls(row).flatMap(address => {

@@ -1,6 +1,8 @@
 import { effectiveRoutingStrategy, failoverError, failoverValues, globalRoutingStrategies } from '../src/admin-v2/global-routing-parameters.mjs';
 import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { MODEL_TYPES, SERVICE_MODEL_TYPES } from '../src/admin-v2/model-management.js';
+import { GROUP_UPSTREAM_MODEL_LIMIT, MAX_GROUP_UPSTREAM_MODELS, MAX_SERVICE_PRIORITY_GROUPS, MODEL_ID_LOCKED,
+  SERVICE_PRIORITY_GROUP_LIMIT, servicePriorityGroups } from '../src/admin-v2/model-services-new.js';
 import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
 import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
 import { commitAdminState } from '../src/admin-v2/state-transaction.js';
@@ -188,7 +190,7 @@ export async function changeNewModelService(db, actor, command, key) {
     if (!config.name?.trim() || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(config.callId || '')
       || (config.type && config.type !== 'other' && !Object.hasOwn(types, config.type)) || !Array.isArray(row.channels)
       || typeof row.listed !== 'boolean' || (row.contextPaused !== undefined && typeof row.contextPaused !== 'boolean')) invalid('模型服务基本信息无效');
-    if (before && config.callId !== before.callId) invalid('模型 ID 创建后无法变更');
+    if (before && config.callId !== before.callId) invalid(MODEL_ID_LOCKED);
     if (!before) {
       const collision = await db.prepare(`SELECT 1 FROM new_model_services WHERE call_id=?
         UNION ALL SELECT 1 FROM offers WHERE id=? LIMIT 1`).bind(config.callId,config.callId).first();
@@ -249,6 +251,17 @@ export async function changeNewModelService(db, actor, command, key) {
     const priorities = row.priorityGroups === undefined ? before?.priorityGroups : row.priorityGroups;
     if (priorities !== undefined && (!Array.isArray(priorities) || priorities.some(value => !Number.isSafeInteger(value) || value < 0)
       || new Set(priorities).size !== priorities.length)) invalid('优先级组需为不重复的非负整数');
+    const groups = servicePriorityGroups({ priorityGroups: priorities, channels });
+    // Previously saved services can reduce over-limit configurations one group or member at a time.
+    if (groups.length > MAX_SERVICE_PRIORITY_GROUPS && (!before || groups.length > servicePriorityGroups(before).length)) {
+      invalid(SERVICE_PRIORITY_GROUP_LIMIT);
+    }
+    const previousGroups = Map.groupBy(before?.channels ?? [], channel => channel.priority);
+    for (const [priority, members] of Map.groupBy(channels, channel => channel.priority)) {
+      if (members.length > Math.max(MAX_GROUP_UPSTREAM_MODELS, previousGroups.get(priority)?.length ?? 0)) {
+        invalid(GROUP_UPSTREAM_MODEL_LIMIT);
+      }
+    }
     const previousChannels = new Map(before?.channels.map(channel => [channel.id, channel]));
     const verify = channels.filter(channel => {
       const saved = previousChannels.get(channel.id);
@@ -275,7 +288,7 @@ export async function changeNewModelService(db, actor, command, key) {
       || (row.batch != null && !object(row.batch)))) invalid('浏览器原有记录格式无效');
     const history = imported ? row : before;
     next = { id, ...config, listed: row.listed, channels,
-      ...(priorities !== undefined && { priorityGroups: [...new Set([...priorities, ...channels.map(channel => channel.priority)])].sort((a,b) => a-b) }),
+      ...(priorities !== undefined && { priorityGroups: groups }),
       ...(before?.controlledOfferId && { controlledOfferId:before.controlledOfferId }),
       routingCustom, failoverCustom, ...(failover && { failover: failoverValues(failover) }),
       ...(routingStrategy !== undefined && { routingStrategy }),
@@ -284,7 +297,7 @@ export async function changeNewModelService(db, actor, command, key) {
         .filter(name => history && Object.hasOwn(history, name)).map(name => [name, history[name]])),
       createdBy: history?.createdBy || actor.name, createdAt: history?.createdAt || new Date(at).toISOString() };
     write = prior
-      ? db.prepare('UPDATE new_model_services SET call_id=?,record_json=?,revision=revision+1 WHERE id=?').bind(next.callId, JSON.stringify(next), id)
+      ? db.prepare('UPDATE new_model_services SET record_json=?,revision=revision+1 WHERE id=?').bind(JSON.stringify(next), id)
       : db.prepare('INSERT INTO new_model_services (id,call_id,revision,record_json,created_at,imported) VALUES (?,?,1,?,?,?)')
         .bind(id, next.callId, JSON.stringify(next), Date.parse(next.createdAt), Number(imported));
     label = statusChanged ? row.listed ? '启动服务' : '停止服务'

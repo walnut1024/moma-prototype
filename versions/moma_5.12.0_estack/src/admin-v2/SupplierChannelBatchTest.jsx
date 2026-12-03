@@ -1,11 +1,11 @@
 import { useChannelText } from './channel-language';
-import { channelRequestUrls } from './channel-connection-directory';
+import { channelHttpProbeAddresses } from './channel-connection-directory';
 import AdminStatus from './AdminStatus';
 import ChannelTestProgress from './ChannelTestProgress';
 import { resolveChannelAssociationModel } from './channel-association-model';
 import { channelEnableConfirmationIssue, channelDirectEnableIssue, prepareChannelEnableConfirmation, prepareChannelDirectEnableConfirmation } from './channel-enable-confirmation';
 import { basicChannelUsageButton, channelTestUsageAuthorized } from './channel-test-authorization';
-import { cloneElement, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Banner, Button, Checkbox, Space, Table, Typography } from './xa24/HaloUI.jsx';
 import SupplierCreationDialog from './SupplierCreationDialog';
 import { Choice, Field } from './ServiceUI';
@@ -17,6 +17,7 @@ import { redactDiagnostic } from './channel-selection';
 import { moneyDisplay } from './model-management';
 import { connectionRecoveryRequired, connectionCredentialsReady, connectionFingerprint, connectionTestKey, connectionTestPassed } from './connection-state';
 import { prepareServerChannel, onboardingApi } from './onboarding-client';
+import { getMockScenario } from './mock-onboarding-service';
 import OnboardingScenarioControl from './OnboardingScenarioControl';
 import { CHANNEL_TEST_STATUS, channelBatchRunning, channelBatchTerminal, channelTestItem, channelTestModels, channelTestRequest, recentChannelTestJob } from './channel-test-jobs';
 
@@ -29,11 +30,12 @@ const isMediaTest = row => ['image', 'audio', 'video'].includes(row.type);
 const checkOptions = [['basic', '基础调用'], ['streaming', '流式响应'], ['tools', '工具调用'], ['structured', '结构化输出']];
 const audioOptions = [['speech', '语音合成'], ['transcription', '语音识别']];
 
-function ModelCallTest({ state, provider, endpointId, associationIds, ops, close, navigation, embedded = false, fromService = false, onContinue, continueDisabled = false, continueLabel = '下一步：配置销售', testOnly = false, startToken, onComplete, onProgress, directory = false, onRemove, reference = false, title = '测试连接', modeSelector, httpProbe }) {
+function ModelCallTest({ state, provider, endpointId, associationIds, ops, close, navigation, embedded = false, fromService = false, onContinue, continueDisabled = false, continueLabel = '下一步：配置销售', testOnly = false, startToken, onComplete, onProgress, directory = false, onRemove, reference = false, title = '测试连接', modeSelector, httpProbe, batchSelection = false }) {
   const translateLabel = useChannelText();
   const endpoint = state.endpoints.find(row => row.id === endpointId);
   const viewingConnection = testOnly && !embedded;
   const directoryTest = directory && viewingConnection && !reference;
+  const showBatchSelection = batchSelection || associationIds.length > 1;
   const testWriteOptions = { silent: directory && testOnly && !reference };
   const rows = supplierChannelAssociations(state, provider, endpointId).filter(row => associationIds.includes(row.id));
   const rowsById = new Map(rows.map(row => [row.id, row]));
@@ -61,13 +63,13 @@ function ModelCallTest({ state, provider, endpointId, associationIds, ops, close
   const testableRecords = directoryTest ? scopedRecords.filter(row => row.modelId && row.upstreamModelId && row.type &&
     !channelInterfaceIssue(provider, rowsById.get(row.associationId))) : [];
   const selectedForTest = testableRecords.filter(row => plannedIds
-    ? plannedIds.includes(row.associationId) : associationIds.length === 1 || !isMediaTest(row));
+    ? plannedIds.includes(row.associationId) : !showBatchSelection || !isMediaTest(row));
   const selectedTestIds = selectedForTest.map(row => row.associationId);
   const allBasic = channelTestModels(testableRecords.filter(row => !isMediaTest(row)));
   let plannedModels = [], planError = '';
   try {
     if (!directoryTest) plannedModels = channelTestModels(scopedRecords, { check, expensiveIds, audioProbes, plannedIds });
-    else if (associationIds.length > 1 || !selectedForTest.some(row => row.type === 'audio' && !audioProbes[row.associationId])) {
+    else if (showBatchSelection || !selectedForTest.some(row => row.type === 'audio' && !audioProbes[row.associationId])) {
       plannedModels = channelTestModels(selectedForTest, { expensiveIds: selectedTestIds, audioProbes });
     }
   } catch (issue) { planError = issue.message; }
@@ -185,6 +187,19 @@ function ModelCallTest({ state, provider, endpointId, associationIds, ops, close
       .map(item => item.model.associationId));
     const failedBasicModels = allBasic.filter(row => retryFailures.has(row.associationId));
     const testRows = scopedRecords.filter(row => !failureOnly || retryFailures.has(row.associationId));
+    const testableIds = new Set(testableRecords.map(row => row.associationId));
+    const visibleBasicIds = testRows.filter(row => testableIds.has(row.associationId) && !isMediaTest(row)).map(row => row.associationId);
+    const selectedBasicCount = visibleBasicIds.filter(id => selectedTestIds.includes(id)).length;
+    const allBasicSelected = visibleBasicIds.length > 0 && selectedBasicCount === visibleBasicIds.length;
+    const changeTestSelection = (ids, checked) => {
+      const next = new Set(plannedIds ?? selectedTestIds);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      setPlannedIds([...next]);
+      setConsent(false);
+    };
     const canTestDifferentScope = allBasic.length > 1 && allBasic.length <= 50 && allBasic.some(row => !selectedTestIds.includes(row.associationId));
     const recovery = provider.status === '已启用' && !endpoint?.frozen && !endpoint?.poolPaused && !endpoint?.candidateConfiguration && connectionRecoveryRequired(endpoint);
     const usage = details?.usage;
@@ -208,7 +223,7 @@ function ModelCallTest({ state, provider, endpointId, associationIds, ops, close
         </Button>}
         {canPlan && <Button theme="solid" disabled={!canTest || !plannedModels.length || plannedModels.length > 50 || !basicUsageButton && !consent}
           onClick={() => start({ explicitBasicClick: basicUsageButton })}>
-          {associationIds.length === 1 ? '开始测试' : '测试所选'}{associationIds.length > 1 && '（' + selectedTestIds.length + '）'}
+          {showBatchSelection ? '测试所选（' + selectedTestIds.length + '）' : '开始测试'}
         </Button>}
       </>}>
       {modeSelector(httpProbe ? httpProbe.running : !canPlan)}
@@ -245,22 +260,23 @@ function ModelCallTest({ state, provider, endpointId, associationIds, ops, close
       <Table size="small" aria-label="模型测试结果" rowKey="associationId" pagination={false}
         className="channel-test-table" scroll={{ x: 'max(100%, 776px)' }} dataSource={testRows}
         empty={failureOnly ? '没有未通过的模型' : '暂无可测试模型'}
-        rowSelection={associationIds.length > 1 ? {
-          width: 44, selectedRowKeys: selectedTestIds,
-          disabled: !canChange || !testableRecords.length,
-          getCheckboxProps: row => ({ disabled: !canChange || !testableRecords.includes(row), 'aria-label': '选择 ' + (row.modelName || row.upstreamModelId) }),
-          renderCell: ({ inHeader, selected, originNode }) => inHeader
-            ? cloneElement(originNode, { 'aria-label': selected ? '取消全选模型' : '选择全部模型' }) : originNode,
-          onChange: keys => { setPlannedIds(keys); setConsent(false); },
-        } : undefined}
         columns={[
+          ...(showBatchSelection ? [{
+            title: <Checkbox aria-label="全选可批量测试的模型" disabled={!canChange || !visibleBasicIds.length}
+              checked={allBasicSelected} indeterminate={selectedBasicCount > 0 && !allBasicSelected}
+              onChange={event => changeTestSelection(visibleBasicIds, event.target.checked)}>{translateLabel('全选')}</Checkbox>,
+            width: 68,
+            render: (_, row) => <Checkbox aria-label={'选择 ' + (row.modelName || row.upstreamModelId)}
+              disabled={!canChange || !testableIds.has(row.associationId)} checked={selectedTestIds.includes(row.associationId)}
+              onChange={event => changeTestSelection([row.associationId], event.target.checked)}/>,
+          }] : []),
           { title: '模型', width: 206, render: (_, row) => <div className="channel-identity">
             <Typography.Text ellipsis={{ showTooltip: true }}>{row.modelName || row.upstreamModelId}</Typography.Text>
             <CopyId copyAtStart ellipsis value={row.upstreamModelId} label="上游模型 ID"/>
           </div> },
           { title: '测试接口', width: 162, render: (_, row) => {
             const url = recordEndpoints.get(row.associationId);
-            return row.type === 'audio' && (associationIds.length === 1 || selectedTestIds.includes(row.associationId))
+            return row.type === 'audio' && (!showBatchSelection || selectedTestIds.includes(row.associationId))
               ? <Choice label={row.modelName + '的语音任务'} placeholder="选择语音任务" value={audioProbes[row.associationId]}
                 options={audioOptions} disabled={!canChange} onChange={probe => {
                   setAudioProbes(current => ({ ...current, [row.associationId]: probe }));
@@ -386,7 +402,7 @@ function DirectoryTest({ title, ...props }) {
   const endpoint = state.endpoints.find(row => row.id === endpointId);
   const [mode, setMode] = useState('http');
   const [probe, setProbe] = useState('');
-  const urls = endpoint ? channelRequestUrls({ endpoint, models: [] }) : [];
+  const urls = channelHttpProbeAddresses(endpoint);
   const [selectedUrl, setSelectedUrl] = useState('');
   const target = urls.includes(selectedUrl) ? selectedUrl : urls[0];
   const timer = useRef(null);
@@ -402,9 +418,9 @@ function DirectoryTest({ title, ...props }) {
   const probing = probe === '正在探测…';
   const start = () => {
     if (timer.current || !ops.can || !target) return;
+    const scenario = getMockScenario();
     setProbe('正在探测…');
     timer.current = setTimeout(() => {
-      const scenario = state.cloudMockState?.scenario;
       setProbe(scenario === 'timeout' ? '探测超时' : '已收到 HTTP 响应');
       timer.current = null;
     }, 350);
@@ -416,6 +432,7 @@ function DirectoryTest({ title, ...props }) {
       <Field label="完整请求地址">{urls.length > 1 ? <Choice label="探测地址" value={target} disabled={probing}
         options={urls.map(url => [url, url])} onChange={url => { setSelectedUrl(url); setProbe(''); }}/> : <Typography.Text>{target || '—'}</Typography.Text>}</Field>
       <Typography.Paragraph type="secondary">{translateLabel('仅检查是否收到 HTTP 响应，不发起模型调用。')}</Typography.Paragraph>
+      {!target && <Notice error>未配置可探测的 HTTP 请求地址，请检查连接配置。</Notice>}
       {probe && <Typography.Text role="status">{probe}</Typography.Text>}
     </>,
   } : null;

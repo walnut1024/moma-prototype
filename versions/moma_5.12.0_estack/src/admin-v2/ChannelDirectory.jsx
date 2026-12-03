@@ -79,7 +79,7 @@ export function ChannelManagementNew(props) {
       <SupplierChannelBatchTest state={state} provider={connection.provider}
         endpointId={connection.id} associationIds={(model ? [model] : connection.models).map(row => row.association.id)}
         title={model ? '测试模型' : operation.type === 'testConnection' ? '测试连接' : '批量测试'}
-        ops={ops} close={close} testOnly directory reference={operation.type === 'test'}/>}
+        ops={ops} close={close} testOnly directory reference={operation.type === 'test'} batchSelection={operation.type === 'test' && !model}/>}
     {connection && operation.type === 'remove' && (!operation.modelKey || model) && <ProviderRemovalDialog state={state} ops={ops} close={close} removed={close}
       title={model ? '删除上游模型' : '删除连接'} modelName={model?.modelName}
       target={{ providerId: connection.provider.id, endpointId: connection.id, ...(model ? { associationId: model.association.id } : {}) }}/>}
