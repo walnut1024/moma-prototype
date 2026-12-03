@@ -534,7 +534,7 @@ export async function textConversations(db,session) {
     if(!conversations.has(turn.conversationId)){
       if(conversations.size>=20)continue;
       conversations.set(turn.conversationId,{id:turn.conversationId,serviceId:response.routing?.id || row.offer_id,modelName:turn.modelName,
-        deepThinking:turn.deepThinking,temperature:turn.temperature,topP:turn.topP,messages:new Map()});
+        deepThinking:turn.deepThinking,temperature:turn.temperature,topP:turn.topP,updatedAt:new Date(row.created_at).toISOString(),messages:new Map()});
     }
     const conversation=conversations.get(turn.conversationId);
     const original=conversation.messages.get(turn.messageId);
@@ -546,7 +546,7 @@ export async function textConversations(db,session) {
         {status:'success',answer:response.experience?.answer,points:response.experience?.points})});
   }
   return {conversations:[...conversations.values()].map(row=>{
-    const messages=[...row.messages.values()].sort((a,b)=>a.at-b.at).map(({at:_at,...message})=>message);
+    const messages=[...row.messages.values()].sort((a,b)=>a.at-b.at).map(({at,...message})=>({...message,createdAt:new Date(at).toISOString()}));
     return {...row,messages,title:messages[0]?.question.slice(0,22) || messages[0]?.images[0]?.name || '新对话'};
   })};
 }

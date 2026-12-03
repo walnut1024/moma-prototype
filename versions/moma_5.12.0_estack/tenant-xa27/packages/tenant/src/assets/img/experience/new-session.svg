@@ -1,0 +1,23 @@
+<svg width="15.856750" height="15.200195" viewBox="0 0 15.8568 15.2002" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<clipPath id="clip14037_24664">
+			<rect id="立即发布" width="15.200000" height="15.200000" fill="white" fill-opacity="0"/>
+		</clipPath>
+		<linearGradient x1="6.781727" y1="-4.988355" x2="13.418708" y2="19.425682" id="paint_linear_14037_24665_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2365FF"/>
+			<stop offset="0.992366" stop-color="#7B2EFA"/>
+		</linearGradient>
+		<linearGradient x1="0.546285" y1="0.633662" x2="0.624024" y2="6.986474" id="paint_linear_14037_24666_0" gradientUnits="userSpaceOnUse">
+			<stop offset="0.127189" stop-color="#C4E2FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#CAB7FF"/>
+		</linearGradient>
+	</defs>
+	<g clip-path="url(#clip14037_24664)">
+		<path id="path" d="M13.91 1.03C13.67 0.92 13.44 0.92 13.32 1.03L1.4 6.99C1.16 6.99 1.04 7.23 1.04 7.47C1.04 7.71 1.16 7.95 1.28 7.95L4.14 9.73C4.38 9.85 4.62 9.85 4.85 9.61L11.17 3.89L11.41 4.01L5.69 10.09C5.57 10.21 5.57 10.33 5.57 10.45L5.57 13.07C5.57 13.31 5.69 13.55 5.93 13.67C6.17 13.78 6.4 13.67 6.52 13.55L7.95 12.12L10.81 14.02C10.93 14.14 11.05 14.14 11.17 14.14L11.41 14.14C11.65 14.02 11.77 13.9 11.77 13.67L14.15 1.75C14.15 1.39 14.15 1.15 13.91 1.03Z" fill="url(#paint_linear_14037_24665_0)" fill-opacity="1.000000" fill-rule="nonzero"/>
+	</g>
+	<ellipse id="椭圆 53" rx="7.726367" ry="3.240869" transform="matrix(0.965246 0.261343 -0.261343 0.965246 8.3504 6.98633)" fill="#C4C4C4" fill-opacity="0"/>
+	<ellipse id="椭圆 53" rx="6.976367" ry="2.490869" transform="matrix(0.965246 0.261343 -0.261343 0.965246 8.3504 6.98633)" stroke="url(#paint_linear_14037_24666_0)" stroke-opacity="1.000000" stroke-width="1.500000"/>
+</svg>

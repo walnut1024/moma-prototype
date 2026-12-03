@@ -1,0 +1,311 @@
+body.xa-tenant {
+  --xa-page-background: #f6f7fb;
+  --xa-card-background: #fff;
+  --xa-card-radius: 16px;
+  --xa-card-padding: 24px;
+  --xa-card-gap: 16px;
+  --xa-body-size: 14px;
+  --xa-body-leading: 22px;
+  --xa-control-size: 13px;
+  --xa-control-leading: 20px;
+  --xa-helper-size: 12px;
+  --xa-helper-leading: 18px;
+  --xa-metric-size: 24px;
+  --xa-metric-leading: 32px;
+  background: var(--xa-page-background);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans CN", sans-serif;
+  font-size: var(--xa-body-size);
+  line-height: var(--xa-body-leading);
+
+  .console-home {
+    .console-right {
+      background: var(--xa-page-background);
+    }
+
+    .console-content-top.new {
+      background: var(--xa-card-background);
+      border: 0;
+      border-radius: var(--xa-card-radius);
+      box-shadow: none;
+      padding: var(--xa-card-padding);
+    }
+
+    .console-content-bottom.new {
+      padding-top: var(--xa-card-gap);
+    }
+
+    .console-content-bottom,
+    .haloe-menu-item,
+    .haloe-menu-submenu-title,
+    .haloe-tabs .haloe-tabs-tab {
+      font-size: var(--xa-body-size);
+      line-height: var(--xa-body-leading);
+    }
+
+    .haloe-menu-item,
+    .haloe-menu-submenu-title {
+      padding-block: 10px;
+    }
+
+    .console-content-top .haloe-breadcrumb > span:last-child {
+      font-size: 18px;
+      line-height: 26px;
+      font-weight: 600;
+    }
+
+    .console-content-top .haloe-breadcrumb > span:not(:last-child),
+    .new-header .title-desc {
+      font-size: var(--xa-helper-size);
+      line-height: var(--xa-helper-leading);
+    }
+  }
+
+  :is(.console-home, .haloe-modal, .haloe-drawer) .xa-page-title,
+  .console-home .new-header .title-name {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+  }
+
+  :is(.console-home, .haloe-modal, .haloe-drawer) .xa-card-title,
+  .haloe-modal .haloe-modal-header-inner,
+  .haloe-drawer .haloe-drawer-header-inner {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .console-home .xa-surface {
+    background: var(--xa-card-background);
+    border: 0;
+    border-radius: var(--xa-card-radius);
+    box-shadow: none;
+    padding: var(--xa-card-padding);
+  }
+
+  :is(.console-home, .haloe-modal, .haloe-drawer) {
+    .xa-help,
+    .haloe-form-item .haloe-form-item-error-tip {
+      font-size: var(--xa-helper-size);
+      line-height: var(--xa-helper-leading);
+    }
+
+    .haloe-input,
+    .haloe-input-number-input,
+    .haloe-form-item .haloe-form-item-label {
+      font-size: var(--xa-body-size);
+      line-height: var(--xa-body-leading);
+    }
+
+    .haloe-select .haloe-select-selected-value,
+    .haloe-select .haloe-select-placeholder,
+    .haloe-select .haloe-select-input {
+      font-size: var(--xa-body-size);
+    }
+
+    :is(.haloe-form-inline, .list-toolbar, .usage-filters, .search-content, .search-group, .haloe-page) {
+      .haloe-input,
+      .haloe-input-number-input {
+        font-size: var(--xa-control-size);
+        line-height: var(--xa-control-leading);
+      }
+
+      .haloe-select .haloe-select-selected-value,
+      .haloe-select .haloe-select-placeholder {
+        font-size: var(--xa-control-size);
+      }
+    }
+
+    .haloe-btn,
+    .haloe-radio-group-button .haloe-radio-wrapper,
+    .haloe-page {
+      font-size: var(--xa-control-size);
+    }
+
+    .haloe-btn:not(.haloe-btn-circle, .haloe-btn-circle-outline) {
+      line-height: var(--xa-control-leading);
+    }
+
+    .haloe-table {
+      font-size: var(--xa-control-size);
+      line-height: var(--xa-control-leading);
+
+      th,
+      .haloe-table-cell {
+        font-size: inherit;
+        line-height: inherit;
+      }
+
+      th {
+        height: 42px;
+        background: var(--xa-page-background);
+        font-weight: 500;
+      }
+
+      td {
+        height: 48px;
+      }
+
+      :is(th, td) > .haloe-table-cell {
+        padding-block: 6px;
+      }
+    }
+  }
+
+  .haloe-modal .haloe-modal-body,
+  .haloe-drawer .haloe-drawer-body {
+    font-size: var(--xa-body-size);
+    line-height: var(--xa-body-leading);
+  }
+
+  .haloe-modal .haloe-modal-body {
+    padding: 20px;
+  }
+
+  .new-header:has(.xa-usage-heading-actions) .header-title {
+    flex: 1;
+    width: auto;
+  }
+
+  .xa-usage-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .xa-usage-snapshot {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #666c78;
+    font-size: var(--xa-helper-size);
+    line-height: var(--xa-helper-leading);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .console-home :is(.xa-usage-filters, .xa-usage-metrics) {
+    box-sizing: border-box;
+    padding: var(--xa-card-padding);
+    border-radius: var(--xa-card-radius);
+    background: var(--xa-card-background);
+  }
+
+  .console-home .xa-usage-filters {
+    .xa-usage-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: end;
+      gap: 14px 16px;
+    }
+
+    .xa-usage-filter-grid > :is(.xa-usage-filter-actions, .operation-btns-form-item) {
+      grid-column: -2 / -1;
+    }
+
+    .haloe-form-item {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .haloe-form-item .haloe-form-item-label {
+      padding: 0 0 6px;
+      color: #3e3f43;
+      line-height: 20px;
+    }
+
+    .haloe-form-item-content > .haloe-select {
+      width: 100%;
+    }
+
+    .haloe-form-item-content .haloe-select :is(.haloe-select-placeholder, .haloe-select-selected-value) {
+      font-size: var(--xa-control-size);
+    }
+
+    .xa-usage-time-field {
+      margin-bottom: 0;
+    }
+
+    .xa-usage-time-field:first-child + .xa-usage-filter-grid {
+      margin-top: 16px;
+    }
+  }
+
+  .xa-usage-time {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--xa-page-background);
+
+    button {
+      min-height: 28px;
+      padding: 2px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #575e6d;
+      font: inherit;
+      font-size: var(--xa-control-size);
+      line-height: var(--xa-control-leading);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    button[aria-pressed='true'] {
+      color: #1a6aff;
+      background: #fff;
+      font-weight: 600;
+    }
+  }
+
+  .xa-usage-filter-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .console-home .xa-usage-metrics :is(.section-title, .overview-title) {
+    line-height: 24px;
+  }
+
+  .console-home .xa-usage-metrics .metric-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .console-home .xa-usage-metrics .metric-value strong {
+    font-size: var(--xa-metric-size);
+    line-height: var(--xa-metric-leading);
+  }
+
+  .statistics .xa-usage-cost {
+    margin-top: var(--xa-card-gap);
+  }
+
+  .xa-usage-cost-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+
+    h2 { margin: 0; }
+    span { color: #666c78; font-size: var(--xa-helper-size); }
+  }
+
+  .xa-usage-cost-empty {
+    min-height: 130px;
+    display: grid;
+    place-items: center;
+    color: #666c78;
+  }
+
+  :is(.haloe-tooltip-inner, .haloe-tag-text) {
+    font-size: var(--xa-helper-size);
+    line-height: var(--xa-helper-leading);
+  }
+}

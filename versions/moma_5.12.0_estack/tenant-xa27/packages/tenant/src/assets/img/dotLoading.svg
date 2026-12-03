@@ -1,0 +1,9 @@
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+		Animated circle with varying size and color.
+	</desc>
+	<circle id="animated-circle" cx="10" cy="10" r="3" fill="#3E3F43">
+		<animate attributeName="r" values="3;5;3" dur="1s" repeatCount="indefinite" />
+		<animate attributeName="fill" values="#3E3F43;#7D7E87;#3E3F43" dur="1s" repeatCount="indefinite" />
+	</circle>
+</svg>

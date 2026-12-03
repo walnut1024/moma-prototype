@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "workspaces": ["versions/moma_5.12.0_estack/tenant-xa27"],
   "scripts": {
     "dev:5120": "vite --config versions/moma_5.12.0_estack/vite.config.mjs",
     "dev:planning": "npm run dev:5120 -- --mode planning",
@@ -11,8 +12,8 @@
     "test:backend:5120": "node --test versions/moma_5.12.0_estack/tests/d1-*.test.mjs",
     "build": "npm run build:5.12.0 && node scripts/prepare-sites-build.mjs",
     "build:5.12.0": "npm run build:demo && npm run build:planning",
-    "build:demo": "vite build --config versions/moma_5.12.0_estack/vite.config.mjs",
-    "build:planning": "vite build --config versions/moma_5.12.0_estack/vite.config.mjs --mode planning",
+    "build:demo": "vite build --config versions/moma_5.12.0_estack/vite.config.mjs && npm run build --workspace @moma/tenant-xa27",
+    "build:planning": "vite build --config versions/moma_5.12.0_estack/vite.config.mjs --mode planning && npm run build --workspace @moma/tenant-xa27 -- --mode planning",
     "lint": "oxlint worker scripts tests/*.test.mjs",
     "test": "npm run test:sites && node --test tests/tenant-user-type-5120.test.mjs tests/version-copy.test.mjs tests/version-retirement.test.mjs",
     "test:sites": "node --test tests/sites-worker.test.mjs"

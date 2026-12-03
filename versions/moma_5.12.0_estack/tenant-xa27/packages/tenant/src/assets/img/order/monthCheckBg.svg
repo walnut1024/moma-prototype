@@ -1,0 +1,419 @@
+<svg viewBox="0 0 240 80" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240.000000" height="80.000000" fill="none" customFrame="#000000">
+	<mask id="mask_9" width="240.000000" height="80.000000" x="0.000000" y="0.000000" maskUnits="userSpaceOnUse">
+		<g filter="url(#pixso_custom_mask_type_outline)">
+			<rect id="蒙版" width="240.000000" height="80.000000" x="0.000000" y="0.000000" rx="4.000000" fill="rgb(255,255,255)" />
+			<rect id="蒙版" width="240.000000" height="80.000000" x="0.000000" y="0.000000" rx="4.000000" fill="rgb(255,255,255)" fill-opacity="0" />
+			<rect id="蒙版" width="239.000000" height="79.000000" x="0.500000" y="0.500000" rx="3.500000" stroke="rgb(22,93,255)" stroke-opacity="0" stroke-width="1" />
+		</g>
+	</mask>
+	<defs>
+		<linearGradient id="paint_linear_40" x1="239.960602" x2="104.108597" y1="79.9798584" y2="10.8757095" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(198,218,255)" offset="0" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="1" />
+		</linearGradient>
+		<filter id="pixso_custom_mask_type_outline">
+			<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 " />
+		</filter>
+		<g id="pixso_custom_effect_58">
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="5.43656015" />
+		</g>
+		<filter id="filter_58" width="107.403320" height="107.403320" x="144.530273" y="-37.127075" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_58)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_52" transform="matrix(1,0,0,1,-144.53,37.1271)">
+			<path d="M198.232 -37.1271C227.891 -37.1271 251.934 -13.084 251.934 16.5746C251.934 46.2332 227.891 70.2762 198.232 70.2762C168.573 70.2762 144.53 46.2332 144.53 16.5746C144.53 -13.084 168.573 -37.1271 198.232 -37.1271Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+			<path d="M198.236 -15.9116C216.178 -15.9116 230.722 -1.36706 230.722 16.5746C230.722 34.5162 216.178 49.0608 198.236 49.0608C180.295 49.0608 165.75 34.5162 165.75 16.5746C165.75 -1.36706 180.295 -15.9116 198.236 -15.9116Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<linearGradient id="paint_linear_41" x1="235.625427" x2="128.917572" y1="-24.5219154" y2="94.0146942" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(255,255,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(238,238,238)" offset="1" stop-opacity="0.980392158" />
+		</linearGradient>
+		<g id="pixso_custom_effect_59">
+			<effect x="4.000000" y="4.000000" visibility="visible" fill="rgb(233,233,233)" fill-opacity="0.701960802" effectType="dropShadow" showShadowBehind="1" stdDeviation="9" radius="0" />
+		</g>
+		<filter id="filter_59" width="248.000000" height="119.911377" x="-2.000000" y="-16.000000" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_59)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="4.000000" dy="4.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="3" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.913725 0 0 0 0 0.913725 0 0 0 0 0.913725 0 0 0 0.701961 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<g id="pixso_custom_effect_60">
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="5.43656015" />
+		</g>
+		<filter id="filter_60" width="64.972656" height="64.972412" x="163.745117" y="-16.000000" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_60)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_53" transform="matrix(1,0,0,1,-163.745,16)">
+			<path d="" fill="rgb(255,255,255)" fill-rule="nonzero" />
+		</clipPath>
+		<linearGradient id="paint_linear_42" x1="118" x2="118" y1="-0.0883789062" y2="79.9116211" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(241,242,246)" offset="0" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="1" />
+		</linearGradient>
+		<g id="pixso_custom_effect_61">
+			<effect x="0.000000" y="1.000000" visibility="visible" fill="rgb(108,132,255)" fill-opacity="0.0745098069" effectType="dropShadow" stdDeviation="6" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="3.5790329" />
+		</g>
+		<filter id="filter_61" width="40.191406" height="32.024048" x="188.621094" y="26.957275" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_61)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="0.000000" dy="1.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="2" />
+			<feComposite k2="-1" k3="1" in2="hardAlpha" operator="out" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.423529 0 0 0 0 0.517647 0 0 0 0 1 0 0 0 0.0745098 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_54" transform="matrix(1,0,0,1,-188.621,-26.9573)">
+			<path d="M222.463 31.9573L208.28 31.9576C208.095 31.9576 207.982 32.0475 207.94 32.2275Q207.9 32.3975 207.966 32.5023Q208.031 32.6071 208.201 32.6467L208.937 32.8181Q216.184 34.5536 219.626 37.1798Q216.526 39.542 210.261 41.2068Q203.527 42.9961 194.952 43.4864C194.732 43.499 194.623 43.6151 194.622 43.8349L194.622 51.6317C194.622 51.6383 194.622 51.645 194.622 51.6516C194.635 51.884 194.758 51.9935 194.991 51.9803C202.376 51.558 208.629 50.4547 213.749 48.6704Q217.481 47.3701 219.743 45.7553Q221.978 44.1601 222.588 42.387C222.738 42.3494 222.813 42.2378 222.813 42.0522L222.813 32.3064C222.813 32.0736 222.696 31.9573 222.463 31.9573Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<radialGradient id="paint_radial_56" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(3.80971,25.9002,-25.9002,3.80971,221.793,31.2376)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="0.353911519" stop-opacity="0.741176486" />
+			<stop stop-color="rgb(245,255,251)" offset="0.687209666" stop-opacity="0.552941203" />
+			<stop stop-color="rgb(194,233,247)" offset="1" stop-opacity="1" />
+		</radialGradient>
+		<radialGradient id="paint_radial_57" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-9.687,13.781,-13.7464,-9.66266,208.717,41.9691)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_62">
+			<effect x="0.000000" y="1.000000" visibility="visible" fill="rgb(108,132,255)" fill-opacity="0.0745098069" effectType="dropShadow" stdDeviation="6" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="3.5790329" />
+		</g>
+		<filter id="filter_62" width="48.047852" height="27.329956" x="180.764648" y="17.211426" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_62)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="0.000000" dy="1.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="2" />
+			<feComposite k2="-1" k3="1" in2="hardAlpha" operator="out" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.423529 0 0 0 0 0.517647 0 0 0 0 1 0 0 0 0.0745098 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_55" transform="matrix(1,0,0,1,-180.765,-17.2114)">
+			<path d="M202.121 23.0571Q195.895 22.2114 189.079 22.2114L189.076 22.2114L187.111 22.2297C186.88 22.2318 186.765 22.3482 186.765 22.5788L186.765 30.3755L186.765 30.3787Q186.767 30.5533 186.855 30.6397Q186.943 30.7262 187.118 30.7246L189.079 30.7064C196.036 30.7064 202.358 31.3415 208.045 32.6117Q216.336 34.4639 219.966 37.4496C220.117 37.5732 220.266 37.572 220.414 37.4458L220.633 37.2595Q222.631 35.5226 222.797 33.6256Q222.812 33.454 222.812 33.281C222.812 31.7114 221.892 30.2278 220.051 28.83Q217.469 26.8701 212.792 25.3681Q208.142 23.8749 202.121 23.0571Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<radialGradient id="paint_radial_58" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(2.88199,33.3012,-33.3012,2.88199,221.601,21.752)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="0.353911519" stop-opacity="0.741176486" />
+			<stop stop-color="rgb(245,255,251)" offset="0.687209666" stop-opacity="0.552941203" />
+			<stop stop-color="rgb(194,233,247)" offset="1" stop-opacity="1" />
+		</radialGradient>
+		<radialGradient id="paint_radial_59" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-7.32811,17.719,-17.6744,-7.30969,204.789,29.8702)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_63">
+			<effect x="0.000000" y="0.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.0666666701" effectType="dropShadow" stdDeviation="7" radius="0" />
+			<effect x="0.000000" y="2.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.501960814" effectType="innerShadow" stdDeviation="4" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="4.96023035" />
+		</g>
+		<filter id="filter_63" width="63.831055" height="22.431274" x="164.910156" y="62.785645" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_63)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_56" transform="matrix(1,0,0,1,-164.91,-62.7856)">
+			<path d="M183.877 72.5508L182.317 72.2897Q174.767 70.936 170.307 68.4698Q166.097 66.142 165.909 63.5257Q165.9 63.4037 165.9 63.281Q165.9 63.0335 165.777 62.9098Q165.653 62.786 165.405 62.786Q165.158 62.786 165.034 62.9098Q164.91 63.0335 164.91 63.281L164.91 74.0014L164.91 74.0099Q164.91 74.0162 164.911 74.0224L164.924 74.3385C164.924 74.3455 164.925 74.3524 164.925 74.3594Q164.934 74.4647 164.948 74.5694Q165.358 77.6615 170.063 80.1848Q174.642 82.64 182.15 83.9861L183.72 84.2486C187.866 84.8941 192.234 85.2169 196.826 85.2169C201.417 85.2169 205.788 84.8938 209.937 84.2477L211.507 83.9851Q219.219 82.6025 223.824 80.0566Q228.329 77.5657 228.707 74.5567Q228.741 74.2812 228.741 74.0014L228.741 63.281C228.741 62.9647 228.583 62.7998 228.267 62.7864Q228.02 62.776 227.891 62.8944Q227.762 63.0128 227.752 63.2601L227.739 63.5654C227.582 65.3494 226.043 67.0249 223.12 68.5919Q218.68 70.9729 211.338 72.2892L209.78 72.5499Q203.636 73.5064 196.826 73.5064C192.285 73.5064 187.969 73.1879 183.877 72.5508Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<radialGradient id="paint_radial_60" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(20.9723,49.7633,-49.7633,20.9723,216.665,63.281)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="0.380407244" stop-opacity="0.388235301" />
+			<stop stop-color="rgb(255,255,255)" offset="0.523804784" stop-opacity="0.4627451" />
+			<stop stop-color="rgb(245,255,251)" offset="0.655035913" stop-opacity="0.552941203" />
+			<stop stop-color="rgb(194,233,247)" offset="1" stop-opacity="1" />
+		</radialGradient>
+		<radialGradient id="paint_radial_61" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-10.7475,31.4996,-31.4204,-10.7204,196.826,74.0014)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_64">
+			<effect x="0.000000" y="1.000000" visibility="visible" fill="rgb(108,132,255)" fill-opacity="0.0745098069" effectType="dropShadow" stdDeviation="6" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="3.5790329" />
+		</g>
+		<filter id="filter_64" width="75.540039" height="34.139160" x="159.055664" y="48.186035" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_64)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="0.000000" dy="1.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="2" />
+			<feComposite k2="-1" k3="1" in2="hardAlpha" operator="out" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.423529 0 0 0 0 0.517647 0 0 0 0 1 0 0 0 0.0745098 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_57" transform="matrix(1,0,0,1,-159.056,-48.186)">
+			<path d="M43.7005 0.49692Q37.838 -0.349125 31.4204 -0.349125Q25.0029 -0.349126 19.1403 0.496918Q13.4695 1.31528 9.09009 2.80952Q4.68296 4.31321 2.24997 6.27583Q-0.124135 8.19095 -0.32965 10.3158Q-0.349127 10.5172 -0.349127 10.7204C-0.349127 12.2858 0.517239 13.7673 2.24997 15.1651Q4.68296 17.1277 9.09009 18.6314Q13.4696 20.1256 19.1403 20.944C23.0488 21.508 27.1421 21.79 31.4204 21.79Q37.8378 21.79 43.7005 20.944Q49.3712 20.1256 53.7508 18.6314Q58.1579 17.1277 60.5909 15.1651Q62.965 13.25 63.1705 11.1251Q63.19 10.9237 63.19 10.7204Q63.19 10.5171 63.1705 10.3157Q62.965 8.1909 60.5909 6.27583Q58.1578 4.31319 53.7508 2.80952Q49.3713 1.31528 43.7005 0.49692Z" fill="rgb(255,255,255)" fill-rule="evenodd" transform="matrix(-1,0,0,1,228.246,53.5352)" />
+		</clipPath>
+		<radialGradient id="paint_radial_62" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(4.22678,59.2007,-59.2007,4.22678,61.3085,-1.18579)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="0.353911519" stop-opacity="0.741176486" />
+			<stop stop-color="rgb(245,255,251)" offset="0.687209666" stop-opacity="0.552941203" />
+			<stop stop-color="rgb(194,233,247)" offset="1" stop-opacity="1" />
+		</radialGradient>
+		<radialGradient id="paint_radial_63" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-10.7474,31.4996,-31.4204,-10.7204,31.4204,10.7204)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_65">
+			<effect x="0.000000" y="0.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.0666666701" effectType="dropShadow" stdDeviation="3" radius="0" />
+			<effect x="0.000000" y="1.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.501960814" effectType="innerShadow" stdDeviation="1" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="0.946953058" />
+		</g>
+		<filter id="filter_65" width="12.943359" height="18.167480" x="167.177734" y="33.947021" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_65)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_58" transform="matrix(1,0,0,1,-167.178,-33.947)">
+			<path d="M167.584 43.648L167.583 43.6484Q167.149 44.9182 167.179 46.4046Q167.215 48.1476 167.715 49.2205Q167.986 49.8009 168.714 50.7858C169.17 51.4032 169.515 51.8155 169.749 52.0226C169.758 52.0312 169.769 52.0392 169.779 52.0465C169.945 52.1587 170.084 52.132 170.196 51.9665C170.266 51.8636 170.357 51.6661 170.469 51.3741C170.63 50.9532 170.777 50.655 170.909 50.4795C170.942 50.4356 170.989 50.3731 171.05 50.2919Q171.565 49.6039 171.867 49.2779C172.152 48.9705 172.632 48.515 173.307 47.9112Q175.343 46.0859 177.446 45.036Q178.498 44.5114 179.601 44.1363Q179.756 44.0834 179.912 44.0335C180.052 43.9891 180.121 43.8938 180.121 43.7477L180.121 34.2556Q180.121 34.2308 180.117 34.2066Q180.113 34.1824 180.105 34.1589C180.041 33.9696 179.914 33.9072 179.725 33.9716Q177.664 34.6733 175.769 35.6848Q175.125 36.0286 174.5 36.4081Q170.975 38.5582 168.883 41.3009Q167.978 42.4888 167.584 43.648Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<radialGradient id="paint_radial_64" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(17.5425,12.3437,-12.3437,17.5425,179.821,34.2556)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="1" stop-opacity="0.388235301" />
+		</radialGradient>
+		<radialGradient id="paint_radial_65" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-9.59857,6.18742,-6.17188,-9.57446,173.649,43.0269)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_66">
+			<effect x="0.000000" y="0.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.0666666701" effectType="dropShadow" stdDeviation="5" radius="0" />
+			<effect x="0.000000" y="1.000000" visibility="hidden" fill="rgb(0,0,0)" fill-opacity="0.501960814" effectType="innerShadow" stdDeviation="2" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="3.91432333" />
+		</g>
+		<filter id="filter_66" width="22.201172" height="24.524902" x="167.177734" y="45.118896" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_66)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_59" transform="matrix(1,0,0,1,-167.178,-45.1189)">
+			<path d="M167.219 57.6683C167.22 57.7031 167.228 57.7366 167.241 57.7688Q167.836 59.2305 168.908 60.5473Q170.479 62.4813 173.074 64.0328Q174.646 64.9721 177.618 66.277Q182.806 68.5531 189.028 69.6361C189.225 69.6704 189.34 69.5891 189.375 69.392C189.378 69.375 189.379 69.3579 189.379 69.3406L189.379 58.2816C189.379 58.1281 189.305 58.0316 189.157 57.9918Q182.188 56.1219 176.818 53.8914Q172.25 51.9944 170.833 50.7432Q169.74 49.7781 168.965 48.6177Q168.582 48.0434 168.418 47.6686L168.418 47.6686Q168.262 47.3117 168.02 46.4593Q167.778 45.6073 167.778 45.4189Q167.778 45.2689 167.703 45.1939Q167.628 45.1189 167.478 45.1189Q167.328 45.1189 167.253 45.1939Q167.178 45.2689 167.178 45.4189L167.178 56.6805L167.178 56.6869L167.178 56.6931L167.205 57.3432L167.219 57.6683Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<radialGradient id="paint_radial_66" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(23.9216,21.6015,-21.6015,23.9217,189.079,45.4189)">
+			<stop stop-color="rgb(62,44,203)" offset="0" stop-opacity="0.168627456" />
+			<stop stop-color="rgb(204,200,241)" offset="0.46690762" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="0.587317467" stop-opacity="1" />
+			<stop stop-color="rgb(245,255,251)" offset="0.698417366" stop-opacity="0.925287366" />
+			<stop stop-color="rgb(194,233,247)" offset="1" stop-opacity="1" />
+		</radialGradient>
+		<radialGradient id="paint_radial_67" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-13.089,10.828,-10.8008,-13.0561,178.278,57.3798)">
+			<stop stop-color="rgb(251,184,255)" offset="0" stop-opacity="0" />
+			<stop stop-color="rgb(255,255,255)" offset="0.915893793" stop-opacity="0.0588235296" />
+			<stop stop-color="rgb(18,98,255)" offset="1" stop-opacity="0.109803922" />
+		</radialGradient>
+		<g id="pixso_custom_effect_67">
+			<effect x="-1.000000" y="-1.000000" visibility="hidden" fill="rgb(255,255,255)" fill-opacity="0.368627459" effectType="innerShadow" stdDeviation="0" radius="0" />
+			<effect x="1.000000" y="0.000000" visibility="hidden" fill="rgb(9,46,255)" fill-opacity="0.321568638" effectType="innerShadow" stdDeviation="0" radius="0" />
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="4.43533039" />
+		</g>
+		<filter id="filter_67" width="28.162109" height="42.232910" x="182.900391" y="16.967651" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_67)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_60" transform="matrix(1,0,0,1,-182.9,-16.9677)">
+			<path d="M210.107 27.2895L210.106 27.2893L185.243 17.0975Q184.834 16.9317 184.451 16.9776Q184.03 17.0282 183.639 17.3356Q183.336 17.5731 183.158 17.882Q182.9 18.3284 182.9 18.9238L182.9 47.2274Q182.9 47.5991 183.016 47.9301Q183.091 48.1431 183.213 48.3392Q183.421 48.6716 183.718 48.8763Q183.871 48.982 184.047 49.0536L208.72 59.0707C209.292 59.303 209.827 59.2236 210.324 58.8326C210.817 58.4455 211.063 57.9161 211.063 57.2445L211.063 28.9409Q211.063 28.1103 210.649 27.6579Q210.434 27.4224 210.107 27.2895Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<g id="pixso_custom_effect_68">
+			<effect x="-4.000000" y="4.000000" visibility="hidden" fill="rgb(68,96,231)" fill-opacity="0.270588249" effectType="dropShadow" stdDeviation="5" radius="0" />
+			<effect x="0.000000" y="0.000000" visibility="hidden" fill="rgb(255,255,255)" fill-opacity="0.917647064" effectType="innerShadow" stdDeviation="0" radius="0" />
+			<effect x="0.000000" y="0.000000" visibility="visible" fill="rgb(255,255,255)" fill-opacity="1" effectType="innerShadow" stdDeviation="0" radius="0" />
+		</g>
+		<filter id="filter_68" width="14.276367" height="11.925049" x="186.997070" y="30.798340" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_68)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+			<feOffset dx="0.000000" dy="0.000000" in="SourceAlpha" />
+			<feGaussianBlur stdDeviation="0" />
+			<feComposite k2="-1" k3="1" in2="SourceAlpha" operator="arithmetic" />
+			<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 " />
+			<feBlend result="effect_innerShadow_1" in2="shape" mode="normal" />
+		</filter>
+		<linearGradient id="paint_linear_43" x1="120" x2="120" y1="0" y2="80" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(241,242,246)" offset="0" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="1" />
+		</linearGradient>
+		<g id="pixso_custom_effect_69">
+			<effect visibility="visible" effectType="backgroundBlur" saturation="0" stdDeviation="5.43656015" />
+		</g>
+		<filter id="filter_69" width="38.000000" height="80.000000" x="202.000000" y="0.000000" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_69)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feBlend result="shape" in="SourceGraphic" in2="BackgroundImageFix" mode="normal" />
+		</filter>
+		<clipPath id="outline_mask_61" transform="matrix(1,0,0,1,-202,-0)">
+			<path d="M240 0L240 78C240 79.1046 239.105 80 238 80L202 80L240 0Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+		</clipPath>
+		<linearGradient id="paint_linear_44" x1="240" x2="221" y1="-4.76837158e-07" y2="80.0000076" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(184,202,255)" offset="0" stop-opacity="0.505882382" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="0.396078438" />
+		</linearGradient>
+	</defs>
+	<g id="编组 20备份 3" showMaskRef="url(#show_mask_5)" mask="url(#mask_9)">
+		<g id="show_mask_5">
+			<rect id="蒙版" width="240.000000" height="80.000000" x="0.000000" y="0.000000" rx="4.000000" fill="url(#paint_linear_40)" />
+			<rect id="蒙版" width="240.000000" height="80.000000" x="0.000000" y="0.000000" rx="4.000000" fill="rgb(255,255,255)" fill-opacity="0" />
+			<rect id="蒙版" width="239.000000" height="79.000000" x="0.500000" y="0.500000" rx="3.500000" stroke="rgb(22,93,255)" stroke-opacity="0" stroke-width="1" />
+		</g>
+		<g data-pixso-skip-parse="true">
+			<foreignObject width="107.403320" height="107.403320" x="144.530273" y="-37.127075">
+				<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_52);height:100%;backdrop-filter:blur(2.718280px);width:100%;-webkit-backdrop-filter:blur(2.718280px);" />
+			</foreignObject>
+		</g>
+		<g filter="url(#filter_58)">
+			<path id="形状结合" d="M251.934 16.5746C251.934 -13.084 227.891 -37.1271 198.232 -37.1271C168.573 -37.1271 144.53 -13.084 144.53 16.5746C144.53 46.2332 168.573 70.2762 198.232 70.2762C227.891 70.2762 251.934 46.2332 251.934 16.5746ZM230.722 16.5746C230.722 -1.36703 216.177 -15.9116 198.236 -15.9116C180.294 -15.9116 165.75 -1.36703 165.75 16.5746C165.75 34.5162 180.294 49.0608 198.236 49.0608C216.177 49.0608 230.722 34.5162 230.722 16.5746Z" fill="url(#paint_linear_41)" fill-rule="evenodd" />
+			<path id="形状结合" d="M198.232 -37.1271C227.891 -37.1271 251.934 -13.084 251.934 16.5746C251.934 46.2332 227.891 70.2762 198.232 70.2762C168.573 70.2762 144.53 46.2332 144.53 16.5746C144.53 -13.084 168.573 -37.1271 198.232 -37.1271ZM250.934 16.5746Q250.934 10.6285 249.66 4.96903L249.66 4.96801L249.66 4.96774Q248.637 0.421944 246.792 -3.93898Q244.919 -8.36948 242.322 -12.3253L242.321 -12.3255Q239.375 -16.8138 235.498 -20.6911Q231.621 -24.5676 227.134 -27.5137L227.133 -27.5142L227.133 -27.5143Q223.177 -30.1117 218.745 -31.9859Q214.385 -33.8301 209.84 -34.8531Q204.179 -36.1271 198.232 -36.1271Q192.285 -36.1271 186.624 -34.8531L186.624 -34.8531Q182.079 -33.8302 177.718 -31.9859Q173.287 -30.1115 169.33 -27.5137L169.33 -27.5137Q164.843 -24.5676 160.966 -20.6911Q157.089 -16.8142 154.143 -12.3263L154.143 -12.3262L154.143 -12.3262Q151.546 -8.36997 149.671 -3.93898Q147.827 0.421265 146.804 4.96635L146.804 4.96648L146.804 4.96705Q145.53 10.6275 145.53 16.5746Q145.53 22.522 146.804 28.1828Q147.827 32.7279 149.671 37.0881Q151.544 41.5162 154.139 45.4702L154.143 45.4758L154.144 45.4776Q157.09 49.9643 160.966 53.8403Q164.842 57.7158 169.328 60.6614L169.332 60.6643Q173.288 63.2612 177.718 65.1351C184.246 67.8959 191.083 69.2763 198.232 69.2762Q204.178 69.2762 209.837 68.0029L209.839 68.0026L209.845 68.0013Q214.387 66.9784 218.745 65.1351C225.05 62.4683 230.635 58.7034 235.498 53.8403Q239.375 49.9628 242.322 45.4742L242.324 45.4702Q244.92 41.5162 246.792 37.0881Q248.637 32.727 249.66 28.1809L249.66 28.1808Q250.934 22.5212 250.934 16.5749L250.934 16.5746ZM231.722 16.5748C231.722 21.1161 230.845 25.4609 229.09 29.6092C227.396 33.6156 225.004 37.1635 221.914 40.2529C218.825 43.3424 215.277 45.7344 211.27 47.4289C207.122 49.1835 202.777 50.0608 198.236 50.0608C193.694 50.0608 189.35 49.1835 185.201 47.4289Q182.377 46.2343 179.856 44.5775L179.854 44.5759Q177.013 42.708 174.558 40.2529Q172.101 37.7969 170.233 34.9546L170.233 34.9544Q168.576 32.4337 167.382 29.6092Q166.203 26.8217 165.552 23.9158L165.552 23.9156Q164.75 20.3349 164.75 16.5746Q164.75 12.8142 165.552 9.23348L165.552 9.2334L165.552 9.23324L165.552 9.23308Q166.203 6.32737 167.382 3.53996Q168.576 0.715363 170.233 -1.80539L170.233 -1.80545L170.233 -1.80551Q172.102 -4.64776 174.558 -7.10371Q177.014 -9.55975 179.856 -11.4281L179.856 -11.4281L179.856 -11.4282Q182.377 -13.085 185.201 -14.2797Q187.989 -15.4588 190.895 -16.1097Q194.476 -16.9116 198.236 -16.9116Q201.996 -16.9116 205.576 -16.1098L205.576 -16.1097L205.577 -16.1095Q208.483 -15.4586 211.27 -14.2797C215.277 -12.5851 218.825 -10.1931 221.914 -7.10371Q224.37 -4.64753 226.239 -1.80495Q227.896 0.715611 229.09 3.53996C230.845 7.68835 231.722 12.0332 231.722 16.5746L231.722 16.5748ZM230.722 16.5746C230.722 -1.36703 216.177 -15.9116 198.236 -15.9116C180.294 -15.9116 165.75 -1.36703 165.75 16.5746C165.75 34.5162 180.294 49.0608 198.236 49.0608C216.177 49.0608 230.722 34.5162 230.722 16.5746Z" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+		</g>
+		<g id="计费卡片-选中备份 19" filter="url(#filter_59)">
+			<g id="编组 20备份 3">
+				<g data-pixso-skip-parse="true">
+					<foreignObject width="64.972656" height="64.972412" x="163.745117" y="-16.000000">
+						<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_53);height:100%;backdrop-filter:blur(2.718280px);width:100%;-webkit-backdrop-filter:blur(2.718280px);" />
+					</foreignObject>
+				</g>
+				<g filter="url(#filter_60)">
+					<path id="形状结合" d="" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+				</g>
+				<rect id="蒙版备份 36" width="240.000000" height="80.000000" x="-2.000000" y="-0.088379" rx="2.000000" fill="url(#paint_linear_42)" fill-opacity="0" />
+				<rect id="蒙版备份 36" width="239.000000" height="79.000000" x="-1.500000" y="0.411621" rx="1.500000" stroke="rgb(255,255,255)" stroke-opacity="0" stroke-width="1" />
+				<g id="编组 36备份 2">
+					<g id="编组 18备份 3">
+						<g id="编组 14">
+							<rect id="矩形" width="98.000000" height="97.999985" x="148.000000" y="5.911377" fill="rgb(216,216,216)" fill-opacity="0" />
+							<rect id="矩形" width="97.000000" height="96.999985" x="148.500000" y="6.411377" stroke="rgb(151,151,151)" stroke-opacity="0" stroke-width="1" />
+						</g>
+					</g>
+					<g id="编组 32">
+						<g id="编组 31">
+							<g data-pixso-skip-parse="true">
+								<foreignObject width="40.191406" height="32.024048" x="188.621094" y="26.957275">
+									<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_54);height:100%;backdrop-filter:blur(1.789516px);width:100%;-webkit-backdrop-filter:blur(1.789516px);" />
+								</foreignObject>
+							</g>
+							<g filter="url(#filter_61)">
+								<path id="路径" d="M209.018 32.4785L208.28 32.3067L222.463 32.3064L222.463 42.0522L222.327 42.0537C220.969 46.8863 209.624 50.7939 194.971 51.6317L194.972 43.835C206.525 43.1743 216.022 40.6052 220.188 37.1799C217.897 35.2951 213.991 33.6696 209.018 32.4785L209.018 32.4785Z" fill="url(#paint_radial_56)" fill-rule="evenodd" />
+								<path id="路径" d="M209.018 32.4785L208.28 32.3067L222.463 32.3064L222.463 42.0522L222.327 42.0537C220.969 46.8863 209.624 50.7939 194.971 51.6317L194.972 43.835C206.525 43.1743 216.022 40.6052 220.188 37.1799C217.897 35.2951 213.991 33.6696 209.018 32.4785L209.018 32.4785Z" fill="url(#paint_radial_57)" fill-rule="evenodd" />
+								<path id="路径" d="M208.28 32.3067L222.463 32.3064L222.463 42.0522L222.327 42.0537C220.969 46.8863 209.624 50.7939 194.971 51.6317L194.972 43.835C206.525 43.1743 216.022 40.6052 220.188 37.1799C217.897 35.2951 213.991 33.6696 209.018 32.4785L209.018 32.4785L208.28 32.3067Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.698249996" />
+							</g>
+							<g data-pixso-skip-parse="true">
+								<foreignObject width="48.047852" height="27.329956" x="180.764648" y="17.211426">
+									<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_55);height:100%;backdrop-filter:blur(1.789516px);width:100%;-webkit-backdrop-filter:blur(1.789516px);" />
+								</foreignObject>
+							</g>
+							<g filter="url(#filter_62)">
+								<path id="路径" d="M187.114 22.5788C187.764 22.5667 188.419 22.5605 189.079 22.5605C207.517 22.5605 222.463 27.3603 222.463 33.281C222.463 34.587 221.736 35.8385 220.404 36.996L220.188 37.1799C215.332 33.1864 203.234 30.3572 189.079 30.3572C188.419 30.3572 187.764 30.3634 187.114 30.3755L187.114 22.5788Z" fill="url(#paint_radial_58)" fill-rule="evenodd" />
+								<path id="路径" d="M187.114 22.5788C187.764 22.5667 188.419 22.5605 189.079 22.5605C207.517 22.5605 222.463 27.3603 222.463 33.281C222.463 34.587 221.736 35.8385 220.404 36.996L220.188 37.1799C215.332 33.1864 203.234 30.3572 189.079 30.3572C188.419 30.3572 187.764 30.3634 187.114 30.3755L187.114 22.5788Z" fill="url(#paint_radial_59)" fill-rule="evenodd" />
+								<path id="路径" d="M189.079 22.5605C207.517 22.5605 222.463 27.3603 222.463 33.281C222.463 34.587 221.736 35.8385 220.404 36.996L220.188 37.1799C215.332 33.1864 203.234 30.3572 189.079 30.3572C188.419 30.3572 187.764 30.3634 187.114 30.3755L187.114 22.5788C187.764 22.5667 188.419 22.5605 189.079 22.5605Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.698249996" />
+							</g>
+						</g>
+						<g id="编组 2">
+							<g id="编组 25">
+								<g data-pixso-skip-parse="true">
+									<foreignObject width="63.831055" height="22.431274" x="164.910156" y="62.785645">
+										<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_56);height:100%;backdrop-filter:blur(2.480115px);width:100%;-webkit-backdrop-filter:blur(2.480115px);" />
+									</foreignObject>
+								</g>
+								<g filter="url(#filter_63)">
+									<path id="路径" d="M165.405 63.281C165.405 67.4044 172.228 70.984 182.232 72.7774L183.796 73.039C187.765 73.6571 192.178 74.0014 196.826 74.0014C201.474 74.0014 205.886 73.6571 209.856 73.039L211.419 72.7774C221.167 71.03 227.894 67.5868 228.233 63.5971L228.246 63.281L228.246 74.0014C228.246 78.1248 221.423 81.7045 211.419 83.4978L209.856 83.7595C205.886 84.3775 201.474 84.7219 196.826 84.7219C192.178 84.7219 187.765 84.3775 183.796 83.7595L182.232 83.4978C172.485 81.7505 165.757 78.3072 165.419 74.3175L165.405 74.0014L165.405 63.281Z" fill="url(#paint_radial_60)" fill-rule="evenodd" />
+									<path id="路径" d="M165.405 63.281C165.405 67.4044 172.228 70.984 182.232 72.7774L183.796 73.039C187.765 73.6571 192.178 74.0014 196.826 74.0014C201.474 74.0014 205.886 73.6571 209.856 73.039L211.419 72.7774C221.167 71.03 227.894 67.5868 228.233 63.5971L228.246 63.281L228.246 74.0014C228.246 78.1248 221.423 81.7045 211.419 83.4978L209.856 83.7595C205.886 84.3775 201.474 84.7219 196.826 84.7219C192.178 84.7219 187.765 84.3775 183.796 83.7595L182.232 83.4978C172.485 81.7505 165.757 78.3072 165.419 74.3175L165.405 74.0014L165.405 63.281Z" fill="url(#paint_radial_61)" fill-rule="evenodd" />
+									<path id="路径" d="M182.232 72.7774L183.796 73.039C187.765 73.6571 192.178 74.0014 196.826 74.0014C201.474 74.0014 205.886 73.6571 209.856 73.039L211.419 72.7774C221.167 71.03 227.894 67.5868 228.233 63.5971L228.246 63.281L228.246 74.0014C228.246 78.1248 221.423 81.7045 211.419 83.4978L209.856 83.7595C205.886 84.3775 201.474 84.7219 196.826 84.7219C192.178 84.7219 187.765 84.3775 183.796 83.7595L182.232 83.4978C172.485 81.7505 165.757 78.3072 165.419 74.3175L165.405 74.0014L165.405 63.281C165.405 67.4044 172.228 70.984 182.232 72.7774Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.99000001" />
+								</g>
+								<g data-pixso-skip-parse="true">
+									<foreignObject width="75.540039" height="34.139160" x="159.055664" y="48.186035">
+										<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_57);height:100%;backdrop-filter:blur(1.789516px);width:100%;-webkit-backdrop-filter:blur(1.789516px);" />
+									</foreignObject>
+								</g>
+								<g filter="url(#filter_64)">
+									<ellipse id="椭圆形备份 9" rx="31.420424" ry="10.720439" cx="31.4204235" cy="10.720439" fill="url(#paint_radial_62)" transform="matrix(-1,0,0,1,228.246,53.5352)" />
+									<ellipse id="椭圆形备份 9" rx="31.420424" ry="10.720439" cx="31.4204235" cy="10.720439" fill="url(#paint_radial_63)" transform="matrix(-1,0,0,1,228.246,53.5352)" />
+									<ellipse id="椭圆形备份 9" rx="31.420424" ry="10.720439" cx="31.4204235" cy="10.720439" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.698249996" transform="matrix(-1,0,0,1,228.246,53.5352)" />
+								</g>
+							</g>
+							<g id="编组 29" />
+						</g>
+						<path id="形状结合" />
+						<path id="形状" />
+					</g>
+				</g>
+				<path id="Rectangle" d="M217 55.9114L198.5 64.4114L176 55.4114L195.194 46.9114L217 55.9114Z" fill="rgb(26,106,255)" fill-rule="evenodd" />
+				<path id="Rectangle" d="M198.5 64.4114L177.298 55.9304L176 55.4114L177.278 54.8455L195.194 46.9114L215.738 55.3906L217 55.9114L215.76 56.4813L198.5 64.4114ZM214.498 55.9605L195.207 47.9989L178.575 55.3645L198.473 63.3234L214.498 55.9605Z" fill="rgb(216,216,216)" fill-opacity="0" fill-rule="evenodd" />
+				<path id="Rectangle" d="M198.5 64.4114L198.5 69.4114L176 59.9114L176 55.4114L198.5 64.4114Z" fill="rgb(0,0,0)" fill-rule="evenodd" />
+				<path id="Rectangle" d="M198.5 69.4114L176 59.9114L176 55.4114L198.5 64.4114L198.5 69.4114Z" fill-rule="evenodd" stroke="rgb(255,254.745,254.745)" stroke-width="0.200000003" />
+				<path id="Rectangle" d="M198.5 64.4114L198.5 69.4114L217 60.4114L217 55.9114L198.5 64.4114Z" fill="rgb(0,0,0)" fill-rule="evenodd" />
+				<path id="Rectangle" d="M198.7 69.3141L198.5 69.4114L198.5 64.4114L217 55.9114L217 60.4114L198.7 69.3141ZM198.7 69.0917L216.8 60.2863L216.8 56.2234L198.7 64.5396L198.7 69.0917Z" fill="rgb(255,254.745,254.745)" fill-rule="evenodd" />
+				<g data-pixso-skip-parse="true">
+					<foreignObject width="12.943359" height="18.167480" x="167.177734" y="33.947021">
+						<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_58);height:100%;backdrop-filter:blur(0.473477px);width:100%;-webkit-backdrop-filter:blur(0.473477px);" />
+					</foreignObject>
+				</g>
+				<g filter="url(#filter_65)">
+					<path id="Stroke 1" d="M167.479 46.3985C167.451 45.0051 167.788 43.9783 167.867 43.7451C168.17 42.8564 168.603 42.1637 169.121 41.4827C171.06 38.9418 173.686 37.256 174.656 36.6642C175.871 35.9263 177.6 35.0121 179.821 34.2556L179.821 43.7477C179.167 43.9566 178.294 44.2779 177.313 44.7676C175.218 45.8129 173.858 47.0138 173.107 47.6878C171.544 49.0859 171.417 49.3038 170.669 50.2993C170.29 50.8028 170.155 51.4919 169.948 51.7982C169.549 51.4446 168.353 49.878 167.987 49.0937C167.731 48.5449 167.504 47.6063 167.479 46.3985Z" fill="url(#paint_radial_64)" fill-rule="evenodd" />
+					<path id="Stroke 1" d="M167.479 46.3985C167.451 45.0051 167.788 43.9783 167.867 43.7451C168.17 42.8564 168.603 42.1637 169.121 41.4827C171.06 38.9418 173.686 37.256 174.656 36.6642C175.871 35.9263 177.6 35.0121 179.821 34.2556L179.821 43.7477C179.167 43.9566 178.294 44.2779 177.313 44.7676C175.218 45.8129 173.858 47.0138 173.107 47.6878C171.544 49.0859 171.417 49.3038 170.669 50.2993C170.29 50.8028 170.155 51.4919 169.948 51.7982C169.549 51.4446 168.353 49.878 167.987 49.0937C167.731 48.5449 167.504 47.6063 167.479 46.3985Z" fill="url(#paint_radial_65)" fill-opacity="0" fill-rule="evenodd" />
+					<path id="Stroke 1" d="M167.867 43.7451C168.17 42.8564 168.603 42.1637 169.121 41.4827C171.06 38.9418 173.686 37.256 174.656 36.6642C175.871 35.9263 177.6 35.0121 179.821 34.2556L179.821 43.7477C179.167 43.9566 178.294 44.2779 177.313 44.7676C175.218 45.8129 173.858 47.0138 173.107 47.6878C171.544 49.0859 171.417 49.3038 170.669 50.2993C170.29 50.8028 170.155 51.4919 169.948 51.7982C169.549 51.4446 168.353 49.878 167.987 49.0937C167.731 48.5449 167.504 47.6063 167.479 46.3985C167.451 45.0051 167.788 43.9783 167.867 43.7451Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.600000024" />
+				</g>
+				<g data-pixso-skip-parse="true">
+					<foreignObject width="22.201172" height="24.524902" x="167.177734" y="45.118896">
+						<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_59);height:100%;backdrop-filter:blur(1.957162px);width:100%;-webkit-backdrop-filter:blur(1.957162px);" />
+					</foreignObject>
+				</g>
+				<g filter="url(#filter_66)">
+					<path id="Stroke 1" d="M167.478 56.6805C167.491 57.0055 167.505 57.3306 167.519 57.6557C167.792 58.3255 168.27 59.2887 169.14 60.358C171.457 63.2092 174.859 64.7382 177.739 66.0023C180.064 67.0224 183.854 68.4311 189.079 69.3406L189.079 58.2816C178.976 55.5705 172.327 52.4621 170.635 50.9681C168.838 49.3821 168.143 47.7885 168.143 47.7885C167.932 47.3059 167.478 45.7353 167.478 45.4189L167.478 56.6805Z" fill="url(#paint_radial_66)" fill-rule="evenodd" />
+					<path id="Stroke 1" d="M167.478 56.6805C167.491 57.0055 167.505 57.3306 167.519 57.6557C167.792 58.3255 168.27 59.2887 169.14 60.358C171.457 63.2092 174.859 64.7382 177.739 66.0023C180.064 67.0224 183.854 68.4311 189.079 69.3406L189.079 58.2816C178.976 55.5705 172.327 52.4621 170.635 50.9681C168.838 49.3821 168.143 47.7885 168.143 47.7885C167.932 47.3059 167.478 45.7353 167.478 45.4189L167.478 56.6805Z" fill="url(#paint_radial_67)" fill-rule="evenodd" />
+					<path id="Stroke 1" d="M167.519 57.6557C167.792 58.3255 168.27 59.2887 169.14 60.358C171.457 63.2092 174.859 64.7382 177.739 66.0023C180.064 67.0224 183.854 68.4311 189.079 69.3406L189.079 58.2816C178.976 55.5705 172.327 52.4621 170.635 50.9681C168.838 49.3821 168.143 47.7885 168.143 47.7885C167.932 47.3059 167.478 45.7353 167.478 45.4189L167.478 56.6805C167.491 57.0055 167.505 57.3306 167.519 57.6557Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-linejoin="round" stroke-width="0.600000024" />
+				</g>
+			</g>
+			<g id="编组 14">
+				<path id="Rectangle 2" d="" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+				<g id="编组 61">
+					<path id="Rectangle备份 10" d="M183.939 17.3517C183.939 17.3517 186.88 15.5468 187.964 15.9779L212.904 25.8955C213.562 26.1572 214 26.8434 214 27.6119L213.858 56.9581C213.858 58.7568 210.847 59.1879 209.763 58.7568L210.712 54.7162C210.146 54.491 210.967 34.5834 211.208 29.0338C211.244 28.1826 210.739 27.4005 209.948 27.0852L185.511 17.3517L183.939 17.3517Z" fill="rgb(0,0,0)" fill-rule="evenodd" />
+					<path id="Rectangle备份 10" d="M210.712 54.7162L209.763 58.7568C209.912 58.8161 210.098 58.859 210.307 58.8844C210.447 58.9014 210.597 58.9105 210.754 58.9113C212.071 58.9181 213.858 58.3441 213.858 56.9581L214 27.6119C214 26.8434 213.562 26.1572 212.904 25.8955L187.964 15.9779C187.475 15.7831 186.606 16.0449 185.8 16.3904C184.823 16.8094 183.939 17.3517 183.939 17.3517L185.511 17.3517L185.824 17.4761L209.948 27.0852C210.739 27.4005 211.244 28.1826 211.208 29.0338C210.967 34.5834 210.146 54.491 210.712 54.7162ZM187.221 16.9562L210.318 26.1562C210.614 26.2741 210.879 26.4293 211.114 26.6219C211.35 26.8155 211.554 27.0468 211.728 27.3158C211.901 27.5837 212.028 27.8643 212.108 28.1577C212.187 28.4514 212.22 28.7579 212.207 29.0771C211.963 34.6996 211.78 39.6407 211.657 43.9006C211.565 47.0991 211.518 49.5954 211.517 51.3893C211.516 52.4088 211.531 53.1862 211.56 53.7215C211.565 53.8184 211.57 53.9058 211.576 53.9837L211.883 54.1056L210.991 57.9054C211.312 57.8879 211.621 57.8326 211.918 57.7395C212.479 57.5633 212.789 57.3347 212.848 57.0536C212.855 57.0209 212.858 56.9874 212.858 56.9532L213 27.6119C213 27.3544 212.936 27.154 212.808 27.0109C212.737 26.931 212.645 26.869 212.534 26.8247L187.595 16.9071C187.553 16.8906 187.429 16.907 187.221 16.9562Z" fill="rgb(216,216,216)" fill-opacity="0" fill-rule="evenodd" />
+					<g data-pixso-skip-parse="true">
+						<foreignObject width="28.162109" height="42.232910" x="182.900391" y="16.967651">
+							<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_60);height:100%;backdrop-filter:blur(2.217665px);width:100%;-webkit-backdrop-filter:blur(2.217665px);" />
+						</foreignObject>
+					</g>
+					<g filter="url(#filter_67)">
+						<path id="Rectangle备份 11" d="M185.205 17.1902L210.069 27.382C210.72 27.6463 210.963 28.1647 210.963 28.9409L210.963 57.2445C210.963 58.523 209.83 59.4135 208.758 58.9781L184.085 48.961C183.434 48.6966 183 48.0036 183 47.2274L183 18.9238C183 17.6452 184.133 16.7548 185.205 17.1902Z" fill="rgb(254.745,254.834,255)" fill-rule="evenodd" />
+						<path id="Rectangle备份 11" d="M210.069 27.382C210.72 27.6463 210.963 28.1647 210.963 28.9409L210.963 57.2445C210.963 58.523 209.83 59.4135 208.758 58.9781L184.085 48.961C183.434 48.6966 183 48.0036 183 47.2274L183 18.9238C183 17.6452 184.133 16.7548 185.205 17.1902L210.069 27.382Z" fill-rule="evenodd" stroke="rgb(255,255,255)" stroke-width="0.200000003" />
+					</g>
+					<g filter="url(#filter_68)">
+						<path id="Rectangle 2" d="M200.119 35.2054L189.531 30.9341C188.319 30.4452 186.997 31.3372 186.997 32.644C186.997 33.3959 187.454 34.0725 188.151 34.3538L198.74 38.6253C199.951 39.1141 201.273 38.2221 201.273 36.9153C201.273 36.1633 200.817 35.4867 200.119 35.2054ZM189.536 37.7551L193.021 39.1756C193.714 39.4581 194.167 40.132 194.167 40.8805C194.167 42.1881 192.842 43.0789 191.631 42.5854L188.146 41.1649C187.453 40.8824 187 40.2084 187 39.46C187 38.1523 188.325 37.2615 189.536 37.7551Z" fill="rgb(26,106,255)" fill-rule="evenodd" />
+						<path id="Rectangle 2" d="M189.531 30.9341L200.119 35.2054C200.817 35.4867 201.273 36.1633 201.273 36.9153C201.273 38.2221 199.951 39.1141 198.74 38.6253L188.151 34.3538C187.454 34.0725 186.997 33.3959 186.997 32.644C186.997 31.3372 188.319 30.4452 189.531 30.9341ZM199.745 36.1328L189.157 31.8614Q188.949 31.7776 188.752 31.7983Q188.555 31.8191 188.369 31.9446Q188.183 32.07 188.09 32.2449L188.09 32.2449Q187.997 32.4197 187.997 32.644Q187.997 32.9287 188.129 33.1243L188.129 33.1243Q188.261 33.3199 188.525 33.4265L199.114 37.6979Q199.322 37.7818 199.519 37.761Q199.716 37.7402 199.901 37.6147Q200.087 37.4893 200.18 37.3144Q200.273 37.1396 200.273 36.9153Q200.273 36.6306 200.141 36.4349Q200.009 36.2393 199.745 36.1328ZM189.536 37.7551L193.021 39.1756C193.714 39.4581 194.167 40.132 194.167 40.8805C194.167 42.1881 192.842 43.0789 191.631 42.5854L188.146 41.1649C187.453 40.8824 187 40.2084 187 39.46C187 38.1523 188.325 37.2615 189.536 37.7551ZM189.158 38.6811Q188.951 38.5965 188.754 38.6168Q188.557 38.637 188.372 38.762C188.124 38.9286 188 39.1613 188 39.46Q188 39.7427 188.131 39.9374Q188.262 40.1321 188.523 40.2388L192.008 41.6593C192.285 41.7721 192.547 41.7451 192.795 41.5785Q192.981 41.4535 193.074 41.279L193.074 41.279Q193.167 41.1045 193.167 40.8805Q193.167 40.5978 193.036 40.403Q192.905 40.2083 192.643 40.1016L189.158 38.6811Z" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+					</g>
+				</g>
+			</g>
+			<g id="编组 8">
+				<path id="Rectangle" d="M9 7L9 0L0 3.56299L0 10.5L9 7Z" fill="rgb(26,106,255)" fill-rule="evenodd" transform="matrix(1,0,0,-1,191,28.4114)" />
+				<path id="Rectangle" d="M8.9 0.0395889L0 3.56299L0 10.5L0.1 10.4611L9 7L9 0L8.9 0.0395889ZM8.9 0.14714L0.1 3.63095L0.1 10.3538L8.9 6.93159L8.9 0.14714Z" fill="rgb(255,254.745,254.745)" fill-rule="evenodd" transform="matrix(1,0,0,-1,191,28.4114)" />
+				<path id="矢量 1" d="M200 28.4114L200 20.9114L202.5 19.9114L202.5 27.4114L200 28.4114Z" fill="rgb(0,0,0)" fill-rule="evenodd" />
+				<path id="矢量 1" d="M200 28.4114L202.5 27.4114L202.5 19.9114L200 20.9114L200 28.4114Z" fill-rule="evenodd" stroke="rgb(255,254.745,254.745)" stroke-width="0.100000001" />
+				<path id="Rectangle" d="M8.01367 3.5L8.01367 7.5L0 4L0 0L8.01367 3.5Z" fill="rgb(0,0,0)" fill-rule="evenodd" transform="matrix(-1,0,0,1,208,17.9114)" />
+				<path id="Rectangle" d="M8.01367 7.39088L8.01367 7.5L7.91367 7.45632L0 4L0 0L8.01367 3.5L8.01367 7.39088ZM7.91367 7.3472L0.1 3.93455L0.1 0.152797L7.91367 3.56545L7.91367 7.3472Z" fill="rgb(255,254.745,254.745)" fill-rule="evenodd" transform="matrix(-1,0,0,1,208,17.9114)" />
+			</g>
+			<path id="Path 23" d="M9 0L17 3.5L8 7L0 3.5L9 0Z" fill="rgb(26,106,255)" fill-rule="evenodd" transform="matrix(-1,0,0,1,208,14.4114)" />
+			<path id="Path 23" d="M16.8702 3.4432L17 3.5L16.8679 3.55137L8 7L0.129837 3.5568L0 3.5L0.132082 3.44863L9 0L16.8702 3.4432ZM8.99775 0.108169L16.7381 3.49456L8.00225 6.89183L0.261919 3.50544L8.99775 0.108169Z" fill="rgb(255,254.745,254.745)" fill-rule="evenodd" transform="matrix(-1,0,0,1,208,14.4114)" />
+		</g>
+		<rect id="蒙版备份 36" width="240.000000" height="80.000000" x="0.000000" y="0.000000" rx="2.000000" fill="url(#paint_linear_43)" fill-opacity="0" />
+		<rect id="蒙版备份 36" width="239.000000" height="79.000000" x="0.500000" y="0.500000" rx="1.500000" stroke="rgb(255,255,255)" stroke-opacity="0" stroke-width="1" />
+		<g data-pixso-skip-parse="true">
+			<foreignObject width="38.000000" height="80.000000" x="202.000000" y="0.000000">
+				<div xmlns="http://www.w3.org/1999/xhtml" style="clip-path:url(#outline_mask_61);height:100%;backdrop-filter:blur(2.718280px);width:100%;-webkit-backdrop-filter:blur(2.718280px);" />
+			</foreignObject>
+		</g>
+		<g filter="url(#filter_69)">
+			<path id="矩形备份 17" d="M240 0L240 78C240 79.1046 239.105 80 238 80L202 80L240 0Z" fill="url(#paint_linear_44)" fill-opacity="0.400000006" fill-rule="evenodd" />
+			<path id="矩形备份 17" d="M239 4.43596L239 78C239 78.1381 238.976 78.266 238.927 78.3839C238.878 78.5017 238.805 78.6095 238.707 78.7071C238.609 78.8047 238.502 78.878 238.384 78.9268C238.266 78.9756 238.138 79 238 79L203.582 79L239 4.43596ZM239 2.10526L202 80L238 80C239.105 80 240 79.1046 240 78L240 0L239 2.10526Z" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+		</g>
+		<g id="钱币">
+			<path id="椭圆形备份 7" d="M208.32 61.2578C211.054 62.5033 213.406 60.7444 213.573 57.3291C213.74 53.9139 211.603 50.2838 208.8 49.2212C205.998 48.1586 203.646 49.9175 203.547 53.1498C203.449 56.3822 205.585 60.0122 208.32 61.2578Z" fill="rgb(29,27,31)" fill-rule="evenodd" />
+			<path id="椭圆形备份 7" d="M213.573 57.3291C213.406 60.7444 211.054 62.5033 208.32 61.2578C205.585 60.0122 203.449 56.3822 203.547 53.1498C203.646 49.9175 205.998 48.1586 208.8 49.2212C211.603 50.2838 213.74 53.9139 213.573 57.3291ZM213.423 55.9122C213.48 56.3781 213.496 56.8488 213.473 57.3243C213.402 58.7795 212.985 59.885 212.221 60.6409C212.105 60.7557 211.981 60.8625 211.849 60.9612C211.506 61.2179 211.143 61.3941 210.759 61.4899C210.032 61.6715 209.233 61.5638 208.361 61.1668C207.013 60.5527 205.878 59.4632 204.957 57.8981C204.129 56.4907 203.692 55.071 203.647 53.639C203.642 53.4771 203.642 53.3151 203.647 53.1529C203.686 51.8909 204.026 50.8943 204.669 50.163C204.833 49.9764 205.016 49.807 205.22 49.655C205.549 49.409 205.898 49.2319 206.267 49.1236C207.016 48.9037 207.849 48.9674 208.765 49.3147C208.861 49.351 208.955 49.3898 209.049 49.431C210.303 49.9849 211.358 50.9891 212.214 52.4436C212.876 53.5684 213.279 54.7246 213.423 55.9122Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+			<path id="椭圆形备份 11" d="M206.776 62.0239C209.51 63.2695 211.862 61.5105 212.029 58.0953C212.196 54.68 210.059 51.0499 207.256 49.9873C204.454 48.9247 202.102 50.6836 202.003 53.916C201.905 57.1483 204.041 60.7784 206.776 62.0239Z" fill="rgb(255,255,255)" fill-rule="evenodd" />
+			<path id="椭圆形备份 11" d="M212.029 58.0953C211.862 61.5105 209.51 63.2695 206.776 62.0239C204.041 60.7784 201.905 57.1483 202.003 53.916C202.102 50.6836 204.454 48.9247 207.256 49.9873C210.059 51.0499 212.196 54.68 212.029 58.0953ZM210.997 56.8901C211.038 57.2723 211.049 57.6578 211.03 58.0465C210.966 59.3508 210.594 60.2985 209.912 60.8895C209.865 60.9302 209.816 60.9692 209.766 61.0066C209.558 61.1622 209.337 61.2753 209.103 61.3458C208.54 61.5156 207.902 61.4383 207.19 61.1139C206.015 60.5783 205.014 59.6096 204.189 58.2077C203.406 56.8777 203.01 55.5448 203 54.209C202.999 54.1215 203 54.034 203.003 53.9465C203.037 52.8316 203.341 51.9837 203.915 51.4027C204.008 51.3088 204.108 51.2218 204.215 51.1418C204.419 50.9891 204.636 50.8732 204.866 50.7943C205.459 50.5901 206.138 50.6328 206.902 50.9223C206.923 50.9304 206.944 50.9386 206.966 50.947C208.12 51.4036 209.096 52.31 209.894 53.6663C210.511 54.7141 210.879 55.7887 210.997 56.8901Z" fill="rgb(151,151,151)" fill-opacity="0" fill-rule="evenodd" />
+			<path id="¥备份" d="M207.497 59.5071L207.497 58.1195L209.023 58.9357L209.023 58.3098L207.572 57.5271L207.572 56.5895L207.572 56.6611L209.023 57.4259L209.023 56.779L207.847 56.174L209.595 53.7303L208.47 53.1581L207.086 55.2792L206.555 52.5438L205.269 52.2877L206.248 55.262L205.084 54.6412C205.084 54.6412 205.075 54.8396 205.074 54.9484C205.074 55.0572 205.084 55.2266 205.084 55.2266L206.546 56.0207L206.555 56.0351L206.54 56.8593L205.077 56.0031L205.074 56.5845L206.53 57.4535L206.504 58.9102L207.497 59.5071Z" fill="rgb(0,0,0)" fill-rule="evenodd" />
+		</g>
+	</g>
+</svg>

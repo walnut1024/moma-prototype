@@ -1,0 +1,17 @@
+<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="20.000000" height="20.000000" fill="none" customFrame="#000000">
+	<defs>
+		<filter id="pixso_custom_mask_type_alpha">
+			<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 " />
+		</filter>
+	</defs>
+	<mask id="mask_0" width="20.000000" height="20.000000" x="0.000000" y="0.000000" maskUnits="userSpaceOnUse">
+		<g filter="url(#pixso_custom_mask_type_alpha)">
+			<rect id="矩形 30" width="20.000000" height="20.000000" x="0.000000" y="0.000000" fill="rgb(92,106,135)" />
+		</g>
+	</mask>
+	<g id="历史记录" mask="url(#mask_0)">
+		<path id="path" d="M3.18359 3.10645L3.18359 5.8784L5.99031 5.8784" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+		<path id="path" d="M2.48047 9.69027C2.48047 13.9003 5.93614 17.3132 10.1989 17.3132C14.4617 17.3132 17.9174 13.9003 17.9174 9.69027C17.9174 5.48027 14.4617 2.06738 10.1989 2.06738C7.34233 2.06738 4.84814 3.60001 3.5135 5.8781" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+		<path id="path" d="M10.1997 5.11572L10.1992 9.69281L13.4716 12.9247" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+	</g>
+</svg>

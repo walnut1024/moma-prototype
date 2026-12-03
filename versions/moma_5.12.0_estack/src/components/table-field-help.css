@@ -13,3 +13,11 @@
 .table-field-help-text {
   white-space: pre-line;
 }
+.xa24-table-tooltip { z-index: 3300 !important; }
+.xa24-table-tooltip .haloe-tooltip-inner {
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}

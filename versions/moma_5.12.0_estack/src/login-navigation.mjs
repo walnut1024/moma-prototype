@@ -1,13 +1,34 @@
 import { availableWorkspaces, canAccessPage, WORKSPACE_HOME } from './admin-v2/navigation.mjs';
-import { appBase, appProfile, profileAllowsAdminPage } from './prototype-ui.mjs';
+import { appBase, appProfile, DEMO_BASE, PLANNING_BASE, profileAllowsAdminPage, profileAllowsTenantPage, prototypeProfile } from './prototype-ui.mjs';
 
 export const LOGIN_BASE = appBase;
 
-export function loginReturn(value) {
-  if (typeof value !== 'string' || !value.startsWith(LOGIN_BASE) || /[\\\r\n]/.test(value)) return '';
+export function loginReturn(value, base = LOGIN_BASE) {
+  if (typeof value !== 'string' || !value.startsWith(base) || /[\\\r\n]/.test(value)) return '';
   const url = new URL(value, 'https://moma.invalid');
-  if (url.origin !== 'https://moma.invalid' || ![LOGIN_BASE, LOGIN_BASE + 'order/serviceOrder/'].includes(url.pathname) || url.hash.startsWith('#/auth/')) return '';
+  if (url.origin !== 'https://moma.invalid' || url.hash.startsWith('#/auth/')) return '';
+  const tenantConsole = url.pathname === base + 'tenant/' && (!url.hash || /^#\/(?:console|order)(?:[/?]|$)/.test(url.hash));
+  if (!tenantConsole && ![base, base + 'order/serviceOrder/'].includes(url.pathname)) return '';
   return url.pathname + url.search + url.hash;
+}
+
+export function editionSwitchLocation({ search, hash }, sourceBase = LOGIN_BASE) {
+  const base = sourceBase === PLANNING_BASE ? DEMO_BASE : PLANNING_BASE;
+  const inEdition = ({ pathname, search, hash }) => {
+    const page = new URLSearchParams(search).get('page');
+    if (!hash && page && pathname === sourceBase && !profileAllowsTenantPage(prototypeProfile(base), page)) {
+      return base + '?page=home';
+    }
+    return base + pathname.slice(sourceBase.length) + search + hash;
+  };
+  const [route, query] = hash.split('?');
+  if (route !== '#/auth/login') return inEdition({ pathname: sourceBase, search, hash });
+
+  const login = base + '#/auth/login';
+  const returnTo = loginReturn(new URLSearchParams(query).get('returnTo'), sourceBase);
+  if (!returnTo) return login;
+  const destination = inEdition(new URL(returnTo, 'https://moma.invalid'));
+  return login + '?returnTo=' + encodeURIComponent(destination);
 }
 
 export function loginLocation(returnTo) {

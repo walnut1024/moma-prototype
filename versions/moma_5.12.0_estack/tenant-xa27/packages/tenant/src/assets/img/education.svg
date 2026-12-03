@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="31px" height="34px" viewBox="0 0 31 34" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <!-- Generator: Sketch 59 (86127) - https://sketch.com -->
+    <title>教育</title>
+    <desc>Created with Sketch.</desc>
+    <defs>
+        <linearGradient x1="19.1326531%" y1="-6.7878023%" x2="73.2391987%" y2="100%" id="linearGradient-1">
+            <stop stop-color="#13FC53" offset="0%"></stop>
+            <stop stop-color="#039F25" offset="100%"></stop>
+        </linearGradient>
+        <linearGradient x1="50%" y1="0.87890625%" x2="50%" y2="121.247859%" id="linearGradient-2">
+            <stop stop-color="#ECFFEB" stop-opacity="0.405321241" offset="0%"></stop>
+            <stop stop-color="#FFFFFF" offset="100%"></stop>
+        </linearGradient>
+    </defs>
+    <g id="页面-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+        <g id="教育" transform="translate(-9.000000, -8.000000)">
+            <g transform="translate(9.000000, 9.000000)">
+                <path d="M18.9233378,2 L3.07666224,2 C2.00683975,2 1.61889627,2.11139073 1.22778516,2.32055924 C0.836674045,2.52972776 0.529727756,2.83667404 0.320559245,3.22778516 C0.111390733,3.61889627 0,4.00683975 0,5.07666224 L3.55271368e-15,26.9233378 C-3.55271368e-15,27.9931602 0.111390733,28.3811037 0.320559245,28.7722148 C0.529727756,29.163326 0.836674045,29.4702722 1.22778516,29.6794408 C1.61889627,29.8886093 2.00683975,30 3.07666224,30 L18.9233378,30 C19.9931602,30 20.3811037,29.8886093 20.7722148,29.6794408 C21.163326,29.4702722 21.4702722,29.163326 21.6794408,28.7722148 C21.8886093,28.3811037 22,27.9931602 22,26.9233378 L22,5.07666224 C22,4.00683975 21.8886093,3.61889627 21.6794408,3.22778516 C21.4702722,2.83667404 21.163326,2.52972776 20.7722148,2.32055924 C20.3811037,2.11139073 19.9931602,2 18.9233378,2 Z" id="形状结合" fill="url(#linearGradient-1)"></path>
+                <rect id="形状结合" stroke="#C5FFE7" stroke-width="0.6" fill="url(#linearGradient-2)" x="6" y="0" width="24" height="32" rx="2.4"></rect>
+                <polygon id="矩形" fill="#FFFFFF" points="22 0 26 0 26 10 24 8.57142857 22 10"></polygon>
+                <rect id="矩形" fill="#FFFFFF" x="12" y="26" width="4" height="1"></rect>
+            </g>
+        </g>
+    </g>
+</svg>

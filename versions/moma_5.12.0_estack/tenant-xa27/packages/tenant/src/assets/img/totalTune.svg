@@ -1,0 +1,81 @@
+<svg width="29.000000" height="29.000000" viewBox="0 0 29 29" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<filter id="filter_487_4453_dd" x="14.278687" y="8.106384" width="10.228760" height="17.551025" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feGaussianBlur in="BackgroundImage" stdDeviation="1.63892"/>
+			<feComposite in2="SourceAlpha" operator="in" result="effect_backgroundBlur_1"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="effect_backgroundBlur_1" result="shape"/>
+		</filter>
+		<filter id="filter_487_4454_dd" x="4.349976" y="8.106384" width="10.228760" height="17.551025" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feGaussianBlur in="BackgroundImage" stdDeviation="1.63892"/>
+			<feComposite in2="SourceAlpha" operator="in" result="effect_backgroundBlur_1"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="effect_backgroundBlur_1" result="shape"/>
+		</filter>
+		<filter id="filter_487_4455_dd" x="4.485229" y="3.348206" width="20.172363" height="11.996826" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feGaussianBlur in="BackgroundImage" stdDeviation="1.63892"/>
+			<feComposite in2="SourceAlpha" operator="in" result="effect_backgroundBlur_1"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="effect_backgroundBlur_1" result="shape"/>
+		</filter>
+		<linearGradient x1="3.551747" y1="0.500001" x2="26.436768" y2="28.499996" id="paint_linear_487_4450_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#EEF6FF"/>
+			<stop offset="1.000000" stop-color="#D8EAFF"/>
+		</linearGradient>
+		<linearGradient x1="22.623209" y1="12.886430" x2="15.865702" y2="22.975817" id="paint_linear_487_4453_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#B3D2FF" stop-opacity="0.035294"/>
+			<stop offset="1.000000" stop-color="#9FB9FB" stop-opacity="0.407843"/>
+		</linearGradient>
+		<linearGradient x1="18.348118" y1="8.263794" x2="17.996304" y2="23.360209" id="paint_linear_487_4453_1" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2276FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#FFFFFF" stop-opacity="0.803922"/>
+		</linearGradient>
+		<linearGradient x1="6.234213" y1="12.886430" x2="12.991720" y2="22.975817" id="paint_linear_487_4454_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#B3D2FF" stop-opacity="0.035294"/>
+			<stop offset="1.000000" stop-color="#9FB9FB" stop-opacity="0.407843"/>
+		</linearGradient>
+		<linearGradient x1="10.509303" y1="8.263794" x2="10.861117" y2="23.360209" id="paint_linear_487_4454_1" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2276FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#FFFFFF" stop-opacity="0.803922"/>
+		</linearGradient>
+		<linearGradient x1="21.031572" y1="6.636116" x2="7.516561" y2="13.481018" id="paint_linear_487_4455_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#B3D2FF" stop-opacity="0.035294"/>
+			<stop offset="1.000000" stop-color="#87C5FF" stop-opacity="0.407843"/>
+		</linearGradient>
+		<linearGradient x1="12.481367" y1="3.500000" x2="11.777729" y2="13.741797" id="paint_linear_487_4455_1" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2276FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#FFFFFF" stop-opacity="0.803922"/>
+		</linearGradient>
+		<linearGradient x1="23.177956" y1="19.085993" x2="16.214367" y2="15.114158" id="paint_linear_487_4458_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#004AFF"/>
+			<stop offset="1.000000" stop-color="#9FB9FB"/>
+		</linearGradient>
+		<linearGradient x1="14.500002" y1="7.500000" x2="14.500002" y2="23.035713" id="paint_linear_487_4460_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2666FF"/>
+			<stop offset="1.000000" stop-color="#2666FF" stop-opacity="0.000000"/>
+		</linearGradient>
+	</defs>
+	<path id="矩形" d="M26.5 0.5C27.6 0.5 28.5 1.39 28.5 2.5L28.5 26.5C28.5 27.6 27.6 28.5 26.5 28.5L2.5 28.5C1.39 28.5 0.5 27.6 0.5 26.5L0.5 2.5C0.5 1.39 1.39 0.5 2.5 0.5L26.5 0.5L26.5 0.5Z" fill="url(#paint_linear_487_4450_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形" d="M28.5 2.5L28.5 26.5C28.5 27.6 27.6 28.5 26.5 28.5L2.5 28.5C1.39 28.5 0.5 27.6 0.5 26.5L0.5 2.5C0.5 1.39 1.39 0.5 2.5 0.5L26.5 0.5L26.5 0.5C27.6 0.5 28.5 1.39 28.5 2.5Z" stroke="#E8F1FF" stroke-opacity="1.000000" stroke-width="1.000000"/>
+	<g filter="url(#filter_487_4453_dd)">
+		<path id="矩形" d="M14.42 14.05L24.35 8.26L24.35 19.7L14.42 25.5L14.42 14.05Z" fill="url(#paint_linear_487_4453_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矩形" d="M24.35 8.26L24.35 19.7L14.42 25.5L14.42 14.05L24.35 8.26Z" stroke="url(#paint_linear_487_4453_1)" stroke-opacity="1.000000" stroke-width="0.300000" stroke-linejoin="round"/>
+	</g>
+	<g filter="url(#filter_487_4454_dd)">
+		<path id="矩形" d="M14.42 14.05L4.5 8.26L4.5 19.7L14.42 25.5L14.42 14.05Z" fill="url(#paint_linear_487_4454_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矩形" d="M4.5 8.26L4.5 19.7L14.42 25.5L14.42 14.05L4.5 8.26Z" stroke="url(#paint_linear_487_4454_1)" stroke-opacity="1.000000" stroke-width="0.300000" stroke-linejoin="round"/>
+	</g>
+	<g filter="url(#filter_487_4455_dd)">
+		<path id="矩形" d="M14.57 3.5L24.5 9.47L14.57 15.19L4.64 9.47L14.57 3.5Z" fill="url(#paint_linear_487_4455_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矩形" d="M24.5 9.47L14.57 15.19L4.64 9.47L14.57 3.5L24.5 9.47Z" stroke="url(#paint_linear_487_4455_1)" stroke-opacity="1.000000" stroke-width="0.300000" stroke-linejoin="round"/>
+	</g>
+	<path id="矩形" d="M14.42 15.09L21.42 11.34L21.42 18.75L14.42 22.5L14.42 15.09Z" fill="url(#paint_linear_487_4458_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形" d="" fill="#D8D8D8" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="矩形" d="M14.5 15.06L7.5 11.31L7.5 18.72L14.5 22.47L14.5 15.06Z" fill="#82A7FE" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形" d="" fill="#D8D8D8" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="矩形" d="M14.49 7.5L21.5 11.36L14.49 15.06L7.5 11.36L14.49 7.5Z" fill="url(#paint_linear_487_4460_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形" d="" fill="#D8D8D8" fill-opacity="0" fill-rule="evenodd"/>
+</svg>

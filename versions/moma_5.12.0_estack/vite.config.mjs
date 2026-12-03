@@ -2,7 +2,7 @@ import { API_PREFIX } from './api-path.js';
 import { DEMO_BASE, PLANNING_BASE } from './src/prototype-ui.mjs';
 import { PORTAL_HOME_ENDPOINT } from './src/portal-home.mjs';
 import {validateApplicationConfig} from './src/mock/application-data.js';
-import { defineConfig } from 'vite';
+import { createServer, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
@@ -30,10 +30,35 @@ function portalStartup() {
     },
   };
 }
+
+function serveTenant() {
+  return {
+    name: 'serve-xa27-tenant',
+    apply: 'serve',
+    async configureServer(server) {
+      const tenantBase = server.config.base + 'tenant/';
+      const tenant = await createServer({
+        configFile: path.join(import.meta.dirname, 'tenant-xa27/vite.config.mjs'),
+        mode: server.config.mode,
+        server: {
+          middlewareMode: true,
+          hmr: server.httpServer ? { server: server.httpServer } : false,
+          ws: Boolean(server.httpServer),
+        },
+      });
+      server.middlewares.use((request, response, next) => {
+        if (request.url?.startsWith(tenantBase)) return tenant.middlewares(request, response, next);
+        next();
+      });
+      server.httpServer?.once('close', () => void tenant.close());
+    },
+  };
+}
 const semiPackage = createRequire(import.meta.url).resolve('@douyinfe/semi-ui');
 const semiDate = (source, importer) => importer?.includes('/date-fns-tz/') && source.startsWith('date-fns/') ? createRequire(semiPackage).resolve(source) : null;
 
 const adminScope = ':where(.xa24-admin)';
+const tableTooltipScope = ':where(.xa24-table-tooltip)';
 const documentElement = /^(?::root|body|html)(?![\w-])/;
 const isHaloeStyle = node => node.source?.input.file?.replaceAll(path.sep, '/')
   .endsWith('/@cmss-bfs/haloe/dist/styles/haloe.css');
@@ -54,11 +79,14 @@ const scopeHaloeStyles = {
     });
     root.walkRules(rule => {
       if (!isHaloeStyle(rule) || /keyframes$/.test(rule.parent?.name || '')) return;
-      rule.selectors = rule.selectors.map(selector => {
+      rule.selectors = rule.selectors.flatMap(selector => {
         const normalized = selector.replace(/\s+\/deep\/\s+/g, ' ');
-        return documentElement.test(normalized)
-          ? normalized.replace(documentElement, adminScope)
-          : adminScope + ' ' + normalized;
+        if (documentElement.test(normalized)) return normalized.replace(documentElement, adminScope);
+        const scoped = adminScope + ' ' + normalized;
+        // HaloE moves marked table tooltips to body, outside the admin scope.
+        if (/^\.haloe-tooltip-(popper|light)\b/.test(normalized)) return [scoped, tableTooltipScope + normalized];
+        if (/^\.haloe-tooltip-(inner|arrow)\b/.test(normalized)) return [scoped, tableTooltipScope + ' ' + normalized];
+        return scoped;
       });
     });
   },
@@ -72,7 +100,7 @@ export default defineConfig(({ mode }) => {
     base,
     resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
     css: { postcss: { plugins: [scopeHaloeStyles] } },
-    optimizeDeps: { esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
+    optimizeDeps: { entries: ['index.html'], esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
       build.onResolve({ filter: /^date-fns\// }, ({ path: source, importer }) => {
         const path = semiDate(source, importer); if (path) return { path };
       });
@@ -90,7 +118,7 @@ export default defineConfig(({ mode }) => {
       resolveId(source, importer) {
         return semiDate(source, importer);
       },
-    }, react(), tailwindcss(), portalStartup(), {
+    }, react(), tailwindcss(), portalStartup(), serveTenant(), {
       name: 'standalone-order-entry',
       buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
       writeBundle() {

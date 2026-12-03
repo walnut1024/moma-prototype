@@ -1,0 +1,31 @@
+<svg width="26.000000" height="26.000000" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<filter id="filter_10184_11436_dd" x="3.439880" y="2.359863" width="21.200012" height="23.279785" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feGaussianBlur in="BackgroundImage" stdDeviation="29.9011"/>
+			<feComposite in2="SourceAlpha" operator="in" result="effect_backgroundBlur_1"/>
+			<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+			<feOffset dx="0" dy="1"/>
+			<feGaussianBlur stdDeviation="2.66667"/>
+			<feComposite in2="hardAlpha" operator="out" k2="-1" k3="1"/>
+			<feColorMatrix type="matrix" values="0 0 0 0 0.79608 0 0 0 0 0.85098 0 0 0 0 1 0 0 0 0.59 0"/>
+			<feBlend mode="normal" in2="effect_backgroundBlur_1" result="effect_dropShadow_2"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="effect_dropShadow_2" result="shape"/>
+		</filter>
+		<clipPath id="clip10184_11431">
+			<rect id="开始" width="26.000000" height="26.000000" fill="white" fill-opacity="0"/>
+		</clipPath>
+	</defs>
+	<g clip-path="url(#clip10184_11431)">
+		<rect id="矩形" rx="4.000000" width="26.000000" height="26.000000" fill="#1A6AFF" fill-opacity="1.000000"/>
+		<rect id="矩形" x="0.500000" y="0.500000" rx="4.000000" width="25.000000" height="25.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+		<mask id="mask_10184_11434" fill="white">
+			<path id="形状结合" d="M13 20.7983C17.304 20.7983 20.8 17.3022 20.8 12.998C20.8 8.69434 17.304 5.19824 13 5.19824C8.69611 5.19824 5.20001 8.69434 5.20001 12.998C5.20001 17.3022 8.69611 20.7983 13 20.7983ZM11.7453 9.42285C11.9327 9.32471 12.1578 9.34277 12.3279 9.4707L16.4095 12.5332C16.5543 12.6416 16.64 12.8154 16.64 13C16.64 13.1846 16.5543 13.3579 16.4095 13.4668L12.3279 16.5298C12.1579 16.6572 11.9329 16.6758 11.7455 16.5776C11.5582 16.479 11.4402 16.2808 11.44 16.0635L11.44 9.9375C11.4399 9.72021 11.5579 9.52148 11.7453 9.42285Z" clip-rule="evenodd" fill="" fill-opacity="1.000000" fill-rule="evenodd"/>
+		</mask>
+		<path id="形状结合" d="M13 20.7983C17.304 20.7983 20.8 17.3022 20.8 12.998C20.8 8.69434 17.304 5.19824 13 5.19824C8.69611 5.19824 5.20001 8.69434 5.20001 12.998C5.20001 17.3022 8.69611 20.7983 13 20.7983ZM11.7453 9.42285C11.9327 9.32471 12.1578 9.34277 12.3279 9.4707L16.4095 12.5332C16.5543 12.6416 16.64 12.8154 16.64 13C16.64 13.1846 16.5543 13.3579 16.4095 13.4668L12.3279 16.5298C12.1579 16.6572 11.9329 16.6758 11.7455 16.5776C11.5582 16.479 11.4402 16.2808 11.44 16.0635L11.44 9.9375C11.4399 9.72021 11.5579 9.52148 11.7453 9.42285Z" clip-rule="evenodd" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd" mask="url(#mask_10184_11434)"/>
+		<path id="形状结合" d="" clip-rule="evenodd" fill="#979797" fill-opacity="0.000000" fill-rule="evenodd"/>
+	</g>
+</svg>

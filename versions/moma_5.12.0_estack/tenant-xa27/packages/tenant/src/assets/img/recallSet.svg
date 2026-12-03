@@ -1,0 +1,22 @@
+<svg width="16.000000" height="16.000000" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<clipPath id="clip161_3317">
+			<rect id="画板 7" width="16.000000" height="16.000000" fill="white" fill-opacity="0"/>
+		</clipPath>
+	</defs>
+	<rect id="画板 7" width="16.000000" height="16.000000" fill="#FFFFFF" fill-opacity="0"/>
+	<g clip-path="url(#clip161_3317)">
+		<mask id="mask161_3319" mask-type="alpha" maskUnits="userSpaceOnUse" x="0.000000" y="0.000000" width="16.000000" height="16.000000">
+			<rect id="矩形备份 10" width="16.000000" height="16.000000" fill="#D8D8D8" fill-opacity="1.000000"/>
+			<rect id="矩形备份 10" x="0.500000" y="0.500000" width="15.000000" height="15.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+		</mask>
+		<g mask="url(#mask161_3319)">
+			<path id="路径" d="M3.12 4.44L3.14 4.42L5.61 1.94C5.85 1.71 6.23 1.73 6.45 1.97C6.66 2.2 6.66 2.53 6.48 2.76L6.42 2.82L4.12 5.14L6.49 7.43C6.71 7.64 6.73 7.97 6.56 8.21L6.5 8.27C6.29 8.49 5.95 8.52 5.72 8.34L5.66 8.29L3.12 5.74C2.75 5.38 2.74 4.91 3.05 4.52L3.12 4.44Z" fill="#1A6AFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+			<path id="路径" d="M3.23 5C3.23 5.39 3.53 5.71 3.91 5.74L3.24 12.79L3.24 12.27L3.22 12.25C2.8 12.25 2.47 12.58 2.47 13C2.47 13.42 2.8 13.75 3.22 13.75L3.24 13.73L3.24 13L10.01 13C12.22 13 14.01 11.21 14.01 9C14.01 6.79 12.22 5 10.01 5L4 5L4 4.27L3.98 4.25C3.56 4.25 3.23 4.58 3.23 5Z" fill="#D8D8D8" fill-opacity="0" fill-rule="evenodd"/>
+			<path id="路径" d="M3.98 5L5.33 5L10.01 5C12.22 5 14.01 6.79 14.01 9C14.01 11.21 12.22 13 10.01 13L3.22 13" stroke="#1A6AFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		</g>
+	</g>
+</svg>

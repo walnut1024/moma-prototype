@@ -1,0 +1,16 @@
+<svg width="28.000000" height="28.000000" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<linearGradient x1="13.500000" y1="5.000000" x2="13.500000" y2="24.000000" id="paint_linear_7005_5398_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#004FFF"/>
+			<stop offset="1.000000" stop-color="#0095FF"/>
+		</linearGradient>
+	</defs>
+	<rect id="矩形 12658" rx="4.000000" width="28.000000" height="28.000000" fill="#FFFFFF" fill-opacity="1.000000"/>
+	<path id="矩形 12659" d="M11 5L23 5L23 17C23 20.86 19.86 24 16 24L4 24L4 12C4 8.13 7.13 5 11 5Z" fill="url(#paint_linear_7005_5398_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<rect id="矩形 12660" x="7.000000" y="10.000000" rx="1.000000" width="13.000000" height="2.000000" fill="#FFFFFF" fill-opacity="1.000000"/>
+	<rect id="矩形 12661" x="7.000000" y="13.000000" rx="1.000000" width="9.000000" height="2.000000" fill="#FFFFFF" fill-opacity="1.000000"/>
+	<rect id="矩形 12662" x="7.000000" y="16.000000" rx="1.000000" width="4.000000" height="2.000000" fill="#FFFFFF" fill-opacity="1.000000"/>
+</svg>

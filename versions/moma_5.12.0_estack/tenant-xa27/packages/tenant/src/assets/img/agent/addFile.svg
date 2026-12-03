@@ -1,0 +1,20 @@
+<svg width="20.000000" height="20.000000" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs/>
+	<mask id="mask7071_5850" mask-type="alpha" maskUnits="userSpaceOnUse" x="0.000000" y="0.000000" width="20.000000" height="20.000000">
+		<rect id="矩形" width="20.000000" height="20.000000" fill="#D8D8D8" fill-opacity="1.000000"/>
+		<rect id="矩形" x="0.500000" y="0.500000" width="19.000000" height="19.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+	</mask>
+	<g mask="url(#mask7071_5850)">
+		<path id="矢量 6" d="M5.5 9.5L13.5 9.5" stroke="#1F1F21" stroke-opacity="1.000000" stroke-width="1.300000" stroke-linecap="round"/>
+	</g>
+	<g mask="url(#mask7071_5850)">
+		<path id="矢量 6" d="M9.5 5.5L9.5 13.5" stroke="#1F1F21" stroke-opacity="1.000000" stroke-width="1.300000" stroke-linecap="round"/>
+	</g>
+	<g mask="url(#mask7071_5850)">
+		<circle id="椭圆形" cx="9.500000" cy="9.500000" r="8.000000" fill="#D8D8D8" fill-opacity="0"/>
+		<circle id="椭圆形" cx="9.500000" cy="9.500000" r="7.250000" stroke="#1F1F21" stroke-opacity="1.000000" stroke-width="1.500000"/>
+	</g>
+</svg>

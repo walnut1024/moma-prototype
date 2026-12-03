@@ -1,0 +1,59 @@
+<svg width="60" height="20" viewBox="0 0 60 20" xmlns="http://www.w3.org/2000/svg">
+  <!-- 第一个点 -->
+  <circle cx="10" cy="10" r="3" fill="#3E3F43">
+    <animate
+      attributeName="r"
+      values="3;5;3"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0s"
+    />
+    <animate
+      attributeName="fill"
+      values="#3E3F43;#7D7E87;#3E3F43"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0s"
+    />
+  </circle>
+  <!-- 第二个点，延迟0.5s -->
+  <circle cx="30" cy="10" r="3" fill="#3E3F43">
+    <animate
+      attributeName="r"
+      values="3;5;3"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0.33s"
+    />
+    <animate
+      attributeName="fill"
+      values="#3E3F43;#7D7E87;#3E3F43"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0.33s"
+    />
+  </circle>
+  <!-- 第三个点，延迟1s -->
+  <circle cx="50" cy="10" r="3" fill="#3E3F43">
+    <animate
+      attributeName="r"
+      values="3;5;3"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0.66s"
+    />
+    <animate
+      attributeName="fill"
+      values="#3E3F43;#7D7E87;#3E3F43"
+      dur="1s"
+      repeatCount="indefinite"
+      keyTimes="0;0.5;1"
+      begin="0.66s"
+    />
+  </circle>
+</svg>

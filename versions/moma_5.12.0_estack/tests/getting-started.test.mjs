@@ -56,19 +56,23 @@ test('model operations opens a single glossary with complete definitions in both
 });
 
 test('retired requirements links open the permitted workbench home after sign-in', () => {
-  const route = 'model-operations-requirements';
-  const hash = '#/admin-2/' + route;
-  const target = LOGIN_BASE + hash;
-  const signInHash = new URL(loginLocation(target), 'https://example.test').hash;
-  const returnTo = new URLSearchParams(signInHash.split('?')[1]).get('returnTo');
-  assert.equal(pageWorkspace(route), undefined);
-  assert.equal(pageFromHash(hash, '运营人员'), 'dashboard');
-  for (const role of ['平台管理员', '运营人员', '运维人员', '未知角色']) {
-    assert.equal(canAccessPage(role, route), false);
+  for (const route of ['model-operations-requirements', 'workbench-requirements']) {
+    const hash = '#/admin-2/' + route;
+    const target = LOGIN_BASE + hash;
+    const signInHash = new URL(loginLocation(target), 'https://example.test').hash;
+    const returnTo = new URLSearchParams(signInHash.split('?')[1]).get('returnTo');
+    assert.equal(pageWorkspace(route), undefined);
+    assert.equal(pageFromHash(hash, '运营人员'), 'dashboard');
+    for (const role of ['平台管理员', '运营人员', '运维人员', '未知角色']) {
+      assert.equal(canAccessPage(role, route), false);
+    }
+    for (const role of ['平台管理员', '运营人员']) {
+      assert.equal(loginDestination(returnTo, { role }), LOGIN_BASE + '#/admin-2/dashboard');
+    }
+    assert.equal(loginDestination(returnTo, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
+    assert.equal(loginDestination(returnTo), LOGIN_BASE + '?page=home');
   }
-  for (const role of ['平台管理员', '运营人员']) {
-    assert.equal(loginDestination(returnTo, { role }), LOGIN_BASE + '#/admin-2/dashboard');
+  for (const document of ['workbench-requirements', 'model-operations']) {
+    assert.equal(loginLocation('/api/v1/docs/' + document), LOGIN_BASE + '#/auth/login');
   }
-  assert.equal(loginDestination(returnTo, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
-  assert.equal(loginDestination(returnTo), LOGIN_BASE + '?page=home');
 });

@@ -1,0 +1,396 @@
+@use 'tenant-appearance';
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  min-width: 1200px;
+  list-style-type: none;
+  background: #f6f7fb;
+}
+
+@media (max-width: 1365px) {
+  /* 在屏幕宽度小于1366px时应用的样式 */
+  body {
+    overflow-y: hidden;
+  }
+}
+
+// todo update haloe样式
+.icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  fill: currentColor;
+  overflow: hidden;
+}
+
+// ECSC 底座公共头部 consoleHeader.css 对 i/span 等元素写了 font-family:...!important，
+// 会覆盖 haloe 图标的 iconfont 字体（部署后图标渲染成 € 等乱码），此处用更高优先级恢复；
+// 覆盖范围为 haloe.css 中直接把 iconfont 写在元素上的三处（::after 类规则不受影响）
+.haloe-icon,
+.haloe-rate-star,
+.haloe-rate-star-chart {
+  font-family: iconfont !important;
+}
+
+.pointer {
+  cursor: pointer;
+}
+
+.click-item {
+  color: #1a6aff;
+  cursor: pointer;
+  &:hover {
+    color: #4787ff;
+  }
+  &:active {
+    color: #1458d7;
+  }
+}
+
+.bottom-tip {
+  color: #7d7e87;
+  line-height: 18px;
+  margin-top: 2px;
+  margin-bottom: 4px;
+}
+
+.form-table {
+  line-height: 18px;
+}
+//表格最后一列的文本按钮背景色修改
+tr.haloe-table-row td:last-child .haloe-btn-text {
+  background: none;
+  margin-right: 10px;
+  padding: 0;
+}
+
+.haloe-table-fixed-body:last-child .haloe-btn-text {
+  margin-right: 10px;
+  padding: 0;
+}
+.haloe-table-fixed-body:last-child .haloe-btn-text:last-child {
+  margin-right: 0;
+}
+
+.haloe-modal-wrap {
+  z-index: 3250 !important;
+}
+
+.haloe-message {
+  z-index: 3400 !important;
+}
+
+.haloe-tooltip-popper {
+  z-index: 3800 !important;
+}
+
+.haloe-loading-bar {
+  z-index: 3400 !important;
+}
+
+.haloe-drawer-wrap {
+  z-index: 3200 !important;
+}
+
+.haloe-table-cell {
+  .haloe-switch-small {
+    width: 56px !important;
+    &.haloe-switch-checked:after {
+      left: 36px !important;
+    }
+  }
+}
+
+.haloe-alert-info .haloe-alert-icon {
+  color: #1a6aff !important;
+}
+
+.haloe-table:before {
+  height: 0 !important;
+}
+
+.haloe-btn > .haloe-icon {
+  vertical-align: baseline;
+}
+
+.haloe-input-word-count {
+  color: #bbb !important;
+}
+
+.haloe-input-type-textarea .haloe-input-word-count {
+  position: absolute;
+  right: 18px;
+  bottom: 2px;
+  background: #fff;
+  z-index: 10;
+  padding-left: 7px;
+  color: #bbb !important;
+}
+
+.haloe-upload-content-drag-default-text-details {
+  color: #bbb !important;
+}
+
+.haloe-tooltip-rel {
+  .haloe-icon {
+    vertical-align: baseline;
+  }
+}
+
+.plug-drawer {
+  .haloe-drawer-body {
+    padding: 0;
+  }
+}
+
+.debug-drawer {
+  .haloe-drawer-header {
+    background: transparent;
+    border-bottom: none;
+  }
+  .haloe-drawer-body {
+    padding: 0;
+  }
+  .haloe-drawer {
+    background: #fff;
+  }
+  .haloe-drawer-content {
+    background:
+      linear-gradient(0deg, rgb(255, 255, 255) 60.128%, rgba(255, 255, 255, 0) 66.842%),
+      linear-gradient(111.31deg, rgb(213, 230, 254) -2.661%, rgb(254, 245, 254) 27.98%, rgb(220, 236, 254) 57.954%);
+  }
+}
+
+.haloe-modal-mask {
+  z-index: 3250 !important;
+}
+
+.params-drawer {
+  .haloe-drawer-body {
+    padding: 32px;
+  }
+}
+
+.toggle-image {
+  .haloe-icon {
+    vertical-align: baseline;
+  }
+}
+
+:deep(.haloe-upload-content-drag-default-text-details) {
+  color: #bbb;
+}
+
+.haloe-dropdown-item-selected {
+  background: #fff !important;
+  color: #0f0f10 !important;
+}
+
+.haloe-modal-content {
+  border-radius: 8px !important;
+  box-shadow: 0px 4px 16px 0px rgba(155, 168, 200, 0.5) !important;
+}
+
+.haloe-modal-header {
+  background: url('@/assets/img/modalHeaderBg.svg');
+  background-size: cover;
+}
+
+.haloe-drawer-header {
+  background: url('@/assets/img/modalHeaderBg.svg');
+  background-size: cover;
+}
+
+.haloe-dropdown-transfer {
+  z-index: 3500 !important;
+  padding: 5px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+/* 设置滚动条轨道的样式 */
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 4px;
+}
+
+/* 设置滚动条的样式 */
+::-webkit-scrollbar-thumb {
+  background: #cdd3e3;
+  border-radius: 2px;
+}
+
+/* 滚动条鼠标悬停时样式 */
+::-webkit-scrollbar-thumb:hover {
+  background: #b0bbd3;
+}
+
+.haloe-btn,
+.haloe-input,
+.haloe-select-selection {
+  border-radius: 4px !important;
+}
+
+.haloe-input-group-wrapper > :first-child.haloe-select .haloe-select-selection {
+  border-top-left-radius: 2px !important;
+  border-bottom-left-radius: 2px !important;
+  border-bottom-right-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+  border: 1px solid #e1e5ee;
+}
+
+.haloe-input-group-wrapper > :last-child.haloe-input-wrapper .haloe-input {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 2px !important;
+  border-top-right-radius: 2px !important;
+}
+
+.model-select-cascader.haloe-cascader-transfer {
+  width: fit-content !important;
+  min-width: fit-content !important;
+  overflow-x: hidden;
+  .haloe-cascader-menu-item span {
+    max-width: none;
+  }
+}
+.token-tooltip .haloe-tooltip-inner {
+  li::before {
+    content: '•';
+    margin-right: 5px;
+  }
+  li {
+    line-height: 24px;
+    color: rgb(125, 126, 135);
+  }
+}
+/* Tribute Styles */
+.tribute-container {
+  min-width: 165px;
+  max-height: 300px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  margin-top: 16px;
+  overflow-y: auto;
+  border-radius: 4px;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.tribute-container li {
+  background-color: #fff;
+  padding: 8px 24px 8px 8px;
+  font-size: 12px;
+  color: #2d3748;
+  cursor: pointer;
+}
+/* 普通模式下的样式 */
+// .tribute-container li.highlight,
+.tribute-container li:hover {
+  background-color: #faf5ff;
+  color: #5a32a3;
+}
+
+.tribute-container li span {
+  font-weight: 700;
+}
+
+.haloe-popconfirm-title {
+  background: rgb(246, 247, 251);
+}
+
+.haloe-popconfirm-transfer {
+  z-index: 3700 !important;
+}
+
+.agent-type-tag {
+  margin-right: 4px;
+  padding: 0 10px;
+  height: 20px;
+  display: flex;
+  justify-content: center;
+  border-radius: 4px;
+  background: linear-gradient(131.02deg, rgb(216, 234, 255) 0.399%, rgb(255, 253, 234) 45.258%, rgb(253, 239, 255) 100%);
+  > span {
+    font-weight: 700;
+    background: linear-gradient(to right, #2d26fc, #cb8cf1);
+    -webkit-background-clip: text;
+    color: transparent;
+    font-size: 12px;
+  }
+}
+.dot-text::after {
+  content: '';
+  animation: dot 1.5s steps(4, end) infinite;
+}
+@keyframes dot {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+  100% {
+    content: '';
+  }
+}
+
+.item-disable {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.haloe-message-error {
+  word-break: break-all;
+}
+
+.haloe-input-wrapper-disabled .haloe-input:not(.haloe-input-no-border) {
+  border: 1px solid #d7d8dc !important;
+  background: #f5f5f6 !important;
+  color: #9d9ea9 !important;
+  pointer-events: none !important;
+  &:hover {
+    border: 1px solid #d7d8dc !important;
+  }
+}
+
+.haloe-input-type-text.haloe-input-wrapper-disabled .haloe-input-word-count {
+  color: #7d7e87 !important;
+}
+.haloe-input-type-textarea.haloe-input-wrapper-disabled .haloe-input-word-count {
+  color: #7d7e87 !important;
+}
+
+.model-footer-no-border {
+  .haloe-modal-footer {
+    border: none;
+  }
+}
+
+.haloe-tag {
+  border-radius: 4px !important;
+}
+
+// 传输到 body 的 tooltip 气泡默认 width:auto（收缩适配）：当触发点位于页面坐标系
+// 超出视口宽度的位置（窗口较窄出现横向滚动时，一行最后一个卡片最容易命中），
+// 绝对定位的可用空间为负，气泡宽度会塌缩成 min-content（一个字符宽的竖条）。
+// width: max-content 消除塌缩；带 max-width prop 的气泡内容宽度已被内层
+// max-width 限制，不会超宽，popper 自身的 preventOverflow 会把完整气泡移回视口内。
+.haloe-tooltip-popper.haloe-tooltip-transfer {
+  width: max-content;
+}

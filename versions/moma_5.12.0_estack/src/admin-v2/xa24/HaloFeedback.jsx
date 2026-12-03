@@ -11,7 +11,7 @@ function haloPlacement(position = 'bottom') {
   return position;
 }
 
-export function Tooltip({ children, content, position = 'top', closeOnEsc = true, className, disabled }) {
+export function Tooltip({ children, content, position = 'top', closeOnEsc = true, className, disabled, transferClassName }) {
   const id = useId();
   const [opened, setOpened] = useState(false);
   const active = opened && !disabled;
@@ -19,16 +19,19 @@ export function Tooltip({ children, content, position = 'top', closeOnEsc = true
   const trigger = isValidElement(children) ? cloneElement(children, {
     'aria-describedby': active ? [children.props['aria-describedby'], id].filter(Boolean).join(' ') : children.props['aria-describedby'],
   }) : children;
-  return <HaloHost as="span" className={['xa24-tooltip-host', className].filter(Boolean).join(' ')}
+  return <span className={['xa24-tooltip-host', className].filter(Boolean).join(' ')}
     onMouseEnter={() => setOpened(true)} onMouseLeave={() => setOpened(false)}
     onFocus={() => setOpened(true)} onBlur={() => setOpened(false)} onKeyDown={event => {
       if (closeOnEsc && event.key === 'Escape' && active) {
         event.stopPropagation();
         setOpened(false);
       }
-    }}
-    component={ETooltip} vueProps={{ controlled: true, modelValue: active, placement: haloPlacement(position), transfer: false }}
-    slots={{ content: <span id={id} role="tooltip">{content}</span> }}>{trigger}</HaloHost>;
+    }}>
+    <HaloHost as="span" style={{ display: 'contents' }} component={ETooltip}
+      vueProps={{ controlled: true, modelValue: active, disabled: !active, placement: haloPlacement(position),
+        transfer: Boolean(transferClassName), transferClassName }}
+      slots={{ content: <span id={id} role="tooltip">{content}</span> }}>{trigger}</HaloHost>
+  </span>;
 }
 
 export function Popover({ children, content, position, visible, onVisibleChange, className }) {

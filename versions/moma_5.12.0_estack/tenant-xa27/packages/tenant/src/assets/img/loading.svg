@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" transform="rotate(60)" viewBox="0,0,110,110">
+<!-- TODO: 圆的移动 应该改为transform -->
+  <g transform="translate(10,10)">
+      <g transform="rotate(4, 50, 50)">
+          <g transform="translate(10, 23.88)">
+            <g transform="rotate(-180, 45, 0)">
+              <rect x="5" y="10" width="90" height="5" rx="2.5" ry="2.5" stroke-width="0" fill="black" >
+                  <animate attributeName="width" id="l" dur="0.6s" values="0; 40; 5" begin="0s;center.end;" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.6s" values="95; 35; 5" begin="0s;center.end" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="fill" id="colorChange" values="#9fd2fc; #52aefa; #2580cd" begin="0s;center.end" dur="1.8s" repeatCount="1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.5s" values="5; 47.835; 5" begin="colorChange.end" repeatCount="1" />
+                  <animate attributeName="y" id="center" dur="0.5s" values="10; -14.73; 10" begin="colorChange.end" repeatCount="1" />
+              </rect>
+            </g>
+          </g>
+          <g transform="translate(-12.5, 40.88)">
+            <g transform="rotate(60, 50, 2)">
+              <rect x="5" y="10" width="90" height="5" rx="2.5" ry="2.5" stroke-width="0" fill="black" >
+                  <animate attributeName="width" dur="0.6s" values="0; 40; 5"  begin="0s;center.end;" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.6s" values="95; 35; 5"  begin="0s;center.end;" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="fill" values="#2580cd; #9fd2fc; #52aefa"  begin="0s;center.end;" dur="1.8s" repeatCount="1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.5s" values="5; 47.835; 5" begin="colorChange.end" repeatCount="1" />
+                  <animate attributeName="y" dur="0.5s" values="10; -14.73; 10" begin="colorChange.end" repeatCount="1" />
+              </rect>
+            </g>
+          </g>
+          <g transform="translate(12.5, 40.88)">
+            <g transform="rotate(-60, 50, 2)">
+              <rect x="5" y="10" width="90" height="5" rx="2.5" ry="2.5" stroke-width="0" fill="black" >
+                  <animate attributeName="width" dur="0.6s" values="0; 40; 5"  begin="0s;center.end;" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.6s" values="95; 35; 5"  begin="0s;center.end;" keyTimes="0; .4; 1" repeatCount="3" calcMode="spline"  keySplines="0 0 1 1;0 .75 .25 1" fill="freeze"/>
+                  <animate attributeName="fill" values="#52aefa; #2580cd; #9fd2fc"  begin="0s;center.end;"  dur="1.8s" repeatCount="1" fill="freeze"/>
+                  <animate attributeName="x" dur="0.5s" values="5; 47.835; 5" begin="colorChange.end" repeatCount="1" />
+                  <animate attributeName="y" dur="0.5s" values="10; -14.73; 10" begin="colorChange.end" repeatCount="1" />
+              </rect>
+            </g>
+          </g>
+          <animate />
+        </g>
+  </g>
+</svg>

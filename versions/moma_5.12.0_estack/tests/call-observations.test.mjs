@@ -111,6 +111,23 @@ test('channel availability counts three days of responses while health uses qual
   ]);
 });
 
+test('channel health advances the three-day window at Beijing midnight', async () => {
+  const { channelHealthRows } = await import('../src/admin-v2/channel-health-observations.mjs');
+  const channel = { channelModel: 'channel-model', enabled: false };
+  const midnight = Date.parse('2027-01-01T00:00:00+08:00');
+  const start = Date.parse('2026-12-30T00:00:00+08:00');
+  const attempts = [
+    ...Array.from({ length: 10 }, (_, index) => ({ ...channel, at: start - 1 - index, outcome: 'failed' })),
+    ...Array.from({ length: 10 }, (_, index) => ({ ...channel, at: start + index, outcome: 'success' })),
+  ];
+  const [before] = channelHealthRows([channel], [], {}, attempts, midnight - 1);
+  const [after] = channelHealthRows([channel], [], {}, attempts, midnight);
+  assert.equal(before.health, '异常');
+  assert.equal(after.health, '健康');
+  assert.equal(after.uptime.available, 50);
+  assert.equal(after.enabledLabel, '已停用');
+});
+
 test('channel trends use per-request P50 and cache telemetry from the upstream attempt', async () => {
   const records = [[100, 2, 1, 0], [200, 10, 2, 10], [900, 900, 30, undefined]].map(([ttftMs, output, duration, cached], index) => ({
     ...base, requestId: 'channel-metric-' + index, usage: { input: 100, cached: 90 },

@@ -1,0 +1,169 @@
+{
+  "platform": {
+    "mode": "moma",
+    "ecscProductList": [
+      "MoMA"
+    ],
+    "showLeft": true
+  },
+  "menu": [
+    {
+      "name": "welcome",
+      "title": "首页",
+      "icon": "welcome",
+      "featureKey": "enableWelcome",
+      "featureDefault": false,
+      "i18nKey": "menu.welcome"
+    },
+    {
+      "name": "modelSquare",
+      "title": "模型市场",
+      "icon": "model-square",
+      "i18nKey": "menu.modelSquare"
+    },
+    {
+      "name": "modelExperience",
+      "title": "模型体验",
+      "type": "title",
+      "featureKey": "openModelExperience",
+      "featureDefault": true,
+      "i18nKey": "menu.modelExperience"
+    },
+    {
+      "name": "experienceCenter",
+      "title": "文本模型",
+      "icon": "text-model",
+      "featureKey": "openModelExperience",
+      "featureDefault": true,
+      "i18nKey": "menu.experienceCenter"
+    },
+    {
+      "name": "systemManage",
+      "title": "订购服务",
+      "type": "title",
+      "i18nKey": "menu.systemManage"
+    },
+    {
+      "name": "orderManage",
+      "title": "模型订购",
+      "icon": "cart",
+      "i18nKey": "menu.orderModelManage"
+    },
+    {
+      "name": "apiKeyManage",
+      "title": "API Key 管理",
+      "icon": "key",
+      "i18nKey": "menu.apiKeyManage"
+    },
+    {
+      "name": "usage",
+      "title": "用量计费",
+      "type": "title",
+      "i18nKey": "menu.usage"
+    },
+    {
+      "name": "statisticsCenter",
+      "title": "用量统计",
+      "icon": "chart",
+      "i18nKey": "menu.statisticsCenter"
+    },
+    {
+      "name": "callLog",
+      "title": "调用日志",
+      "icon": "call-log",
+      "i18nKey": "menu.callLog"
+    },
+    {
+      "name": "tools",
+      "title": "辅助工具",
+      "type": "title",
+      "i18nKey": "menu.tools"
+    },
+    {
+      "name": "smartRoute",
+      "title": "智能路由",
+      "icon": "smart-route",
+      "featureKey": "smartRoute",
+      "i18nKey": "menu.smartRoute"
+    },
+    {
+      "name": "modelRanking",
+      "title": "模型排行榜",
+      "icon": "rank",
+      "i18nKey": "menu.modelRanking"
+    },
+    {
+      "name": "tokenCalculator",
+      "title": "Token计算器",
+      "icon": "voice-model",
+      "i18nKey": "menu.tokenCalculator"
+    },
+    {
+      "name": "quotaManage",
+      "title": "配额管理",
+      "icon": "vision-model",
+      "i18nKey": "menu.quotaManage"
+    },
+    {
+      "name": "toolAccess",
+      "title": "工具接入",
+      "icon": "tool-access",
+      "i18nKey": "menu.toolAccess"
+    }
+  ],
+  "branding": {
+    "productName": "雄安国际TOKEN服务平台",
+    "productNameEn": "XA International TOKEN Hub",
+    "favicon": "favicon.ico"
+  },
+  "features": {
+    "smartRoute": true,
+    "orderAiVoice": false,
+    "fileExtract": false,
+    "customAgreement": false,
+    "openModelExperience": true,
+    "switchMenu": false,
+    "register": false,
+    "enableLanguageSwitch": true,
+    "demo": false
+  },
+  "experience": {
+    "smartRouteChatUrl": "/v1/chat/completions"
+  },
+  "tokenPlan": {
+    "chaGroupId": {
+      "personalLite": "26083013060004",
+      "personalPro": "26083013070005",
+      "personalMax": "26083013080006",
+      "personalFree": "26102817080001",
+      "teamOpcFree": "26083017010008",
+      "teamLite": "26083012180003",
+      "teamPro": "26083013090007",
+      "teamMax": "26070317300001",
+      "teamNoOpcFree": "26102817100002"
+    },
+    "accessAddresses": {
+      "openClaw": "https://xxxxxx.com/v1",
+      "trae": "https://xxxxxx.com/v1/chat/completions"
+    }
+  },
+  "order": {
+    "icpUrls": {
+      "order": "/order/serviceOrder",
+      "orderManage": "/console/orderManage/orderList",
+      "apikeyManage": "/console/apiKeyManage",
+      "codingPlanReorder": "/order/codingPlanReorder"
+    }
+  },
+  "modelSquare": {
+    "providerNameOverride": {
+      "CMSS": "",
+      "ZHENZE": ""
+    }
+  },
+  "enableWelcome": true,
+  "login": {
+    "mode": "local"
+  },
+  "opLinks": {}
+}

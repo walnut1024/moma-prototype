@@ -1,0 +1,123 @@
+<svg width="80.000000" height="80.000000" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<filter id="filter_36_2214_dd" x="18.474007" y="47.488708" width="42.052292" height="16.021362" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feGaussianBlur in="BackgroundImage" stdDeviation="3.09755"/>
+			<feComposite in2="SourceAlpha" operator="in" result="effect_backgroundBlur_1"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="effect_backgroundBlur_1" result="shape"/>
+		</filter>
+		<clipPath id="clip6_3222">
+			<rect id="节点管理详情icon" width="80.000000" height="80.000000" fill="white" fill-opacity="0"/>
+		</clipPath>
+		<linearGradient x1="28.701902" y1="55.880360" x2="63.472397" y2="48.962971" id="paint_linear_36_2213_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#70BDFF"/>
+			<stop offset="1.000000" stop-color="#7A70FF"/>
+		</linearGradient>
+		<linearGradient x1="26.161255" y1="52.022564" x2="54.066021" y2="60.802231" id="paint_linear_36_2214_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#B3D2FF" stop-opacity="0.035294"/>
+			<stop offset="1.000000" stop-color="#87C5FF" stop-opacity="0.407843"/>
+		</linearGradient>
+		<linearGradient x1="43.815063" y1="48.000000" x2="45.267868" y2="61.136719" id="paint_linear_36_2214_1" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#2276FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#FFFFFF" stop-opacity="0.803922"/>
+		</linearGradient>
+		<linearGradient x1="45.498138" y1="61.890984" x2="60.000000" y2="66.398621" id="paint_linear_36_2215_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#004AFF"/>
+			<stop offset="1.000000" stop-color="#9FB9FB"/>
+		</linearGradient>
+		<linearGradient x1="33.501945" y1="66.980850" x2="19.000273" y2="62.437893" id="paint_linear_36_2216_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#004AFF"/>
+			<stop offset="1.000000" stop-color="#9FB9FB"/>
+		</linearGradient>
+		<linearGradient x1="51.999977" y1="52.466496" x2="5.783777" y2="3.254910" id="paint_linear_36_2197_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#0A5BFB"/>
+			<stop offset="0.269111" stop-color="#6594FF"/>
+			<stop offset="0.343729" stop-color="#4D84FF"/>
+			<stop offset="0.652275" stop-color="#FFFFFF"/>
+			<stop offset="0.755682" stop-color="#D8EBFF"/>
+			<stop offset="0.959402" stop-color="#C9DDFF"/>
+			<stop offset="1.000000" stop-color="#4F86FE"/>
+		</linearGradient>
+		<linearGradient x1="49.783783" y1="27.323532" x2="24.999996" y2="42.297947" id="paint_linear_36_2198_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#3C75FF"/>
+			<stop offset="0.993320" stop-color="#DDE7FF"/>
+		</linearGradient>
+		<linearGradient x1="52.250000" y1="32.000000" x2="52.250000" y2="37.500000" id="paint_linear_36_2202_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFB967"/>
+			<stop offset="1.000000" stop-color="#FF9213"/>
+		</linearGradient>
+		<linearGradient x1="57.007736" y1="36.599998" x2="44.000000" y2="33.652485" id="paint_linear_36_2203_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFE300"/>
+			<stop offset="1.000000" stop-color="#FFF0C4"/>
+		</linearGradient>
+		<linearGradient x1="62.000000" y1="27.000000" x2="62.000000" y2="40.000000" id="paint_linear_36_2204_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFB967"/>
+			<stop offset="1.000000" stop-color="#FF9213"/>
+		</linearGradient>
+		<linearGradient x1="66.220367" y1="35.199997" x2="56.000004" y2="29.304960" id="paint_linear_36_2205_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFE300"/>
+			<stop offset="1.000000" stop-color="#FFF0C4"/>
+		</linearGradient>
+		<linearGradient x1="62.000000" y1="32.000000" x2="62.000000" y2="36.000000" id="paint_linear_36_2206_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFB967"/>
+			<stop offset="1.000000" stop-color="#FF9213"/>
+		</linearGradient>
+		<linearGradient x1="57.000011" y1="5.520550" x2="17.198992" y2="17.216703" id="paint_linear_36_2208_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#C6C9D0"/>
+			<stop offset="1.000000" stop-color="#F4F9FC"/>
+		</linearGradient>
+		<linearGradient x1="49.095985" y1="10.000000" x2="49.095985" y2="16.000000" id="paint_linear_36_2212_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#FFB967"/>
+			<stop offset="1.000000" stop-color="#FF9213"/>
+		</linearGradient>
+	</defs>
+	<rect id="节点管理详情icon" width="80.000000" height="80.000000" fill="#FFFFFF" fill-opacity="0"/>
+	<g clip-path="url(#clip6_3222)">
+		<rect id="矩形" rx="18.000000" width="80.000000" height="80.000000" fill="#E6F2FF" fill-opacity="1.000000"/>
+		<rect id="矩形" x="0.500000" y="0.500000" rx="18.000000" width="79.000000" height="79.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="Polygon" d="M39.5 50.43L19 57.85L39.5 65.42L60 57.88L39.5 50.43Z" fill="url(#paint_linear_36_2213_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="Polygon" d="" fill="#D8D8D8" fill-opacity="0" fill-rule="evenodd"/>
+		<g filter="url(#filter_36_2214_dd)">
+			<path id="Polygon备份" d="M39.5 48L19 55.42L39.5 62.99L60 55.45L39.5 48Z" fill="url(#paint_linear_36_2214_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+			<path id="Polygon备份" d="M19 55.42L39.5 62.99L60 55.45L39.5 48L19 55.42Z" stroke="url(#paint_linear_36_2214_1)" stroke-opacity="1.000000" stroke-width="1.020600" stroke-linejoin="round"/>
+		</g>
+		<g opacity="0.831733">
+			<path id="Polygon" d="M39.5 71L60 62.28L60 57.9L39.5 65.42L39.5 71Z" fill="url(#paint_linear_36_2215_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+			<path id="Polygon" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+		</g>
+		<g opacity="0.677936">
+			<path id="Polygon" d="M39.5 71L19 62.19L19 57.8L39.5 65.42L39.5 71Z" fill="url(#paint_linear_36_2216_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+			<path id="Polygon" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+		</g>
+		<path id="矢量 145" d="M33.07 16.45L45.69 20.53C46.31 20.73 46.79 21.22 46.98 21.85L52 38.2C52 38.2 51.7 44.08 49.6 48.53C47.5 52.98 43.6 56 43.6 56C43.6 56 38.05 55.56 34 53.12C29.95 50.68 27.4 46.81 27.4 46.81L22.29 30.54C22.11 29.94 22.21 29.29 22.57 28.78L30.83 17.19C31.33 16.48 32.24 16.18 33.07 16.45Z" fill="url(#paint_linear_36_2197_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 145" d="M45.69 20.53C46.31 20.73 46.79 21.22 46.98 21.85L52 38.2C52 38.2 51.7 44.08 49.6 48.53C47.5 52.98 43.6 56 43.6 56C43.6 56 38.05 55.56 34 53.12C29.95 50.68 27.4 46.81 27.4 46.81L22.29 30.54C22.11 29.94 22.21 29.29 22.57 28.78L30.83 17.19C31.33 16.48 32.24 16.18 33.07 16.45L45.69 20.53Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="矢量 145" d="M35.37 17.45L46.95 21.19C47.58 21.4 48.07 21.89 48.26 22.53L53 38.47C53 38.47 52.72 44.27 50.76 48.65C48.8 53.03 45.16 56 45.16 56C45.16 56 39.98 55.57 36.2 53.17C32.41 50.77 30.04 46.95 30.04 46.95L25.27 30.91C25.1 30.33 25.19 29.71 25.54 29.21L33.11 18.22C33.61 17.49 34.53 17.18 35.37 17.45Z" fill="url(#paint_linear_36_2198_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 145" d="M46.95 21.19C47.58 21.4 48.07 21.89 48.26 22.53L53 38.47C53 38.47 52.72 44.27 50.76 48.65C48.8 53.03 45.16 56 45.16 56C45.16 56 39.98 55.57 36.2 53.17C32.41 50.77 30.04 46.95 30.04 46.95L25.27 30.91C25.1 30.33 25.19 29.71 25.54 29.21L33.11 18.22C33.61 17.49 34.53 17.18 35.37 17.45L46.95 21.19Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="椭圆 47" d="M35 32.52C34.93 30.59 36.22 29.01 37.87 29C39.53 28.98 40.92 30.53 40.99 32.47C41.06 34.4 39.77 35.98 38.12 35.99C36.46 36.01 35.07 34.46 35 32.52Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 47" d="M37.87 29C39.53 28.98 40.92 30.53 40.99 32.47C41.06 34.4 39.77 35.98 38.12 35.99C36.46 36.01 35.07 34.46 35 32.52C34.93 30.59 36.22 29.01 37.87 29Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="矩形 12372" d="M37.03 35.42L40.07 34.6C40.29 34.55 40.51 34.67 40.56 34.89L41.93 39.98C42.21 41.03 41.58 42.11 40.53 42.4C39.48 42.68 38.4 42.05 38.11 41L36.75 35.91C36.69 35.69 36.82 35.48 37.03 35.42Z" fill="#185EFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 146" d="M37.09 36L39.66 36C39.8 36 39.93 35.92 39.99 35.8C40.27 35.33 40.94 34.06 40.99 33.08C41.03 32.26 40.77 31.38 40.44 30.75C39.91 29.73 38.93 29.3 38.29 29.12C38 29.04 37.78 29.32 37.86 29.6C38.05 30.26 38.3 31.38 38.22 32.5C38.13 33.52 37.38 34.55 36.78 35.22C36.53 35.5 36.72 36 37.09 36Z" fill="#185EFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 146" d="M39.66 36C39.8 36 39.93 35.92 39.99 35.8C40.27 35.33 40.94 34.06 40.99 33.08C41.03 32.26 40.77 31.38 40.44 30.75C39.91 29.73 38.93 29.3 38.29 29.12C38 29.04 37.78 29.32 37.86 29.6C38.05 30.26 38.3 31.38 38.22 32.5C38.13 33.52 37.38 34.55 36.78 35.22C36.53 35.5 36.72 36 37.09 36L39.66 36Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="矢量 147" d="M45 36L46 34.5L59.5 32L59 35.5L47 37.5L45 36Z" fill="url(#paint_linear_36_2202_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 147" d="M46 34.5L59.5 32L59 35.5L47 37.5L45 36L46 34.5Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<mask id="mask_36_2203" fill="white">
+			<path id="减去顶层" d="M45.6154 35L44 37.5L46.6923 39L47.6021 38.8391L47.8651 37.976L48.412 38.6959L49.753 38.4587L49.9678 37.7534L50.4148 38.3416L51.8111 38.0946L52.0166 37.4201L52.4441 37.9827L58 37L57 33L45.6154 35Z" clip-rule="evenodd" fill="" fill-opacity="1.000000" fill-rule="evenodd"/>
+		</mask>
+		<path id="减去顶层" d="M45.6154 35L44 37.5L46.6923 39L47.6021 38.8391L47.8651 37.976L48.412 38.6959L49.753 38.4587L49.9678 37.7534L50.4148 38.3416L51.8111 38.0946L52.0166 37.4201L52.4441 37.9827L58 37L57 33L45.6154 35Z" clip-rule="evenodd" fill="url(#paint_linear_36_2203_0)" fill-opacity="1.000000" fill-rule="evenodd" mask="url(#mask_36_2203)"/>
+		<path id="减去顶层" d="" fill="#000000" fill-opacity="0.000000" fill-rule="nonzero"/>
+		<path id="椭圆 48" d="M56.01 32.22C56.2 28.7 59.04 26.42 62.35 27.12C65.66 27.83 68.18 31.25 67.98 34.77C67.79 38.29 64.95 40.57 61.64 39.87C58.33 39.16 55.81 35.74 56.01 32.22Z" fill="url(#paint_linear_36_2204_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 48" d="M56 32.82C56.18 29.57 58.79 27.46 61.82 28.11C64.85 28.76 67.17 31.92 66.99 35.17C66.81 38.42 64.2 40.53 61.17 39.88C58.14 39.23 55.82 36.07 56 32.82Z" fill="url(#paint_linear_36_2205_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 49" d="M60 33.76C60 32.66 60.89 31.88 62 32.01C63.1 32.14 64 33.13 64 34.23C64 35.33 63.1 36.11 62 35.98C60.89 35.85 60 34.86 60 33.76Z" fill="url(#paint_linear_36_2206_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 49" d="M61 33.32C61 32.5 61.66 31.99 62.49 32.19C63.31 32.39 63.98 33.22 63.98 34.05C63.98 34.87 63.31 35.37 62.49 35.17C61.66 34.97 61 34.14 61 33.32Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 50" d="M41 14.31C41 10.75 44.58 7.5 49 7.05C53.41 6.6 57 9.12 57 12.68C57 16.24 53.41 19.49 49 19.94C44.58 20.39 41 17.87 41 14.31Z" fill="url(#paint_linear_36_2208_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 50" d="M42 15.31C42 11.75 45.58 8.5 50 8.05C54.41 7.6 58 10.12 58 13.68C58 17.24 54.41 20.49 50 20.94C45.58 21.39 42 18.87 42 15.31Z" fill="#D6DADF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="椭圆 50" d="M41 14.31C41 10.75 44.58 7.5 49 7.05C53.41 6.6 57 9.12 57 12.68C57 16.24 53.41 19.49 49 19.94C44.58 20.39 41 17.87 41 14.31Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 149" d="M42.08 17L40 22L45 19.39C45 19.39 44.32 19.14 43.54 18.59C42.76 18.04 42.08 17 42.08 17Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 150" d="M45.4 19C45.4 19 45.38 19 45.37 19.01L40 22L41.6 23L47 20C47 20 45.9 19.88 45.5 19.5C45.18 19.19 45.3 19.05 45.37 19.01L45.4 19Z" fill="#D6DADF" fill-opacity="1.000000" fill-rule="evenodd"/>
+		<path id="矢量 150" d="M45.37 19.01C45.3 19.05 45.18 19.19 45.5 19.5C45.9 19.88 47 20 47 20L41.6 23L40 22L45.37 19.01L45.4 19C45.4 19 45.38 19 45.37 19.01Z" stroke="#000000" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="path" d="M53.41 10.21C53.63 10.47 53.59 10.9 53.31 11.19L53.27 11.23L48.23 15.68C48.21 15.7 48.18 15.73 48.15 15.75C48.12 15.77 48.09 15.79 48.06 15.81C48.03 15.83 48 15.85 47.97 15.86C47.94 15.88 47.91 15.89 47.88 15.91C47.85 15.92 47.81 15.93 47.78 15.94C47.75 15.95 47.71 15.96 47.68 15.97C47.65 15.98 47.61 15.98 47.58 15.99C47.55 15.99 47.51 15.99 47.48 15.99C47.45 16 47.42 15.99 47.38 15.99C47.35 15.99 47.32 15.99 47.29 15.98C47.25 15.98 47.22 15.97 47.19 15.96C47.16 15.95 47.13 15.94 47.1 15.93C47.07 15.92 47.04 15.91 47.02 15.89C46.99 15.88 46.96 15.86 46.94 15.84C46.91 15.83 46.88 15.81 46.86 15.79C46.84 15.77 46.81 15.74 46.79 15.72L46.75 15.68L44.77 13.16C44.76 13.15 44.75 13.13 44.73 13.11C44.72 13.09 44.71 13.08 44.7 13.06C44.69 13.04 44.68 13.02 44.67 13C44.67 12.98 44.66 12.96 44.65 12.94C44.65 12.91 44.64 12.89 44.64 12.87C44.64 12.85 44.63 12.83 44.63 12.8C44.63 12.78 44.63 12.76 44.63 12.74C44.63 12.71 44.63 12.69 44.63 12.67C44.64 12.64 44.64 12.62 44.65 12.6C44.65 12.57 44.66 12.55 44.66 12.53C44.67 12.51 44.68 12.48 44.69 12.46C44.7 12.44 44.71 12.42 44.72 12.4C44.73 12.37 44.74 12.35 44.75 12.33C44.77 12.31 44.78 12.29 44.79 12.27C44.81 12.25 44.82 12.23 44.84 12.22C44.85 12.2 44.87 12.18 44.89 12.16C44.91 12.15 44.92 12.13 44.94 12.11C44.96 12.1 44.98 12.08 45 12.07C45.02 12.06 45.04 12.05 45.06 12.03C45.08 12.02 45.1 12.01 45.13 12C45.15 11.99 45.17 11.98 45.19 11.97C45.21 11.97 45.24 11.96 45.26 11.95C45.28 11.95 45.3 11.94 45.33 11.94C45.35 11.94 45.37 11.94 45.39 11.93C45.42 11.93 45.44 11.93 45.46 11.93C45.48 11.93 45.5 11.94 45.53 11.94C45.55 11.94 45.57 11.95 45.59 11.95C45.61 11.96 45.63 11.96 45.65 11.97C45.67 11.98 45.69 11.99 45.71 12C45.73 12.01 45.75 12.02 45.77 12.03C45.78 12.04 45.8 12.05 45.82 12.06C45.83 12.08 45.85 12.09 45.86 12.11L45.9 12.14L47.67 14.41L52.42 10.21C52.44 10.19 52.46 10.17 52.48 10.16C52.49 10.15 52.51 10.13 52.53 10.12C52.55 10.11 52.57 10.1 52.59 10.08C52.61 10.07 52.64 10.06 52.66 10.05C52.68 10.05 52.7 10.04 52.72 10.03C52.74 10.02 52.76 10.02 52.79 10.01C52.81 10.01 52.83 10 52.85 10C52.87 10 52.9 10 52.92 10C52.94 9.99 52.96 9.99 52.98 10C53 10 53.03 10 53.05 10C53.07 10.01 53.09 10.01 53.11 10.02C53.13 10.02 53.15 10.03 53.17 10.04C53.19 10.04 53.21 10.05 53.23 10.06C53.24 10.07 53.26 10.08 53.28 10.09C53.3 10.1 53.31 10.11 53.33 10.13C53.35 10.14 53.36 10.15 53.38 10.17L53.41 10.21Z" fill="url(#paint_linear_36_2212_0)" fill-opacity="1.000000" fill-rule="nonzero"/>
+	</g>
+</svg>

@@ -14,7 +14,7 @@ const metricColumnWidth = 122;
 const availabilityPercent = value => Number.isFinite(value) ? value.toFixed(2) + '%' : '—';
 const headers = {
   health: [
-    '统计最近 3 个 UTC 日期（含今天）。排除上游 4xx（含 429）、明确限流、取消和结果未知的请求。',
+    '统计最近三个北京时间自然日（含当天）。排除上游 4xx（含 429）、明确限流、取消和结果未知的请求。',
     '每分钟至少有 10 次有效上游请求才纳入统计。该分钟成功率达到 80% 即为达标。',
     '',
     '健康：所有纳入统计的分钟都达标。',

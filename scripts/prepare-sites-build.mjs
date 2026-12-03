@@ -38,6 +38,13 @@ for (const { base, directory } of variants) {
   if (html !== readFileSync(path.join(source, "order/serviceOrder/index.html"), "utf8")) {
     throw new Error("Standalone order HTML does not match its version entry: " + source);
   }
+  checkEntryAssets(source, base, html);
+  const tenant = path.join(source, "tenant");
+  checkEntryAssets(tenant, base + "tenant/", readFileSync(path.join(tenant, "index.html"), "utf8"));
+  JSON.parse(readFileSync(path.join(tenant, "config.json"), "utf8"));
+}
+
+function checkEntryAssets(source, base, html) {
   const assets = Array.from(html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g), ([, asset]) => asset);
   if (!assets.some(asset => asset.endsWith('.js')) || !assets.some(asset => asset.endsWith('.css'))) {
     throw new Error("Missing JS or CSS in version entry: " + source);

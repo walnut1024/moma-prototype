@@ -1,0 +1,13 @@
+<svg width="16.000000" height="16.000000" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<clipPath id="clip10413_12346">
+			<rect id="前往" width="16.000000" height="16.000000" fill="white" fill-opacity="0"/>
+		</clipPath>
+	</defs>
+	<g clip-path="url(#clip10413_12346)">
+		<path id="path" d="M12.62 9.12L9.93 6.7C9.61 6.41 9.61 5.95 9.93 5.66C10.24 5.38 10.76 5.38 11.07 5.66L15.1 9.28C15.41 9.57 15.41 10.03 15.1 10.31C15.02 10.38 14.93 10.44 14.83 10.47C14.73 10.51 14.62 10.53 14.52 10.53L1.19 10.53C0.89 10.53 0.66 10.21 0.66 9.82C0.66 9.43 0.89 9.12 1.19 9.12L12.62 9.12Z" fill="#008DFF" fill-opacity="1.000000" fill-rule="nonzero"/>
+	</g>
+</svg>

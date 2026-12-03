@@ -1,0 +1,112 @@
+<svg width="80.000000" height="80.000122" viewBox="0 0 80 80.0001" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<filter id="filter_12_608_dd" x="5.463379" y="24.325073" width="67.421875" height="43.077148" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+			<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+			<feGaussianBlur stdDeviation="2.17462" result="effect_layerBlur_1"/>
+		</filter>
+		<linearGradient x1="6.156289" y1="44.687840" x2="73.847122" y2="40.016628" id="paint_linear_12_605_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#EFEFEF"/>
+			<stop offset="1.000000" stop-color="#FFFFFF"/>
+		</linearGradient>
+		<linearGradient x1="39.174408" y1="33.209679" x2="39.174408" y2="80.980469" id="paint_linear_12_608_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#A9D0FF" stop-opacity="0.000000"/>
+			<stop offset="1.000000" stop-color="#1E88ED"/>
+		</linearGradient>
+		<linearGradient x1="23.684137" y1="48.302536" x2="13.121769" y2="29.979471" id="paint_linear_12_610_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="39.473686" y1="22.721970" x2="28.911320" y2="4.398905" id="paint_linear_12_614_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="23.684137" y1="32.175583" x2="13.121769" y2="13.852518" id="paint_linear_12_618_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="54.736870" y1="48.302536" x2="44.174503" y2="29.979471" id="paint_linear_12_622_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="54.736870" y1="31.619553" x2="44.174503" y2="13.296488" id="paint_linear_12_626_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="40.000053" y1="57.199997" x2="29.437687" y2="38.876930" id="paint_linear_12_630_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#F9F9F9"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="36.244724" y1="35.155697" x2="29.437685" y2="22.750103" id="paint_linear_12_634_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#357DFF"/>
+			<stop offset="1.000000" stop-color="#FFFCFC"/>
+		</linearGradient>
+		<linearGradient x1="34.506405" y1="25.105162" x2="61.065937" y2="22.416479" id="paint_linear_12_636_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#0057FF"/>
+			<stop offset="1.000000" stop-color="#FFFFFF" stop-opacity="0.560784"/>
+		</linearGradient>
+	</defs>
+	<path id="路径 10" d="M0 43.8L40 68.32L80 43.8L39.87 21.05L0 43.8Z" fill="url(#paint_linear_12_605_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 10" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 11" d="M0 43.85L40 68.2L40 80L0 80L0 43.85Z" fill="#F2F5F7" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 11" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 12" d="M40 68.2L40 80L80 80L80 43.85L40 68.2Z" fill="#EDEEF0" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 12" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<g filter="url(#filter_12_608_dd)">
+		<path id="路径 47" d="M39.13 60.87L11.98 45.54L39.13 30.84L66.36 45.54L39.13 60.87Z" fill="url(#paint_linear_12_608_0)" fill-opacity="0.600000" fill-rule="evenodd"/>
+		<path id="路径 47" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	</g>
+	<path id="路径 4" d="M14.21 31.37L23.68 36.76L23.68 48.3L14.21 42.88L14.21 31.37Z" fill="url(#paint_linear_12_610_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M23.68 36.76L33.15 30.87L33.15 42.52L23.68 48.3L23.68 36.76Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M14.21 31.38L23.68 36.76L33.15 30.95L23.68 25.58L14.21 31.38Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M30 5.79L39.47 11.18L39.47 22.72L30 17.3L30 5.79Z" fill="url(#paint_linear_12_614_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M39.47 11.18L48.94 5.29L48.94 16.94L39.47 22.72L39.47 11.18Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M30 5.8L39.47 11.18L48.94 5.37L39.47 0L30 5.8Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M14.21 15.24L23.68 20.64L23.68 32.17L14.21 26.76L14.21 15.24Z" fill="url(#paint_linear_12_618_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M23.68 20.64L33.15 14.74L33.15 26.4L23.68 32.17L23.68 20.64Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M14.21 15.25L23.68 20.64L33.15 14.82L23.68 9.45L14.21 15.25Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M45.26 31.37L54.73 36.76L54.73 48.3L45.26 42.88L45.26 31.37Z" fill="url(#paint_linear_12_622_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M54.73 36.76L64.21 30.87L64.21 42.52L54.73 48.3L54.73 36.76Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M45.26 31.38L54.73 36.76L64.21 30.95L54.73 25.58L45.26 31.38Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M45.26 14.69L54.73 20.08L54.73 31.61L45.26 26.2L45.26 14.69Z" fill="url(#paint_linear_12_626_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M54.73 20.08L64.21 14.18L64.21 25.84L54.73 31.61L54.73 20.08Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M45.26 14.69L54.73 20.08L64.21 14.27L54.73 8.89L45.26 14.69Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M30.52 40.27L40 45.66L40 57.2L30.52 51.78L30.52 40.27Z" fill="url(#paint_linear_12_630_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M40 45.66L49.47 39.77L49.47 51.42L40 57.2L40 45.66Z" fill="#DFDFDF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M30.52 40.28L40 45.66L49.47 39.85L40 34.47L30.52 40.28Z" fill="#EAEAEA" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 4" d="M30.52 24.14L40 29.53L40 41.07L30.52 35.66L30.52 24.14Z" fill="url(#paint_linear_12_634_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 4" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 5" d="M40 29.53L49.47 23.64L49.47 35.29L40 41.07L40 29.53Z" fill="#B5CFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 5" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 6" d="M30.52 24.15L40 29.53L49.47 23.72L40 18.35L30.52 24.15Z" fill="url(#paint_linear_12_636_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 6" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="路径 13" d="M0 43.85L40 68.35L40 76.87L0 52.86L0 43.85Z" fill="#357DFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="路径 13" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="椭圆形" d="M36.58 71.59C36.95 71.38 37.02 70.72 36.71 70.12C36.41 69.53 35.87 69.21 35.49 69.42C35.11 69.64 35.05 70.29 35.35 70.89C35.65 71.49 36.2 71.8 36.58 71.59Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="椭圆形" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="椭圆形" d="M34.26 69.95C34.63 69.74 34.7 69.09 34.4 68.49C34.1 67.89 33.55 67.58 33.17 67.79C32.79 68 32.73 68.66 33.03 69.26C33.33 69.85 33.88 70.17 34.26 69.95Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="椭圆形" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+	<path id="椭圆形" d="M31.94 68.32C32.32 68.11 32.38 67.45 32.08 66.86C31.78 66.26 31.23 65.95 30.85 66.16C30.47 66.37 30.41 67.03 30.71 67.62C31.01 68.22 31.56 68.53 31.94 68.32Z" fill="#FFFFFF" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="椭圆形" d="" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+</svg>

@@ -18,6 +18,8 @@ import { AdminSideSheet as SideSheet } from './admin-v2/AdminOverlay';
 import { AdminUIContext } from './components/admin-ui-context';
 import FrontPageHeader from "./components/FrontPageHeader";
 import AuthExperience, { AuthBanner, CustomerSessionGate, useAuthNavigation } from "./AuthExperience";
+import PrototypeUiSwitch from './PrototypeUiSwitch.jsx';
+import { tenantXa27Location } from './tenant-xa27-navigation.mjs';
 import { DEFAULT_SITE_LOGO, DEFAULT_USER_CONSOLE_NAME, DEFAULT_WORKBENCH_NAME, PRIVATE_SITE } from "./site-config.mjs";
 import { agreementFromHash } from "./agreement-route.mjs";
 import { useDeploymentLicense } from './useDeploymentLicense';
@@ -398,6 +400,12 @@ function PrototypeApp() {
     if (next !== location.pathname + location.search + location.hash) {
       if (routingDirty.current && !window.confirm('放弃未保存的修改？')) return;
       routingDirty.current = false;
+      const tenantDestination = !auth.route && tenantXa27Location(appBase, query);
+      if (tenantDestination) {
+        if (replace) location.replace(tenantDestination);
+        else location.assign(tenantDestination);
+        return true;
+      }
       if (replace) history.replaceState(null, '', next);
       else history.pushState(null, '', next);
       if (tenantXa26 && page !== activeRoute) window.scrollTo(0, 0);
@@ -564,13 +572,13 @@ function PrototypeApp() {
     if (mode === "front" && /^#\/admin-2\/(?:site-configuration|site-agreements|announcements)(?:[/?]|$)/.test(location.hash)) {
       if (adminDraftDirty.current && !window.confirm('放弃未保存的修改？')) return;
       adminDraftDirty.current = false;
-      location.hash = "";
+    }
+    if (mode === "front") {
+      location.assign(tenantXa27Location(appBase, ''));
       return;
     }
     setAdmin(mode);
-    if (mode === "front")
-      history.replaceState(null, "", location.pathname + location.search);
-    else location.hash = "/admin-2/dashboard";
+    location.hash = "/admin-2/dashboard";
   };
   const toggleFilter = (group, value) =>
     setFilters((current) => ({
@@ -791,7 +799,10 @@ function PrototypeApp() {
             : <>{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></>}
         </div>
         <div className="top-actions">
-          {auth.route !== "login" && <div className="banner-version-tools"><DevelopmentNotes admin={admin === "v2"}/></div>}
+          <div className="banner-version-tools">
+            <PrototypeUiSwitch english={admin === 'v2' && english}/>
+            {auth.route !== 'login' && <DevelopmentNotes admin={admin === 'v2'}/>}
+          </div>
           {admin === "front" && !waitingForSession && auth.route !== 'login' ? (
             <SemiButton theme="borderless" onClick={() => navigateAdmin("v2")}>后台</SemiButton>
           ) : null}
@@ -1014,10 +1025,25 @@ function activeAgreementRoute() {
   return PRIVATE_SITE ? agreementFromHash(location.hash) : null;
 }
 
+function OpenTenantConsole({ href }) {
+  useEffect(() => { location.replace(href); }, [href]);
+  return <p className="route-loading"><a href={href}>打开租户控制台</a></p>;
+}
+
 export function App() {
   const documentKey = useSyncExternalStore(subscribeAgreementRoute, activeAgreementRoute);
-  if (location.pathname === appBase && !location.hash && new URLSearchParams(location.search).get('demo') === 'roles') {
-    return <Suspense fallback={<p role="status">正在加载角色演示…</p>}><RoleDemo icons={navIcons} /></Suspense>;
+  if (!location.hash) {
+    const params = new URLSearchParams(location.search);
+    if (location.pathname === appBase && params.get('demo') === 'roles') {
+      return <Suspense fallback={<p role="status">正在加载角色演示…</p>}><RoleDemo icons={navIcons} /></Suspense>;
+    }
+    const standaloneOrder = location.pathname === appBase + 'order/serviceOrder/';
+    if (standaloneOrder) params.set('page', 'model-order');
+    if (location.pathname === appBase || standaloneOrder) {
+      const page = params.get('page') || 'home';
+      const href = profileAllowsTenantPage(appProfile, page) ? tenantXa27Location(appBase, params) : tenantXa27Location(appBase, '');
+      if (href) return <OpenTenantConsole href={href} />;
+    }
   }
   return documentKey ? <Suspense fallback={null}><PublicAgreement documentKey={documentKey} /></Suspense> : <PrototypeApp />;
 }

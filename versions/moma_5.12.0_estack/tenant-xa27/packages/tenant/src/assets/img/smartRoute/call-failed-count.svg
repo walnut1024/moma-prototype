@@ -1,0 +1,34 @@
+<svg viewBox="0 0 103 72" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="103.000000" height="72.000000" fill="none" customFrame="#000000">
+	<defs>
+		<filter id="pixso_custom_mask_type_alpha">
+			<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 " />
+		</filter>
+		<g id="pixso_custom_effect_0">
+			<effect x="0.000000" y="1.000000" visibility="visible" fill="rgb(202,212,239)" fill-opacity="0.219999999" effectType="dropShadow" stdDeviation="12" radius="0" />
+		</g>
+		<filter id="filter_0" width="99.854492" height="106.215820" x="5.000000" y="-2.116699" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_0)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="0.000000" dy="1.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="4" />
+			<feComposite k2="-1" k3="1" in2="hardAlpha" operator="out" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.792157 0 0 0 0 0.831373 0 0 0 0 0.937255 0 0 0 0.22 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<linearGradient id="paint_linear_0" x1="54.9273071" x2="54.9273071" y1="8.88330078" y2="91.0991287" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(255,255,255)" offset="0.547870696" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+	<mask id="mask_0" width="103.000000" height="72.000000" x="0.000000" y="0.000000" maskUnits="userSpaceOnUse">
+		<g filter="url(#pixso_custom_mask_type_alpha)">
+			<rect id="矩形 12386" width="103.000000" height="72.000000" x="0.000000" y="0.000000" fill="rgb(196,196,196)" />
+		</g>
+	</mask>
+	<g id="蒙版" mask="url(#mask_0)">
+		<g filter="url(#filter_0)">
+			<path id="合并" d="M48.6181 8.8833L19.7594 8.8833C18.2354 8.8833 17 10.1187 17 11.6427L17 83.999C17 85.5229 18.2354 86.7584 19.7594 86.7584L48.7056 86.7584C49.4547 86.7584 50.1081 86.4705 50.5911 86.0158L63.7971 90.9252C65.231 91.4582 66.8316 90.7248 67.3642 89.2906L92.6816 21.1159C93.21 19.6931 92.4877 18.1174 91.065 17.589L73.7899 11.1732C72.7749 10.7963 71.6298 11.0465 70.8618 11.8131L57.7472 24.9028C57.1748 25.4741 56.881 26.2652 56.9431 27.068L57.8704 39.0512L73.6054 44.6513C74.1614 44.8492 74.4411 45.4645 74.2247 46.0133L72.6084 50.1138C72.403 50.6348 71.8234 50.9066 71.2912 50.7315L58.4003 46.4908C58.3358 47.1003 58.0684 47.6772 57.6331 48.1252L47.4105 58.6443L52.6062 47.4312C52.8086 46.9944 52.8906 46.5187 52.8531 46.0509L29.8868 46.0509C29.3069 46.0509 28.8368 45.5808 28.8368 45.0009L28.8368 40.9063C28.8368 40.3264 29.3069 39.8563 29.8868 39.8563L49.8565 39.8563L44.2923 29.2373L30.7799 29.2373C30.2 29.2373 29.7299 28.7672 29.7299 28.1873L29.7299 24.0927C29.7299 23.5128 30.2 23.0427 30.7799 23.0427L45.7619 23.0427L51.0625 12.923C52.0249 11.0858 50.6922 8.8833 48.6181 8.8833ZM45.889 60.2099L31.673 60.2099C31.0931 60.2099 30.623 60.68 30.623 61.2599L30.623 65.3546C30.623 65.9344 31.0931 66.4046 31.673 66.4046L43.2389 66.4046L43.0606 64.5075C42.9852 63.7049 43.2668 62.9082 43.8311 62.3275L45.889 60.2099Z" fill="url(#paint_linear_0)" fill-rule="evenodd" />
+		</g>
+	</g>
+</svg>

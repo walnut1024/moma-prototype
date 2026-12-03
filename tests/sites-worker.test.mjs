@@ -108,6 +108,20 @@ test("emits the files required by Sites packaging", async () => {
   await access(new URL("../dist/.openai/hosting.json", import.meta.url));
 });
 
+test('the packaged Worker returns 404 for both retired requirements documents', async () => {
+  const { default: packagedWorker } = await import('../dist/client/_worker.js');
+  const env = { ASSETS: { fetch: () => { throw Error('Retired documents must not read assets'); } } };
+  for (const document of ['workbench-requirements', 'model-operations']) {
+    const response = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/' + document, {
+      headers: { accept: 'text/html' },
+    }), env);
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('Location'), null);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal((await response.json()).error.code, 'NOT_FOUND');
+  }
+});
+
 test('routes retired template URLs to the Worker and ships the shared model-material workbook', async () => {
   const routes = JSON.parse(await readFile(new URL('../dist/client/_routes.json', import.meta.url), 'utf8'));
   assert.deepEqual(routes, {

@@ -23,7 +23,8 @@ export default function TableFieldHelp({ name, description, sortable = false, so
     : <span className="table-field-help-label" tabIndex={0} aria-description={accessibleDescription}>{name}</span>;
 
   if (!description) return onSort ? trigger : name;
-  return <Tooltip content={<div className="table-field-help-text">{description}</div>} position="top" closeOnEsc>
+  return <Tooltip content={<div className="table-field-help-text">{description}</div>} position="top" closeOnEsc
+    {...(admin && { transferClassName: 'xa24-table-tooltip' })}>
     {trigger}
   </Tooltip>;
 }

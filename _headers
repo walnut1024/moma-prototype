@@ -3,3 +3,9 @@
 
 /planning/assets/compiled/*
   Cache-Control: public, max-age=31536000, immutable
+
+/ui-modified/tenant/assets/compiled/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/planning/tenant/assets/compiled/*
+  Cache-Control: public, max-age=31536000, immutable

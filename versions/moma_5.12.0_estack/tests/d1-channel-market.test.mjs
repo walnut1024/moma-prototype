@@ -307,6 +307,15 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     assert.equal(history.data.conversations[0].id,conversationId);
     assert.deepEqual(history.data.conversations[0].messages.map(row=>row.question),successful.map(row=>row.input.textTurn.question));
     assert(history.data.conversations[0].messages.every(row=>row.answer==='D1 模拟结果'));
+    const {results:historyTimes}=await local.db.prepare(`SELECT created_at FROM market_calls WHERE json_extract(history_json,'$.conversationId')=?
+      UNION ALL SELECT created_at FROM model_service_calls WHERE json_extract(history_json,'$.conversationId')=?
+      ORDER BY created_at`).bind(conversationId,conversationId).all();
+    const historyRows=historyTimes.map(row=>row.created_at);
+    assert.equal(historyRows.length,successful.length);
+    assert(historyRows.every(Number.isSafeInteger));
+    assert.deepEqual(history.data.conversations[0].messages.map(row=>row.createdAt),
+      historyRows.map(at=>new Date(at).toISOString()));
+    assert.equal(history.data.conversations[0].updatedAt,new Date(Math.max(...historyRows)).toISOString());
     const hiddenCatalogue = (await request('/market/catalogue', { cookie: customer })).data;
     assert.deepEqual(hiddenCatalogue.services, []);
     assert.equal(hiddenCatalogue.orders.length, 2);

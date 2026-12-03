@@ -1,5 +1,5 @@
 import { displayBaseUrl } from './channel-health-catalogue.mjs';
-import { attemptsForMetric, observationFilters, observationGroups, observationKey, observationTime, filterObservations } from './call-observations.mjs';
+import { attemptsForMetric, observationFilters, observationGroups, observationKey, observationTime, observationWindow, filterObservations } from './call-observations.mjs';
 import { percentile } from './observability.js';
 
 const minuteMs = 60_000;
@@ -26,7 +26,7 @@ export function channelHealthPerformance(rows) {
 
 function availabilityByChannel(attempts, filters, now) {
   const start = now - 3 * dayMs;
-  const healthStart = Math.floor(now / dayMs) * dayMs - 2 * dayMs;
+  const healthStart = observationWindow({ period: 'today' }, now).start - 2 * dayMs;
   const groups = observationGroups(filterObservations(attempts, filters, { start, end: now }), 'channelModel');
   return new Map(groups.map(({ id, rows }) => {
     const minutes = new Map();

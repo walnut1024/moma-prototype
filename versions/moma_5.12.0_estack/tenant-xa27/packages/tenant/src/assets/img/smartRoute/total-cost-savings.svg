@@ -1,0 +1,34 @@
+<svg viewBox="0 0 103 72" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="103.000000" height="72.000000" fill="none" customFrame="#000000">
+	<defs>
+		<filter id="pixso_custom_mask_type_alpha">
+			<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0 " />
+		</filter>
+		<g id="pixso_custom_effect_1">
+			<effect x="0.000000" y="1.000000" visibility="visible" fill="rgb(202,212,239)" fill-opacity="0.219999999" effectType="dropShadow" stdDeviation="12" radius="0" />
+		</g>
+		<filter id="filter_1" width="98.000000" height="90.000000" x="3.000000" y="-5.000000" filterUnits="userSpaceOnUse" customEffect="url(#pixso_custom_effect_1)" color-interpolation-filters="sRGB">
+			<feFlood flood-opacity="0" result="BackgroundImageFix" />
+			<feColorMatrix result="hardAlpha" in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 " />
+			<feOffset dx="0.000000" dy="1.000000" in="hardAlpha" />
+			<feGaussianBlur stdDeviation="4" />
+			<feComposite k2="-1" k3="1" in2="hardAlpha" operator="out" />
+			<feColorMatrix type="matrix" values="0 0 0 0 0.792157 0 0 0 0 0.831373 0 0 0 0 0.937255 0 0 0 0.22 0 " />
+			<feBlend result="effect_dropShadow_1" in2="BackgroundImageFix" mode="normal" />
+			<feBlend result="shape" in="SourceGraphic" in2="effect_dropShadow_1" mode="normal" />
+		</filter>
+		<linearGradient id="paint_linear_1" x1="52" x2="52" y1="6" y2="72" gradientUnits="userSpaceOnUse">
+			<stop stop-color="rgb(255,255,255)" offset="0.547870696" stop-opacity="1" />
+			<stop stop-color="rgb(255,255,255)" offset="1" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+	<mask id="mask_1" width="103.000000" height="72.000000" x="0.000000" y="0.000000" maskUnits="userSpaceOnUse">
+		<g filter="url(#pixso_custom_mask_type_alpha)">
+			<rect id="矩形 12386" width="103.000000" height="72.000000" x="0.000000" y="0.000000" fill="rgb(196,196,196)" />
+		</g>
+	</mask>
+	<g id="蒙版" mask="url(#mask_1)">
+		<g filter="url(#filter_1)">
+			<path id="交集" d="M79.8073 72L56.1111 72L56.1111 62.3647C63.2233 60.5766 68.4444 54.1965 68.4444 46.6379C68.4444 45.2155 68.28 43.8338 67.91 42.5334L89 30.9516L89 66.9568L79.8073 72ZM47.8889 72L24.1927 72L15 66.9568L15 30.9516L36.09 42.5334C35.72 43.8338 35.5556 45.2155 35.5556 46.6379C35.5556 54.1965 40.7767 60.5766 47.8889 62.3647L47.8889 72ZM52 6L84.7656 24.0026L63.9222 35.4218C60.9211 32.3333 56.6867 30.3827 52 30.3827C47.3133 30.3827 43.0789 32.3333 40.0778 35.4218L19.2344 24.0026L52 6ZM43.7778 46.6379C43.7778 42.1677 47.4778 38.5103 52 38.5103C56.5222 38.5103 60.2222 42.1677 60.2222 46.6379C60.2222 51.108 56.5222 54.7654 52 54.7654C47.4778 54.7654 43.7778 51.108 43.7778 46.6379Z" fill="url(#paint_linear_1)" fill-rule="evenodd" />
+		</g>
+	</g>
+</svg>

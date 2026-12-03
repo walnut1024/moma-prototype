@@ -59,6 +59,22 @@ test('each built 5.12.0 entry and standalone order use their own JS and CSS', ()
   }
 });
 
+test('each edition packages the XA tenant entry with its own JS and CSS', () => {
+  for (const base of [PLANNING_BASE, DEMO_BASE]) {
+    const entry = base + 'tenant/';
+    const html = fs.readFileSync(path.join(root, 'dist/client', entry, 'index.html'), 'utf8');
+    const config = JSON.parse(fs.readFileSync(path.join(root, 'dist/client', entry, 'config.json'), 'utf8'));
+    assert.equal(config.features.demo, false);
+    const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(([, asset]) => asset);
+    assert.ok(assets.some(asset => asset.endsWith('.js')));
+    assert.ok(assets.some(asset => asset.endsWith('.css')));
+    for (const asset of assets) {
+      assert.ok(asset.startsWith(entry + 'assets/compiled/'), asset);
+      assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
+    }
+  }
+});
+
 test('the built 5.12.0 keeps order table, checkout and confirmation layout', () => {
   const assets = path.join(root, 'dist/client/ui-modified/assets/compiled');
   const orderStylesheet = fs.readdirSync(assets).find(file => /^ModelOrderList-.*\.css$/.test(file));

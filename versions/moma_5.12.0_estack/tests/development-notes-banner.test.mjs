@@ -12,8 +12,10 @@ test('development notes stay in the shared banner except on the login page', () 
   const headerStart = source.indexOf('<header className={admin === "v2"');
   assert(headerStart > 0);
   const header = source.slice(headerStart, source.indexOf('</header>', headerStart));
-  assert.match(header, /\{auth\.route !== "login" && <div className="banner-version-tools"><DevelopmentNotes admin=\{admin === "v2"\}\/><\/div>\}/);
-  assert.doesNotMatch(header, /data-admin-role|admin-version-picker-label|PrototypeUiSwitch/);
+  const tools = header.match(/<div className="banner-version-tools">([\s\S]*?)<\/div>/)?.[1];
+  assert.ok(tools);
+  assert.match(tools, /^\s*<PrototypeUiSwitch\b[^>]*\/>\s*\{auth\.route !== ['"]login['"] && <DevelopmentNotes\b[^>]*\/>\}\s*$/);
+  assert.doesNotMatch(header, /data-admin-role|admin-version-picker-label/);
   const consoleSource = readFileSync(new URL("AdminConsoleV2.jsx", root), "utf8");
   assert.doesNotMatch(consoleSource, /admin-account-picker-label/);
 });

@@ -1,0 +1,18 @@
+<svg width="26.000000" height="26.000000" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<clipPath id="clip10250_11046">
+			<rect id="开始" width="26.000000" height="26.000000" fill="white" fill-opacity="0"/>
+		</clipPath>
+	</defs>
+	<g clip-path="url(#clip10250_11046)">
+		<rect id="矩形" x="-0.000366" rx="4.000000" width="26.000000" height="26.000000" fill="#FFB80B" fill-opacity="1.000000"/>
+		<rect id="矩形" x="0.499634" y="0.500000" rx="4.000000" width="25.000000" height="25.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+		<path id="矢量 229" d="M19 15L19 7C19 5.89 18.1 5 17 5L9 5C7.89 5 7 5.89 7 7L7 15" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000"/>
+		<path id="矢量 228" d="M13 8L13 13" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		<path id="矢量 230" d="M15.5 10L13.38 7.46C13.18 7.22 12.81 7.22 12.61 7.46L10.5 10" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		<path id="矢量 231" d="M10 15C10.55 15 11 15.49 11.37 15.9C11.65 16.22 12.14 16.5 13 16.5C13.85 16.5 14.34 16.22 14.62 15.9C14.99 15.49 15.44 15 16 15L19 15C19.55 15 20 15.44 20 16L20 20C20 20.55 19.55 21 19 21L7 21C6.44 21 6 20.55 6 20L6 16C6 15.44 6.44 15 7 15L10 15Z" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000"/>
+	</g>
+</svg>

@@ -1,0 +1,18 @@
+<svg width="26.000000" height="26.000000" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<clipPath id="clip10197_10737">
+			<rect id="svg" width="18.000000" height="17.000000" transform="translate(4.000000 4.500000)" fill="white" fill-opacity="0"/>
+		</clipPath>
+	</defs>
+	<rect id="矩形" rx="4.000000" width="26.000000" height="26.000000" fill="#27BEA4" fill-opacity="1.000000"/>
+	<rect id="矩形" x="0.500000" y="0.500000" rx="4.000000" width="25.000000" height="25.000000" stroke="#979797" stroke-opacity="0" stroke-width="1.000000"/>
+	<g clip-path="url(#clip10197_10737)">
+		<path id="椭圆 98" d="M6.95 16.62C5.92 15.65 5.28 14.31 5.28 12.83C5.28 9.88 7.83 7.48 10.97 7.48L15.23 7.48" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		<path id="矢量 235" d="M13.81 5.71L14.93 6.76C15.35 7.16 15.35 7.83 14.93 8.22L13.81 9.28" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		<path id="椭圆 98" d="M18.78 9.28C19.81 10.24 20.44 11.58 20.44 13.06C20.44 16.02 17.9 18.41 14.76 18.41L10.49 18.41" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+		<path id="矢量 235" d="M11.92 20.19L10.79 19.13C10.37 18.73 10.37 18.07 10.79 17.67L11.92 16.62" stroke="#FFFFFF" stroke-opacity="1.000000" stroke-width="1.500000" stroke-linecap="round"/>
+	</g>
+</svg>

@@ -1,0 +1,19 @@
+<svg width="982.000000" height="106.000000" viewBox="0 0 982 106" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<desc>
+			Created with Pixso.
+	</desc>
+	<defs>
+		<linearGradient x1="0.000031" y1="-17.327148" x2="982.000000" y2="88.672852" id="paint_linear_6711_5624_0" gradientUnits="userSpaceOnUse">
+			<stop stop-color="#E7F1FF"/>
+			<stop offset="0.603750" stop-color="#FFDCFC" stop-opacity="0.101961"/>
+			<stop offset="1.000000" stop-color="#CAF9FF" stop-opacity="0.501961"/>
+		</linearGradient>
+		<linearGradient x1="490.999756" y1="0.000013" x2="490.999756" y2="106.000000" id="paint_linear_6711_5624_1" gradientUnits="userSpaceOnUse">
+			<stop offset="0.474948" stop-color="#FFFFFF" stop-opacity="0.000000"/>
+			<stop offset="0.954198" stop-color="#FFFFFF"/>
+		</linearGradient>
+	</defs>
+	<path id="矩形备份 20" d="M8 0L974 0C978.41 0 982 3.58 982 8L982 106L0 106L0 8C0 3.58 3.58 0 8 0Z" fill="url(#paint_linear_6711_5624_0)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形备份 20" d="M8 0L974 0C978.41 0 982 3.58 982 8L982 106L0 106L0 8C0 3.58 3.58 0 8 0Z" fill="url(#paint_linear_6711_5624_1)" fill-opacity="1.000000" fill-rule="evenodd"/>
+	<path id="矩形备份 20" d="M974 0C978.41 0 982 3.58 982 8L982 106L0 106L0 8C0 3.58 3.58 0 8 0L974 0ZM974 1C977.86 1 981 4.13 981 8L981 105L1 105L1 8C1 4.13 4.13 1 8 1L974 1Z" fill="#979797" fill-opacity="0" fill-rule="evenodd"/>
+</svg>

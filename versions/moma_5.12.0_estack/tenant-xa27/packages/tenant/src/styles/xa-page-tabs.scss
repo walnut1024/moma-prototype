@@ -1,0 +1,56 @@
+$tab-icon-paths: (
+  box: 'M8 2 13.5 5v6L8 14l-5.5-3V5L8 2Zm-5.5 3L8 8l5.5-3M8 8v6',
+  layers: 'M8 2.4 13.7 5.5 8 8.6 2.3 5.5 8 2.4ZM2.3 8.2l5.7 3.1 5.7-3.1M2.3 10.9 8 14l5.7-3.1',
+  key: 'M10.5 8.1a3 3 0 1 0-3-3c0 .3 0 .5.1.8l-5 5V14h3v-2.2h2v-1.7l2.1-2.1Z',
+  shield: 'M8 2.1 13 4v3.4c0 2.9-2.1 5-5 6.5-2.9-1.5-5-3.6-5-6.5V4L8 2.1ZM5.6 8l1.6 1.5 3.2-3.3',
+  receipt: 'M4 2.5h8v11l-2-1.3-2 1.3-2-1.3-2 1.3V2.5ZM6.2 6h3.6M6.2 8.8h3.6',
+  text: 'M3 2.5h10v11H3zM5.5 5.4h5M5.5 8h5m-5 2.6h3',
+  image: 'M2.5 3h11v10h-11zM3 11l3.1-3 2.2 2.2L10 8.5l3 3M10.4 6h.1',
+  activity: 'M1.8 8h3l1.6-4 2.7 8 1.7-4H14.2',
+  voice: 'M3 6.5v3M5.5 4v8M8 2.7v10.6M10.5 4v8M13 6.5v3',
+  vector: 'M3 13V3m0 10h10M5.2 10.8l6-6m-3.2 0h3.2v3.2',
+  overview: 'M2.6 2.6h4.1v4.1H2.6z M9.3 2.6h4.1v4.1H9.3z M2.6 9.3h4.1v4.1H2.6z M9.3 9.3h4.1v4.1H9.3z'
+);
+
+.xa-page-tabset .haloe-tabs-line > .haloe-tabs-bar:not(.haloe-tabs-bar-vertical) {
+  border-bottom-color: var(--xa-divider, #e7e9ef);
+  margin-bottom: 20px;
+}
+
+.workspace-ui .xa-list.xa-tab-surface,
+body.xa-tenant .console-home .xa-surface.xa-tab-surface {
+  padding-top: 12px;
+}
+
+.xa-page-tabset--nav-only .haloe-tabs-content {
+  display: none;
+}
+
+.xa-page-tabset {
+  :is(.haloe-tabs-tab, .category-tab) > [class*='haloe-icon-xa-tab-'] {
+    display: inline-block;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--haloe-text-4, #6b7280);
+    vertical-align: -3px;
+
+    &::before {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: currentColor;
+      content: '';
+    }
+  }
+
+  :is(.haloe-tabs-tab-active, .category-tab.active) > [class*='haloe-icon-xa-tab-'] {
+    color: inherit;
+  }
+
+  @each $icon, $path in $tab-icon-paths {
+    .haloe-icon-xa-tab-#{$icon}::before {
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='#{$path}' fill='none' stroke='black' stroke-width='1.45' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+  }
+}
