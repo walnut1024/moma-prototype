@@ -37,3 +37,15 @@ test('demo navigation and direct admin links use the release scope without chang
     assert.equal(pageFromHash('#/admin-2/model-operations-requirements', admin, profile), 'dashboard');
   }
 });
+
+test('site settings are under platform management in demo and unavailable in planning', () => {
+  const siteSettings = (profile, mode) => adminMenuSections('operations', mode, profile)
+    .find(group => group.id === 'platform')?.items.find(item => item.id === 'site-configuration');
+  for (const mode of ['commercial', 'internal']) {
+    assert.deepEqual(siteSettings(demo, mode)?.children, [['site-configuration', '站点配置']]);
+    assert.equal(siteSettings(planning, mode), undefined);
+  }
+  const hash = '#/admin-2/site-configuration';
+  assert.equal(pageFromHash(hash, admin, demo), 'site-configuration');
+  assert.equal(pageFromHash(hash, admin, planning), 'dashboard');
+});

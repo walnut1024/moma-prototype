@@ -5,6 +5,7 @@ const demoAdminPages = new Set([
   'dashboard', 'usage-analysis', 'customer-analysis', 'customer-analysis-detail', 'user-analysis', 'customer-usage-detail',
   'providers-reference', 'providers-health', 'listing-new', 'model-market', 'model-templates', 'provider-materials', 'tariff-dictionary',
   'model-prices', 'package-data', 'traffic-limits', 'tenants', 'organization-members',
+  'site-configuration',
   'orders', 'bills', 'metering', 'goods', 'ledger', 'settlement', 'adjustments', 'business-analysis',
   'model-performance', 'logs', 'clusters', 'ops-nodes', 'ops-gpus', 'deployments', 'ops-benchmarks',
   'ops-inference-backends', 'ops-cache-acceleration', 'ops-model-files', 'routes', 'global-routing', 'model-operations-guide',
@@ -43,6 +44,7 @@ export function prototypeProfile(base) {
 }
 
 export function profileAllowsAdminPage(profile, id, params) {
+  if (profile?.base === PLANNING_BASE && id === 'site-configuration') return false;
   return !profile?.adminPages || profile.adminPages.has(id) || (id === 'projects' && Boolean(params?.get('tenant')));
 }
 
