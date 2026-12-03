@@ -51,16 +51,15 @@
   max-width: 100%;
 }
 
-.model-performance .filter-field > :is(label, span) {
+.model-performance .filter-field > span {
   color: var(--performance-label);
   font-size: 12px;
   font-weight: 500;
 }
 
-.model-performance .filter-granularity { width: 116px; }
 .model-performance .filter-range { width: 334px; }
 
-.model-performance .filter-field :is(.xa24-select-host, .haloe-select, .haloe-input-wrapper) {
+.model-performance .filter-field :is(.xa24-select-host, .haloe-select) {
   width: 100%;
   min-width: 0;
 }

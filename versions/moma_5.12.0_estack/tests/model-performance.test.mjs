@@ -11,12 +11,12 @@ const clock = Date.parse('2026-11-24T09:39:37+08:00');
 const filters = defaultPerformanceFilters(clock);
 const oneMinute = { ...filters, end: filters.start + minute };
 
-test('model performance uses the current 60 display minutes and labels aligned Beijing buckets', () => {
-  assert.equal(filters.start, Date.parse('2026-11-24T08:40:00+08:00'));
+test('model performance defaults to today in Beijing and labels aligned hourly buckets', () => {
+  assert.equal(filters.start, Date.parse('2026-11-24T00:00:00+08:00'));
   assert.equal(filters.end, Date.parse('2026-11-24T09:40:00+08:00'));
   assert.equal(performanceGrain({ ...filters, end: filters.start + 2 * day }), 'hour');
   assert.equal(performanceGrain({ ...filters, end: filters.start + 2 * day + minute }), 'day');
-  assert.equal(performanceBucketCount(filters), 2);
+  assert.equal(performanceBucketCount(filters), 10);
   const { points, summary } = modelPerformance([
     { at: filters.start - 1, outcome: 'success' },
     { at: filters.start, outcome: 'success' },
@@ -25,9 +25,17 @@ test('model performance uses the current 60 display minutes and labels aligned B
   ], filters);
   assert.equal(summary.totalCalls, 2);
   assert.equal(summary.latestAt, clock);
-  assert.deepEqual(points.map(({ time, minutes, totalCalls }) => [time, minutes, totalCalls]), [
-    ['2026-11-24 08:00', 20, 1], ['2026-11-24 09:00', 40, 1],
+  assert.deepEqual(points.filter(point => point.totalCalls).map(({ time, minutes, totalCalls }) => [time, minutes, totalCalls]), [
+    ['2026-11-24 00:00', 60, 1], ['2026-11-24 09:00', 40, 1],
   ]);
+});
+
+test('model performance starts a new one-minute window at Beijing midnight', () => {
+  const midnight = Date.parse('2026-12-01T00:00:00+08:00');
+  assert.equal(defaultPerformanceFilters(midnight - 1).end, midnight);
+  const today = defaultPerformanceFilters(midnight);
+  assert.deepEqual(today, { start: midnight, end: midnight + minute, model: '', upstream: '' });
+  assert.equal(performanceBucketCount(today), 1);
 });
 
 test('upstream choices distinguish identical upstream IDs and use actual fallback attempt facts', () => {

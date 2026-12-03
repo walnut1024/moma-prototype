@@ -21,8 +21,9 @@ export const performanceSceneAxes = {
 export const maxPerformanceBuckets = 1440;
 
 export function defaultPerformanceFilters(now = Date.now()) {
+  const start = Math.floor((now + beijingOffset) / day) * day - beijingOffset;
   const currentMinute = Math.floor(now / minute) * minute;
-  return { start: currentMinute - 59 * minute, end: currentMinute + minute, model: '', upstream: '' };
+  return { start, end: currentMinute + minute, model: '', upstream: '' };
 }
 
 export function performanceGrain({ start, end }) {
