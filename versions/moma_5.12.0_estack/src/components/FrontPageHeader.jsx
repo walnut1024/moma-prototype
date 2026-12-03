@@ -5,19 +5,20 @@ import { TenantXa26Context } from '../tenant-xa26-context.mjs';
 
 const moduleArtwork = {
   'API 密钥': 'apiKeyManage',
+  'API Key 管理': 'apiKeyManage',
   '用量统计': 'statisticsList',
   '空间用量': 'statisticsList',
   '调用观测': 'statisticsList',
   '模型订购': 'orderManageList',
   '订购与账单': 'orderManageList',
   '智能路由': 'smartRouteList',
-  '项目分流': 'smartRouteList',
   'Token 计算器': 'tokenCalculator',
 };
 
 const moduleTitles = {
   'API 密钥': 'API 密钥管理',
   '模型订购': '订购模型管理',
+  'Token 计算器': 'Token计算器',
 };
 
 export default function FrontPageHeader({ title, description, icon: Icon, actions, className = '' }) {

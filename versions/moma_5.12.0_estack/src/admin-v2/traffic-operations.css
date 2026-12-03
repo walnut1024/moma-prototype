@@ -17,6 +17,36 @@
 .traffic-rate-pair > span { white-space: nowrap; }
 .traffic-rate-pair small { color: var(--xa24-muted); font-size: 12px; }
 .traffic-rate-cell { display: grid; gap: 2px; justify-items: start; }
+.xa28-admin .traffic-account-controls { gap: 20px; }
+.xa28-admin .traffic-list .haloe-tabs-line .haloe-tabs-tab { padding-block: 8px 7px; }
+.xa28-admin .traffic-list .admin-list-search { width: 255px; max-width: 100%; }
+.xa28-admin .traffic-list .traffic-tenant-type { width: 168px; }
+.xa28-admin .traffic-default-inline { column-gap: 16px; }
+.xa28-admin .traffic-default-inline > :first-child {
+  color: var(--xa24-title);
+  font-size: 16px;
+  font-weight: 600;
+}
+.xa28-admin .traffic-default-inline .haloe-btn-text,
+.xa28-admin .traffic-default-history.haloe-btn,
+.xa28-admin .traffic-row-actions .haloe-btn-text { padding-inline: 0; border-inline-width: 0; }
+.xa28-admin .traffic-default-inline .haloe-btn-text:not(.xa24-help-anchor .haloe-btn) {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--xa24-divider);
+  border-radius: 0;
+}
+.xa28-admin .traffic-list .haloe-table-cell { padding: 4px 12px; }
+.xa28-admin .traffic-list .haloe-table-cell-with-selection { padding-inline: 12px; }
+.xa28-admin .traffic-list .haloe-table-row .traffic-rate-cell { gap: 0; }
+.traffic-default-rate, .traffic-default-rate > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+}
+.traffic-default-rate { gap: 16px; }
+.traffic-default-rate dt, .traffic-default-rate small { color: var(--xa24-muted); font-size: 12px; font-weight: 400; }
+.traffic-default-rate dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .traffic-history-object { overflow-wrap: anywhere; }
 .traffic-resolution-summary {
   display: grid;
@@ -31,6 +61,7 @@
 .traffic-rate-dialog, .traffic-policy-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .traffic-rate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 12px; }
 .traffic-rate-fields .xa24-form-field { margin: 0; }
+.xa28-admin .traffic-rate-dialog .xa24-form-field { gap: 6px; }
 .traffic-policy-drawer .admin-list-toolbar { margin: 0; gap: 12px; }
 .traffic-policy-account { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
 .traffic-policy-model-picker {

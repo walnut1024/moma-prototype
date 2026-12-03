@@ -7,6 +7,7 @@ import { cloudMarketPresentation } from './service-directory.mjs';
 
 export const MARKET_EVENT='moma5120-market-change';
 const emptyCatalogue = { cards: [], services: [], orders: [] };
+const LOGIN_TIMEOUT_MS = 15_000;
 
 export function marketRequest(path, body, signal) {
   return request('/market/'+path, body, signal);
@@ -64,7 +65,11 @@ export function useCloudMarket(enabled=true) {
     return result;
   };
   const login = async (identifier, accessCode, tenantId) => {
-    const result = await request('/auth/sign-in', {identifier, accessCode, tenantId});
+    const deadline = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
+    const result = await request('/auth/sign-in', {identifier, accessCode, tenantId}, deadline).catch(error => {
+      if (deadline.aborted) throw new Error('登录请求超时，请重试。', { cause: error });
+      throw error;
+    });
     if (result.tenant) window.dispatchEvent(new CustomEvent(MARKET_EVENT, {detail:'login'}));
     return result;
   };

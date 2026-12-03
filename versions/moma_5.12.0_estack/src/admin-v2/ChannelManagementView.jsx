@@ -1,4 +1,5 @@
 import { useChannelText } from './channel-language';
+import TableFieldHelp from '../components/TableFieldHelp';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { List, KeyRound, Info, Plus, Coins } from 'lucide-react';
 import {
@@ -19,6 +20,8 @@ import { connectionKeys } from './connection-state';
 import { CHANNEL_PROCUREMENT_BATCH_LIMIT } from './channel-change-management';
 import { modelTypeLabel } from '../model-types.mjs';
 import { operationsReturn } from './model-pricing-workspace';
+import { Choice } from './ServiceUI';
+import { uiModified } from '../prototype-ui.mjs';
 import connectionsArtwork from './xa27-artwork/xaConnections.png';
 
 function SearchBox({ placeholder, ...props }) {
@@ -238,9 +241,10 @@ export default function ChannelManagementView({ state, connections, ops, open, f
   const returnTo = operationsReturn(params.get('returnTo'));
   const allowedSizes = [10, 20, 50, 100];
   const requestedSize = Number(params.get('size'));
-  const pageSize = allowedSizes.includes(requestedSize) ? requestedSize : 10;
+  const pageSize = allowedSizes.includes(requestedSize) ? requestedSize : uiModified ? 20 : 10;
   const keyword = query.trim().toLowerCase();
-  const matches = connections.filter(row => row.name.toLowerCase().includes(keyword) &&
+  const matches = connections.filter(row => (row.name.toLowerCase().includes(keyword) ||
+    uiModified && row.id.toLowerCase().includes(keyword)) &&
     (!providerId || row.provider.id === providerId) &&
     (!modelKey || row.models.some(model => model.modelKey === modelKey)));
   const demoIndex = matches.findIndex(row => row.endpoint.inferenceSource?.deploymentId === demoConnectionDeploymentId);
@@ -250,6 +254,11 @@ export default function ChannelManagementView({ state, connections, ops, open, f
   }
   const page = Math.min(Math.max(1, Number.parseInt(params.get('page'), 10) || 1), Math.ceil(matches.length / pageSize) || 1);
   const rows = matches.slice((page - 1) * pageSize, page * pageSize);
+  const providers = uiModified ? [...new Map(connections.map(({ provider }) => [provider.id, provider.name]))] : [];
+  const connectionHelp = <Help label={t('连接定义')}>{t('模型连接是平台访问上游模型服务的一套配置，由')}<strong>{t('服务商、服务地址、接口格式、接口端点和上游 API 密钥')}</strong>{t('共同决定。一个连接只对应一种接口格式和一个接口端点，可接入多个上游模型；任一配置不同时，需创建独立的连接。')}</Help>;
+  const createConnection = <Button theme="solid" icon={<Plus size={uiModified ? 12 : 16} aria-hidden="true"/>} disabled={!ops.can}
+    onClick={event => open(event, 'create')}>{t('新建连接')}</Button>;
+  const header = (name, description) => uiModified ? <TableFieldHelp name={name} description={description}/> : t(name);
   const view = (id, tab = null) => {
     const content = scrollOwner(focusTarget.current);
     listPosition.current = { id, tab, top: content === window ? window.scrollY : content.scrollTop,
@@ -261,7 +270,7 @@ export default function ChannelManagementView({ state, connections, ops, open, f
       <div>
         <Space spacing={6}>
           <h1 id="xa24-connection-list-title">{t('模型接入')}</h1>
-          <Help label={t('连接定义')}>{t('模型连接是平台访问上游模型服务的一套配置，由')}<strong>{t('服务商、服务地址、接口格式、接口端点和上游 API 密钥')}</strong>{t('共同决定。一个连接只对应一种接口格式和一个接口端点，可接入多个上游模型；任一配置不同时，需创建独立的连接。')}</Help>
+          {!uiModified && connectionHelp}
         </Space>
         <p>{t('管理上游连接、模型列表和连接健康。', 'Manage upstream connections, model lists, and connection health.')}</p>
       </div>
@@ -270,19 +279,23 @@ export default function ChannelManagementView({ state, connections, ops, open, f
     <Card padding={16} className="channel-management-card channel-management-list-card xa24-page-card">
       {workspaceTabs}
       <div className="channel-management-toolbar xa24-toolbar">
-        <Button theme="solid" icon={<Plus size={16} aria-hidden="true"/>} disabled={!ops.can}
-          onClick={event => open(event, 'create')}>{t('新建连接')}</Button>
+        {uiModified ? <Space spacing={8} className="channel-management-toolbar-actions">
+          {createConnection}{connectionHelp}
+        </Space> : createConnection}
         <div className="channel-management-toolbar-filters">
-          <SearchBox placeholder={t('按连接名称搜索')} value={query}
+          <SearchBox placeholder={uiModified ? t('搜索连接名称或连接 ID', 'Search connection name or ID') : t('按连接名称搜索')} value={query}
             onChange={value => go({ q: value || null, page: null }, { replace: true })}/>
-          {filtered && <Button theme="borderless" onClick={() => go({ channelProvider: null, channelModel: null, page: null })}>{t('清除来源筛选')}</Button>}
+          {uiModified && <Choice label="服务商" value={providerId || ''} className="connection-provider-filter"
+            options={[[ '', t('全部服务商', 'All providers') ], ...providers]}
+            onChange={value => go({ channelProvider: value || null, page: null }, { replace: true })}/>}
+          {(modelKey || filtered && !uiModified || providerId && returnTo) && <Button theme="borderless" onClick={() => go({ channelProvider: null, channelModel: null, page: null })}>{t('清除来源筛选')}</Button>}
           {returnTo && <Button theme="borderless" onClick={() => ops.proceed(() => { location.hash = returnTo; })}>{t('返回来源页面')}</Button>}
         </div>
       </div>
       <AdminTable aria-label={t('连接列表')} rowKey="id" pagination={false} dataSource={rows}
         empty={t(query.trim() || filtered ? '没有匹配的连接' : '暂无连接')}
-        scroll={{ x: 'max(100%, 1120px)' }} columns={[
-          { title: t('连接名称 / ID'), width: 196, render: (_, row) => <div className="channel-identity">
+        scroll={{ x: uiModified ? 'max(100%, 1178px)' : 'max(100%, 1120px)' }} columns={[
+          { title: header('连接名称 / ID', '连接名称用于识别上游连接，连接 ID 是该连接的唯一标识。'), width: 196, render: (_, row) => <div className="channel-identity">
             <Button size="small" theme="borderless" className="channel-name-link" data-channel-id={row.id}
               onClick={() => view(row.id)}>
               <span className="channel-identity">
@@ -291,25 +304,27 @@ export default function ChannelManagementView({ state, connections, ops, open, f
               </span>
             </Button>
           </div> },
-          { title: t('连接类型'), width: 148, render: (_, { provider, endpoint }) => t(channelSourceTypeLabel(endpoint.channelSourceType ?? provider.sourceType)) },
-          { title: [t('接口格式'), t('接口端点'), t('服务地址')].join(' / '), width: 270, render: (_, row) =>
+          { title: header('连接类型', '区分第三方模型服务和自有模型推理服务。'), width: uiModified ? 161 : 148,
+            render: (_, { provider, endpoint }) => t(channelSourceTypeLabel(endpoint.channelSourceType ?? provider.sourceType)) },
+          { title: header([t('接口格式'), t('接口端点'), t('服务地址')].join(' / '), '接口格式为上游协议，接口端点为请求路径，服务地址为请求所用的基础地址。'),
+            width: uiModified ? 221 : 270, render: (_, row) =>
             <span className="channel-management-endpoint">
               <Typography.Text>{workbenchProtocolLabel(channelListType(row))}</Typography.Text>
               <Typography.Text code>{channelListPaths(row).join('、') || '—'}</Typography.Text>
-              <CopyId copyAtStart value={row.endpoint.baseUrl} label={t('服务地址')}/>
+              <CopyId copyAtStart={!uiModified} value={row.endpoint.baseUrl} label={t('服务地址')}/>
             </span> },
-          { title: t('服务商'), width: 126, render: (_, { provider }) =>
+          { title: t('服务商'), width: uiModified ? 142 : 126, render: (_, { provider }) =>
             <Typography.Text ellipsis={{ showTooltip: true }}>{provider.name}</Typography.Text> },
-          { title: t('状态'), width: 128, render: (_, row) => <AdminStatus value={row.status}/> },
-          { title: t('已接入模型'), width: 88, render: (_, row) =>
+          { title: t(uiModified ? '连接状态' : '状态'), width: uiModified ? 129 : 128, render: (_, row) => <AdminStatus value={row.status}/> },
+          { title: t('已接入模型'), width: uiModified ? 132 : 88, render: (_, row) =>
             <Button size="small" theme="borderless" data-channel-models-id={row.id}
-              aria-label={row.name + '的' + row.modelCount + '款模型'} onClick={() => view(row.id, 'models')}>{row.modelCount}{t(' 款')}</Button> },
-          { title: t('操作'), width: 164, fixed: 'right', render: (_, row) => {
+              aria-label={row.name + '的' + row.modelCount + '款模型'} onClick={() => view(row.id, 'models')}>{row.modelCount}{!uiModified && t(' 款')}</Button> },
+          { title: t('操作'), width: uiModified ? 197 : 164, fixed: uiModified ? undefined : 'right', className: uiModified ? 'channel-list-actions' : undefined, render: (_, row) => {
             const hasModels = row.modelCount > 0;
             const testButton = <Button size="small" theme="borderless" disabled={!ops.can || !hasModels}
               style={hasModels ? undefined : { pointerEvents: 'none' }} aria-label={t('测试连接') + ' ' + row.name}
               onClick={event => open(event, 'testConnection', row.id)}>{t('测试连接')}</Button>;
-            return <Space spacing={2}>
+            return <Space spacing={uiModified ? 12 : 2}>
               {hasModels ? testButton : <span tabIndex={0} className="xa24-help-anchor"
                 aria-label={t('当前模型连接下暂未配置上游模型')}>
                 {testButton}<span role="tooltip" className="xa24-help-bubble">{t('当前模型连接下暂未配置上游模型')}</span>

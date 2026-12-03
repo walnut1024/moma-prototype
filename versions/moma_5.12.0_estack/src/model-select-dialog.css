@@ -22,7 +22,50 @@
 .model-select-footer, .model-select-current { display: flex; align-items: center; gap: 8px; }
 .model-select-current { flex: 1; min-width: 0; text-align: left; overflow-x: auto; }
 .model-select-current > span { white-space: nowrap; }
+
+.xa27-experience-model-dialog .semi-modal { margin-top: min(100px, 11vh); }
+body:has(.tenant-xa26) .xa27-experience-model-dialog .semi-modal .semi-modal-content {
+  padding: 0;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 20% 0%, #eff0ff 0%, #fff 55%);
+  box-shadow: 0 4px 16px rgb(155 168 200 / 50%);
+}
+.xa27-experience-model-dialog .semi-modal-header { margin: 0; padding: 20px 32px 0; }
+.xa27-experience-model-dialog .semi-modal-title { color: #1f1f21; font-size: 16px; }
+.xa27-experience-model-dialog .semi-modal-body { margin: 0; padding: 0 36px; }
+.xa27-experience-model-dialog .semi-modal-footer { margin: 0; padding: 20px 32px; }
+.xa27-experience-model-dialog .model-select-footer .semi-button { min-width: 68px; min-height: 36px; border-radius: 4px; }
+.xa27-model-picker-heading, .xa27-model-picker-body { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 20px; }
+.xa27-model-picker-heading { position: relative; min-height: 32px; padding: 0 0 6px; color: #1f1f21; font-size: 14px; font-weight: 500; }
+.xa27-model-picker-heading > .semi-input-wrapper { position: absolute; top: 0; right: 0; width: min(200px, 50%); background: #fff; }
+.xa27-model-picker-body { min-height: 252px; border-bottom: 1px solid #e5e7ed; border-radius: 0 0 8px 8px; }
+.xa27-model-picker-body > nav, .xa27-model-picker-body > [role='group'] { display: grid; align-content: start; gap: 8px; min-width: 0; max-height: min(252px, 44dvh); overflow: auto; padding-bottom: 12px; }
+.xa27-model-picker-body > nav { border-right: 1px solid #e5e7ed; padding-right: 16px; }
+.xa27-model-picker-body > nav .semi-button { justify-content: flex-start; min-height: 42px; padding: 8px 14px; border: 1px solid transparent; border-radius: 8px; color: #1f1f21; }
+.xa27-model-picker-body > nav .semi-button-content { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.xa27-model-picker-body > nav .semi-button-content > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xa27-model-picker-body > nav img { width: 24px; height: 24px; flex: none; border-radius: 4px; object-fit: contain; }
+.xa27-model-choice { display: flex; min-height: 42px; border: 1px solid #e5e7ed; border-radius: 8px; }
+.xa27-model-choice :is(.semi-radio, .semi-checkbox) { display: flex; width: 100%; padding: 9px 10px; }
+.xa27-model-choice small { margin-inline-start: 8px; color: #7d7e87; }
+.xa27-model-picker-body > nav .semi-button[aria-pressed='true'], .xa27-model-choice[data-selected='true'] {
+  border-color: transparent;
+  background: linear-gradient(#eff4ff, #eff4ff) padding-box, linear-gradient(90deg, #1a6aff, #a90afd) border-box;
+  color: #1a6aff;
+}
+.xa27-model-picker-empty { margin: 10px 0; text-align: center; color: #7d7e87; }
+.xa27-model-picker-filters { margin-top: 8px; color: #657795; font-size: 12px; }
+.xa27-model-picker-filters > summary { width: fit-content; cursor: pointer; }
+.xa27-model-picker-filters .model-select-toolbar { margin-top: 10px; }
+
 @media (max-width: 760px) {
+  .xa27-experience-model-dialog :is(.semi-modal-header, .semi-modal-body, .semi-modal-footer) { padding-inline: 16px; }
+  .xa27-model-picker-heading, .xa27-model-picker-body { grid-template-columns: minmax(84px, 1fr) minmax(0, 2fr); gap: 8px; }
+  .xa27-model-picker-heading > .semi-input-wrapper { width: 40%; }
+  .xa27-model-picker-body > nav { padding-right: 8px; }
+  .xa27-model-picker-body > nav .semi-button { padding-inline: 6px; }
+  .xa27-model-picker-body > nav .semi-button-content { gap: 4px; }
+  .xa27-model-picker-body > nav img { width: 16px; height: 16px; }
   .model-select-body { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .model-select-suppliers { border-right: 0; padding: 0; }
   .model-select-suppliers nav { display: flex; overflow-x: auto; }

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { appVersionId } from './prototype-ui.mjs';
-import { Banner, Button as SemiButton, Checkbox, ConfigProvider, Input as SemiInput, Modal, RadioGroup, Select as SemiSelect, Table, Tabs as SemiTabs, Tag, Toast } from '@douyinfe/semi-ui';
+import { Banner, Button as SemiButton, Checkbox, ConfigProvider, Dropdown, Input as SemiInput, Modal, RadioGroup, Select as SemiSelect, Table, Tabs as SemiTabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import zhCN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN.js';
-import { RefreshCw, Search, ShoppingCart } from 'lucide-react';
+import { Box, ChevronDown, CircleHelp, Layers3, ReceiptText, RefreshCw, Search, ShoppingCart } from 'lucide-react';
 import AuthExperience, { CustomerSessionGate } from './AuthExperience';
 import { useCloudMarket } from './CloudMarket';
 import { useTenantData } from './useTenantData';
@@ -11,6 +11,7 @@ import { DEFAULT_PAGE_SIZE, FilterPagination } from './components/FilterControls
 import { MODEL_ORDER_BILLING_TYPES, MODEL_ORDER_BILLING_LABELS, MODEL_ORDER_COLUMNS } from './model-order-display.mjs';
 import { customerPriceRows } from './service-directory.mjs';
 import { shanghaiDate } from './shanghai-date.mjs';
+import { TenantXa26Context } from './tenant-xa26-context.mjs';
 import './model-order.css';
 
 export default function ModelOrderList({
@@ -18,12 +19,16 @@ export default function ModelOrderList({
   versionId = appVersionId,
   auth,
   initialCheckout,
+  projectId,
 }) {
-  const initialModel = standalone
-    ? new URLSearchParams(location.search).get("model")
-    : "";
+  const xa26 = useContext(TenantXa26Context);
+  const orderParams = standalone ? new URLSearchParams(location.search) : null;
+  const initialModel = orderParams?.get('model') || '';
+  const requestedBilling = orderParams?.get('billing');
+  const orderProjectId = orderParams?.get('project') || projectId;
+  const initialTab = initialCheckout || (Object.values(MODEL_ORDER_BILLING_TYPES).includes(requestedBilling) ? requestedBilling : MODEL_ORDER_BILLING_TYPES.payg);
   const [embeddedCheckout, setEmbeddedCheckout] = useState(Boolean(initialCheckout));
-  const [tab, setTab] = useState(initialCheckout || MODEL_ORDER_BILLING_TYPES.payg),
+  const [tab, setTab] = useState(initialTab),
     [query, setQuery] = useState(""),
     [selectedOrders, setSelectedOrders] = useState(
       initialModel ? [initialModel] : [],
@@ -35,8 +40,9 @@ export default function ModelOrderList({
     [agreed, setAgreed] = useState(false),
     [confirming, setConfirming] = useState(false),
     [ordered, setOrdered] = useState(false),
-    [detail, setDetail] = useState(null), [page, setPage] = useState(1), [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+    [detail, setDetail] = useState(null), [page, setPage] = useState(1), [size, setSize] = useState(xa26 ? 10 : DEFAULT_PAGE_SIZE);
   const market=useCloudMarket(), tenant=useTenantData({enabled:Boolean(market.tenant)});
+  const orderProject = tenant.projects.find(row => row.id === orderProjectId);
   const canCheckout=tenant.canManage && tenant.identity?.tenantId === market.tenant?.id;
   const orderOwner=useRef(market.tenant?.id), [submitting,setSubmitting]=useState(false),[quote,setQuote]=useState([]);
   useEffect(()=>{
@@ -61,8 +67,13 @@ export default function ModelOrderList({
   const current = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
   const visibleRows = rows.slice((current - 1) * size, current * size);
   const changeTab = value => { setTab(value); setQuery(""); setPage(1); };
-  const orderListUrl = `/${versionId}/?page=model-order`;
+  const orderListUrl = `/${versionId}/?`+new URLSearchParams({page:'model-order',...(orderProject && {project:orderProject.id})});
   const openOrder = name => {
+    if (xa26 && !standalone) {
+      const params = new URLSearchParams({billing:tab,...(name && payg && {model:name}),...(orderProject && {project:orderProject.id})});
+      window.open(`/${versionId}/order/serviceOrder/?`+params,'_blank','noopener,noreferrer');
+      return;
+    }
     setSelectedOrders(name ? [name] : []);
     setQuery('');
     setAgreed(false);
@@ -133,7 +144,7 @@ export default function ModelOrderList({
           ? [...new Set([...previous,...available])] : previous.filter(id=>!available.includes(id)))}/>,
       width:48,render:(_,row)=><Checkbox aria-label={'选择 '+(payg?row[0]:row[1])}
         disabled={row[6]!=='未订购'} checked={selectedOrders.includes(row[0])} onChange={()=>toggleOrder(row[0])}/>},
-      {title:payg?'模型名称':'套餐名称',width:220,render:(_,row)=><><strong>{row[1]}</strong><small>{row[0]}</small></>},
+      {title:payg ? xa26 ? '规格名称' : '模型名称' : '套餐名称',width:220,render:(_,row)=><><strong>{row[1]}</strong><small>{row[0]}</small></>},
       {title:'模型服务商',width:130,render:(_,row)=>row[3]},
       {title:'模型类别',width:105,render:(_,row)=>row[2]},
       {title:'状态',width:86,render:(_,row)=><Tag color={row[6]==='未订购'?'blue':'green'}>{row[6]==='未订购'?'可订购':'已订购'}</Tag>},
@@ -142,21 +153,34 @@ export default function ModelOrderList({
           title:row[0]+' 资费场景',content:row[4]+'，参考价格 '+row[5],
         })}>查看详情</SemiButton>}
       </>},
-      {title:'参考价格',width:190,render:(_,row)=>lines(row[5])},
+      {title:xa26?'目录价':'参考价格',width:190,render:(_,row)=>lines(row[5])},
     ];
-    return <ConfigProvider locale={zhCN}><div className="service-order-page tenant-semi">
+    return <ConfigProvider locale={zhCN}><div className={`service-order-page tenant-semi${xa26 ? ' xa27-service-order' : ''}`}>
       <div className="service-order-title">
         <nav aria-label="面包屑">{standalone ? <a href={orderListUrl}>模型订购</a> : <SemiButton theme="borderless" onClick={backToOrders}>模型订购</SemiButton>}<span aria-hidden="true">/</span><span aria-current="page">订购模型服务</span></nav>
         <h1>订购模型服务</h1>
       </div>
       <section className="service-order-panel">
         {market.error && <p role="alert">{market.error}</p>}
+        {xa26 && <dl className="xa27-order-context">
+          {orderProject && <div><dt>项目</dt><dd>{orderProject.name}</dd></div>}
+          <div><dt>订购类型</dt><dd><strong>预置模型服务</strong><small>在模型广场使用已开通的模型服务。</small></dd></div>
+        </dl>}
         <div className="billing-choice">
           <strong id="order-billing-label">计费方式</strong>
-          <RadioGroup type="button" value={tab} aria-labelledby="order-billing-label" onChange={event=>changeOrderTab(event.target.value)}
-            options={billingOptions}/>
+          {xa26 ? <RadioGroup className="xa27-billing-options" value={tab} aria-labelledby="order-billing-label"
+            onChange={event=>changeOrderTab(event.target.value)} options={billingOptions.map(({value},index)=>({
+              value,label:<><strong>{index===2 ? '资源包' : value}</strong>
+                <small>{['按实际使用量 Token 收费','使用 Token Plan 套餐额度','使用已订购的资源包额度'][index]}</small></>,
+            }))}/> : <RadioGroup type="button" value={tab} aria-labelledby="order-billing-label"
+            onChange={event=>changeOrderTab(event.target.value)} options={billingOptions}/>}
         </div>
         <Banner type="info" closeIcon={null} description="高峰期可能出现调用错误，请按业务需要错峰使用。" />
+        {xa26 && <div className="xa27-order-spec-title"><strong>资源规格</strong>
+          <Tooltip content="选择要开通的规格。已订购的规格无法重复选中。">
+            <button type="button" aria-label="资源规格说明"><CircleHelp size={14}/></button>
+          </Tooltip>
+        </div>}
         <div className="service-filter">
           {payg && <>
             <span id="order-series-label" className="sr-only">模型系列</span>
@@ -199,10 +223,10 @@ export default function ModelOrderList({
                 :'使用 Coding Plan 套餐额度抵扣 AI 编程模型用量。',
           })}>了解计费详情</SemiButton>
         </div>
-        <SemiButton theme="solid" disabled={!market.tenant || (!payg && !tenant.identity) || !selectedOrders.length || !agreed}
+        <SemiButton theme="solid" disabled={!market.tenant || (xa26 && !canCheckout) || (!payg && !tenant.identity) || !selectedOrders.length || !agreed}
           onClick={changeQuote}>确认订单</SemiButton>
       </footer>
-      <Modal visible={confirming} title={ordered?'模型服务已开通':'确认订单'} className="order-confirm-modal"
+      <Modal visible={confirming} title={ordered?'模型服务已开通':'确认订单'} className={`order-confirm-modal${xa26 ? ' xa26-project-overlay xa27-order-dialog' : ''}`}
         width="min(520px, calc(100vw - 24px))" onCancel={()=>{if(!submitting)setConfirming(false);}}
         maskClosable={false} closeOnEsc={!submitting} closable={!submitting}
         footer={ordered ? <SemiButton theme="solid" onClick={backToOrders}>返回订购管理</SemiButton> : <>
@@ -216,38 +240,60 @@ export default function ModelOrderList({
         </dl>}
       </Modal>
       <Modal visible={Boolean(detail)} title={detail?.title} width="min(520px, calc(100vw - 24px))"
+        className={xa26 ? 'xa26-project-overlay xa27-order-dialog' : undefined}
         onCancel={()=>setDetail(null)} footer={<SemiButton theme="solid" onClick={()=>setDetail(null)}>我知道了</SemiButton>}>
         <p>{detail?.content}</p>
       </Modal>
     </div></ConfigProvider>;
   }
   const columns=[
-    {title:payg?'模型名称':'套餐名称',width:210,render:(_,row)=><><strong>{payg && row[1] !== '—' ? row[1] : row[0]}</strong><small>{payg ? row[1] !== '—' && row[0] : row[1]}</small></>},
+    {title:payg ? xa26 ? '规格名称' : '模型名称' : '套餐名称',width:xa26?255:210,render:(_,row)=><><strong>{payg && row[1] !== '—' ? row[1] : row[0]}</strong><small>{payg ? row[1] !== '—' && row[0] : row[1]}</small></>},
     ...MODEL_ORDER_COLUMNS.slice(0,-1).map((title,index)=>({
-      title,width:[116,115,170,180,94,112,112][index],
+      title:xa26 && index===0 ? '模型类别' : title,width:[116,115,170,180,94,112,112][index],
       render:(_,row)=>index===4 ? <Tag color={['使用中','已订购'].includes(row[index+2])?'green':'grey'}>{row[index+2]}</Tag> : lines(row[index+2]),
     })),
-    {title:'操作',width:76,fixed:'right',render:(_,row)=>row[6]==='未订购' && canCheckout
-      ? <SemiButton theme="borderless" size="small" onClick={()=>openOrder(row[0])}>订购</SemiButton> : '—'},
+    {title:'操作',width:xa26?150:76,fixed:'right',render:(_,row)=>{
+      const enabled = row[6]==='未订购' && canCheckout;
+      const order = <SemiButton theme="borderless" size="small" disabled={!enabled} onClick={()=>openOrder(row[0])}>订购</SemiButton>;
+      if (!xa26) return enabled ? order : '—';
+      return <div className="xa27-order-actions">{order}
+        <Dropdown trigger="click" clickToHide position="bottomRight" render={<Dropdown.Menu>
+          <Dropdown.Item onClick={()=>setDetail({title:'订购详情',row})}>订购详情</Dropdown.Item>
+        </Dropdown.Menu>}>
+          <SemiButton theme="borderless" size="small" icon={<ChevronDown size={12}/>} iconPosition="right">更多</SemiButton>
+        </Dropdown>
+      </div>;
+    }},
   ];
   return <div className="model-orders-page us-page">
     <FrontPageHeader title="模型订购" description="查看付费模型订购情况" icon={ShoppingCart}
-      actions={canCheckout && <SemiButton theme="solid" onClick={()=>openOrder()}>开通模型服务</SemiButton>}/>
+      actions={!xa26 && canCheckout && <SemiButton theme="solid" onClick={()=>openOrder()}>开通模型服务</SemiButton>}/>
     <SemiTabs className="model-order-tabs" activeKey={tab} onChange={changeTab}
-      tabList={billingOptions.map(({value:itemKey,label:tab})=>({itemKey,tab}))}/>
+      tabList={billingOptions.map(({value:itemKey,label}, index)=>{
+        const Icon = [ReceiptText, Layers3, Box][index];
+        return {itemKey,tab:xa26 && index < 2 ? itemKey : label,icon:xa26 ? <Icon size={14} aria-hidden="true"/> : undefined};
+      })}/>
     <section className="model-order-panel">
       {market.error && <p role="alert">{market.error}</p>}
       <div className="model-order-tools">
-        <SemiButton theme="solid" icon={<ShoppingCart size={16}/>} onClick={()=>openOrder()}>立即订购</SemiButton>
+        <SemiButton theme="solid" disabled={xa26 && !canCheckout} icon={<ShoppingCart size={16}/>} onClick={()=>openOrder()}>立即订购</SemiButton>
         <SemiButton disabled>批量退订</SemiButton>
-        <SemiInput value={query} onChange={value=>{setQuery(value);setPage(1);}} prefix={<Search size={16}/>} showClear
-          aria-label={payg?'搜索模型名称':'搜索套餐名称'} placeholder={payg?'请按模型名称搜索':'搜索套餐名称'}/>
-        <SemiButton type="tertiary" aria-label="刷新" icon={<RefreshCw size={16}/>} onClick={()=>{market.refresh();tenant.reload();}} />
+        <SemiInput value={query} onChange={value=>{setQuery(value);setPage(1);}}
+          prefix={xa26 ? undefined : <Search size={16}/>} suffix={xa26 ? <Search size={15}/> : undefined} showClear
+          aria-label={payg?'搜索模型名称':'搜索套餐名称'} placeholder={payg ? xa26?'请按规格名称搜索':'请按模型名称搜索' : '搜索套餐名称'}/>
+        <SemiButton type="tertiary" theme={xa26?'borderless':'light'} aria-label="刷新" icon={<RefreshCw size={16}/>} onClick={()=>{market.refresh();tenant.reload();}} />
       </div>
       <Table className="model-order-table" columns={columns} dataSource={visibleRows} rowKey={row=>row[9]}
         size="small" pagination={false} scroll={{x:1185}} empty="暂无符合条件的订购记录" />
-      <FilterPagination total={rows.length} page={current} size={size} onPageChange={setPage}
+      <FilterPagination total={rows.length} page={current} size={size} pageSizes={xa26 ? [10,20,50,100] : undefined} onPageChange={setPage}
         onSizeChange={value=>{setSize(value);setPage(1);}} />
     </section>
+    {xa26 && detail?.row && <Modal visible title={detail.title} width={520} className="xa26-project-overlay xa27-order-dialog"
+      onCancel={()=>setDetail(null)} footer={<SemiButton theme="solid" onClick={()=>setDetail(null)}>关闭</SemiButton>}>
+      <dl className="order-quote">{[['规格名称',detail.row[1]==='—' ? detail.row[0] : detail.row[1]],
+        ['订购状态',detail.row[6]],['订购时间',detail.row[7]],['到期时间',detail.row[8]]].map(([name,value])=><div key={name}>
+        <dt>{name}</dt><dd>{value}</dd>
+      </div>)}</dl>
+    </Modal>}
   </div>;
 }

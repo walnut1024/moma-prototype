@@ -14,6 +14,77 @@
 .inference-backend-card-name > .semi-button { padding-inline: 0; }
 .inference-backend-icon { color: var(--xa24-primary); }
 
+.xa28-inference-backends .inference-backend-toolbar-start { margin-inline-end: auto; }
+.xa28-inference-backends .inference-backend-column-select { inline-size: 108px; }
+.xa28-inference-backends .admin-list-search { inline-size: min(100%, 230px); }
+.xa28-inference-backends .admin-list-search .haloe-input-suffix {
+  display: grid;
+  place-items: center;
+  color: var(--xa24-icon-muted);
+}
+.xa28-inference-backends .xa24-select-host:has(> .infra-filter) { inline-size: min(100%, 160px); }
+.xa28-inference-backends .infra-filter { inline-size: 100%; }
+.xa28-admin .xa28-inference-backends .infra-card-grid {
+  grid-template-columns: repeat(var(--inference-backend-columns), minmax(0, 1fr));
+  gap: 16px;
+}
+.xa28-inference-backends .inference-backend-card {
+  min-block-size: 136px;
+  block-size: 100%;
+  border-color: var(--xa24-divider);
+  border-radius: var(--xa24-card-radius);
+}
+.xa28-inference-backends .inference-backend-card:hover,
+.xa28-inference-backends .inference-backend-card:focus-within { border-color: var(--xa24-primary); }
+.xa28-inference-backends .inference-backend-card > .haloe-card-body {
+  display: grid;
+  gap: 12px;
+  padding-block-end: 14px !important;
+}
+.xa28-inference-backends .inference-backend-card-heading { min-block-size: 24px; align-content: center; }
+.xa28-inference-backends .inference-backend-mark {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-block: -2px;
+  border-radius: var(--xa24-control-radius);
+  background: #2f6bff;
+  color: var(--xa24-surface);
+  font-size: 16px;
+  font-weight: 600;
+}
+.xa28-inference-backends .inference-backend-mark[data-source="社区"] { background: #168d50; }
+.xa28-inference-backends .inference-backend-mark[data-source="自定义"] { background: #7c5ad9; }
+.xa28-inference-backends .inference-backend-card-name { margin-block: 0; }
+.xa28-inference-backends .inference-backend-card-name .haloe-btn-text {
+  block-size: auto;
+  min-block-size: 24px;
+  padding: 0;
+  color: var(--xa24-title);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.xa28-inference-backends .inference-backend-frameworks { flex-wrap: nowrap; align-items: start; gap: 6px; }
+.xa28-inference-backends .inference-backend-frameworks > :first-child { flex: none; padding-block: 4px; }
+.xa28-inference-backends .inference-backend-framework-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.xa28-inference-backends .inference-backend-card .haloe-tag { background: var(--xa24-surface); }
+.xa28-inference-backends .inference-backend-framework-tags .haloe-btn-text {
+  min-block-size: 24px;
+  block-size: 24px;
+  padding-inline: 2px;
+}
+
+@media (max-width: 1150px) {
+  .xa28-admin .xa28-inference-backends .infra-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .xa28-admin .xa28-inference-backends .infra-card-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .inference-backend-copy { overflow-wrap: anywhere; }
 .inference-runner-options { margin-block-start: 12px; }
 .inference-runner-image-list,

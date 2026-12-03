@@ -2,6 +2,7 @@ import { useChannelText } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import { workspaceStoragePrefix } from '../workspace-storage.mjs';
+import { uiModified } from '../prototype-ui.mjs';
 import { projectCallErrors } from '../project-call.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Empty, InputNumber, Space, Switch, Tabs, Tag, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -221,7 +222,7 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
     return { ...column, render: (value, row) => unknown(format ? format(value, row) : value), ellipsis: { showTitle: true } };
   });
   columns.push({ title: '操作', dataIndex: 'action', fixed: 'right', width: 86, render: (_, row) =>
-    <Button theme="borderless" size="small" onClick={() => openDetail(row)}>详情</Button> });
+    <Button className="admin-log-detail-button" theme="borderless" size="small" onClick={() => openDetail(row)}>详情</Button> });
   const exportXlsx = async () => {
     if (exporting || !rows.length) return;
     setExporting(true);
@@ -334,7 +335,7 @@ function LogPolicyDialog({ simulation, close, onSave }) {
     if (!dirty) { close(); return; }
     setConfirming(true);
   };
-  return <><Modal visible title="日志设置" okText="保存" okButtonProps={{ disabled: !dirty }} onOk={save} onCancel={cancel}
+  return <><Modal visible={!uiModified || !confirming} title="日志设置" okText="保存" okButtonProps={{ disabled: !dirty }} onOk={save} onCancel={cancel}
     closeOnEsc width="min(560px, calc(100vw - 32px))">
     <div className="admin-analytics-fields admin-log-policy">
       <section>
@@ -364,7 +365,23 @@ function LogPolicyDialog({ simulation, close, onSave }) {
       {invalid && <Banner type="danger" closeIcon={null} description="请填写整数。采样比例 1–100，留存天数 1–365，最大留存条数至少 100。"/>}
     </div>
   </Modal>
-    {confirming && <Modal visible title="放弃未保存的日志设置？" okText="放弃修改" cancelText="继续编辑"
-      onOk={close} onCancel={() => setConfirming(false)}/>}
+    {confirming && (uiModified ? <Modal visible centered closeOnEsc closable={false} footer={null}
+      width="min(440px, calc(100vw - 32px))" className="admin-log-discard" label="放弃未保存的日志设置？"
+      onCancel={() => setConfirming(false)}>
+      <div className="haloe-modal-confirm">
+        <div className="haloe-modal-confirm-head">
+          <span className="haloe-modal-confirm-head-icon haloe-modal-confirm-head-icon-warning" aria-hidden="true">
+            <i className="haloe-icon haloe-icon-warning-filled"/>
+          </span>
+          <h2 className="haloe-modal-confirm-head-title">放弃未保存的日志设置？</h2>
+        </div>
+        <div className="haloe-modal-confirm-body">放弃后，将恢复到上次保存的日志设置</div>
+        <div className="haloe-modal-confirm-footer">
+          <Button onClick={() => setConfirming(false)}>继续编辑</Button>
+          <Button theme="solid" onClick={close}>放弃修改</Button>
+        </div>
+      </div>
+    </Modal> : <Modal visible title="放弃未保存的日志设置？" okText="放弃修改" cancelText="继续编辑"
+      onOk={close} onCancel={() => setConfirming(false)}/>)}
   </>;
 }

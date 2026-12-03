@@ -1,4 +1,14 @@
 .admin-enterprise-dialog, .admin-enterprise-page dl dd { overflow-wrap: anywhere; }
+.xa28-admin .enterprise-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+.xa28-admin .enterprise-list-toolbar > .xa24-control:has(> .haloe-btn-primary) { margin-inline-end: auto; }
+.xa28-admin .enterprise-list-toolbar .admin-list-search { width: 255px; max-width: 100%; }
 .admin-enterprise-page .admin-analytics-fields, .admin-enterprise-dialog.admin-analytics-fields,
 .admin-enterprise-dialog .admin-analytics-fields { grid-template-columns: minmax(0, 1fr); }
 .admin-enterprise-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--admin-control-gap, 12px); }

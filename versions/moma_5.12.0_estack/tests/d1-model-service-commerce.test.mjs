@@ -126,7 +126,7 @@ test('independent services retain separate sale, order, price and call identitie
   const shown = (await catalogue()).services.find(row=>row.id===a.id);
   assert.equal(shown.model_id,cardId);
   assert.equal(shown.serviceModelId,a.id);
-  assert.equal(shown.projectServiceId,a.id);
+  assert(!Object.hasOwn(shown,'projectServiceId'));
   assert.equal(shown.canOrder,true);
   assert.equal((await catalogue()).cards.find(row=>row.card_id===cardId).name,'B-14 统一展示资料');
   assert(!(await catalogue()).services.some(row=>row.id===b.id));

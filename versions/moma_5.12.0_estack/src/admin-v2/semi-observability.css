@@ -90,6 +90,18 @@
 .admin-call-logs-panel .admin-log-request-id { font-variant-numeric: tabular-nums; }
 .admin-log-policy .admin-log-policy-project { display: grid; gap: 7px; }
 .admin-log-policy .admin-log-policy-state { color: #536077; font-size: 12px; }
+.xa28-admin .admin-log-filters { padding-block-start: 3px; }
+.xa28-admin .admin-log-filter-field > span:first-child { font-size: 14px; line-height: 22px; }
+.xa28-admin .admin-call-logs-panel td { border-color: #e7e9ef; }
+.xa28-admin .admin-call-logs-panel .admin-log-request-id.haloe-btn,
+.xa28-admin .admin-call-logs-panel .admin-log-detail-button.haloe-btn { padding-inline: 0; border-inline-width: 0; }
+.xa28-admin .admin-log-stacked-cell span + span { margin-block-start: 1px; }
+.xa28-admin .admin-log-discard .haloe-modal { margin: 0; }
+.xa28-admin .admin-log-discard .haloe-modal-content { border-radius: 8px; }
+.xa28-admin .admin-log-discard :is(.haloe-modal-header, .haloe-modal-footer) { display: none; }
+.xa28-admin .admin-log-discard .haloe-modal-confirm { padding: 8px 16px 10px; }
+.xa28-admin .admin-log-discard .haloe-modal-confirm-head-title { margin: 0; }
+.xa28-admin .admin-log-discard .haloe-modal-confirm-footer { display: flex; justify-content: end; gap: 8px; }
 .admin-log-policy section,
 .admin-call-log-detail .admin-request-trace-selection { padding: 17px; border-radius: 8px; background: #f6f7fb; }
 .admin-call-log-detail .haloe-drawer-body { padding: 0 28px 28px; }

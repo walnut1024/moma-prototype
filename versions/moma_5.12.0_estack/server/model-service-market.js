@@ -94,7 +94,7 @@ export async function catalogueModelServices(db, tenant, cards, audience, displa
     return projections.map(({card,cardId}) => {
       const modelKey = card ? marketCardModelId(cardId,card) || cardId : service.id;
       return {
-        id:service.id, model_service_id:service.id, serviceModelId:service.id, projectServiceId:service.id,
+        id:service.id, model_service_id:service.id, serviceModelId:service.id,
         independentService:true, model_id:modelKey, modelKey, card_id:cardId, canonical_slug:card ? card.content.canonical_slug || modelKey : service.callId,
         call_id:service.callId, callId:service.callId, name:service.name, type:service.type,
         provider_id:provider?.id, providerId:provider?.id, providerName:provider?.name,

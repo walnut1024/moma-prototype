@@ -27,8 +27,6 @@ export const projectCallErrors = {
   plan_unavailable: [402, '套餐已失效或额度不足'],
   plan_model_unavailable: [403, '套餐不支持该模型'],
   plan_meter_unavailable: [503, '套餐缺少当前计费项的抵扣规则'],
-  project_route_forbidden: [403, '当前 Key 无权调用此项目路由'],
-  project_route_unavailable: [503, '项目路由没有可用模型服务'],
   tenant_route_forbidden: [403, '当前空间的路由未生效或不存在'],
   tenant_route_unavailable: [503, '当前路由没有符合项目、Key 和订购权限的可用模型服务'],
 };

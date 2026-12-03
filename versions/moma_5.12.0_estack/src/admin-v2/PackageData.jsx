@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react';
+import { uiModified } from '../prototype-ui.mjs';
 import { Button, Card, DatePicker, Input, RadioGroup, Tag, Typography } from './xa24/HaloUI.jsx';
 import { format } from 'date-fns';
 import { Chart } from '../components/AnalyticsCharts';
@@ -102,7 +103,8 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
     { title: '套餐 ID', dataIndex: 'packageId', width: 150, ellipsis: { showTitle: true } },
     { title: '实例 ID', dataIndex: 'id', width: 140, ellipsis: { showTitle: true } },
     { title: '用户 ID', dataIndex: 'userId', width: 140, ellipsis: { showTitle: true } },
-    { title: demo ? '用户名' : '租户名称', dataIndex: 'accountName', width: 100 },
+    { title: demo ? '用户名' : '租户名称', dataIndex: 'accountName', width: 100,
+      render: name => uiModified ? <span className="package-report-account-name" title={name}>{name}</span> : name },
     { title: '用户类型', dataIndex: 'accountType', width: 120, align: 'center',
       render: value => {
         const label = people.find(([id]) => id === value)?.[1];
@@ -110,7 +112,8 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
       },
       filters: people.map(([value, text]) => ({ value, text: t(text) })), filteredValue: types },
     { title: '套餐档位', dataIndex: 'tier', width: 120, render: value => t(value) },
-    { title: '套餐额度', dataIndex: 'entitlement', width: 110, align: 'right', render: tokenText },
+    { title: '套餐额度', dataIndex: 'entitlement', width: 110, align: 'right',
+      render: value => uiModified ? <span className="package-report-entitlement">{tokenText(value)}</span> : tokenText(value) },
     { title: '有效期至', dataIndex: 'expiresAt', width: 120, render: dateText },
     { title: '状态', dataIndex: 'status', width: 100, align: 'center', render: value => value && value !== '—' ? <AdminStatus value={value}/> : '—' },
     { title: demo ? '已消耗 Tokens' : '已抵扣 Tokens', dataIndex: 'used', width: 130, align: 'right',
@@ -151,7 +154,7 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
     </div>
     <section className="package-report-table" aria-labelledby={headingId} tabIndex={0}>
       <Table rowKey="id" columns={columns} dataSource={filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-        scroll={{ x: 'max(100%, 1670px)', y: 530, scrollToFirstRowOnChange: true }}
+        scroll={{ x: 'max(100%, 1670px)', y: uiModified ? undefined : 530, scrollToFirstRowOnChange: true }}
         onChange={({ extra, filters }) => {
           if (extra?.changeType !== 'filter') return;
           setTypes(filters.find(filter => filter.dataIndex === 'accountType')?.filteredValue ?? []);

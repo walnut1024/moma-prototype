@@ -59,6 +59,15 @@
 .role-demo-content { min-inline-size: 0; padding: clamp(16px, 2.2vw, 32px); }
 .role-demo-project-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-block-end: 12px; }
 
+.role-demo-xa27 .role-demo-control .role-demo-identity-select { inline-size: 152px; }
+.role-demo-xa27 .role-demo-content { padding: 0; }
+.role-demo-xa27 .role-demo-experience-tabs { margin: 0 0 16px; }
+.tenant-xa26.tenant-semi.role-demo-xa27 > aside.tenant-nav + .front-main:has(.xa26-project-overview) {
+  --xa26-page-gutter: 0px;
+}
+.role-demo-xa27 .role-demo-project-switch .semi-select-selection-text { font-size: 13px; }
+.role-demo-xa27 .xa26-project-overview > .role-demo-card { --role-demo-card-padding: 24px; }
+
 .role-demo .role-demo-guide {
   position: fixed;
   inset: auto max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) auto;
@@ -93,7 +102,8 @@
 
   .role-demo-control:first-child { flex: 0 1 136px; }
   .role-demo-control { flex: 1 1 0; gap: 5px; }
-  .role-demo-control .semi-select, .role-demo-control .role-demo-identity-select { flex: 1; inline-size: auto; }
+  .role-demo-control .semi-select, .role-demo-control .role-demo-identity-select,
+  .role-demo-xa27 .role-demo-control .role-demo-identity-select { flex: 1; inline-size: auto; }
   .role-demo-content { padding-block-end: 62px; }
 }
 

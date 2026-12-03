@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Folder, FolderKanban, Plus, Search } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Folder, FolderKanban, Plus, Search, Settings } from 'lucide-react';
 import { Button, Input, Modal, Select, Table, Tabs } from '@douyinfe/semi-ui';
 import AdminStatus from '../admin-v2/AdminStatus';
 import FrontPageHeader from './FrontPageHeader';
@@ -7,13 +7,13 @@ import { projectServiceEnabled, projectRoleLabel } from '../project-access.mjs';
 import { departmentPath } from '../organization-data.mjs';
 import ProjectOverview from './ProjectOverview';
 import ProjectBudgetNotice from './ProjectBudgetNotice';
-import { ProjectCreateDialog, ProjectLifecycleDialog, ProjectMembers, ProjectModels, ProjectSettings, ProjectTokenBudget, projectLifecycle, projectTime } from './ProjectConfiguration';
+import { ProjectCreateDialog, ProjectLifecycleDialog, ProjectMembers, ProjectModels, ProjectSettings, ProjectTokenBudget, projectLifecycle, projectTime, useProjectDialogAria } from './ProjectConfiguration';
 import './project-workspace.css';
-import './tenant-xa26-project.css';
 
-export default function ProjectWorkspace({ tenant, projectId, currentProjectId, onSelect, onOpen, onList, onListModeChange, onExperience,
-  onNavigate, view, initialTab, listMode, initialAction, onActionClose, renderRoutes, xa26, xa26Dialog, onBack }) {
+export default function ProjectWorkspace({ tenant, projectId, currentProjectId, onSelect, onOpen, onList, onListModeChange, onExperience, onAllocate,
+  onNavigate, view, initialTab, listMode, initialAction, onActionClose, xa26, xa26Dialog, onBack }) {
   const { identity, projects, organization, canCreateProject } = tenant;
+  const modalRender = useProjectDialogAria(xa26Dialog);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [creating, setCreating] = useState(false);
@@ -37,6 +37,7 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
   const search = query.trim().toLowerCase();
   const visible = rows.filter(row => (!status || row.status === status) &&
     [row.name, row.id, row.tenantName].some(value => value?.toLowerCase().includes(search)));
+  const defaultProject = project?.isDefault === true || Boolean(project && project.id === identity?.defaultProjectId);
   const actions = !project ? [] : mine ? (projectRef?.canExit ? ['exit'] : [])
     : canCreateProject && project.status !== '已删除' ? (project.status === '停用' ? ['start', 'delete'] : ['delete']) : [];
 
@@ -49,7 +50,7 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
   </div>;
 
   const canConfigure = project?.canManage && project.status !== '已删除';
-  const available = personal ? ['settings','models','routes'] : canConfigure ? ['members','budget','models'] : ['members'];
+  const available = personal ? ['settings','models'] : canConfigure ? ['members','budget','models'] : ['members'];
   const tab = available.includes(initialTab) ? initialTab : available[0];
   const openTab = value => xa26Dialog ? setDialogTab(value) : onNavigate(project,'tab',{ view:value });
   const experience = project && tenant.projectServices.find(row => row.callable && projectServiceEnabled(project,row));
@@ -62,26 +63,31 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
 
   if (xa26 && (xa26Dialog || (!personal && (projectId || tenant.systemAdministrator)))) {
     const detailTab = xa26Dialog ? dialogTab : initialTab;
+    const owner = organization.members?.find(row => row.userId === project?.ownerId);
     const general = project && <section className="project-panel" aria-label="基本信息">
+      <div className="xa26-project-facts-heading"><h3>项目信息</h3>
+        {canConfigure && <ProjectSettings key={project.id} tenant={tenant} project={project} mode="details" />}
+      </div>
       <dl className="project-facts">
-        <div><dt>项目名称</dt><dd>{project.name}</dd></div>
-        <div><dt>项目 ID</dt><dd>{project.id}</dd></div>
+        <div><dt>项目名称</dt><dd>{project.name} {defaultProject && <span className="xa27-project-default">默认</span>}</dd></div>
+        <div><dt>项目 ID</dt><dd><code>{project.id}</code></dd></div>
+        <div><dt>项目描述</dt><dd>{project.description || '—'}</dd></div>
+        {!personal && <div><dt>项目负责人</dt><dd>{owner?.name || '—'}</dd></div>}
+        <div><dt>当前角色</dt><dd>{projectRoleLabel(projectRef?.role || project.role) || '—'}</dd></div>
         <div><dt>项目状态</dt><dd><AdminStatus value={project.status} /></dd></div>
         <div><dt>创建时间</dt><dd>{projectTime(project.createdAt)}</dd></div>
-        <div><dt>当前角色</dt><dd>{projectRoleLabel(projectRef?.role || project.role) || '—'}</dd></div>
         {!personal && <div><dt>主责部门</dt><dd>{department(project)}</dd></div>}
-        <div><dt>项目描述</dt><dd>{project.description || '—'}</dd></div>
       </dl>
-      <div className="project-detail-actions">
-        {canConfigure && <ProjectSettings key={project.id} tenant={tenant} project={project} mode="details" />}
-        {actions.map(intent => <Button key={intent} theme="outline" type={intent === 'delete' ? 'danger' : 'primary'}
+      {defaultProject && tenant.canCreateProject && <p className="project-muted">默认项目不可删除。</p>}
+      {actions.some(intent => intent !== 'delete' || !defaultProject) && <div className="project-detail-actions">
+        {actions.filter(intent => intent !== 'delete' || !defaultProject).map(intent => <Button key={intent} theme="outline" type={intent === 'delete' ? 'danger' : 'primary'}
           onClick={() => xa26Dialog ? setDialogAction(intent) : onOpen(projectRef,intent)}>{projectLifecycle[intent].label}</Button>)}
-      </div>
+      </div>}
     </section>;
     const detailTabs = [
       ['general','基本信息',general],
-      canConfigure && ['models','模型权限',<ProjectModels tenant={tenant} project={project}
-        onExperience={onExperience ? service => onExperience(project,service) : undefined} />],
+      canConfigure && ['models','模型权限',<ProjectModels tenant={tenant} project={project} settingsDialog={Boolean(onAllocate)}
+        onAllocate={onAllocate} onExperience={onExperience ? service => onExperience(project,service) : undefined} />],
       ['members','成员与权限',<ProjectMembers tenant={tenant} project={project} />],
       canConfigure && ['budget','预算',<ProjectTokenBudget tenant={tenant} project={project} />],
       canConfigure && ['logs','日志设置',<ProjectSettings tenant={tenant} project={project} mode="logs" />],
@@ -92,7 +98,7 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
       onChange={openTab} keepDOM={false} tabPaneMotion={false}>
       {detailTabs.map(([id,label,content]) => <Tabs.TabPane key={id} itemKey={id} tab={label}>
         <div className="xa26-project-detail-heading"><h2>{label}</h2>
-          {project.status === '正常' && <Button theme="outline" onClick={() => onNavigate(project,'overview')}>进入项目</Button>}
+          {project.status === '正常' && <Button theme="outline" type="tertiary" onClick={() => onNavigate(project,'overview')}>进入项目</Button>}
         </div>
         <div className="xa26-project-settings-content">{content}</div>
       </Tabs.TabPane>)}
@@ -101,8 +107,9 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
     const lifecycle = project && action && <ProjectLifecycleDialog tenant={tenant} project={project} intent={action}
       onClose={xa26Dialog ? () => setDialogAction(null) : onActionClose} onDone={onList} />;
     if (xa26Dialog) return <>
-      <Modal visible centered title={project?.name || '项目详情'} width={1040} footer={null} className="xa26-project-settings-dialog"
-        maskStyle={{background:'rgba(0,0,0,.2)'}} motion={false} onCancel={onBack}>
+      <Modal visible centered title={<span className="xa26-project-dialog-title"><Settings size={16} aria-hidden="true" />{project?.name || '项目详情'}</span>}
+        width={1040} footer={null} className="xa26-project-settings-dialog" modalRender={modalRender}
+        maskStyle={{background:'rgba(31,31,33,.4)'}} motion={false} onCancel={onBack}>
         {settings}
       </Modal>{lifecycle}
     </>;
@@ -138,7 +145,6 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
       <Tabs key={project.id} className="project-tabs" aria-label="使用设置" activeKey={tab} onChange={openTab} keepDOM={false} tabPaneMotion={false}>
         <Tabs.TabPane itemKey="settings" tab="预算与日志"><ProjectSettings tenant={tenant} project={project} /></Tabs.TabPane>
         <Tabs.TabPane itemKey="models" tab="模型限流"><ProjectModels tenant={tenant} project={project} onExperience={onExperience ? service => onExperience(project, service) : undefined} /></Tabs.TabPane>
-        {renderRoutes && <Tabs.TabPane itemKey="routes" tab="项目分流">{renderRoutes(project)}</Tabs.TabPane>}
       </Tabs>
     </> : <Tabs key={project.id} className="project-tabs" aria-label="项目详情" activeKey={tab} onChange={openTab} keepDOM={false} tabPaneMotion={false}>
       <Tabs.TabPane itemKey="members" tab="项目成员"><ProjectMembers tenant={tenant} project={project} /></Tabs.TabPane>

@@ -1,5 +1,6 @@
 import { useChannelText } from './channel-language';
 import { useEffect, useState } from 'react';
+import { uiModified } from '../prototype-ui.mjs';
 import { Button, Card, Space, Toast, Typography } from './xa24/HaloUI.jsx';
 import { Select } from './xa24/HaloUI.jsx';
 import AdminPageHeading from './AdminPageHeading';
@@ -58,6 +59,7 @@ export default function GlobalRouting({ saved, revision, transact, conflict, dir
   </Space>;
   const change = patch => setDraft(current => ({ ...current, ...patch }));
   const routing = editing === 'routing' ? draft : saved;
+  const strategy = ROUTING_STRATEGIES[routing.strategy];
   return <div className="admin-page-stack global-routing">
     <AdminPageHeading title={t('路由设置（全局）')} description={t('配置模型服务共用的路由与故障转移规则。', 'Configure routing and failover rules shared by model services.')} artwork={artwork}/>
     <Card className="xa24-page-card" padding={20}>
@@ -66,10 +68,12 @@ export default function GlobalRouting({ saved, revision, transact, conflict, dir
     </Card>
     <Card className="xa24-page-card" padding={20}>
       <div className="global-routing-title"><h2>{t('全局路由策略')}</h2>{actions('routing')}</div>
-      <Space vertical align="start"><Select aria-label={t('全局路由策略')} value={routing.strategy} disabled={editing !== 'routing' || saving || conflict}
-        optionList={globalRoutingStrategies.map(value => ({ value, label: t(ROUTING_STRATEGIES[value].label) }))}
-        onChange={strategy => change({ strategy })}/>
-        <Typography.Text type="secondary">{t(ROUTING_STRATEGIES[routing.strategy].description)}</Typography.Text>
+      <Space vertical align="start" className="global-routing-strategy">
+        {uiModified && editing !== 'routing' ? <strong>{t(strategy.label)}</strong> :
+          <Select aria-label={t('全局路由策略')} value={routing.strategy} disabled={editing !== 'routing' || saving || conflict}
+            optionList={globalRoutingStrategies.map(value => ({ value, label: t(ROUTING_STRATEGIES[value].label) }))}
+            onChange={strategy => change({ strategy })}/>}
+        <Typography.Text type="secondary">{t(strategy.description)}</Typography.Text>
       </Space>
     </Card>
   </div>;

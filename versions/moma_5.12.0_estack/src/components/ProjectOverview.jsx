@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Button, Select, Table } from '@douyinfe/semi-ui';
+import { Button, Select, Table, Tag } from '@douyinfe/semi-ui';
 import { Chart, TimeSeriesChart } from './AnalyticsCharts';
-import { ChartLine, Focus } from 'lucide-react';
+import { Activity, CircleCheck, Coins, Database, KeyRound } from 'lucide-react';
 import { shanghaiDate } from '../call-log-data.mjs';
 import { bucketLabel } from '../usage-data.mjs';
-import { tenantUsageReport, usageCacheRate, usageMoney, usageRanking, usageSuccessRate, UNASSIGNED, USAGE_OVERVIEW } from '../tenant-usage-report.mjs';
+import { tenantUsageMeter, tenantUsageReport, usageCacheRate, usageDimensionRows, usageMoney, usageRanking, usageSuccessRate, UNASSIGNED, USAGE_OVERVIEW } from '../tenant-usage-report.mjs';
+import { usageValue } from '../admin-v2/usage-analysis';
 import { experienceKeyId, projectServiceEnabled } from '../project-access.mjs';
+import { activeProjectSpendBudget, PROJECT_BUDGET_PERIODS } from '../project-token-budget.mjs';
 import ProjectBudgetNotice from './ProjectBudgetNotice';
-import { projectMoney, projectTime } from './ProjectConfiguration';
+import { ProjectTokenBudget, projectMoney, projectTime } from './ProjectConfiguration';
+import TenantXa26TrendPicker, { selectXa26TrendModels } from './TenantXa26TrendPicker';
 
 const DAY = 86_400_000;
 const number = value => value == null ? '—' : value.toLocaleString('zh-CN');
@@ -17,6 +20,7 @@ const compact = new Intl.NumberFormat('en', { notation:'compact', maximumFractio
 const concise = value => value == null ? '—' : compact.format(value);
 const periods = [[7, '近 7 天'], [3, '近 3 天']];
 const empty = [];
+const trendColors = ['#1a6aff', '#f48924', '#1da898', '#8b54dc', '#e44d8b', '#65a530', '#436087'];
 
 function change(value, previous, points = false) {
   if (value == null || previous == null || !points && previous === 0) return '较上期 —';
@@ -103,22 +107,17 @@ function ClassicProjectOverview({ tenant, project, department, openTab, onNaviga
   </>;
 }
 
-function ProjectOverviewLinks({ tenant, project, department, openTab, onNavigate, xa26 }) {
+function ProjectOverviewLinks({ tenant, project, department, openTab, onNavigate }) {
   const spend = tenant.projectBudgets[project.id];
   const budget = project.spendBudget?.amountMicros ? project.spendBudget : null;
-  const routes = tenant.projectRouting?.routes.filter(row => row.projectId === project.id) || [];
   const keys = tenant.keys.filter(row => row.projectId === project.id);
   const experience = tenant.logKeys.find(row => row.id === experienceKeyId(project.id));
   const enabled = new Set(tenant.projectServices.filter(row => projectServiceEnabled(project,row)).map(row => row.modelKey));
   const recent = tenant.requests.filter(row => row.projectId === project.id).toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const personal = tenant.identity?.spaceId === 'personal';
-  const canConfigure = project.canManage || personal;
   const links = [
-    ['预算', project.canManage && budget ? `${projectMoney(spend?.spent / 1_000_000)} / ${projectMoney(budget.amountMicros / 1_000_000)}` : project.canManage ? '不限' : '—',
-      (!xa26 || canConfigure) && (() => openTab(xa26 && !personal ? 'budget' : 'settings'))],
-    ['模型权限', `${enabled.size} 个可用模型`, (!xa26 || canConfigure) && (() => openTab('models'))],
-    ['项目分流', `${routes.length} 条`, () => onNavigate('route')],
-    ['API Key', `${keys.length} 个可见 Key${experience ? ' · 在线体验已托管' : ''}`, () => xa26 ? onNavigate('keys') : openTab('keys')],
+    ['预算', project.canManage && budget ? `${projectMoney(spend?.spent / 1_000_000)} / ${projectMoney(budget.amountMicros / 1_000_000)}` : project.canManage ? '不限' : '—', () => openTab('settings')],
+    ['模型权限', `${enabled.size} 个可用模型`, () => openTab('models')],
+    ['API Key', `${keys.length} 个可见 Key${experience ? ' · 在线体验已托管' : ''}`, () => openTab('keys')],
   ];
   const recentColumns = [
     { title:'时间',dataIndex:'createdAt',render:projectTime },
@@ -183,18 +182,133 @@ function Xa26CompositionTrend({ labels, series, currency }) {
     tooltip:{ trigger:'axis', confine:true, valueFormatter:currency ? value => `${feeNumber(value)} ${currency}` : number },
     xAxis:{ type:'category', data:labels, axisLabel:{ color:'#7d7e87', fontSize:12 }, axisTick:{ show:false }, axisLine:{ lineStyle:{ color:'#dae2ef' } } },
     yAxis:{ type:'value', min:0, axisLabel:{ show:false }, splitLine:{ lineStyle:{ color:'#dae2ef', type:'dashed' } } },
-    series:series.map(({ label, values }) => ({ name:label, type:'bar', stack:'total', barMaxWidth:18, data:values })),
+    series:series.map(({ label, color, values }) => ({ name:label, type:'bar', stack:'total', barMaxWidth:18, data:values, itemStyle:{ color } })),
   };
   return <Chart option={option} height={170} label="模型趋势（堆叠柱状图）" />;
 }
 
-function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate }) {
+function Xa26BudgetSummary({ project, spend, edit }) {
+  const budget = activeProjectSpendBudget(project);
+  const tokenLimit = project.tokenBudget?.limit;
+  const limit = tokenLimit ?? budget?.amountMicros;
+  const used = tokenLimit ? spend?.tokens : spend?.spent;
+  const reached = limit && used >= limit;
+  const warning = budget?.warnAt && used >= limit * budget.warnAt / 100;
+  const status = !limit ? '未开启' : reached ? '已达预算' : warning ? '接近预算' : '正常';
+  const display = value => value == null ? '—' : tokenLimit ? `${concise(value)} Token` : projectMoney(value / 1_000_000);
+  return <section className="xa26-project-budget-summary" aria-label="项目预算">
+    <div className="xa26-project-budget-heading">
+      <h3>项目预算</h3><Tag color={reached ? 'red' : warning ? 'orange' : limit ? 'green' : 'grey'}>{status}</Tag>
+      {edit && <Button type="primary" theme="borderless" onClick={edit}>编辑预算</Button>}
+    </div>
+    <dl className="xa26-project-budget-values">
+      <div><dt>{tokenLimit ? '本周期已用' : '本月已用'}</dt><dd>{display(used)}</dd></div>
+      <div><dt>{tokenLimit ? (PROJECT_BUDGET_PERIODS[project.tokenBudget.period] === '每月' ? '月预算' : '预算额度') : '月预算'}</dt>
+        <dd>{limit ? display(limit) : '不限额'}</dd></div>
+    </dl>
+  </section>;
+}
+
+function Xa26ProjectMetrics({ canSeeCost, amount, currency, resources, summary, days, onDays }) {
+  const { current, previous, payg } = summary;
+  const metrics = [
+    [Activity, '请求数', current.requests, previous.requests, number, '当前项目请求'],
+    [Database, '总 Token', current.tokens, previous.tokens, number, '输入 + 输出'],
+    ...(canSeeCost ? [[Coins, '费用', usageMoney(current, currency), usageMoney(previous, currency), amount, '按已记录费用统计']]
+      : [[Coins, '套内额度消耗', current.planTokens, undefined, number, '订阅实例抵扣'],
+        [Database, '按量 Token', payg.tokens, undefined, number, '按量计费渠道']]),
+    [CircleCheck, '成功率', usageSuccessRate(current), usageSuccessRate(previous), percent, '成功 / 已完成请求'],
+  ];
+  return <section className="xa26-project-card xa26-project-metrics" aria-label="指标总览">
+    <div className="xa26-project-card-head"><h2>指标总览</h2>
+      <div className="xa26-project-controls"><span className="xa26-project-caption">对比前 {days} 天 · 北京时间</span>
+        <Xa26Segment options={periods} value={days} onChange={onDays} label="指标总览统计周期" /></div>
+    </div>
+    <div className="xa26-project-metric-grid">
+      {metrics.map(([Icon, label, value, previousValue, format, note]) => <article key={label}>
+        <span><Icon size={16} aria-hidden="true" />{label}</span>
+        <strong>{format(value)}</strong>
+        {previousValue !== undefined && <small>{change(value, previousValue, label === '成功率')}</small>}
+        <small>{note}</small>
+      </article>)}
+    </div>
+    <div className="xa26-project-metric-grid xa26-project-resources">
+      {resources.map(([Icon, label, count, open]) => <article key={label}>
+        <span><Icon size={16} aria-hidden="true" />{label}</span>
+        <strong>{number(count)}</strong>
+        <Button type="primary" theme="borderless" aria-label={`${label} 查看详情`} onClick={open}>查看详情</Button>
+      </article>)}
+    </div>
+  </section>;
+}
+
+function Xa26ProjectRanking({ metric, records, models, now, projectId, currency, amount, nameFor, onNavigate }) {
+  const [days, setDays] = useState(7);
+  const [dimension, setDimension] = useState('modelId');
+  const isCost = metric === 'fees';
+  const title = isCost ? '费用排行' : '调用量排行';
+  const end = shanghaiDate(now);
+  const start = shanghaiDate(new Date(now.getTime() - (days - 1) * DAY));
+  const report = useMemo(() => tenantUsageReport({ records, models, now,
+    filters:{ category:USAGE_OVERVIEW, billing:null, projectId }, range:{ start,end } }), [records, models, now, projectId, start, end]);
+  const rows = usageRanking(report, dimension, metric, currency).slice(0,5);
+  return <section className="xa26-project-card" aria-label={title}>
+    <div className="xa26-project-card-head"><h2>{title} <small>Top 5</small></h2>
+      <div className="xa26-project-controls">
+        <Xa26Segment options={[[ 'modelId', '按模型' ], [ 'keyId', '按密钥' ]]} value={dimension} onChange={setDimension} label={`${title}维度`} />
+        <Xa26Segment options={periods} value={days} onChange={setDays} label={`${title}统计周期`} />
+      </div>
+    </div>
+    {rows.length ? <div className="xa26-project-ranking-scroll"><table>
+      <thead><tr><th scope="col">排名</th><th scope="col">{dimension === 'modelId' ? '模型' : 'API 密钥'}</th>
+        <th scope="col">{isCost ? '费用' : '调用量'}</th><th scope="col">占比</th></tr></thead>
+      <tbody>{rows.map(({ id, amount:value, share }, index) => <tr key={id}>
+        <td>{index + 1}</td><td><Button theme="borderless" onClick={() => onNavigate('usage', { [dimension]:id, days })}>{nameFor(id, dimension)}</Button></td>
+        <td>{isCost ? amount(value) : number(value)}</td><td><div className="xa26-project-ranking-share">
+          <progress max="100" value={share ?? 0} aria-hidden="true" /><span>{percent(share)}</span></div></td>
+      </tr>)}</tbody>
+    </table></div> : <p className="xa26-project-ranking-empty">{isCost ? '暂无费用记录' : '暂无调用记录'}</p>}
+  </section>;
+}
+
+function Xa26RecentCalls({ tenant, project, models, canSeeCost, onNavigate }) {
+  const recent = usageDimensionRows(tenant.requests, { billing:null, projectId:project.id })
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 5);
+  const modelById = new Map(models.map(model => [model.id, model]));
+  const columns = [
+    { title:'调用时间', dataIndex:'createdAt', render:projectTime },
+    { title:'模型', render:(_,row) => modelById.get(row.modelId)?.name || row.publicModelId || row.modelId || '—' },
+    { title:'调用来源', render:(_,row) => row.keyId === experienceKeyId(project.id) ? '在线体验' : row.source || '—' },
+    { title:'状态', render:(_,row) => {
+      const status = row.httpStatus;
+      if (!Number.isInteger(status)) return '—';
+      return status >= 200 && status < 300 ? <Tag color="green">成功</Tag> : <Tag color="red">失败</Tag>;
+    } },
+    { title:'Token', render:(_,row) => {
+      const meter = tenantUsageMeter(modelById.get(row.modelId) ?? { type:row.modelType }, row);
+      const measured = usageValue(row, meter.fields);
+      return meter.unit === 'Token' && measured.complete && row.usageConfirmed !== false ? number(measured.total) : '—';
+    } },
+    ...(canSeeCost ? [{ title:'费用', render:(_,row) => Number.isSafeInteger(row.charge?.micros) && /^[A-Z]{3}$/.test(row.charge.currency)
+      ? (row.charge.micros / 1_000_000).toLocaleString('zh-CN', { style:'currency', currency:row.charge.currency, maximumFractionDigits:6 }) : '—' }] : []),
+    { title:'操作', render:(_,row) => <Button theme="borderless" onClick={() => onNavigate('logs',{requestId:row.requestId || row.id})}>详情</Button> },
+  ];
+  return <section className="xa26-project-card xa26-project-recent" aria-label="最近调用">
+    <div className="xa26-project-card-head"><h2>最近调用</h2><Button theme="borderless" onClick={() => onNavigate('logs')}>查看全部日志</Button></div>
+    <Table columns={columns} dataSource={recent} rowKey={row => row.requestId || row.id}
+      size="small" pagination={false} scroll={{x:720}} empty="暂无调用记录" />
+  </section>;
+}
+
+function Xa26ProjectOverview({ tenant, project, onNavigate, balance, personalPlans, onOpenBudget,
+  ownRecords = tenant.canManage === false && project.canManage === false }) {
   const [costDays, setCostDays] = useState(7);
   const [usageDays, setUsageDays] = useState(7);
   const [days, setDays] = useState(7);
   const [dimension, setDimension] = useState('modelId');
   const [metric, setMetric] = useState('tokens');
   const [selectedModels, setSelectedModels] = useState(null);
+  const [metricDays, setMetricDays] = useState(7);
   const [selectedCurrency, setCurrency] = useState('CNY');
   const [fallbackTime] = useState(() => new Date());
   const source = tenant.report;
@@ -204,7 +318,9 @@ function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate 
   const now = source?.asOf || fallbackTime;
   const end = shanghaiDate(now);
   const month = Number(end.slice(5,7));
-  const canSeeCost = tenant.canManage || tenant.identity?.spaceId === 'personal';
+  const personal = tenant.identity?.spaceId === 'personal';
+  const canSeeCost = tenant.canManage || personal;
+  const showBudget = canSeeCost && !personal;
   const monthly = useMemo(() => tenantUsageReport({ records, models, now,
     filters:{ category:USAGE_OVERVIEW, billing:null, projectId:project.id }, range:{ start:end.slice(0,7) + '-01', end } }), [records, models, now, project.id, end]);
   const costs = useMemo(() => tenantUsageReport({ records, models, now,
@@ -222,36 +338,62 @@ function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate 
   const labelsByModel = new Map(models.map(row => [row.id,row.name || row.modelId]));
   const labelsByKey = new Map(keys.map(row => [row.id,row.name]));
   const nameFor = (id, field) => (field === 'modelId' ? labelsByModel : labelsByKey).get(id) || (id === UNASSIGNED ? '未归属' : id);
-  const modelOptions = [...analysis.rankings.modelId.keys()].map(value => ({ value, label:nameFor(value, 'modelId') }));
-  const chosen = selectedModels?.filter(id => analysis.rankings.modelId.has(id)) ?? modelOptions.map(option => option.value);
+  const modelNames = new Map(usageRanking(analysis, 'modelId', field, currency).map(({ id }) => [id, nameFor(id, 'modelId')]));
+  for (const service of tenant.projectServices) {
+    if (!service.callable || !projectServiceEnabled(project, service)) continue;
+    const id = service.serviceModelId || service.modelKey;
+    if (!modelNames.has(id)) modelNames.set(id, labelsByModel.get(id) || service.name || id);
+  }
+  const modelOptions = [...modelNames].map(([id, name], i) => ({ id, name, color:trendColors[i % trendColors.length] }));
+  const chosen = new Map(selectXa26TrendModels(modelOptions, selectedModels).map(option => [option.id, option]));
   const ranking = usageRanking(analysis, dimension, field, currency)
-    .filter(row => dimension !== 'modelId' || selectedModels === null || chosen.includes(row.id));
+    .filter(row => dimension !== 'modelId' || chosen.has(row.id));
   const valueFor = totals => !totals ? null : field === 'fees' ? usageMoney(totals, currency) : totals.tokens;
   const recordsByKey = dimension === 'keyId' && Map.groupBy(analysis.matched, row => row.keyId || UNASSIGNED);
   const series = ranking.map(({ id }) => {
     const buckets = dimension === 'modelId' ? analysis.buckets.map(row => row.models.get(id))
       : tenantUsageReport({ records:recordsByKey.get(id) || empty, models, now,
         filters:{ category:USAGE_OVERVIEW, billing:null, projectId:project.id, keyId:id }, range:{ start,end } }).buckets.map(row => row.totals);
-    return { label:nameFor(id,dimension), values:buckets.map(valueFor) };
+    return { label:nameFor(id,dimension), color:chosen.get(id)?.color, values:buckets.map(valueFor) };
   });
   const composition = usageRanking(analysis, dimension, 'tokens', currency)
-    .filter(row => dimension !== 'modelId' || chosen.includes(row.id)).slice(0,5);
+    .filter(row => dimension !== 'modelId' || chosen.has(row.id)).slice(0,5);
   const cacheTop = usageRanking(analysis, 'modelId', 'cacheHit', currency).slice(0,5);
   const saved = usageMoney(analysis.summary, currency, 'savings');
   const costTitle = tenant.internal ? '本月内部成本' : '本月费用';
   const feeTrend = tenant.internal ? '成本趋势' : '费用趋势';
+  const summary = useMemo(() => {
+    const make = (until, billing = null) => tenantUsageReport({ records, models, now:until,
+      filters:{ category:USAGE_OVERVIEW, billing, projectId:project.id },
+      range:{ start:shanghaiDate(new Date(until.getTime() - (metricDays - 1) * DAY)), end:shanghaiDate(until) } });
+    return { current:make(now).summary, previous:make(new Date(now.getTime() - metricDays * DAY)).summary,
+      payg:make(now, '按量付费').summary };
+  }, [records, models, now, project.id, metricDays]);
+  const resources = [
+    [Database, '可用模型', new Set(tenant.projectServices.filter(row => projectServiceEnabled(project, row)).map(row => row.modelKey)).size, () => onNavigate('market')],
+    [KeyRound, '业务 API Key', tenant.keys.filter(row => row.projectId === project.id).length, () => onNavigate('keys')],
+  ];
 
   return <div className="xa26-project-overview" aria-label={project.name}>
-    <h1>您好，欢迎使用 <span>工作台</span></h1>
+    <div className="xa26-project-welcome"><h1>您好，欢迎使用 <span>工作台</span></h1>
+      {personal && <div className="xa26-project-balance"><img alt="" width="32" height="32"
+        src={`${import.meta.env.BASE_URL}assets/tenant-xa26/home/free-balance.png`} />账户余额 {balance == null ? '—' : balance.toFixed(2)+'元'}</div>}
+    </div>
     <ProjectBudgetNotice project={project} spend={tenant.projectBudgets[project.id]} />
     <div className="xa26-project-overview-top">
-      {canSeeCost && <article className="xa26-project-card" aria-label={costTitle}>
-        <div className="xa26-project-card-head"><h2>{costTitle}</h2>
-          {currencies.length > 1 && <Select size="small" aria-label="币种" value={currency} onChange={setCurrency}
-            optionList={currencies.map(value => ({ value,label:value }))} />}</div>
-        <p className="xa26-project-value-label">{month}月{tenant.internal ? '累计成本' : '预计费用'}</p>
-        <strong className="xa26-project-amount">{amount(usageMoney(monthly.summary, currency))}</strong>
-        <div className="xa26-project-trend-head"><span><ChartLine aria-hidden="true" />{feeTrend}</span>
+      {canSeeCost && <article className="xa26-project-card xa26-project-cost" aria-label={costTitle}>
+        <div className="xa26-project-cost-overview" data-budget={showBudget}>
+          <div><div className="xa26-project-card-head"><h2>{costTitle}</h2>
+            {currencies.length > 1 && <Select size="small" aria-label="币种" value={currency} onChange={setCurrency}
+              optionList={currencies.map(value => ({ value,label:value }))} />}</div>
+            <p className="xa26-project-value-label">{month}月{tenant.internal ? '累计成本' : '预计费用'}</p>
+            <strong className="xa26-project-amount">{amount(usageMoney(monthly.summary, currency))}</strong>
+          </div>
+          {showBudget && (onOpenBudget ? <Xa26BudgetSummary project={project} spend={tenant.projectBudgets[project.id]} edit={onOpenBudget} />
+            : <ProjectTokenBudget tenant={tenant} project={project} renderSummary={edit =>
+              <Xa26BudgetSummary project={project} spend={tenant.projectBudgets[project.id]} edit={edit} />} />)}
+        </div>
+        <div className="xa26-project-trend-head"><span>{feeTrend}</span>
           <Xa26Segment options={periods} value={costDays} onChange={setCostDays} label={feeTrend + '统计周期'} /></div>
         <Xa26ProjectTrend title={feeTrend} report={costs} field="fees" color="#6654ea" currency={currency} />
       </article>}
@@ -260,25 +402,24 @@ function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate 
           <Button theme="outline" onClick={() => onNavigate('usage', { days:usageDays })}>查看详情</Button></div>
         <p className="xa26-project-value-label">文本模型近 {usageDays} 天 Token 消耗量</p>
         <strong className="xa26-project-amount">{concise(usage.summary.tokens)}</strong>
-        <div className="xa26-project-trend-head"><span><ChartLine aria-hidden="true" />用量趋势</span>
+        <div className="xa26-project-trend-head"><span>用量趋势</span>
           <Xa26Segment options={periods} value={usageDays} onChange={setUsageDays} label="用量趋势统计周期" /></div>
         <Xa26ProjectTrend title="用量趋势" report={usage} field="tokens" color="#1a6aff" />
       </article>
     </div>
     <article className="xa26-project-card" aria-labelledby="xa26-project-analysis">
-      <div className="xa26-project-card-head"><h2 id="xa26-project-analysis"><ChartLine aria-hidden="true" />模型趋势与 Token 组成</h2>
+      <div className="xa26-project-card-head"><h2 id="xa26-project-analysis">模型趋势与 Token 组成</h2>
         <div className="xa26-project-controls">
-          <span>统计范围</span><Xa26Segment options={[["modelId",'模型'],['keyId','API Key']]} value={dimension} onChange={setDimension} label="统计范围" />
+          <Xa26Segment options={[["modelId",'模型'],['keyId','API Key']]} value={dimension} onChange={setDimension} label="统计维度" />
           {canSeeCost && <Xa26Segment options={[["tokens",'Token'],['fees','费用']]} value={metric} onChange={setMetric} label="趋势指标" />}
           <Xa26Segment options={periods} value={days} onChange={setDays} label="分析统计周期" />
-          {dimension === 'modelId' && <Select size="small" multiple maxTagCount={1} aria-label="选择模型" placeholder="选择模型"
-            disabled={!modelOptions.length} value={chosen} optionList={modelOptions}
-            onChange={ids=>setSelectedModels(ids.length===modelOptions.length ? null : ids)} />}
+          {dimension === 'modelId' && <TenantXa26TrendPicker models={modelOptions} selectedIds={selectedModels} onChange={setSelectedModels} />}
         </div></div>
-      <p className="xa26-project-caption">近 {days} 天 · 缓存命中从输入中拆出，按记录字段统计</p>
+      <p className="xa26-project-caption">近 {days} 天 · {ownRecords && '仅统计本人数据 · '}缓存命中从输入中拆出，按记录字段统计</p>
       {series.length ? <Xa26CompositionTrend labels={analysis.buckets.map(row => bucketLabel(row.time).slice(0,5))}
         series={series} currency={field === 'fees' ? currency : undefined} />
-        : <p className="xa26-project-analysis-empty">近 {days} 天暂无{field === 'fees' ? '费用' : '用量'}数据</p>}
+        : <p className="xa26-project-analysis-empty">{dimension === 'modelId' && !chosen.size && modelOptions.length
+          ? '请选择要查看的模型。' : `近 ${days} 天暂无${field === 'fees' ? '费用' : '用量'}数据`}</p>}
       {composition.length > 0 && <>
         <div className="xa26-composition-head"><span>Token 组成</span><span><i />输入 <i />缓存命中 <i />输出</span></div>
         <ul className="xa26-composition-list">{composition.map(({ id, group, amount:total }) => {
@@ -295,7 +436,7 @@ function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate 
       </>}
     </article>
     <article className="xa26-project-card" aria-labelledby="xa26-project-cache">
-      <div className="xa26-project-card-head"><h2 id="xa26-project-cache"><Focus aria-hidden="true" />Prompt 缓存分析</h2><span className="xa26-project-caption">近 {days} 天</span></div>
+      <div className="xa26-project-card-head"><h2 id="xa26-project-cache">Prompt 缓存分析</h2><span className="xa26-project-caption">近 {days} 天</span></div>
       {analysis.summary.cacheHit != null ? <div className="xa26-project-cache-grid">
         <div>
           <dl className="xa26-project-cache-metrics">
@@ -312,6 +453,15 @@ function Xa26ProjectOverview({ tenant, project, department, openTab, onNavigate 
           </li>)}</ol></div>
       </div> : <p className="xa26-project-analysis-empty">暂无缓存统计</p>}
     </article>
-    <ProjectOverviewLinks xa26 tenant={tenant} project={project} department={department} openTab={openTab} onNavigate={onNavigate} />
+    {personal && personalPlans}
+    <Xa26ProjectMetrics canSeeCost={canSeeCost} amount={amount} currency={currency} resources={resources}
+      summary={summary} days={metricDays} onDays={setMetricDays} />
+    <div className="xa26-project-rankings">
+      <Xa26ProjectRanking metric="requests" records={records} models={models} now={now} projectId={project.id}
+        nameFor={nameFor} onNavigate={onNavigate} />
+      {canSeeCost && <Xa26ProjectRanking metric="fees" records={records} models={models} now={now} projectId={project.id}
+        currency={currency} amount={amount} nameFor={nameFor} onNavigate={onNavigate} />}
+    </div>
+    <Xa26RecentCalls tenant={tenant} project={project} models={models} canSeeCost={canSeeCost} onNavigate={onNavigate} />
   </div>;
 }

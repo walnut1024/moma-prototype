@@ -1,4 +1,5 @@
 import { channelEnglish } from './admin-v2/channel-language';
+import { uiModified } from './prototype-ui.mjs';
 import AdminPageLoading from './admin-v2/AdminPageLoading';
 import {
   Activity as IconActivity, ArrowLeft, Network as IconApartment, PanelsTopLeft as IconAppCenter, FileText as IconArticle,
@@ -269,6 +270,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     state.deployments.find(item => item.id === detailParams.get('deployment'))?.name]);
   const breadcrumbLabel = label => english && !resourceNames.has(label) ? channelEnglish(label) : label;
   const backBreadcrumb = breadcrumbs.findLast(({ href }) => href);
+  const detailBreadcrumbs = uiModified && breadcrumbs.length > 2 && !breadcrumbs[0].href ? breadcrumbs.slice(1) : breadcrumbs;
   const detailView = active === 'model-templates'
     ? ['template', 'templateImport'].includes(detailParams.get('view'))
     : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members'].includes(active)
@@ -277,16 +279,19 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const hasAccount = state.admins.some(account => account.id === state.adminSession?.accountId && account.status === '已启用');
   const showPage = hasAccount && canVisit;
   const channelWorkspace = activeArea === 'channels-reference';
+  const resourceWorkspace = uiModified && activeArea === 'clusters';
   const moduleTabs = showPage && activeModule?.children.length > 1 && activeModule.id !== 'materials'
     && !(active === 'providers-reference' && detailParams.has('connection')) ? (
-      <Tabs className={channelWorkspace ? 'channel-management-tabs' : 'v2-module-tabs'}
+      <Tabs className={channelWorkspace ? 'channel-management-tabs' : resourceWorkspace ? 'inference-resource-tabs' : 'v2-module-tabs'}
         aria-label={english ? channelEnglish(page.areaLabel) : page.areaLabel}
         activeKey={active}
         onChange={channelWorkspace ? id => navigate(channelManagementListRoute(id, new URLSearchParams(location.hash.split('?')[1]))) : navigate}>
         {activeModule.children.map(([id, label]) => {
           const text = english ? channelEnglish(label) : label;
-          const Icon = id === 'providers-reference' ? IconList : IconActivity;
-          return <Tabs.TabPane key={id} itemKey={id} tab={channelWorkspace
+          const Icon = resourceWorkspace
+            ? { clusters: IconLayers, 'ops-nodes': IconServerStroked, 'ops-gpus': IconBox }[id]
+            : id === 'providers-reference' ? IconList : IconActivity;
+          return <Tabs.TabPane key={id} itemKey={id} tab={channelWorkspace || resourceWorkspace
             ? <span className="channel-workspace-tab-label"><Icon size={16} aria-hidden="true"/>{text}</span>
             : text}/>;
         })}
@@ -301,12 +306,13 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     const demoProps = { inferenceDemo: demo, interactiveDemo: interactive, demoInfrastructure: infrastructure,
       changeDemoInfrastructure: changeInfrastructure };
     if (active === 'clusters') return <ClusterManagement state={inferenceState} params={detailParams}
-      dispatch={save} refreshShared={refresh} onNavigate={navigate} dirtyRef={draftDirty} {...demoProps}/>;
+      dispatch={save} refreshShared={refresh} onNavigate={navigate} dirtyRef={draftDirty}
+      workspaceTabs={resourceWorkspace ? moduleTabs : null} {...demoProps}/>;
     if (active === 'deployments') return <ModelDeployments state={inferenceState} dispatch={save}
       conflict={!demo && conflict} onNavigate={navigate} refreshRead={refresh} {...demoProps}/>;
     return <InfrastructurePage key={active + ':' + detailParams.toString()} pageId={active}
       state={inferenceState} params={detailParams} navigate={navigate} dirtyRef={draftDirty}
-      dispatch={save} conflict={!demo && conflict} {...demoProps}/>;
+      dispatch={save} conflict={!demo && conflict} workspaceTabs={resourceWorkspace ? moduleTabs : null} {...demoProps}/>;
   };
   const canPreviewMenu = hasAccount && !interactiveDemo && canAccessPage(state.currentRole, 'license', license);
   const licenseMenu = license.commercial ? 'commercial' : 'internal';
@@ -349,7 +355,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       </section>;
     })}</nav>;
   const renderNavigation = (collapsed = false) => <>
-    {!collapsed && <p className="v2-sidebar-title" title={workbenchName}>{workbenchName}</p>}
+    {!uiModified && !collapsed && <p className="v2-sidebar-title" title={workbenchName}>{workbenchName}</p>}
     <div className="v2-sidebar-workspaces" role="group" aria-label={english ? 'Workbench mode' : '工作台模式'}>
       {allowedWorkspaces.filter(id => !interactiveDemo || id === currentWorkspace).map(id => {
         const label = english ? channelEnglish(WORKSPACES[id]) : WORKSPACES[id];
@@ -384,7 +390,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
         <IconBellStroked size={16} aria-hidden="true"/>{alertCount > 0 && <span aria-hidden="true">{alertCount}</span>}
       </span>
     </>, bannerTarget)}
-    {!navOpen && <aside className="v2-sidebar-desktop xa24-sidebar" data-collapsed={sidebarCollapsed}>
+    {!navOpen && <aside className="v2-sidebar-desktop xa24-sidebar" data-collapsed={sidebarCollapsed} data-workspace={currentWorkspace}>
       <div id="admin-desktop-navigation" className="v2-sidebar">{renderNavigation(sidebarCollapsed)}</div>
       <div className="v2-sidebar-footer">
         {!sidebarCollapsed && renderLanguage()}
@@ -401,9 +407,11 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       {detailView && <header className="admin-context-bar">
         <div className="admin-breadcrumb">
           {backBreadcrumb && <a className="admin-breadcrumb-back" href={backBreadcrumb.href}
-            aria-label={english ? 'Back' : '返回'}><ArrowLeft size={16} aria-hidden="true"/></a>}
-          <nav aria-label="面包屑"><ol className="xa24-breadcrumbs">{breadcrumbs.map(({ label, href }, index) => (
-            <li key={index}>{href ? <a data-model-list-breadcrumb data-admin-breadcrumb href={href}>{breadcrumbLabel(label)}</a> : <span title={breadcrumbLabel(label)} aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined}>{breadcrumbLabel(label)}</span>}</li>
+            aria-label={english ? 'Back' : '返回'}>{uiModified
+              ? <i className="haloe-icon haloe-icon-chevron-left" aria-hidden="true"/>
+              : <ArrowLeft size={16} aria-hidden="true"/>}</a>}
+          <nav aria-label="面包屑"><ol className="xa24-breadcrumbs">{detailBreadcrumbs.map(({ label, href }, index) => (
+            <li key={index}>{href ? <a data-model-list-breadcrumb data-admin-breadcrumb href={href}>{breadcrumbLabel(label)}</a> : <span title={breadcrumbLabel(label)} aria-current={index === detailBreadcrumbs.length - 1 ? 'page' : undefined}>{breadcrumbLabel(label)}</span>}</li>
           ))}</ol></nav>
           {detailTenant && <Typography.Text type="tertiary" size="small" className="us-breadcrumb-meta">{detailTenant.id} · {detailTenant.type} · {detailTenant.status}</Typography.Text>}
         </div>
@@ -412,7 +420,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       {!interactiveDemo && state.storageError && <Banner type="danger" closeIcon={null} description={<>本地数据异常：{state.storageError.toLowerCase().includes('quota') ? '浏览器本地存储空间不足，原数据未更改。' : state.storageError} <Button onClick={reload}>重新加载</Button></>}/>}
       {!interactiveDemo && conflict && <Banner type="warning" closeIcon={null} description={<>检测到其他页面的新版本数据。 <Button onClick={reload}>载入新版本</Button></>}/>}
       {showPage && !organizationView && commercialPage(active) && active !== 'tenants' && commerceReadOnly && <Banner type="warning" closeIcon={null} description={license.status === 'expired' ? '商业运营授权已到期，可查阅已保存的记录。' : '商业运营授权不可用，可查阅已保存的记录。'}/>}
-      {!channelWorkspace && moduleTabs}
+      {!channelWorkspace && !resourceWorkspace && moduleTabs}
       <main data-admin-page={active}>
         <AdminPageBoundary key={interactiveDemo ? demoMode : active}>
           {!hasAccount ? <Banner title="后台账号不可用" description={<a href="#/auth/login">重新登录</a>} closeIcon={null}/> : !canVisit ? (
@@ -426,7 +434,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
               shortcuts={overviewShortcuts.filter(({ id }) => canAccessPage(state.currentRole, id, license))}/>
             : ["usage-analysis", "user-analysis"].includes(active) ? <AnalyticsPages pageId={active} state={factState}/>
             : active === 'model-performance' ? <ModelPerformancePage state={factState}/>
-            : ['customer-analysis', 'customer-analysis-detail'].includes(active) ? <CustomerAnalysis key={active + detailParams.toString()} detail={active === 'customer-analysis-detail'} params={detailParams}/>
+            : ['customer-analysis', 'customer-analysis-detail'].includes(active) ? <CustomerAnalysis key={active + detailParams.toString()} detail={active === 'customer-analysis-detail'} params={detailParams} workspace={factState}/>
             : active === 'customer-usage-detail' ? <CustomerUsageDetail state={pageState}/>
             : active === "admins" ? <AdminAccounts state={state} transact={transactAdminAccount} conflict={conflict}/>
             : active === 'audit-logs' ? <AuditLogsPage key={state.adminSession.accountId + ':' + detailParams.toString()}

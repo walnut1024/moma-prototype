@@ -70,3 +70,30 @@
 @media (max-width: 600px) {
   .admin-call-log-detail dl { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+.xa28-admin .admin-request-log-sheet.admin-call-log-detail .haloe-drawer-header { padding: 12px 16px; }
+.xa28-admin .admin-request-log-sheet.admin-call-log-detail .haloe-drawer-body { padding: 16px 36px 38px; }
+.xa28-admin .admin-call-log-detail-heading .admin-request-log-title {
+  color: #1f1f21;
+  line-height: 22px;
+}
+.xa28-admin .admin-call-log-detail-heading .admin-request-log-title .xa24-text-secondary { line-height: 18px; }
+.xa28-admin .admin-call-log-detail .admin-request-log-facts {
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px;
+  min-block-size: 71px;
+}
+.xa28-admin .admin-call-log-detail .admin-request-log-facts :is(dt, dd) { line-height: 18px; }
+.xa28-admin .admin-call-log-detail .admin-request-log-facts .xa24-text-secondary { color: #1f1f21; }
+.xa28-admin .admin-call-log-detail .admin-request-log-facts dd { margin-block-start: 5px; }
+.xa28-admin .admin-request-log-sheet.admin-call-log-detail .haloe-tabs-content { padding-block-start: 0; }
+.xa28-admin .admin-call-log-detail .xa24-tabs > .haloe-tabs-line > .haloe-tabs-bar {
+  border-bottom-color: #e7e9ef;
+  margin-block-end: 18px;
+}
+.xa28-admin .admin-call-log-detail .admin-request-log-pane h3 { color: #1f1f21; font-weight: 600; }
+
+@media (max-width: 620px) {
+  .xa28-admin .admin-request-log-sheet.admin-call-log-detail .haloe-drawer-body { padding-inline: 16px; }
+  .xa28-admin .admin-call-log-detail .admin-request-log-facts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}

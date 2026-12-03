@@ -1,10 +1,15 @@
 import { Search, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useContext, useEffect, useId, useState } from 'react';
 import { Banner, Button, Checkbox, Input, Modal, Radio, Select, Table, Tabs, Tag } from '@douyinfe/semi-ui';
 import { chooseModel, filterModels, modelCategory, modelSupplier } from './model-selection.mjs';
+import { MarketModelIcon } from './MarketCatalogue.jsx';
+import { TenantXa26Context } from './tenant-xa26-context.mjs';
 import './model-select-dialog.css';
 
-export default function ModelSelectDialog({ open, models, value, multiple = false, min = 1, max = 1, onApply, onClose }) {
+const taskNames = {text:'文本模型', image:'图像模型', video:'视频模型', voice:'语音模型'};
+
+export default function ModelSelectDialog({ open, models, value, multiple = false, min = 1, max = 1, task = 'text', modeTabs, onApply, onClose }) {
+  const demo = useContext(TenantXa26Context);
   const selectionId = useId();
   const [error, setError] = useState('');
   const [selected, setSelected] = useState([]);
@@ -20,13 +25,14 @@ export default function ModelSelectDialog({ open, models, value, multiple = fals
     const names = Array.isArray(value) ? value : [value];
     setSelected(names.filter(name => models.some(model => model.id === name && model.callable)));
     setError(''); setQuery(''); setSupplierQuery(''); setCategory('全部');
-    setProvider('全部供应商'); setBilling('全部计费'); setCallableOnly(true);
+    const initialModel = demo && (models.find(model => model.id === names[0] && model.callable) || models.find(model => model.callable));
+    setProvider(initialModel ? modelSupplier(initialModel) : '全部供应商'); setBilling('全部计费'); setCallableOnly(true);
   }, [open]);
 
   const categories = ['全部', ...new Set(models.map(model => modelCategory(model.type)))];
   const providers = ['全部供应商', ...new Set(models.map(modelSupplier))];
   const filters = { query, category, provider, billing, callableOnly };
-  const visible = filterModels(models, filters);
+  const visible = filterModels(models, demo && query.trim() ? { ...filters, provider: '全部供应商' } : filters);
   const supplierCounts = filterModels(models, { ...filters, provider: '全部供应商' });
   const categoryCounts = filterModels(models, { ...filters, category: '全部' });
   const validSelection = selected.length >= min && selected.length <= max && selected.every(id => models.some(model => model.id === id && model.callable));
@@ -60,17 +66,60 @@ export default function ModelSelectDialog({ open, models, value, multiple = fals
           {label}
         </Button>;
       })}
-    </> : <><span>已选：</span><strong title={selected[0]}>{models.find(model => model.id === selected[0])?.name || '请选择模型'}</strong></>}</div>
+    </> : !demo && <><span>已选：</span><strong title={selected[0]}>{models.find(model => model.id === selected[0])?.name || '请选择模型'}</strong></>}</div>
     <Button type="tertiary" onClick={onClose}>取消</Button>
     <Button theme="solid" disabled={!validSelection} onClick={() => {
       try { if (onApply(multiple ? selected : selected[0]) !== false) onClose(); }
       catch (issue) { setError(issue.message); }
-    }}>应用</Button>
+    }}>{demo ? '确定' : '应用'}</Button>
   </div>;
+
+  if (demo) {
+    const Control = multiple ? Checkbox : Radio;
+    const groups = providers.slice(1).map(name => ({name, model:models.find(item => modelSupplier(item) === name)}));
+    return <Modal visible={open} title={multiple ? '选择对比模型' : `选择${taskNames[task] || '模型'}`}
+      onCancel={onClose} width="min(812px, calc(100vw - 24px))"
+      maskStyle={{backgroundColor:'rgb(31 31 33 / 40%)'}}
+      className="model-select-dialog xa27-experience-model-dialog" footer={footer}>
+      {error && <Banner type="danger" description={error}/>}
+      <div className="xa27-model-picker">
+        <div className="xa27-model-picker-heading">
+          <span>模型系列</span><span>模型</span>
+          <Input prefix={<Search size={14} aria-hidden="true"/>} autoFocus aria-label="搜索模型"
+            placeholder="按名称搜索" value={query} onChange={setQuery} showClear/>
+        </div>
+        <div className="xa27-model-picker-body">
+          <nav aria-label="模型系列">{groups.map(({name,model}) => <Button type="tertiary" theme="borderless"
+            key={name} aria-pressed={provider === name && !query.trim()} onClick={()=>{setProvider(name);setQuery('');}}>
+            <MarketModelIcon logo={model.logo}/><span>{name}</span>
+          </Button>)}</nav>
+          <div role="group" aria-label="模型选项">
+            {visible.map(model => <div key={model.id} className="xa27-model-choice" data-selected={selected.includes(model.id)}>
+              <Control name={selectionId} checked={selected.includes(model.id)} disabled={disabled(model)}
+                aria-label={`选择 ${model.name} · ${model.provider}`} onChange={()=>choose(model)}>
+                {model.name}{!model.callable && <small>{model.reason}</small>}
+              </Control>
+            </div>)}
+            {!visible.length && <p className="xa27-model-picker-empty" role="status">没有匹配的模型</p>}
+          </div>
+        </div>
+        <details className="xa27-model-picker-filters"><summary>更多筛选</summary>
+          {modeTabs}
+          <div className="model-select-toolbar">
+            <Select value={category} onChange={setCategory} aria-label="模型类别" optionList={categories.map(value=>({value,label:value}))}/>
+            <Select value={billing} onChange={setBilling} aria-label="计费方式"
+              optionList={['全部计费', ...new Set(models.map(model => model.billing))].map(value=>({value,label:value}))}/>
+            <Checkbox checked={callableOnly} onChange={event=>setCallableOnly(event.target.checked)}>仅看可体验</Checkbox>
+          </div>
+        </details>
+      </div>
+    </Modal>;
+  }
 
   return <Modal visible={open} title={multiple ? '添加对比模型' : '选择模型'} onCancel={onClose}
     width="min(960px, calc(100vw - 20px))" className="model-select-dialog" footer={footer}>
       {error && <Banner type="danger" description={error} />}
+      {modeTabs}
       <div className="model-select-body">
         <section className="model-select-suppliers" aria-label="模型供应商">
           <h3>供应商</h3>

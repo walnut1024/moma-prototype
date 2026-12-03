@@ -1,0 +1,32 @@
+.pg-demo-media .pg-feedback {
+  padding: 10px 14px;
+  border: 1px solid #ffd8d4;
+  border-radius: 8px;
+  background: #fff5f4;
+  color: #a92b20;
+  text-align: left;
+  line-height: 20px;
+}
+
+.pg-demo-media.pg-asr-experience .pg-feedback {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.pg-demo-media .pg-result-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pg-demo-media .pg-result-actions .semi-button {
+  font-size: inherit;
+}
+
+.pg-demo-media-preview img {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}

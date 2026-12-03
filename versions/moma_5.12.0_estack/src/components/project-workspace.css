@@ -35,8 +35,6 @@ body:has(.tenant-semi :is(.project-workspace, .api-key-unified, .project-experie
 .project-split-detail .project-tabs > .semi-tabs-bar { flex-wrap: nowrap; white-space: nowrap; scroll-margin-top: calc(var(--tenant-banner-height, 48px) + 12px); }
 .project-panel { margin-bottom: 12px; padding: 16px; border: 1px solid var(--semi-color-border); border-radius: var(--semi-border-radius-medium); background: var(--semi-color-bg-0); }
 .project-panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
-.project-route-select { min-width: 0; width: 100%; }
-.project-route-table { margin-top: 12px; }
 .project-modal { max-width: calc(100vw - 24px); }
 .project-modal .semi-modal-body { max-height: min(70vh, 640px); overflow: auto; }
 .project-modal .project-muted { margin: 0 0 12px; }

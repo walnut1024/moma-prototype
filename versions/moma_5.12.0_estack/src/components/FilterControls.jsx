@@ -47,11 +47,11 @@ export function FilterViewRow({ children, className = '' }) {
   return <div className={`filter-view-row ${className}`.trim()}>{children}</div>;
 }
 
-export function FilterPagination({ total, page, size, onPageChange, onSizeChange }) {
+export function FilterPagination({ total, page, size, onPageChange, onSizeChange, pageSizes = PAGE_SIZES }) {
   const current = Math.min(page, Math.max(1, Math.ceil(total / size)));
   return <div className="filter-pagination"><span>共 {total} 条</span>
     {total > 0 && <Pagination total={total} currentPage={current} pageSize={size} size="small"
-      showSizeChanger pageSizeOpts={PAGE_SIZES} preventPageChangeOnPageSizeChange
+      showSizeChanger pageSizeOpts={pageSizes} preventPageChangeOnPageSizeChange
       onPageChange={onPageChange} onPageSizeChange={onSizeChange} />}
   </div>;
 }

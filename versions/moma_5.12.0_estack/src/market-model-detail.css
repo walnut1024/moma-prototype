@@ -25,3 +25,62 @@
 .market-action-form>p{margin:0;color:var(--semi-color-text-2);overflow-wrap:anywhere}
 .market-call-field{display:grid;gap:6px}
 body:has(.market-detail-page){min-width:0}
+
+.tenant-xa26 .market-detail-page .market-detail-breadcrumb { color: #1f1f21; }
+.tenant-xa26 .market-detail-page .market-detail-breadcrumb > strong { font-weight: 600; }
+.tenant-xa26 .market-detail-page .market-detail-breadcrumb .semi-button { color: #1a6aff; font-size: 12px; padding: 0 3px; }
+.tenant-xa26 .market-detail-page .market-detail-breadcrumb .semi-button:first-child { width: 24px; height: 24px; margin-right: 2px; border: 1px solid #ccd4e2; border-radius: 4px; color: #53617a; background: #fff; }
+.tenant-xa26 .market-detail-page .market-detail-title { gap: 10px; color: #1f1f21; }
+.tenant-xa26 .market-detail-page .market-detail-title h1 { font-weight: 700; }
+.tenant-xa26 .market-detail-page .market-detail-hero > p { margin: 20px 0 12px; color: rgb(31 31 33 / 80%); font-size: 12px; line-height: 20px; }
+.tenant-xa26 .market-model-series { max-width: 80px; overflow: hidden; padding: 2px 9px 2px 10px; border-radius: 4px; background: linear-gradient(130.36deg, rgb(0 79 255 / 10%), rgb(0 255 246 / 10%) 53%, rgb(0 237 255 / 10%)); color: #1f1f21; font-size: 12px; line-height: 16px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.tenant-xa26 .market-detail-experience.semi-button { min-width: 116px; height: 36px; margin-inline-start: auto; background: linear-gradient(to right, #1a6aff, #853bff); font-size: 14px; font-weight: 400; }
+.tenant-xa26 .market-detail-page .market-detail-hero .market-detail-stats > div { min-height: 60px; border-color: rgb(163 195 255 / 66%); background: rgb(255 255 255 / 60%); }
+.tenant-xa26 .market-detail-page .market-detail-hero .market-detail-stats dt { color: #979797; }
+.tenant-xa26 .market-detail-page .market-detail-hero .market-detail-stats dd { color: #3e3f43; }
+
+.tenant-xa26 .market-detail-page .market-detail-prices::before { display: block; height: 1px; margin-bottom: 20px; background: #e8eaef; content: ''; }
+.tenant-xa26 .market-detail-page :is(.market-detail-prices, .market-detail-api) > h2 { border: 0; display: flex; align-items: center; gap: 8px; padding: 0; color: #1f1f21; }
+.tenant-xa26 .market-detail-page :is(.market-detail-prices, .market-detail-api) > h2::before { width: 4px; height: 18px; border-radius: 0 2px 2px 0; background: #1a6aff; content: ''; }
+.tenant-xa26 .market-detail-page .market-detail-prices + .market-detail-api { padding-top: 8px; }
+.tenant-xa26 .market-detail-page .market-provider-offer { border-color: #e8eaef; border-radius: 8px; }
+.tenant-xa26 .market-detail-page .market-provider-offer > summary { grid-template-columns: minmax(94px, 148px) minmax(60px,1fr) minmax(90px,auto) auto auto auto; gap: 12px; min-height: 52px; font-size: 14px; }
+.tenant-xa26 .market-detail-page .market-provider-name { gap: 8px; color: #1f1f21; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.tenant-xa26 .market-detail-page .market-provider-name img { width: 20px; height: 20px; flex: none; }
+.tenant-xa26 .market-detail-page .market-provider-price { color: #3e3f43; }
+.tenant-xa26 .market-detail-page .market-provider-status { color: #7d7e87; }
+.tenant-xa26 .market-detail-page .market-provider-expand { gap: 12px; }
+.tenant-xa26 .market-detail-page .market-provider-expand svg { width: 16px; height: 16px; }
+.tenant-xa26 .market-detail-page .market-provider-content { background: #fff; }
+.tenant-xa26 .market-detail-page .market-provider-tariffs { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 40px; }
+.tenant-xa26 .market-detail-page .market-provider-tariffs > div { grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #e8eaef; }
+.tenant-xa26 .market-detail-page .market-provider-tariffs strong { font-size: 14px; }
+.tenant-xa26 .market-detail-page .market-api-notice { min-height: 58px; gap: 12px; margin-bottom: 10px; padding: 8px 12px; border-radius: 0; background: #e8f0ff; color: #1f1f21; font-size: 12px; line-height: 21px; }
+.tenant-xa26 .market-detail-page .market-api-notice > svg { width: 14px; height: 14px; margin-top: 4px; }
+.tenant-xa26 .market-detail-page .market-api-notice ul { margin: 0; padding: 0 0 0 14px; list-style-type: disc; }
+.tenant-xa26 .market-detail-page .market-api-notice .semi-button { min-height: 0; padding: 0; color: #1a6aff; font-size: 12px; }
+.tenant-xa26 .market-detail-page .market-api-step { margin-bottom: 10px; border-color: #e5e8ef; border-radius: 8px; }
+.tenant-xa26 .market-detail-page .market-api-step > summary { min-height: 42px; gap: 8px; padding: 10px 20px; background: #f5f6fa; color: #66748e; font-size: 14px; }
+.tenant-xa26 .market-detail-page .market-api-step > summary > span { width: 18px; height: 18px; background: #d8dce5; font-size: 12px; }
+.tenant-xa26 .market-detail-page .market-api-step-body { padding: 16px 20px; }
+.tenant-xa26 .market-detail-page .market-api-step-body > p { margin: 0 0 20px; color: #7d7e87; font-size: 12px; }
+.tenant-xa26 .market-api-key-table { overflow-x: auto; }
+.tenant-xa26 .market-api-key-table table { width: 100%; min-width: 710px; }
+.tenant-xa26 .market-api-key-table .semi-table-thead > .semi-table-row > .semi-table-row-head { height: 48px; padding: 8px 18px; background: #f5f6fa; color: #1f1f21; font-weight: 500; }
+.tenant-xa26 .market-api-key-table .semi-table-row > .semi-table-row-cell { height: 48px; padding: 8px 18px; }
+.tenant-xa26 .market-detail-page .market-api-step-body > .semi-button { margin-top: 8px; padding-inline: 0; }
+.tenant-xa26 .market-guide-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tenant-xa26 .market-api-key-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 8px; color: #7d7e87; font-size: 13px; }
+.tenant-xa26 .market-api-key-links > .semi-button { padding-inline: 0; color: #1a6aff; }
+.tenant-xa26 .market-code-example .market-guide-code { max-height: 390px; overflow: auto; border-radius: 4px; }
+.tenant-xa26 .market-code-example > .semi-radioGroup { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+@media (max-width: 1000px) {
+  .tenant-xa26 .market-detail-page .market-provider-offer > summary { grid-template-columns: 1fr auto; gap: 8px; }
+  .tenant-xa26 .market-detail-page .market-provider-expand { justify-self: end; }
+}
+
+@media (max-width: 650px) {
+  .tenant-xa26 .market-detail-page .market-provider-tariffs { grid-template-columns: minmax(0,1fr); }
+  .tenant-xa26 .market-detail-page .market-detail-title h1 { font-size: 18px; }
+}

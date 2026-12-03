@@ -6,6 +6,7 @@ import { XaButton as Button, XaCard as Card, XaHelp as AnalysisHelp, XaModal as 
 import { XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
 import { uiModified } from '../prototype-ui.mjs';
 import { dayOf } from './analytics';
+import { useChannelText } from './channel-language';
 import { compactCount, overviewChange, overviewCustomers, overviewDateTime, overviewMetrics, overviewRange, overviewRanks, overviewSummary, overviewTimeline, overviewTokenDisplay } from './overview';
 import './overview.css';
 
@@ -46,6 +47,7 @@ function OverviewChart({ component: Chart, height, ...props }) {
 }
 
 export default function OperationsOverview({ state, workbenchName, shortcuts, onNavigate }) {
+  const t = useChannelText();
   const [now] = useState(() => Date.now());
   const [period, setPeriod] = useState('30d');
   const [history, setHistory] = useState(null);
@@ -78,13 +80,15 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
   const historyActivity = { start: summary.start, end: summary.end, rows: summary.rows, totals: summary.totals };
   const interval = summary.hourly ? '按小时汇总（单小时颗粒度）' : '按天汇总';
   const labels = summary.trend.map(item => item.label);
-  return <div className="admin-page-stack xa24-page ov-page" data-overview-v27={uiModified || undefined}>
+  return <div className="admin-page-stack xa24-page ov-page" data-overview-demo={uiModified || undefined}>
     <section className="ov-hero xa24-entry-header" aria-labelledby="ov-welcome">
-      <div>
-        <Title heading={1} component="h1" id="ov-welcome">概览</Title>
-        <p>查看平台用户、模型和调用用量的整体情况。</p>
+      <div className="ov-hero-copy">
+        <Title heading={1} component="h1" id="ov-welcome">{uiModified
+          ? <><span>{t('欢迎使用', 'Welcome to the')}</span><span className="ov-hero-title">{t('管理工作台', 'Admin Workbench')}</span></>
+          : '概览'}</Title>
+        <p>{t('查看平台用户、模型和调用用量的整体情况。')}</p>
       </div>
-      <img src={overviewIllustration} className="xa24-entry-art" alt="" width="80" height="80"/>
+      {!uiModified && <img src={overviewIllustration} className="xa24-entry-art" alt="" width="80" height="80"/>}
     </section>
 
     <div className="ov-summary">

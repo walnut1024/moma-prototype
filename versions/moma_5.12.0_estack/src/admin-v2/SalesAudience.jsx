@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { uiModified } from '../prototype-ui.mjs';
 import { Button, Select, Typography } from './xa24/HaloUI.jsx';
 import { Field, Modal, Notice } from './ServiceUI';
 import { offerSalesScope } from './service-sales';
@@ -23,13 +24,13 @@ export default function SalesAudience({ state, service, ops }) {
   const changed = tenantIds.length !== current.tenantIds.length || tenantIds.some(id => !current.tenantIds.includes(id));
   return <div className="ss-body">
     <Typography.Text>当前范围：{salesAudienceLabel(state, current)}</Typography.Text>
-    {service.status === '灰度在售' && <><Field label="销售对象租户" required>
+    {!uiModified && service.status === '灰度在售' && <><Field label="销售对象租户" required>
       <Select multiple filter value={tenantIds} optionList={choices} disabled={locked}
         style={{ width: '100%' }} onChange={ids => { setTenantIds(ids); ops.dirty(true); }}/>
     </Field>
       <div className="ss-footer"><Button theme="solid" disabled={locked || !valid || !changed}
         onClick={() => setPreview(true)}>预览变更</Button></div></>}
-    {preview && <Modal wide title="确认销售对象变更" description={service.callId} onClose={() => !busy && setPreview(false)} footer={<>
+    {!uiModified && preview && <Modal wide title="确认销售对象变更" description={service.callId} onClose={() => !busy && setPreview(false)} footer={<>
       <Button disabled={busy} onClick={() => setPreview(false)}>返回修改</Button>
       <Button theme="solid" loading={busy} disabled={locked} onClick={async () => {
         setBusy(true);

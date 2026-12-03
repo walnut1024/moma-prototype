@@ -59,6 +59,39 @@ body:has(.tenant-semi .smart-routing) { min-width: 0; }
 .tx-page .tx-route-back { margin-bottom: 10px; }
 .tx-page .tx-route-back button { padding: 0; background: transparent; color: var(--semi-color-primary); }
 .tx-page .tx-route-trace { margin: 4px 0 8px; font-size: 12px; color: var(--semi-color-text-2); overflow-wrap: anywhere; }
+.tenant-xa26 .xa27-routing-list {
+  min-height: min(644px, 70dvh);
+  margin-top: 20px;
+  padding: 24px;
+  border-radius: 14px;
+  background: #fff;
+}
+.xa27-routing-list .filter-pagination { margin-top: 12px; }
+.xa27-route-editor .semi-modal-title small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: #657086; }
+.xa27-route-editor .semi-modal-footer { margin: 0; padding: 12px 18px; border-top: 1px solid #eff1f4; }
+.xa27-route-editor .sr-editor { display: grid; gap: 14px; }
+.xa27-route-editor .sr-editor > section { display: grid; gap: 8px; }
+.xa27-route-editor .sr-editor h3 { margin: 0; font-size: 14px; }
+.xa27-route-editor .sr-editor-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 12px; }
+.xa27-route-editor .sr-field { display: grid; gap: 5px; margin-bottom: 8px; }
+.xa27-route-editor .sr-order ol { margin: 4px 0; padding: 0; list-style: none; }
+.xa27-route-editor .sr-order li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.xa27-route-editor .sr-field small { font-size: 12px; color: #657086; }
+.xa27-route-editor .xa27-route-models { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 12px; padding: 16px; border: 1px solid #dfe2e8; border-radius: 4px; }
+.xa27-route-editor .xa27-route-advanced { padding: 12px 0; border-block-start: 1px solid #eff1f4; }
+.xa27-route-editor .xa27-route-advanced summary { padding-block-end: 10px; color: #315ffc; cursor: pointer; }
+.xa27-route-api .semi-sidesheet-header { padding: 16px; background: linear-gradient(95deg,#f4f2fe,#fff 70%,#edf4ff); }
+.xa27-route-api .semi-sidesheet-body { display: grid; align-content: start; gap: 16px; padding: clamp(16px,3vw,32px); }
+.xa27-route-api details { min-width: 0; padding: 16px; border-radius: 8px; background: #f7f8fb; }
+.xa27-route-api summary { cursor: pointer; font-weight: 600; }
+.xa27-route-api details p { color: #657086; }
+.xa27-route-api .sr-stack { display: grid; gap: 12px; margin-top: 16px; }
+.xa27-route-api .sr-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.xa27-route-api pre { padding: 16px; margin: 0; overflow: auto; max-height: 300px; background: #f3f6f6; }
+.xa27-route-endpoint { display: grid; gap: 6px; margin: 12px 0 0; }
+.xa27-route-endpoint div { display: flex; gap: 8px; flex-wrap: wrap; }
+.xa27-route-endpoint dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .smart-routing .sr-editor-fields { grid-template-columns: minmax(0,1fr); }
+  .tenant-xa26 .xa27-routing-list { padding: 12px; }
 }

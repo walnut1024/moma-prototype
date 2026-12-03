@@ -58,7 +58,7 @@ const phase = (id, label, offset, duration, fields = []) => ({ id, label, offset
 const point = (id, label, offset) => ({ id, label, offset, point: true });
 const routeNodes = channel => [
   phase('admission', '鉴权与权限校验', 0, 12),
-  phase('project-route', '项目路由', 12, 3, [['策略标识', 'support-chat'], ['命中规则', '默认规则'], ['目标模型服务', model.name]]),
+  phase('model-service', '识别模型服务', 12, 3, [['模型 ID', 'support-chat'], ['模型服务', model.name]]),
   phase('channel-route', '上游模型选路', 15, 5, [['模型服务', model.name], ['所选上游模型', channel.providerModelName], ['选路依据', '上下文长度、优先级']]),
 ];
 const summaryOnly = { traceState: 'not-retained', body: { state: 'not-retained' } };
@@ -171,10 +171,7 @@ export function createCallLogSimulation(now = Date.now(), { channelTrend = false
         traceState: 'complete', attemptCount: 4, resultLabel: '备用模型响应成功',
         nodes: [
           phase('admission', '鉴权与权限校验', 0, 12),
-          phase('project-route', '命中项目路由', 12, 3, [
-            ['项目', project.name], ['策略标识', 'support-chat'], ['命中条件', 'metadata._user = vip'],
-            ['目标模型服务', model.name], ['备用模型服务', backupModel.name],
-          ]),
+          phase('model-service', '识别模型服务', 12, 3, [['模型 ID', 'support-chat'], ['模型服务', model.name]]),
           phase('channel-route', '优先级组 P1 选路', 15, 5, [
             ['组内权重', '上游模型 A 70%，上游模型 B 30%'], ['选中上游模型', '上游模型 A'], ['选中原因', '上游模型 A 在 P1 候选组内按权重命中'],
             ['重试条件', '上游超时、上游 5xx'], ['每组重试次数', '1 次'],

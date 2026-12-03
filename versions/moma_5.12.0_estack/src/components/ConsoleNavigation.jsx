@@ -3,9 +3,20 @@ import { Button, Select, Tooltip } from '@douyinfe/semi-ui';
 import { ArrowLeftRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { consoleNavigation } from '../console-navigation.mjs';
 
+const xa26Icons = {
+  首页:'home', 项目管理:'settings-filled', 模型广场:'model-square', 模型体验:'text', 模型订购:'order',
+  'API 密钥':'api-key', 用量统计:'usage', 调用日志:'document-filled', 智能路由:'routing-filled', 模型排行:'ranking',
+  'Token 计算器':'calculator-filled', 工具接入:'document-filled', 订购与账单:'order', 使用设置:'settings-filled', 组织及成员:'settings-filled',
+};
+
+export function Xa26NavigationIcon({ name }) {
+  const url = `${import.meta.env.BASE_URL}assets/tenant-xa26/sidebar/${name}.svg`;
+  return <span className="xa26-navigation-icon" style={{ '--xa26-navigation-icon':`url("${url}")` }} aria-hidden="true" />;
+}
+
 export default function ConsoleNavigation({ personal, internal, canManage, canManageOrganization, projectId, projects, enabled, groups: suppliedGroups,
   onProjectChange, active, navigate, icons, showProjectPicker = !personal,
-  heading = '控制台', headingAction, leading, labels = {}, collapseLabels = ['收起侧栏','展开侧栏'] }) {
+  heading = '控制台', headingAction, leading, labels = {}, collapseLabels = ['收起侧栏','展开侧栏'], xa26 = false }) {
   const groups = suppliedGroups || consoleNavigation({personal,internal,canManage,canManageOrganization});
   const id = useId();
   const [collapsed, setCollapsed] = useState(false);
@@ -19,7 +30,8 @@ export default function ConsoleNavigation({ personal, internal, canManage, canMa
     return <Tooltip key={label} condition={collapsed} content={display} position="right" clickToHide closeOnEsc>
       <Button theme="borderless" type="tertiary" className={'console-nav-link' + (active === label ? ' active' : '')}
         aria-label={display} aria-current={active === label ? 'page' : undefined}
-        icon={Icon && <Icon size={17} strokeWidth={1.8} aria-hidden="true"/>} onClick={()=>navigate(label)}>
+        icon={xa26 && xa26Icons[label] ? <Xa26NavigationIcon name={xa26Icons[label]} />
+          : Icon && <Icon size={17} strokeWidth={1.8} aria-hidden="true"/>} onClick={()=>navigate(label)}>
         {!collapsed && display}
       </Button>
     </Tooltip>;

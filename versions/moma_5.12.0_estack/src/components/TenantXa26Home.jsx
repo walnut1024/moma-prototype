@@ -1,9 +1,11 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
-import { Activity, ArrowRight, ChartNoAxesColumn, ChevronDown, ChevronRight, CircleCheck, Coins, Database, Plus, Search, Zap } from 'lucide-react';
+import { Activity, ArrowRight, ChartNoAxesColumn, ChevronDown, ChevronRight, Coins, Database, Plus, Search } from 'lucide-react';
 import { shanghaiDate } from '../call-log-data.mjs';
+import { bucketLabel } from '../usage-data.mjs';
 import { activeProjectSpendBudget } from '../project-token-budget.mjs';
 import { projectServiceEnabled } from '../project-access.mjs';
-import { tenantUsageReport, UNASSIGNED, USAGE_OVERVIEW, usageCacheRate, usageMoney, usageRanking, usageSuccessRate } from '../tenant-usage-report.mjs';
+import { tenantUsageReport, UNASSIGNED, USAGE_OVERVIEW, usageCacheRate, usageMoney, usageRanking } from '../tenant-usage-report.mjs';
+import TenantXa26TrendPicker, { selectXa26TrendModels } from './TenantXa26TrendPicker';
 import './tenant-xa26-home.css';
 
 const TimeSeriesChart = lazy(() => import('./AnalyticsCharts').then(({ TimeSeriesChart }) => ({ default: TimeSeriesChart })));
@@ -74,10 +76,7 @@ function ProjectScope({ projects, projectIds, onChange }) {
   </>;
 }
 
-function ProjectCard({ row, index, monthly, tenant, canSeeMoney, onOpen, onSettings, onAssign, onDelete }) {
-  const members = tenant.projectMembers?.[row.id]?.filter(member => member.role);
-  const owner = members?.find(member => member.id === row.ownerId || member.self && row.ownerId === tenant.backendUserId)
-    ?? tenant.organization?.members?.find(member => row.ownerId && member.userId === row.ownerId);
+function ProjectCard({ row, index, monthly, tenant, canSeeMoney, onOpen, onSettings, onOrder, onDelete }) {
   const modelCount = tenant.projectServices?.filter(service => projectServiceEnabled(row, service)).length;
   const budget = activeProjectSpendBudget(row);
   const spend = tenant.projectBudgets?.[row.id];
@@ -85,12 +84,19 @@ function ProjectCard({ row, index, monthly, tenant, canSeeMoney, onOpen, onSetti
   const limit = monthlyTokens ?? budget?.amountMicros;
   const used = monthlyTokens ? spend?.tokens : spend?.spent;
   const percent = limit && used != null ? used / limit * 100 : null;
-  let limitLabel = row.canManage ? '未设置' : '—';
-  if (limit) limitLabel = monthlyTokens ? count(limit) + ' Token' : money(limit / 1_000_000, 'CNY');
-  const budgetNote = !row.canManage ? '项目管理员可见' : !limit ? '未配置月预算'
-    : percent == null ? '暂无用量数据' : '已使用 ' + pct(percent);
-  const defaultProject = row.isDefault === true;
+  const defaultProject = row.isDefault === true || row.id === tenant.identity?.defaultProjectId;
   const status = row.status ?? '—';
+  let tone = status === '正常' ? 'normal' : 'stopped';
+  let statusLabel = status;
+  if (row.canManage && tone === 'normal' && percent !== null) {
+    if (percent >= 100) {
+      tone = monthlyTokens || budget?.stop ? 'stopped' : 'reached';
+      statusLabel = tone === 'stopped' ? '调用已停止' : '已达预算';
+    } else if (budget && percent >= budget.warnAt) {
+      tone = 'warning';
+      statusLabel = '接近预算';
+    }
+  }
   return <article className="txh-project" data-theme={index % 3}>
     <div className="txh-project-entry">
       <div className="txh-project-cover">
@@ -100,7 +106,7 @@ function ProjectCard({ row, index, monthly, tenant, canSeeMoney, onOpen, onSetti
             <span>{row.name}</span><ChevronRight size={14} aria-hidden="true" />
           </button>
           {defaultProject && <span className="txh-tag">默认</span>}
-          <span className="txh-project-status" data-active={status === '正常'}>{status}</span>
+          <span className="txh-project-status" data-tone={tone}>{statusLabel}</span>
         </div>
         <p title={row.description}>{row.description || '暂无项目描述'}</p>
       </div>
@@ -110,27 +116,18 @@ function ProjectCard({ row, index, monthly, tenant, canSeeMoney, onOpen, onSetti
           <div><dt>本月调用</dt><dd>{count(monthly?.requests)}</dd></div>
           <div><dt>{canSeeMoney ? '本月费用' : '可用模型'}</dt><dd>{canSeeMoney ? moneySummary(monthly) : modelCount == null ? '—' : count(modelCount) + ' 个'}</dd></div>
         </dl>
-        <div className="txh-budget">
-          <div><span>{budget ? '项目预算' : '月预算'}</span><strong>{limitLabel}</strong></div>
-          <div className="txh-track" aria-hidden="true"><i style={{ width:pct(Math.min(100, percent ?? 0)) }} /></div>
-          <small>{budgetNote}</small>
-        </div>
-        <div className="txh-project-facts">
-          <span>负责人 {owner?.name || '—'} · {members ? count(members.length) : '—'} 名成员</span>
-          <span>创建于 {row.createdAt ? timeLabel(new Date(row.createdAt)) : '—'}</span>
-        </div>
       </div>
     </div>
     <footer className="txh-project-footer">
       <button type="button" className="txh-link" onClick={() => onSettings(row)}>详情</button>
-      {row.canManage && onAssign && <button type="button" className="txh-link" onClick={() => onAssign(row)}>分配资源</button>}
-      {tenant.canCreateProject && !defaultProject && onDelete && <button type="button" className="txh-link txh-delete" onClick={() => onDelete(row)}>删除项目</button>}
+      {row.canManage && status === '正常' && onOrder && <button type="button" className="txh-link" onClick={() => onOrder(row)}>立即订购</button>}
+      {tenant.canCreateProject && !defaultProject && onDelete && <button type="button" className="txh-link" onClick={() => onDelete(row)}>删除项目</button>}
     </footer>
   </article>;
 }
 
 function ProjectCards({ projects, projectIds, tenant, monthly, ready, canSeeMoney, onOpenProject, onProjectSettings,
-  onCreateProject, onAssignProject, onDeleteProject, onPage }) {
+  onCreateProject, onOrder, onDeleteProject, onPage }) {
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
   const grid = useId();
@@ -152,7 +149,7 @@ function ProjectCards({ projects, projectIds, tenant, monthly, ready, canSeeMone
       {(expanded ? matches : matches.slice(0, 3)).map(row =>
         <ProjectCard key={row.id} row={row} index={projects.indexOf(row)} monthly={monthly?.rankings.projectId.get(row.id) ?? (ready ? { tokens:0, requests:0, fees:new Map() } : null)}
           tenant={tenant} canSeeMoney={canSeeMoney} onOpen={onOpenProject} onSettings={onProjectSettings}
-          onAssign={onAssignProject} onDelete={onDeleteProject} />)}
+          onOrder={onOrder} onDelete={onDeleteProject} />)}
     </div> : <div className="txh-empty">
       <p>{search ? '暂无符合条件的项目。' : '暂无可访问的项目空间。'}</p>
       {!projects.length && <button type="button" className="txh-link" onClick={() => onPage('model-market')}>
@@ -176,14 +173,16 @@ function RankList({ rows, nameOf, format = count, secondary, empty = '当前周�
 
 function AnalysisChart({ report, datasets, label, unit = 'Token', height = 240, empty = '当前周期暂无可绘制数据。' }) {
   if (!datasets.some(row => row.values.some(value => value != null))) return <p className="txh-empty" style={{ minHeight:height }}>{empty}</p>;
-  const labels = report.buckets.map(bucket => shanghaiDate(new Date(bucket.time)).slice(5));
+  const labels = report.buckets.map(bucket => report.days === 1 ? bucketLabel(bucket.time) : bucketLabel(bucket.time).slice(0, 5));
   return <Suspense fallback={<div style={{ height }} role="status" aria-label="加载图表" />}>
-    <TimeSeriesChart type="area" showData={false} overview compact unit={unit} height={height}
+    <TimeSeriesChart type="area" stacked legendAtTop showData={false} overview compact unit={unit} height={height}
       labels={labels} label={label} series={datasets} />
   </Suspense>;
 }
 
 function PlanPanel({ plans, projects }) {
+  const [expanded, setExpanded] = useState(false);
+  const groupListId = useId();
   const groups = new Map();
   for (const plan of plans) {
     const id = plan.projectId ?? '';
@@ -192,8 +191,8 @@ function PlanPanel({ plans, projects }) {
   }
   return <section className="txh-panel" aria-label="Token Plan 额度">
     <div className="txh-section-head"><h2>Token Plan 额度 <span className="txh-count">{plans.length}</span></h2><span>仅统计额度，不含金额</span></div>
-    {groups.size ? <div className="txh-plans">
-      {[...groups].map(([id, orders]) => <article className="txh-plan-group" key={id}>
+    {groups.size ? <div className="txh-plans" id={groupListId}>
+      {[...groups].slice(0, expanded ? groups.size : 3).map(([id, orders]) => <article className="txh-plan-group" key={id}>
         <div className="txh-plan-group-title"><strong>{projects.find(row => row.id === id)?.name || '租户范围'}</strong><span>{orders.length} 个套餐</span></div>
         {orders.map(order => {
           const remaining = Number.isFinite(order.used) && order.entitlement > 0
@@ -215,6 +214,8 @@ function PlanPanel({ plans, projects }) {
         })}
       </article>)}
     </div> : <p className="txh-empty">暂无可用的 Token Plan</p>}
+    {groups.size > 3 && <button type="button" className="txh-link txh-expand" aria-expanded={expanded} aria-controls={groupListId}
+      onClick={() => setExpanded(value => !value)}>{expanded ? '收起' : `展开其余 ${groups.size - 3} 个项目`} <ChevronDown size={13} aria-hidden="true" /></button>}
   </section>;
 }
 
@@ -238,10 +239,13 @@ function Composition({ rows, nameOf, canSeeMoney }) {
 }
 
 export default function TenantXa26Home({ tenant, internal, projects = EMPTY, projectIds = EMPTY, onProjectFilterChange,
-  onOpenProject, onProjectSettings, onCreateProject, onAssignProject, onDeleteProject, onPage }) {
+  onOpenProject, onProjectSettings, onCreateProject, onOrder, onDeleteProject, onPage, balance,
+  canSeePlans = tenant.canManage }) {
   const [period, setPeriod] = useState('month');
   const [dimension, setDimension] = useState('modelId');
+  const [rankMetric, setRankMetric] = useState('requests');
   const [analysisMode, setAnalysisMode] = useState('tokens');
+  const [selectedModels, setSelectedModels] = useState(null);
   const { report } = tenant;
   const canSeeMoney = !internal && tenant.canManage;
   const availableProjects = useMemo(() => projects.filter(row => row.status !== '已删除'), [projects]);
@@ -252,18 +256,14 @@ export default function TenantXa26Home({ tenant, internal, projects = EMPTY, pro
     const monthly = buildReport(report, report.records, 'month', null);
     const scopedMonth = scoped === report.records ? monthly : buildReport(report, scoped, 'month', null);
     const selected = period === 'month' ? scopedMonth : buildReport(report, scoped, period, null);
-    return { selected, monthly, scopedMonth,
-      payg:internal ? selected : buildReport(report, scoped, period, '按量付费'),
-      plans:internal ? null : buildReport(report, scoped, period, 'Token Plan') };
-  }, [report, period, projectIds, internal]);
+    return { selected, monthly, scopedMonth };
+  }, [report, period, projectIds]);
   const usage = analytics?.selected;
   const total = usage?.summary;
-  const payg = analytics?.payg.summary;
-  const planUsage = analytics?.plans?.summary;
   const range = periodLabel(period);
   const filters = availableProjects.filter(row => projectIds.includes(row.id));
   const scopeLabel = filters.length > 1 ? '已选 ' + filters.length + ' 个项目空间' : filters[0]?.name || '全部项目空间';
-  const plans = internal || !canSeeMoney ? EMPTY : (tenant.plans ?? EMPTY)
+  const plans = internal || !canSeePlans ? EMPTY : (tenant.plans ?? EMPTY)
     .filter(item => !item.product?.name?.includes('Coding') && (!projectIds.length || projectIds.includes(item.projectId)));
   const names = {
     modelId:new Map(report?.models.map(model => [model.id, model.name || model.modelId])),
@@ -271,87 +271,73 @@ export default function TenantXa26Home({ tenant, internal, projects = EMPTY, pro
     projectId:new Map(availableProjects.map(project => [project.id, project.name])),
   };
   for (const row of usage?.matched ?? EMPTY) if (row.modelId && row.publicModelId && !names.modelId.has(row.modelId)) names.modelId.set(row.modelId, row.publicModelId);
-  const dims = RANK_DIMENSIONS;
-  const modeDimension = dims.some(([id]) => id === dimension) ? dimension : 'modelId';
-  const name = (id, dim = modeDimension) => names[dim].get(id) || (id === UNASSIGNED ? '未归属' : id);
-  const ranked = usage ? usageRanking(usage, modeDimension, 'requests') : EMPTY;
-  const modelTokens = usage ? usageRanking(usage, modeDimension, 'tokens').slice(0, 5) : EMPTY;
+  const name = (id, dim = 'modelId') => names[dim].get(id) || (id === UNASSIGNED ? '未归属' : id);
   const cacheRows = usage ? usageRanking(usage, 'modelId', 'cacheHit') : EMPTY;
   const currencies = total ? [...total.fees.keys()] : EMPTY;
   const currency = currencies.length === 1 ? currencies[0] : undefined;
-  const costs = canSeeMoney && usage && currency ? usageRanking(usage, modeDimension, 'fees', currency) : EMPTY;
-  const chartData = analysisMode === 'fees' ? costs.slice(0, 5) : modelTokens;
-  const trendSources = modeDimension === 'modelId' ? usage?.buckets : chartData.length && usage
-    ? chartData.map(row => {
-      const subset = usage.matched.filter(item => (item[modeDimension] || UNASSIGNED) === row.id);
-      return buildReport(report, subset, period, null).buckets;
-    }) : EMPTY;
-  const modelTrend = chartData.map((row, index) => ({
-    label:name(row.id), color:PALETTE[index],
-    values:(modeDimension === 'modelId' ? trendSources : trendSources[index]).map(bucket => {
-      const group = modeDimension === 'modelId' ? bucket.models.get(row.id) : bucket.totals;
+  const showCostRank = canSeeMoney && rankMetric === 'fees';
+  const ranked = usage && (!showCostRank || currency)
+    ? usageRanking(usage, dimension, showCostRank ? 'fees' : 'requests', currency) : EMPTY;
+  const trendField = canSeeMoney ? analysisMode : 'tokens';
+  const modelRanking = usage && (trendField !== 'fees' || currency)
+    ? usageRanking(usage, 'modelId', trendField, currency) : EMPTY;
+  const modelOptions = modelRanking.map(({ id }, index) => ({ id, name:name(id), color:PALETTE[index % PALETTE.length] }));
+  const chosen = selectXa26TrendModels(modelOptions, selectedModels);
+  const chosenIds = new Set(chosen.map(row => row.id));
+  const modelTokens = usage ? usageRanking(usage, 'modelId', 'tokens').filter(row => chosenIds.has(row.id)) : EMPTY;
+  const modelTrend = chosen.map(row => ({ label:row.name, color:row.color,
+    values:usage.buckets.map(bucket => {
+      const group = bucket.models.get(row.id);
       if (!group?.requests) return 0;
-      return analysisMode === 'fees' ? usageMoney(group, currency) : group.tokens;
+      return trendField === 'fees' ? usageMoney(group, currency) : group.tokens;
     }),
   }));
   return <div className="tenant-xa26-home">
     <section className="txh-hero" style={{ '--txh-hero-art':"url('" + ASSETS + "global-hero.webp')" }}>
       <div className="txh-hero-head">
         <h1>欢迎使用 <span>概览</span></h1>
-        <p>{scopeLabel} · {range}{report && ' · 更新于 ' + timeLabel(report.asOf)}</p>
+        <p>{scopeLabel}{report && ' · 更新于 ' + timeLabel(report.asOf)}</p>
         <div className="txh-tools">
           {availableProjects.length > 0 && <ProjectScope projects={availableProjects} projectIds={projectIds} onChange={onProjectFilterChange} />}
-          <Toggle options={PERIODS} value={period} onChange={setPeriod} label="统计周期" />
           <button className="txh-control" type="button" onClick={tenant.reload}>刷新</button>
         </div>
       </div>
       {canSeeMoney && <dl className="txh-funds">
-        <div><dt>账户余额</dt><dd>—</dd><small>暂无账户余额数据</small></div>
+        <div><dt>账户余额</dt><dd>{balance == null ? '—' : balance.toFixed(2)+' 元'}</dd><small>{balance == null ? '暂无账户余额数据' : '租户账户可用余额'}</small></div>
         <div><dt>本月费用</dt><dd>{moneySummary(analytics?.scopedMonth.summary)}</dd><small>按北京时间自然月累计</small></div>
-        <div><dt>按量费用</dt><dd>{moneySummary(payg)}</dd><small>{range}</small></div>
       </dl>}
     </section>
     {tenant.error && <p className="txh-empty" role="alert">{tenant.error}</p>}
     {!report && !tenant.error && <p className="txh-empty" role="status">正在加载首页…</p>}
     <ProjectCards projects={availableProjects} projectIds={projectIds} tenant={tenant} monthly={analytics?.monthly} ready={Boolean(report)}
       canSeeMoney={canSeeMoney} onOpenProject={onOpenProject} onProjectSettings={onProjectSettings}
-      onCreateProject={onCreateProject} onAssignProject={onAssignProject} onDeleteProject={onDeleteProject} onPage={onPage} />
-    <section className="txh-usage" aria-label="用量指标">
-      <h2>用量指标</h2>
-      <div className="txh-kpis">
-        {!internal && <div><span><Coins size={15} aria-hidden="true" />套内额度消耗</span>
-          <strong>{tokenCount(planUsage?.planTokens ?? (planUsage?.requests === 0 ? 0 : null))}</strong><small>订阅实例抵扣 {count(planUsage?.requests)} 次调用</small></div>}
-        <div><span><Zap size={15} aria-hidden="true" />{internal ? 'Token 用量' : '按量 Token 用量'}</span>
-          <strong>{tokenCount(payg?.tokens ?? (payg?.requests === 0 ? 0 : null))}</strong><small>{range} · 输入 + 输出</small></div>
-        <div><span><Activity size={15} aria-hidden="true" />请求数</span><strong>{count(total?.requests)}</strong><small>当前统计范围内的请求</small></div>
-        <div><span><CircleCheck size={15} aria-hidden="true" />成功率</span><strong>{pct(total && usageSuccessRate(total))}</strong><small>成功 / 已完成请求</small></div>
-        <div><span><Database size={15} aria-hidden="true" />缓存命中率</span><strong>{pct(total && usageCacheRate(total))}</strong><small>{total?.cacheHit == null ? '按已记录的输入 Token 加权' : '命中 ' + count(total.cacheHit) + ' 个输入 Token'}</small></div>
-      </div>
-    </section>
+      onCreateProject={onCreateProject} onOrder={onOrder} onDeleteProject={onDeleteProject} onPage={onPage} />
     {!internal && <PlanPanel plans={plans} projects={availableProjects} />}
-    <div className="txh-analytics">
-      <section className="txh-panel" aria-label="Token 用量趋势">
-        <div className="txh-section-head"><h2><Activity size={17} aria-hidden="true" />Token 用量趋势</h2><span>{range}</span></div>
-        <AnalysisChart report={usage} label="Token 用量趋势" datasets={usage ? [
-          { label:internal ? 'Token 用量' : '按量 Token', color:PALETTE[0], values:analytics.payg.buckets.map(row => row.totals.tokens ?? (payg.tokens !== null && !row.totals.requests ? 0 : null)) },
-          ...(planUsage?.planTokens == null ? [] : [{ label:'套内额度消耗', color:PALETTE[2], values:analytics.plans.buckets.map(row => row.totals.planTokens ?? (row.totals.requests ? null : 0)) }]),
-        ] : EMPTY} />
-      </section>
-      <section className="txh-panel" aria-label="调用量排行">
-        <div className="txh-section-head"><h2><ChartNoAxesColumn size={17} aria-hidden="true" />调用量排行 <span className="txh-count">Top 5</span></h2>
-          <Toggle options={dims} value={modeDimension} onChange={setDimension} label="排行维度" /></div>
-        <RankList rows={ranked} nameOf={name} />
-      </section>
+    <div className="txh-period-bar">
+      <span>以下排行、模型趋势与缓存数据按所选周期统计</span>
+      <Toggle options={PERIODS} value={period} onChange={setPeriod} label="统计周期" />
     </div>
+    <section className="txh-panel" aria-label={canSeeMoney ? '调用量与费用排行' : '调用量排行'}>
+      <div className="txh-section-head"><h2><ChartNoAxesColumn size={17} aria-hidden="true" />{canSeeMoney ? '调用量与费用排行' : '调用量排行'} <span className="txh-count">Top 5</span></h2>
+        <div className="txh-tools">
+          {canSeeMoney && <Toggle options={[[ 'requests', '调用量' ], [ 'fees', '费用' ]]} value={rankMetric} onChange={setRankMetric} label="排行指标" />}
+          <Toggle options={RANK_DIMENSIONS} value={dimension} onChange={setDimension} label="排行维度" />
+        </div>
+      </div>
+      <RankList rows={ranked} nameOf={id => name(id, dimension)} format={showCostRank ? value => money(value, currency) : count}
+        empty={showCostRank ? currencies.length > 1 ? '多币种费用详情见账单' : '当前周期暂无产生费用的调用。' : undefined} />
+    </section>
     <div className="txh-analytics">
       <section className="txh-panel" aria-label="模型趋势与 Token 组成">
         <div className="txh-section-head"><h2><Activity size={17} aria-hidden="true" />模型趋势与 Token 组成</h2>
-          <div className="txh-tools"><Toggle options={dims} value={modeDimension} onChange={setDimension} label="组成维度" />
-            {canSeeMoney && <Toggle options={[[ 'tokens', 'Token' ], [ 'fees', '费用' ]]} value={analysisMode} onChange={setAnalysisMode} label="趋势指标" />}</div>
+          <div className="txh-tools">
+            {canSeeMoney && <Toggle options={[[ 'tokens', 'Token' ], [ 'fees', '费用' ]]} value={analysisMode} onChange={setAnalysisMode} label="趋势指标" />}
+            <TenantXa26TrendPicker models={modelOptions} selectedIds={selectedModels} onChange={setSelectedModels} />
+          </div>
         </div>
-        <p className="txh-analysis-note">{range} · {dims.find(([id]) => id === modeDimension)[1]}维度 · 按记录字段统计</p>
-        <AnalysisChart report={usage} label="模型趋势" unit={analysisMode === 'fees' ? currency || '' : 'Token'} height={220}
-          datasets={modelTrend} empty={analysisMode === 'fees' && currencies.length > 1 ? '多币种费用详情见账单' : undefined} />
+        <p className="txh-analysis-note">{range} · 按模型统计 · 缓存命中从输入中拆出，按记录字段统计</p>
+        <AnalysisChart report={usage} label="模型趋势" unit={trendField === 'fees' ? currency || '' : 'Token'} height={220}
+          datasets={modelTrend} empty={trendField === 'fees' && currencies.length > 1 ? '多币种费用详情见账单' : modelOptions.length ? '请选择要查看的模型。' : undefined} />
         {modelTokens.length > 0 && <Composition rows={modelTokens} nameOf={name} canSeeMoney={canSeeMoney} />}
       </section>
       <section className="txh-panel" aria-label="Prompt 缓存分析">
@@ -365,11 +351,5 @@ export default function TenantXa26Home({ tenant, internal, projects = EMPTY, pro
         </> : <p className="txh-empty">暂无缓存统计</p>}
       </section>
     </div>
-    {canSeeMoney && <section className="txh-panel" aria-label="费用排行">
-      <div className="txh-section-head"><h2><ChartNoAxesColumn size={17} aria-hidden="true" />费用排行 <span className="txh-count">Top 5</span></h2>
-        <span>{range} · 仅租户管理员可见</span></div>
-      <RankList rows={costs} nameOf={name} format={amount => money(amount, currency)}
-        empty={currencies.length > 1 ? '多币种费用详情见账单' : '当前周期暂无费用记录。'} />
-    </section>}
   </div>;
 }

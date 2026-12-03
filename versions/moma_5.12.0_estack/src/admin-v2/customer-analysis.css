@@ -245,6 +245,39 @@
 .ca-page .ca-node-footer { margin-top: 5px; color: var(--ca-muted); font-size: 11px; }
 .ca-page .ca-flow-instance { padding: 8px 9px 4px; font-size: 13px; }
 .ca-page .ca-instance-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ca-page .ca-service-flow {
+  grid-template-columns: minmax(124px, .8fr) minmax(174px, 1.1fr) minmax(106px, .7fr) minmax(160px, 1fr) minmax(163px, 1fr);
+  align-items: center;
+  gap: 12px clamp(38px, 3.8vw, 62px);
+  width: min(100%, 1400px);
+  min-width: 1010px;
+  padding: 14px 12px;
+  border: 1px solid #dfe8f4;
+  border-radius: 8px;
+  background: radial-gradient(circle, #c7d3e5 .9px, transparent 1px) 0 0 / 16px 16px #f5f8fd;
+}
+.ca-page .ca-service-flow-heading { grid-row: 1; color: var(--ca-muted); font-size: 12px; }
+.ca-page .ca-service-flow-gateway { grid-column: 1; align-self: center; }
+.ca-page :is(.ca-service-flow-lane, .ca-service-flow-connections, .ca-service-flow-branch) {
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.ca-page .ca-service-flow-lane { grid-column: 2 / -1; }
+.ca-page .ca-service-flow-connections { grid-column: 3 / -1; }
+.ca-page .ca-service-flow-branch { grid-column: 1 / -1; }
+.ca-page .ca-service-flow-upstreams { display: grid; gap: 8px; min-width: 0; }
+.ca-page .ca-service-flow :is(.ca-gateway, .ca-node, .ca-flow-instance) { position: relative; z-index: 1; margin-top: 0; min-width: 0; }
+.ca-page .ca-service-flow .ca-flow-instance { border-color: #d9e6f6; overflow-wrap: anywhere; }
+.ca-page .ca-service-flow .ca-flow-instance > :is(a, small, code) { display: block; }
+.ca-page .ca-service-flow .ca-flow-instance > small { color: var(--ca-muted); margin-top: 3px; }
+.ca-page .ca-service-flow .ca-service-flow-policy { padding: 10px; }
+.ca-page .ca-service-flow .ca-cluster-name { padding-right: 0; }
+.ca-page .ca-service-flow .ca-cluster-name strong { white-space: normal; overflow-wrap: anywhere; }
+.ca-page .ca-service-flow .ca-flow-details { position: static; display: block; width: fit-content; margin: 0 10px 8px; }
+.ca-page .ca-service-flow a:focus-visible { outline: 2px solid var(--ca-blue); outline-offset: 2px; }
 .ca-page .ca-instance-empty { margin: 12px 0; color: var(--ca-muted); font-size: 12px; }
 .ca-node-modal > div { display: grid; grid-template-columns: 110px 1fr; margin-bottom: 8px; }
 .ca-node-modal dd { margin: 0; }
@@ -284,3 +317,4 @@
 .ca-page .ca-filter .ca-date-range { width: 250px; }
 .ca-page .ca-filter .ca-date-single { width: 166px; }
 .ca-page .ca-filter :is(.ca-date-range, .ca-date-single) .haloe-date-picker { width: 100%; }
+.xa28-admin .ca-page .ca-filter .ca-date-range .haloe-input-wrapper { width: 100%; }

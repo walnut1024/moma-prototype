@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, RefreshCw, Search } from 'lucide-react';
+import { uiModified } from '../prototype-ui.mjs';
 import AdminTable from './AdminTable';
 import { useChannelText } from './channel-language';
 import { Button, Input } from './xa24/HaloUI.jsx';
@@ -30,7 +31,7 @@ export default function GatewayRouteList({ rows, onCreate, onEdit, onRemove, onR
     { title: '模型匹配规则', dataIndex: 'modelMatch', width: 234, render: describeMatch },
     { title: '服务商', dataIndex: 'providerNames', width: 234, render: names => names?.length
       ? <div className="gateway-route-providers">{names.map((name, index) => <div key={index}>{name}</div>)}</div> : '—' },
-    { title: '操作', key: 'actions', width: 140, fixed: 'right', render: (_, row) => (
+    { title: '操作', key: 'actions', width: 140, fixed: 'right', className: 'admin-table-actions', render: (_, row) => (
       <div className="gateway-route-actions">
         <button type="button" aria-label={t('编辑') + ' ' + row.name} disabled={!onEdit}
           onClick={() => onEdit(row)}>{t('编辑')}</button>
@@ -43,7 +44,7 @@ export default function GatewayRouteList({ rows, onCreate, onEdit, onRemove, onR
   return <div className="gateway-route-view">
     <section className="gateway-route-hero" aria-labelledby="gateway-route-title">
       <div>
-        <h1 id="gateway-route-title">{t('模型路由管理')}</h1>
+        <h1 id="gateway-route-title">{t(uiModified ? '模型路由' : '模型路由管理')}</h1>
         <p>{t('查看模型路由配置和上游分流规则。')}</p>
       </div>
       <img src={art} width="80" height="80" alt=""/>

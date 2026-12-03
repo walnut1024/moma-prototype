@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { CalendarDays, LogIn, UserPlus, UserRound, UsersRound } from 'lucide-react';
 import { userBusinessData } from '../user-business-data.mjs';
+import { uiModified } from '../prototype-ui.mjs';
 import SavedFilterViews from '../components/SavedFilterViews';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { useChannelText } from './channel-language';
@@ -23,6 +24,12 @@ const overviewCards = [
   ['login', '登录用户数', LogIn, '所选区间内成功登录的去重用户 ID 数。'],
   ['active', '活跃用户数', UsersRound, '所选区间内有 API 请求记录的去重用户 ID 数。'],
 ];
+const overviewIcons = {
+  registered: <><circle cx="10" cy="6" r="3"/><path d="M3 18v-2q0-5 7-5t7 5v2"/></>,
+  added: <><circle cx="7" cy="6" r="3"/><path d="M1 18v-2q0-5 6-5 2 0 3 1 M14 5v6 M11 8h6"/></>,
+  login: <path d="M9 2h7v16H9 M2 10h10 M8 6l4 4-4 4"/>,
+  active: <><circle cx="8" cy="5" r="3"/><path d="M1 17v-2q0-5 7-5 2 0 3 1 M12 14h2l1-3 2 6 1-3h1"/></>,
+};
 const activeCards = [
   ['dau', 'DAU', '所选区间结束时，北京时间当日成功登录的去重用户数。'],
   ['mau', 'MAU', '所选区间结束时，北京时间自然月内成功登录的去重用户数。'],
@@ -139,7 +146,12 @@ export default function UserAnalysisPage({ state }) {
       </form>
       <dl className="user-analysis-metrics" aria-label={t('用户指标')}>
         {overviewCards.map(([key, label, Icon, description]) => <div key={key} className="user-analysis-metric">
-          <dt title={t(description)}><Icon size={15} aria-hidden="true"/>{t(label)}</dt>
+          <dt title={t(description)}>
+            {uiModified ? <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+              strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{overviewIcons[key]}</svg>
+              : <Icon size={15} aria-hidden="true"/>}
+            {t(label)}
+          </dt>
           <dd title={comparison(metrics?.current[key], metrics?.previous[key], period)}>
             {formatUsageNumber(metrics?.current[key])}
           </dd>

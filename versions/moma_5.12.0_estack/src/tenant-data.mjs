@@ -1,6 +1,6 @@
 import { resourceId } from './resource-id.mjs';
 import { changeTenantRoute, visibleProjectRoutes } from './tenant-routing.mjs';
-import { assertProjectAdministratorsPreserved, assertProjectDepartmentsPreserved, projectAccess, projectModelEnabled } from './project-access.mjs';
+import { assertProjectAdministratorsPreserved, assertProjectDepartmentsPreserved } from './project-access.mjs';
 import { changeProjectKeys, maskedProjectKeys } from './project-keys.mjs';
 import {descendantIds,roles,statuses,memberPhoneError,normalizeMemberPhone} from './organization-data.mjs';
 import { AUTH_DATA_KEY, ADMIN_DATA_KEY, resolveUserIdentity, notifyLinkedState, serviceReferences, lifecycleAccess } from './service-access.mjs';
@@ -214,58 +214,4 @@ export function saveTenantRoutes(input, expectedRevision, storage = globalThis.l
   if (state.revision !== expectedRevision) throw Error('数据已变化，请刷新后重试');
   const services = tenantRoutingServices(state, identity.tenantId, directorySnapshot(storage).models);
   return save(state, changeTenantRoute(context, input, services, resourceId('route')), identity, '维护智能路由', storage, raw);
-}
-
-export function projectRouting(context) {
-  const {state, identity, link} = context;
-  const projects = projectAccess(state, identity, link).projects.map(({id, name, status, canEdit}) => ({ id, name, status, canEdit }));
-  return {
-    projects,
-    routes: (state.projectRoutes || []).filter(row => row.tenantId === identity.tenantId && projects.some(project => project.id === row.projectId)),
-    keys: state.apiKeys.filter(row => row.tenantId === identity.tenantId && row.status === '有效' && row.kind !== 'experience' && (!row.expiresAt || Date.parse(row.expiresAt) > Date.now()) &&
-      projects.some(project => project.id === row.projectId && project.canEdit))
-      .map(({id, name, projectId}) => ({id, name, projectId})),
-  };
-}
-
-export function projectRouteChanges(context, input, {remove, operationId}, catalogue) {
-  const {state, identity, link} = context;
-  if (!input || input.id != null && typeof input.id !== 'string' || typeof input.projectId !== 'string') throw Error('项目路由配置无效');
-  const routes = state.projectRoutes || [];
-  const current = routes.find(route => route.id === input.id);
-  const project = projectAccess(state, identity, link).projects.find(row => row.id === input.projectId);
-  if (!project?.canEdit || current && (current.tenantId !== identity.tenantId || current.projectId !== project.id)) throw Error('无权维护该项目的路由');
-  if ((remove || input.id) && !current) throw Error('项目路由已不存在');
-  const next = structuredClone(state);
-  if (remove) {
-    next.projectRoutes = routes.filter(row => row.id !== current.id);
-    return next;
-  }
-  const name = String(input.name ?? '').trim(), code = String(input.code ?? '').trim();
-  if (name.length < 2 || name.length > 50 || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,49}$/.test(code)) throw Error('请填写名称及 2–50 位策略标识，标识使用字母、数字、下划线或连字符');
-  if (current && current.code !== code) throw Error('已创建的策略标识不可修改');
-  if (routes.some(row=>row.id!==current?.id && row.tenantId===identity.tenantId && row.projectId===project.id && row.code===code)) {
-    throw Error('策略标识已在当前项目使用');
-  }
-  const services = new Set(catalogue.filter(row => (row.canOrder || row.callable) && projectModelEnabled(project,row.modelKey)).map(row => row.id));
-  if (!Array.isArray(input.rules) || input.rules.length > 20) throw Error('最多配置 20 条匹配规则');
-  const matches = new Set();
-  const rules = input.rules.map(rule => {
-    const {field, service} = rule;
-    const value = String(rule.value ?? '').trim();
-    if (!['apikey','metadata._user'].includes(field) || !value || value.length > 128 || !services.has(service)) throw Error('请填写有效的匹配条件和目标模型服务');
-    if (field === 'apikey' && !state.apiKeys.some(row => row.id === value && row.tenantId === identity.tenantId && row.projectId === project.id && row.status === '有效' && row.kind !== 'experience' && (!row.expiresAt || Date.parse(row.expiresAt) > Date.now()))) throw Error('请选择当前项目的有效 API Key');
-    const match = JSON.stringify([field,value]);
-    if (matches.has(match)) throw Error('匹配条件不能重复');
-    matches.add(match);
-    return {field,value,service};
-  });
-  const fallback = input.fallback;
-  const primary = new Set([input.defaultService,...rules.map(row=>row.service)]);
-  if (!services.has(input.defaultService) || !Array.isArray(fallback) || fallback.length > 5 ||
-      new Set(fallback).size !== fallback.length || fallback.some(id => !services.has(id) || primary.has(id))) throw Error('请选择默认模型服务。备用模型最多 5 个，须可调用且不能与目标重复');
-  const record = {id:current?.id ?? 'project-route-'+operationId, tenantId:identity.tenantId, projectId:project.id,
-    name, code, rules, defaultService:input.defaultService, fallback:[...fallback]};
-  next.projectRoutes = current ? routes.map(row => row.id === current.id ? record : row) : [...routes,record];
-  return next;
 }

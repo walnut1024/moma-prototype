@@ -1,4 +1,6 @@
 import { useChannelText } from './channel-language';
+import { Box, UserRound } from 'lucide-react';
+import { uiModified } from '../prototype-ui.mjs';
 import TableFieldHelp from '../components/TableFieldHelp';
 import Table from './AdminTable';
 import AdminPageHeading from './AdminPageHeading';
@@ -51,12 +53,21 @@ function RateInput({ metric, value, onChange, modelName, disabled }) {
   return modelName ? input : <Form.Slot label={{ text: label, name: id, required: true }}>{input}</Form.Slot>;
 }
 
-function RatePair({ limit, strong }) {
+function RatePair({ limit, strong, separated = false }) {
   if (!limit) return <Text type="tertiary">—</Text>;
+  if (separated) return <Text>{trafficRateText(limit.rpm, 'rpm', true)} RPM / {trafficRateText(limit.tpm, 'tpm', true)} 百万 TPM</Text>;
   return <Text strong={strong}><span className="traffic-rate-pair">
     <span>{trafficRateText(limit.rpm, 'rpm', true)} <small title={trafficUnits.rpm}>RPM</small></span>{' '}
     <span>{trafficRateText(limit.tpm, 'tpm', true)} <small title={trafficUnits.tpm}>百万 TPM</small></span>
   </span></Text>;
+}
+
+function DefaultRate({ limit }) {
+  if (!uiModified) return <RatePair limit={limit} strong/>;
+  return <dl className="traffic-default-rate">
+    <div><dt>RPM</dt><dd>{trafficRateText(limit.rpm, 'rpm', true)}</dd></div>
+    <div><dt>TPM</dt><dd>{trafficRateText(limit.tpm, 'tpm', true)} <small>百万</small></dd></div>
+  </dl>;
 }
 
 function DefaultInline({ title, description, children }) {
@@ -378,30 +389,42 @@ export default function TrafficOperations({ state, dirtyRef }) {
   const accountRows = accounts.filter(row => match(accountQuery, row.name, row.id, ...row.tenants.map(tenant => tenant.name)) &&
     (type === 'all' || row.tenants.some(tenant => (tenant.type === '个人' ? '个人' : '政企') === type)));
   const accountColumns = [
-    { title: '账号名称', dataIndex: 'name', width: 110 },
-    { title: '用户 ID', dataIndex: 'id', width: 140 },
-    { title: '所属租户', width: 185, render: (_, row) => row.tenants.map(tenant => tenant.name + '（' + (tenant.type === '个人' ? '个人' : '政企') + '）').join('、') || '—' },
-    { title: '默认值', width: ratePairWidth, render: () => <RatePair limit={global}/> },
-    { title: '生效值', width: ratePairWidth, render: (_, row) => <RatePair limit={accountRule(row)?.limit} strong/> },
-    { title: '规则来源', width: 98, render: (_, row) => accountRule(row)?.name || '—' },
-    { title: '一客一策', width: 144, render: (_, row) => {
+    ...(uiModified ? [{ title: '账号名称 / 用户 ID', width: 165,
+      render: (_, row) => <div className="traffic-rate-cell"><Text strong>{row.name}</Text><Text type="tertiary">{row.id}</Text></div> }]
+      : [{ title: '账号名称', dataIndex: 'name', width: 110 }, { title: '用户 ID', dataIndex: 'id', width: 140 }]),
+    { title: '所属租户', width: uiModified ? 195 : 185, render: (_, row) => {
+      const tenants = row.tenants.map(tenant => tenant.name + '（' + (tenant.type === '个人' ? '个人' : '政企') + '）');
+      if (!tenants.length) return '—';
+      return uiModified ? <div className="traffic-rate-cell">{tenants.map((name, index) => <span key={row.tenants[index].id}>{name}</span>)}</div>
+        : tenants.join('、');
+    } },
+    { title: '默认值', width: uiModified ? 160 : ratePairWidth, render: () => <RatePair limit={global} separated={uiModified}/> },
+    { title: uiModified ? '生效额度' : '生效值', width: uiModified ? 161 : ratePairWidth,
+      render: (_, row) => <RatePair limit={accountRule(row)?.limit} separated={uiModified} strong/> },
+    { title: '规则来源', width: uiModified ? 95 : 98, render: (_, row) => accountRule(row)?.name || '—' },
+    { title: '一客一策', width: uiModified ? 145 : 144, render: (_, row) => {
       const { exceptions } = accountTraffic(settings, row.id);
       const count = exceptions.length;
       const label = count ? `管理策略（${count} 条）` : '添加策略';
-      return settings ? <Button size="small" theme={count ? 'borderless' : 'light'}
-        icon={count ? undefined : <IconPlus/>} disabled={actionsDisabled}
+      return settings ? <Button size="small" theme={count || uiModified ? 'borderless' : 'light'}
+        icon={count || uiModified ? undefined : <IconPlus/>} disabled={actionsDisabled}
         aria-label={count ? `${row.name}的${label}` : `为${row.name}${label}`}
         onClick={event => begin(event, 'exceptions', row.id, exceptions)}>{label}</Button> : '—';
     } },
-    { title: '操作', width: 236, className: 'traffic-row-actions', render: (_, row) => <Space spacing={4}>
-      {editButton('编辑 ' + row.name, event => begin(event, 'batchAccounts', row.id, [accountRule(row)?.limit || {}]))}
-      <Button size="small" theme="borderless" aria-label={row.name + '限流可视化'} onClick={() => setVisualizationId(row.id)} disabled={actionsDisabled}>{translateLabel("限流可视化")}</Button>
-      <Button size="small" theme="borderless" aria-label={'恢复 ' + row.name + ' 的默认额度'}
-        disabled={actionsDisabled || !accountTraffic(settings, row.id).limit} onClick={event => restoreDefaults(event, { account: row })}>{translateLabel("恢复默认")}</Button>
-    </Space> },
+    { title: '操作', width: uiModified ? 187 : 236, className: 'traffic-row-actions', render: (_, row) => {
+      const visualize = <Button size="small" theme="borderless" aria-label={row.name + '限流可视化'} onClick={() => setVisualizationId(row.id)}
+        disabled={actionsDisabled}>{translateLabel("限流可视化")}</Button>;
+      const restore = <Button size="small" theme="borderless" aria-label={'恢复 ' + row.name + ' 的默认额度'}
+        disabled={actionsDisabled || !accountTraffic(settings, row.id).limit}
+        onClick={event => restoreDefaults(event, { account: row })}>{translateLabel(uiModified ? "恢复" : "恢复默认")}</Button>;
+      return <Space spacing={uiModified ? 12 : 4}>
+        {editButton('编辑 ' + row.name, event => begin(event, 'batchAccounts', row.id, [accountRule(row)?.limit || {}]))}
+        {uiModified ? <>{restore}{visualize}</> : <>{visualize}{restore}</>}
+      </Space>;
+    } },
   ];
   const rowSelection = {
-    width: 40,
+    width: uiModified ? 70 : 40,
     selectedRowKeys: selectedIds,
     getCheckboxProps: row => ({ disabled: actionsDisabled, 'aria-label': '选择账号 ' + row.name }),
     onChange: keys => { if (!actionsDisabled) { setSelectedIds(keys || []); setError(null); } },
@@ -421,7 +444,9 @@ export default function TrafficOperations({ state, dirtyRef }) {
         disabled={actionsDisabled || !row.custom} onClick={event => restoreDefaults(event, { model: row })}>{translateLabel("恢复默认")}</Button>
     </Space> },
   ];
-  const pagination = { pageSize: 10, hideOnSinglePage: true, showTotal: true, disabled: Boolean(draft) };
+  const pagination = uiModified
+    ? { pageSize: 20, showSizeChanger: true, pageSizeOpts: [10, 20, 50, 100], showTotal: true, disabled: Boolean(draft) }
+    : { pageSize: 10, hideOnSinglePage: true, showTotal: true, disabled: Boolean(draft) };
 
   const account = draft?.id && accounts.find(row => row.id === draft.id);
   const visualizationAccount = visualizationId && accounts.find(row => row.id === visualizationId);
@@ -457,47 +482,48 @@ export default function TrafficOperations({ state, dirtyRef }) {
       <Tabs type="line" activeKey={tab} onChange={value => {
         if (value !== tab) discard(() => { finish(false); clearSelection(); setTab(value); });
       }} aria-label={translateLabel("限流配置")}>
-        <Tabs.TabPane tab={translateLabel("用户限流")} itemKey="users">
+        <Tabs.TabPane tab={uiModified ? <span className="xa24-tab-label"><UserRound className="xa24-outline-icon" size={16} aria-hidden="true"/>{translateLabel("用户限流")}</span> : translateLabel("用户限流")} itemKey="users">
           {tab === 'users' && <div className="traffic-tab">
             <div className="traffic-account-controls">
               <div className="admin-list-toolbar traffic-batch-toolbar">
-                <Text aria-live="polite">已选 {selectedIds.length} 个账号</Text>
+                {!uiModified && <Text aria-live="polite">已选 {selectedIds.length} 个账号</Text>}
                 <Space wrap>
                   <Button disabled={batchDisabled} onClick={event => begin(event, 'batchAccounts', '', [{}])}>{translateLabel("批量修改额度")}</Button>
                   <Button disabled={batchDisabled} onClick={event => restoreDefaults(event)}>{translateLabel("恢复默认")}</Button>
                 </Space>
+                {uiModified && <Text className={selectedIds.length ? undefined : 'sr-only'} type="tertiary" aria-live="polite">已选 {selectedIds.length} 个账号</Text>}
               </div>
               <div className="admin-list-toolbar traffic-filter-toolbar">
-                <Input className="admin-list-search" showClear value={accountQuery} aria-label="搜索账号" placeholder="搜索账号名称、用户 ID 或所属租户"
+                <Input className="admin-list-search" icon={uiModified ? 'search' : undefined} showClear value={accountQuery} aria-label="搜索账号" placeholder="搜索账号名称、用户 ID 或所属租户"
                   onChange={value => { setAccountQuery(value); clearSelection(); }} disabled={Boolean(draft)}/>
-                <Choice translateOptions label="筛选所属租户类型" options={[[ 'all', '全部租户类型' ], ['个人', '个人'], ['政企', '政企']]} value={type}
+                <Choice translateOptions label="筛选所属租户类型" className="traffic-tenant-type" options={[[ 'all', uiModified ? '全部所属租户类型' : '全部租户类型' ], ['个人', '个人'], ['政企', '政企']]} value={type}
                   onSelect={value => { setType(value); clearSelection(); }} disabled={Boolean(draft)}/>
                 <DefaultInline title={translateLabel("全局默认")} description={userDefaultHelp}>
                   {global ? <>
-                    <RatePair limit={global} strong/>
+                    <DefaultRate limit={global}/>
                     {editButton('编辑全局默认', event => begin(event, 'defaults', '', [global]))}
                   </> : loadStatus}
                 </DefaultInline>
-                <Button disabled={Boolean(draft || saving)} onClick={() => setHistoryOpen(true)}>{translateLabel("变更历史")}</Button>
+                <Button className="traffic-default-history" theme={uiModified ? 'borderless' : undefined} disabled={Boolean(draft || saving)} onClick={() => setHistoryOpen(true)}>{translateLabel("变更历史")}</Button>
               </div>
             </div>
             {!draft && errorBanner}
             <Table key={accountQuery + ':' + type} rowKey="id" empty="暂无账号"
-              scroll={{ x: 'max(100%, 1292px)' }} dataSource={accountRows} columns={accountColumns} pagination={pagination} rowSelection={rowSelection}/>
+              scroll={{ x: uiModified ? 'max(100%, 1178px)' : 'max(100%, 1292px)' }} dataSource={accountRows} columns={accountColumns} pagination={pagination} rowSelection={rowSelection}/>
           </div>}
         </Tabs.TabPane>
-        <Tabs.TabPane tab={translateLabel("模型限流")} itemKey="models">
+        <Tabs.TabPane tab={uiModified ? <span className="xa24-tab-label"><Box className="xa24-outline-icon" size={16} aria-hidden="true"/>{translateLabel("模型限流")}</span> : translateLabel("模型限流")} itemKey="models">
           {tab === 'models' && <div className="traffic-tab">
             <div className="admin-list-toolbar">
-              <Input className="admin-list-search" showClear value={modelQuery} aria-label={serviceSearch} placeholder={serviceSearch}
+              <Input className="admin-list-search" icon={uiModified ? 'search' : undefined} showClear value={modelQuery} aria-label={serviceSearch} placeholder={serviceSearch}
                 onChange={setModelQuery} disabled={Boolean(draft)}/>
               <DefaultInline title="模型默认" description={modelDefaultHelp}>
                 {modelDefault ? <>
-                  <RatePair limit={modelDefault} strong/>
+                  <DefaultRate limit={modelDefault}/>
                   {editButton('编辑模型默认', event => begin(event, 'modelDefaults', '', [modelDefault]))}
                 </> : loadStatus}
               </DefaultInline>
-              <Button disabled={Boolean(draft || saving)} onClick={() => setHistoryOpen(true)}>{translateLabel("变更历史")}</Button>
+              <Button className="traffic-default-history" theme={uiModified ? 'borderless' : undefined} disabled={Boolean(draft || saving)} onClick={() => setHistoryOpen(true)}>{translateLabel("变更历史")}</Button>
             </div>
             {!draft && errorBanner}
             <Table key={modelQuery} rowKey="id" scroll={{ x: 'max(100%, 928px)' }}
@@ -508,11 +534,12 @@ export default function TrafficOperations({ state, dirtyRef }) {
       </Tabs>
     </Card>
     {draft && !drawer && <Modal visible title={dialogTitle} okText="保存" onOk={save} onCancel={() => discard()}
+      width={uiModified && (defaultsEditing || draft.operation === 'modelDefaults') ? 'min(540px, calc(100vw - 32px))' : undefined}
       closeOnEsc={!confirmation} cancelButtonProps={{ disabled: saving }}
       okButtonProps={{ loading: saving, disabled: saveBlocked }}>
       <form className="traffic-rate-dialog" onSubmit={event => { event.preventDefault(); if (!saveBlocked) void save(); }}>
-        {defaultsEditing && <Text type="secondary">{userDefaultHelp}</Text>}
-        {draft.operation === 'modelDefaults' && <Text type="secondary">{modelDefaultHelp}</Text>}
+        {!uiModified && defaultsEditing && <Text type="secondary">{userDefaultHelp}</Text>}
+        {!uiModified && draft.operation === 'modelDefaults' && <Text type="secondary">{modelDefaultHelp}</Text>}
         {batchEditing && <Text>已选 {selectedIds.length} 个账号</Text>}
         <div className="traffic-rate-fields">
           {metrics.map(metric => <RateInput key={metric} metric={metric} value={draft.rows[0][metric]}

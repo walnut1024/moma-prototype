@@ -1,3 +1,5 @@
+import { uiModified } from '../prototype-ui.mjs';
+
 const navigationPaths = {
   'operations': 'M2 3.6c0-.9.7-1.6 1.6-1.6h8.8c.9 0 1.6.7 1.6 1.6v6.2c0 .9-.7 1.6-1.6 1.6H8.8v1.1H12V14H4v-1.5h3.2v-1.1H3.6c-.9 0-1.6-.7-1.6-1.6V3.6Zm2 3.9 1.2 1.1 2.1-2.1 1.4 1.3 3.2-3.2-1.1-1.1-2.1 2.2-1.4-1.4L4 7.5Z',
   'maintenance': 'M9.8 1.6a4 4 0 0 1 1.5.1L9 4l.6 2 2 .6 2.3-2.3a4 4 0 0 1-5 5l-4.6 4.6a1.7 1.7 0 1 1-2.4-2.4l4.6-4.6a4 4 0 0 1 3.3-5.3Zm-6.5 10a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4Z',
@@ -19,6 +21,16 @@ const navigationPaths = {
   'global-routing': 'M6.6 1.3h2.8l.35 1.6 1.1.63 1.56-.48 1.4 2.43-1.2 1.1v1.27l1.2 1.12-1.4 2.42-1.56-.48-1.1.63-.35 1.6H6.6l-.35-1.6-1.1-.63-1.56.48-1.4-2.42 1.2-1.12V6.58l-1.2-1.1 1.4-2.43 1.56.48 1.1-.63zM8 5.15a2.15 2.15 0 1 0 0 4.3 2.15 2.15 0 1 0 0-4.3Z',
 };
 
+const demoNavigationPaths = {
+  enterprise: 'M6.4 2a2.65 2.65 0 1 1 0 5.3 2.65 2.65 0 0 1 0-5.3Zm4 1.2a2.2 2.2 0 0 1 0 4.4 3.8 3.8 0 0 0 0-4.4ZM6.4 8.3c2.8 0 4.6 1.4 4.6 3.3V14H1.8v-2.4c0-1.9 1.8-3.3 4.6-3.3Zm5.1.5c1.8.4 2.7 1.4 2.7 2.8V14h-2.1v-2.4c0-1.1-.2-2-.6-2.8Z',
+  clusters: 'M8 1.5 2 4.6 8 7.8l6-3.2L8 1.5ZM2 6.5l6 3.2 6-3.2V9l-6 3.2L2 9V6.5Zm0 4.1 6 3.2 6-3.2v1.2L8 15l-6-3.2v-1.2Z',
+  deployments: 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.3 4.8 11 8l-4.7 3.2V4.8Z',
+  'ops-benchmarks': 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm-.8 3h1.6v3.3l2.4 1.5-.8 1.3-3.2-2V4.5Z',
+  'ops-inference-backends': 'M4 2.5v1H2.5V5H4v2H2.5v2H4v2H2.5v1.5H4v1h8v-1h1.5V11H12V9h1.5V7H12V5h1.5V3.5H12v-1H4ZM6 5h4v6H6V5Z',
+  'ops-cache-acceleration': 'M8 1.6c3.2 0 5.8 1.1 5.8 2.4S11.2 6.4 8 6.4 2.2 5.3 2.2 4 4.8 1.6 8 1.6ZM2.2 6.4c1.1 1 3.3 1.7 5.8 1.7s4.7-.7 5.8-1.7v2.3c0 1.3-2.6 2.4-5.8 2.4S2.2 10 2.2 8.7V6.4Zm0 4.5c1.1 1 3.3 1.7 5.8 1.7s4.7-.7 5.8-1.7v1.2c0 1.3-2.6 2.4-5.8 2.4S2.2 13.4 2.2 12.1v-1.2Z',
+  'ops-model-files': 'M3.4 1.7h5.7l3.5 3.5v8.1a1.4 1.4 0 0 1-1.4 1.4H4.4a1.4 1.4 0 0 1-1.4-1.4V3.1a1.4 1.4 0 0 1 1.4-1.4Zm5.1 1.6v2.5H11L8.5 3.3ZM5.5 7.5v1.2h5V7.5h-5Zm0 2.8v1.2h5v-1.2h-5Z',
+};
+
 const controlPaths = {
   'collapse': 'M3.8 3h8.4a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2V4.2A1.2 1.2 0 0 1 3.8 3z M6 3v10 M10.6 6.2 8.8 8l1.8 1.8',
   'expand': 'M3.8 3h8.4a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2V4.2A1.2 1.2 0 0 1 3.8 3z M6 3v10 M8.8 6.2 10.6 8 8.8 9.8',
@@ -26,7 +38,7 @@ const controlPaths = {
 
 export default function AdminNavigationIcon({ name, fallback: Fallback }) {
   const control = controlPaths[name];
-  const path = control || navigationPaths[name];
+  const path = control || (uiModified && demoNavigationPaths[name]) || navigationPaths[name];
   if (!path) return <Fallback size={16} aria-hidden="true"/>;
   return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
     fill={control ? 'none' : 'currentColor'} stroke={control ? 'currentColor' : 'none'}

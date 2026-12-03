@@ -4,6 +4,9 @@ import { Banner, Button, Space, Toast, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
 import { Tabs } from './xa24/HaloUI.jsx';
 import { IconCopy, IconDownload } from './xa24/HaloIcons.jsx';
+import TableFieldHelp from '../components/TableFieldHelp';
+import { callLogFieldHelp } from '../components/call-log-field-help';
+import { uiModified } from '../prototype-ui.mjs';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import { AdminSideSheet } from './AdminOverlay';
 import AdminStatus from './AdminStatus';
@@ -41,18 +44,26 @@ async function copyText(value, success) {
   }
 }
 
-function RequestFacts({ row, trace, resultLabel }) {
+function RequestFacts({ row, trace, resultLabel, fromCallLogs }) {
+  const demoLog = uiModified && fromCallLogs;
+  const outcomeLabel = resultLabel ?? outcomes[row.outcome];
   const attempts = trace.attemptCount != null ? fmt(trace.attemptCount) + ' 次'
     : trace.recordedCount ? '已记录 ' + fmt(trace.recordedCount) + ' 次' : '未采集';
   const facts = [
     ['最终结果', <Space wrap>
-      <AdminStatus value={resultLabel ?? outcomes[row.outcome]} color={outcomeColor[row.outcome]}/>
+      {demoLog && outcomeLabel ? <span className="admin-log-status" data-tone={row.outcome}>{outcomeLabel}</span>
+        : <AdminStatus value={outcomeLabel} color={outcomeColor[row.outcome]}/>}
       <Text type="secondary">{row.status > 0 ? 'HTTP ' + row.status : httpLabel(row.status)}</Text>
     </Space>],
-    ['总耗时', ms(row.duration)], ['首 Token 时延', ms(row.ttft)], ['上游尝试', attempts],
+    ['总耗时', ms(row.duration), callLogFieldHelp.duration],
+    ['首 Token 时延', ms(row.ttft), callLogFieldHelp.ttft],
+    ['上游尝试', attempts],
   ];
   return <dl className="admin-request-log-facts" aria-label="请求摘要">
-    {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {facts.map(([label, value, description]) => <div key={label}>
+      <dt>{demoLog && description ? <TableFieldHelp name={`${label}（ms）`} description={description}/> : label}</dt>
+      <dd>{value}</dd>
+    </div>)}
   </dl>;
 }
 
@@ -221,7 +232,7 @@ export default function RequestLogDetail({ row, attemptId, evidence, canViewFull
   const owner = (row.tenantName || row.projectName) && <Text type="secondary" title={row.project}>
     {[row.tenantName, row.projectName].filter(Boolean).join(fromCallLogs ? ' / ' : ' · ')}
   </Text>;
-  const copyId = row.requestId && <Button size="small" theme="borderless" icon={<IconCopy aria-hidden="true"/>}
+  const copyId = row.requestId && <Button size="small" theme="borderless" icon={uiModified && fromCallLogs ? undefined : <IconCopy aria-hidden="true"/>}
     onClick={() => copyText(row.requestId, 'Request ID 已复制')}>复制 Request ID</Button>;
   const title = fromCallLogs ? '请求详情' : <div className="admin-request-log-title">
     <Title heading={5} component="h2">请求详情</Title>
@@ -232,13 +243,14 @@ export default function RequestLogDetail({ row, attemptId, evidence, canViewFull
   const activeTab = tab === 'raw' && !canViewFullLog ? (fromCallLogs ? 'summary' : 'trace') : tab;
   return <AdminSideSheet visible closeOnEsc width={fromCallLogs ? 'min(820px, 100vw)' : 'min(920px, 100vw)'}
     className={fromCallLogs ? 'admin-request-log-sheet admin-call-log-detail' : 'admin-request-log-sheet'}
+    footer={uiModified && fromCallLogs ? null : undefined}
     label="请求详情" title={title} onCancel={close}>
     <div ref={tabsRoot}>
       {fromCallLogs && <div className="admin-call-log-detail-heading">
         <div className="admin-request-log-title">{requestId}{owner}</div>
         {copyId}
       </div>}
-      {fromCallLogs && <RequestFacts row={row} trace={trace} resultLabel={evidence?.resultLabel}/>}
+      {fromCallLogs && <RequestFacts row={row} trace={trace} resultLabel={evidence?.resultLabel} fromCallLogs/>}
       <Tabs activeKey={activeTab} onChange={setTab} keepDOM={false} aria-label="请求详情视图">
         <Tabs.TabPane itemKey="summary" tab="摘要日志">
           {!fromCallLogs && <RequestFacts row={row} trace={trace} resultLabel={evidence?.resultLabel}/>}

@@ -71,13 +71,13 @@
   white-space: nowrap;
 }
 .tenant-xa26-home .txh-control { border: 1px solid #d4dfed; color: #263853; background: #fff; }
+.txh-hero .txh-control { min-height: 30px; padding-inline: 14px; border-radius: 4px; }
+.txh-hero .txh-scope-trigger { padding-inline: 8px; border-radius: 7px; }
 .tenant-xa26-home .txh-control:hover { border-color: #a8c5fa; color: var(--txh-blue); }
 .tenant-xa26-home .txh-primary { border-color: #1a6aff; color: #fff; background: #1a6aff; }
 .tenant-xa26-home .txh-primary:hover { border-color: #1157da; color: #fff; background: #1157da; }
 .tenant-xa26-home .txh-link { padding-inline: 4px; border: 0; background: transparent; color: var(--txh-blue); }
 .tenant-xa26-home .txh-link:hover { background: #eaf1ff; text-decoration: underline; }
-.tenant-xa26-home .txh-delete { color: #bf3e43; }
-.tenant-xa26-home .txh-delete:hover { background: #fff0f0; }
 .txh-toggle {
   display: inline-flex;
   max-width: 100%;
@@ -136,11 +136,15 @@
   background: #fff;
 }
 .txh-search input { width: 170px; padding: 4px 0; border: 0; font: inherit; color: var(--txh-text); background: transparent; outline: 0; }
+.txh-projects .txh-search { width: 196px; min-height: 32px; border-radius: 4px; }
+.txh-projects .txh-search input { width: 100%; min-width: 0; }
+.txh-projects .txh-search svg { flex: none; color: #1f1f21; }
+.txh-projects .txh-control { min-height: 32px; border-radius: 4px; }
 .txh-search:focus-within { border-color: #1a6aff; }
 .txh-search input::placeholder { color: #77859a; }
 .tenant-xa26-home .txh-search input:focus-visible { outline: none; }
 .txh-scope-menu .txh-search input { width: 100%; min-width: 0; }
-.txh-funds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(64%, 680px); min-height: 78px; }
+.txh-funds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: min(64%, 455px); min-height: 78px; }
 .txh-funds > div { display: grid; align-content: start; gap: 1px; min-width: 0; }
 .txh-funds > div + div { border-left: 1px solid #e6eaf0; padding-left: 20px; }
 .txh-funds dt { color: #465773; font-size: 12px; line-height: 18px; }
@@ -148,7 +152,7 @@
 .txh-funds > :first-child dd { color: #1a6aff; }
 .txh-funds small { color: var(--txh-muted); font-size: 11px; }
 
-.txh-projects, .txh-usage { display: grid; gap: 14px; }
+.txh-projects { display: grid; gap: 14px; }
 .txh-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .txh-projects .txh-section-head { min-height: 50px; }
 .txh-section-head p, .txh-section-head > span { font-size: 12px; color: var(--txh-muted); }
@@ -164,7 +168,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 298px;
   overflow: hidden;
   border: 1px solid var(--txh-border);
   border-radius: 15px;
@@ -189,7 +192,7 @@
   pointer-events: none;
   mix-blend-mode: multiply;
 }
-.txh-project-title, .txh-project-facts, .txh-project-footer { display: flex; align-items: center; gap: 8px; }
+.txh-project-title, .txh-project-footer { display: flex; align-items: center; gap: 8px; }
 .tenant-xa26-home .txh-project-open { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 28px; padding: 0; border: 0; background: transparent; color: #162941; font-size: 18px; font-weight: 650; }
 .txh-project-open:enabled::after { position: absolute; z-index: 1; inset: 0; content: ""; }
 .txh-project-open span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -198,35 +201,21 @@
 .txh-project-open:hover svg { background: #dbe9ff; }
 .txh-tag { flex: none; padding: 1px 7px; border-radius: 5px; color: #144aab; background: #dbe9ff; font-size: 11px; font-weight: 650; }
 .txh-project-status { display: flex; align-items: center; gap: 5px; color: #586780; font-size: 11px; white-space: nowrap; }
-.txh-project-status::before { width: 6px; height: 6px; border-radius: 50%; background: #8794a9; content: ""; }
-.txh-project-status[data-active=true]::before { background: #159675; }
+.txh-project-status::before { width: 6px; height: 6px; border-radius: 50%; background: var(--status-color, #159675); content: ""; }
+.txh-project-status[data-tone='stopped'], .txh-project-status[data-tone='reached'] { --status-color: #d42b46; }
+.txh-project-status[data-tone='warning'] { --status-color: #a8620b; }
 .txh-project-cover p { display: -webkit-box; margin-top: 5px; color: #52627a; font-size: 12px; line-height: 18px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.txh-project-body { display: grid; align-content: start; flex: 1; gap: 12px; padding: 6px 18px 10px; }
+.txh-project-body { display: grid; align-content: start; flex: 1; gap: 12px; padding: 6px 18px 14px; }
 .txh-project-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .txh-project-stats dt { color: var(--txh-muted); font-size: 12px; }
 .txh-project-stats dd { overflow-wrap: anywhere; margin-top: 3px; color: #12253b; font-size: 19px; line-height: 1.35; font-weight: 570; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-.txh-budget { display: grid; gap: 4px; color: var(--txh-muted); font-size: 12px; }
-.txh-budget > :first-child { display: flex; justify-content: space-between; gap: 8px; }
-.txh-budget strong { color: var(--txh-text); font-weight: 500; }
-.txh-budget small, .txh-project-facts { color: var(--txh-muted); font-size: 11px; }
 .txh-track { overflow: hidden; height: 5px; border-radius: 999px; background: #eef1f7; }
 .txh-track i { display: block; height: 100%; border-radius: inherit; background: var(--rank-ink, #1a6aff); }
-.txh-budget .txh-track { height: 4px; }
-.txh-project-facts { justify-content: space-between; flex-wrap: wrap; }
 .txh-project-footer { flex-wrap: wrap; padding: 8px 15px 8px 18px; border-top: 1px solid color-mix(in srgb, var(--edge) 20%, white); }
-.tenant-xa26-home .txh-expand { justify-self: center; padding-inline: 11px; color: #475d7b; font-size: 12px; }
+.tenant-xa26-home .txh-expand { justify-self: center; align-self: center; padding-inline: 11px; color: #475d7b; font-size: 12px; }
 .txh-expand[aria-expanded=true] svg { transform: rotate(180deg); }
 
-.txh-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 12px; }
-.txh-kpis > div { display: grid; align-content: center; gap: 6px; min-width: 0; min-height: 114px; padding: 15px 16px; background: #f6f7fb; border-radius: 12px; }
-.txh-kpis > div > span { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.txh-kpis > div > span svg { flex: none; color: var(--metric-ink, #486cc8); }
-.txh-kpis > :nth-child(2) { --metric-ink: #7855bf; }
-.txh-kpis > :nth-child(3) { --metric-ink: #168281; }
-.txh-kpis > :nth-child(4) { --metric-ink: #12815f; }
-.txh-kpis > :nth-child(5) { --metric-ink: #397ba5; }
-.txh-kpis strong { overflow-wrap: anywhere; color: #031129; font-size: 24px; line-height: 1.3; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
-.txh-kpis small { color: var(--txh-muted); font-size: 12px; }
+.txh-period-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; color: #65758b; font-size: 12px; }
 
 .txh-analytics { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
 .txh-panel {
@@ -275,7 +264,7 @@
   .txh-funds { width: 76%; }
   .txh-funds > div + div { padding-left: 12px; }
   .txh-hero::before { inset-inline-start: 50%; background-size: auto 80%; opacity: .72; }
-  .txh-project-grid, .txh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .txh-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .txh-analytics { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {
@@ -284,7 +273,8 @@
   .txh-hero::before { inset: 5px var(--txh-inset) auto 58%; height: 85px; background-size: auto 100%; }
   .txh-hero h1 { font-size: clamp(24px, 7vw, 30px); }
   .txh-hero-head > p { max-width: 65vw; }
-  .txh-funds { width: 100%; gap: 5px; }
+  .txh-funds { width: 100%; gap: 5px; grid-template-columns: minmax(0, 1fr); }
+  .txh-funds > div + div { border-left: 0; border-top: 1px solid #eef0f4; padding: 8px 0 0; }
   .txh-funds dd { font-size: 17px; line-height: 24px; }
   .txh-funds small { font-size: 10px; }
   .txh-project-grid { grid-template-columns: minmax(0, 1fr); }
@@ -292,6 +282,4 @@
   .txh-projects .txh-search { flex: 1; min-width: 0; }
   .txh-projects .txh-search input { width: 100%; min-width: 0; }
   .txh-panel { padding: 16px; }
-  .txh-kpis { gap: 8px; }
-  .txh-kpis > div { padding: 11px 12px; }
 }

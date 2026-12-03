@@ -9,7 +9,7 @@ import { canMutate, commitAdminState, isGatewayRouteRemoval } from '../src/admin
 import { gatewayRouteHeaderIssue } from '../src/admin-v2/gateway-route-headers.mjs';
 import { orderActivationCommand, simulateRequest, applyAdjustment } from '../src/admin-v2/domain.js';
 import { addExistingOrganizationMembers, organizationAccountChoices, organizationManagementScope, scopedOrganization,
-  tenantOrganizationChanges, projectRouting, projectRouteChanges } from '../src/tenant-data.mjs';
+  tenantOrganizationChanges } from '../src/tenant-data.mjs';
 import { activeProjectMembers, experienceKeyId, projectAccess, projectRole, PROJECT_ADMIN, tenantProjectAdmin } from '../src/project-access.mjs';
 import { changeProject, newProject } from '../src/project-configuration.mjs';
 import { changeProjectKeys } from '../src/project-keys.mjs';
@@ -34,7 +34,7 @@ const collections = [
   'tenants', 'users', 'memberships', 'organizations', 'projects', 'apiKeys', 'grants',
   'orders', 'products', 'prices', 'bills', 'ledger', 'settlements', 'adjustments', 'announcements',
   'routes', 'limits', 'fallbacks', 'releases', 'caches', 'requests', 'alerts', 'incidents', 'integrations',
-  'clusters', 'artifacts', 'deployments', 'admins', 'tenantRoutes', 'projectRoutes', 'identityEvents', 'customerApplications', 'audits',
+  'clusters', 'artifacts', 'deployments', 'admins', 'tenantRoutes', 'identityEvents', 'customerApplications', 'audits',
 ];
 const directCollections = new Set(['products','prices','orders','bills','settlements','adjustments','routes','alerts','incidents','integrations','clusters']);
 const usageFields = usage => usage ? {input:usage.input_tokens,output:usage.output_tokens,cached:usage.cached_tokens,seconds:usage.seconds,characters:usage.characters,images:usage.images} : null;
@@ -49,11 +49,8 @@ const encoded = value => {
 };
 const conflict = () => issue(409, 'REVISION_CONFLICT', '工作区已有更新，请载入新版本；当前输入保留');
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9:_.-]{1,200}$/.test(value);
-export const validCallMetadata = metadata => metadata === undefined || metadata && typeof metadata === 'object' &&
-  !Array.isArray(metadata) && Object.keys(metadata).every(field=>field==='_user') &&
-  (metadata._user === undefined || typeof metadata._user === 'string' && metadata._user.trim().length > 0 && metadata._user.length <= 128);
 export const validCallModel = model => typeof model === 'string' &&
-  (/^@preset\/[A-Za-z0-9_.:-]{2,50}$/.test(model) || /^project@[A-Za-z0-9][A-Za-z0-9_-]{1,49}$/.test(model) || /^[A-Za-z0-9][A-Za-z0-9._/:-]{0,199}$/.test(model));
+  (/^@preset\/[A-Za-z0-9_.:-]{2,50}$/.test(model) || /^[A-Za-z0-9][A-Za-z0-9._/:-]{0,199}$/.test(model));
 
 const activeMarketOrders = async (db,tenantId) => (await db.prepare(`SELECT p.tenant_id AS tenantId,o.id AS callId
   FROM market_orders p JOIN offers o ON o.record_id=p.offer_id
@@ -88,7 +85,9 @@ async function applicationState(db, actor) {
   const [row, model] = await Promise.all([referenceRow(db), loadModelWorkspace(db, actor, { command: true, simulation: false })]);
   if (row.commit_seq !== model.commitSeq) conflict();
   const reference = JSON.parse(row.reference_json);
-  const state = { ...reference, ...model, cloudOperations: false, revision: row.application_revision, identityGeneration: reference.identityGeneration || 0 };
+  // Keep retired route records in the stored reference, outside the active workspace.
+  const { projectRoutes: _projectRoutes, ...activeReference } = reference;
+  const state = { ...activeReference, ...model, cloudOperations: false, revision: row.application_revision, identityGeneration: reference.identityGeneration || 0 };
   for (const key of collections) if (key !== 'admins') state[key] = reference[key] || [];
   state.admins = model.admins.map(account => ({ account:account.loginCode || account.id, ...(reference.admins || []).find(item => item.id === account.id), ...account }));
   return { row, reference, state };
@@ -213,7 +212,7 @@ export async function applicationBootstrap(db, actor, configured = []) {
   const requests=mergeProjectFacts(projectFacts, [...facts.requests, ...state.requests])
     .map(({requestBody:_request,responseBody:_response,requestHash:_hash,rejection:_rejection,...fact}) => withRequestScope(state,fact));
   if(maintenance)return maintenanceView(state,row.model_revision,requests,events);
-  const { cloudMockState: _snapshot, projectRoutes: _projectRoutes, announcements: _announcements, ...view } = state;
+  const { cloudMockState: _snapshot, announcements: _announcements, ...view } = state;
   if (actor.role === '平台管理员') {
     const savedPolicy = state.globalRoutingParameters;
     view.globalRoutingParameters = globalRoutingValues({
@@ -295,9 +294,10 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
     issue(403,'customer_unavailable','当前客户空间不可用');
   }
   if (internal && key.billingType==='Token Plan') issue(403,'INTERNAL_SPACE','企业内用空间不使用套餐密钥');
-  const {requestId,model,messages,metadata}=body;
+  const {requestId,model,messages}=body;
   const answer='模拟调用已完成。';
-  const requestHash=await hash([key.id,key.credentialVersion,model,messages,metadata?._user?.trim(),...(body.routing ? [body.routing] : [])]);
+  // The null slot keeps existing request fingerprints stable for supported calls.
+  const requestHash=await hash([key.id,key.credentialVersion,model,messages,null,...(body.routing ? [body.routing] : [])]);
   const direct = await marketModelService(db,key.tenantId,model);
   if (direct) {
     const project = customerProject(state,state.projects.find(item=>item.id===key.projectId && item.tenantId===key.tenantId));
@@ -318,7 +318,7 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   }
   const simulationState={...state,requests:mergeProjectFacts(facts,state.requests)};
   const result=simulateRequest(simulationState,{requestId,keyId:key.id,modelId:model,
-    metadata:{_user:metadata?._user?.trim()},marketOrders,cacheKey,internal,allowedModelTypes:['text','multimodal'],
+    marketOrders,cacheKey,internal,allowedModelTypes:['text','multimodal'],
     allowMissingCost:true,
     costTier:body.routing?.cost_tier,
     usage:mockTextUsage(effectiveInput,answer),
@@ -416,6 +416,15 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
   const { operationId, expectedRevision, action } = body;
   if (!validId(operationId) || key !== operationId || !Number.isSafeInteger(expectedRevision) || typeof action?.type !== 'string') issue(400, 'INVALID_INPUT', '操作标识或修订号无效');
   safeAction(action);
+  if (action.type === 'simulateInvocation' && ['平台管理员', '运维人员'].includes(actor.role)) {
+    const data = action.data || {};
+    const { requestId, keyId, modelId, forceTimeout, purpose } = data;
+    if (![requestId, keyId].every(validId) || !validCallModel(modelId) ||
+        Object.keys(data).some(field => !['requestId', 'keyId', 'modelId', 'forceTimeout', 'purpose'].includes(field)) ||
+        forceTimeout !== undefined && typeof forceTimeout !== 'boolean' || !diagnosticCall({ purpose })) {
+      issue(422, 'BUSINESS_BLOCKED', '模拟调用配置无效');
+    }
+  }
   const digest = await hash(body), replay = await receipt(db, actor, key, digest, operationId);
   if (replay) return replay;
   const { row, reference, state } = await applicationState(db, actor);
@@ -488,12 +497,10 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     } else if (action.type === 'adjustment' && actor.role === '平台管理员') {
       next = applyAdjustment(state, action.id, action.approved === true, action.reason);
     } else if (action.type === 'simulateInvocation' && ['平台管理员', '运维人员'].includes(actor.role)) {
-      const { requestId,keyId,modelId,forceTimeout,purpose,metadata } = action.data || {};
-      if (![requestId,keyId].every(validId) || !validCallModel(modelId) || !validCallMetadata(metadata) ||
-          forceTimeout!==undefined && typeof forceTimeout!=='boolean' || !diagnosticCall({purpose})) throw Error('模拟调用配置无效');
+      const { requestId,keyId,modelId,forceTimeout,purpose } = action.data;
       const keyRecord=state.apiKeys.find(item=>item.id===keyId && item.kind!=='experience' && item.status!=='已删除');
       if (!keyRecord?.tenantId || !keyRecord.projectId) throw Error('请选择已归属项目的 API Key');
-      const requestHash=await hash([actor.id,keyId,modelId,forceTimeout===true,purpose,metadata?._user?.trim()]);
+      const requestHash=await hash([actor.id,keyId,modelId,forceTimeout===true,purpose,null]);
       const [existing,marketOrders] = await Promise.all([readProjectFacts(db,keyRecord.tenantId),activeMarketOrders(db,keyRecord.tenantId)]);
       const previous=existing.find(item=>item.requestId===requestId);
       if (previous) {
@@ -502,7 +509,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
       }
       const simulationState={...state,requests:mergeProjectFacts(existing,state.requests)};
       const result=simulateRequest(simulationState,{requestId,keyId,modelId,forceTimeout:forceTimeout===true,
-        purpose,metadata:{_user:metadata?._user?.trim()},marketOrders});
+        purpose,marketOrders});
       if (result.duplicate) issue(409,'REQUEST_ID_CONFLICT','调用标识已用于其他请求');
       invocationFact={...result.request,requestHash};
       next={...state,revision:result.state.revision,audits:result.state.audits};
@@ -771,7 +778,7 @@ export async function tenantWorkspace(db, session) {
   const visible = allRequests.filter(row => !diagnosticCall(row) && (canManage || (!row.projectId || byProject.has(row.projectId)) &&
     (byProject.get(row.projectId)?.canManage || (row.actorUserId || (!row.projectId && row.userId)) === identity.userId || keyIds.has(row.keyId))));
   const requests = visible.map(row => ({
-    ...pick(row,['id','requestId','modelId','publicModelId','serviceId','tenantId','projectId','projectRouteId','routeMatch','keyId','httpStatus','error','usage','durationMs','ttftMs','createdAt','updatedAt','billingType','subscriptionId','source','stream','purpose']),
+    ...pick(row,['id','requestId','modelId','publicModelId','serviceId','tenantId','projectId','keyId','httpStatus','error','usage','durationMs','ttftMs','createdAt','updatedAt','billingType','subscriptionId','source','stream','purpose']),
     ...(row.contentRetained && byProject.get(row.projectId)?.canManage ? pick(row,['requestBody','responseBody']) : {}),
   }));
   const logKeys = effectiveKeys.map(row => pick(row,['id','name','projectId','billingType','secretPreview']));
@@ -825,7 +832,7 @@ export async function tenantWorkspace(db, session) {
     applications:user ? state.customerApplications.filter(application=>application.applicantUserId===user.id) : [],
     backendUserId:identity.userId,canManage,internal, revision:state.revision, orders:publicOrders(orders), plans:publicOrders(plans), keys, requests, logKeys,
     services: catalogue.services, projectServices, canCreateProject:access.canCreate,
-    projects:visibleProjects, accountProjects, projectRouting:projectRouting(context),
+    projects:visibleProjects, accountProjects,
     routes: visibleProjectRoutes(context),
     models, organization, projectMembers, projectAudits, projectBudgets, report };
 }
@@ -852,7 +859,7 @@ export async function tenantCommand(db, session, body) {
   const addingExistingMembers = action === 'organization' && data?.type === 'addExistingMembers';
   if (body.tenantId !== tenant.id) issue(409, 'TENANT_CHANGED', '客户空间已变化，请重新打开操作');
   if (!validId(operationId) || !Number.isSafeInteger(expectedRevision) ||
-      !['keys','organization','routes','projectRoute','projectCreate','projectUpdate','subscribe','certifyPersonal','certifyEnterprise'].includes(action)) issue(400, 'INVALID_INPUT', '客户操作或修订号无效');
+      !['keys','organization','routes','projectCreate','projectUpdate','subscribe','certifyPersonal','certifyEnterprise'].includes(action)) issue(400, 'INVALID_INPUT', '客户操作或修订号无效');
   if (addingExistingMembers && !session.admin) issue(403, 'FORBIDDEN', '只有平台管理员可以批量添加已有账号');
   safeAction(data);
   const digest = await hash([session.admin ? 'admin:' + session.admin.id : session.user.id,body]), replay = await db.prepare('SELECT tenant_id,request_hash FROM tenant_operations WHERE id=?').bind(operationId).first();
@@ -861,7 +868,7 @@ export async function tenantCommand(db, session, body) {
     return { operationId };
   }
   const [{ row, state, reference }, catalogue] = await Promise.all([applicationState(db, { id: tenant.id, role: '客户' }),
-    ['keys','routes','projectRoute','subscribe'].includes(action) || action === 'projectUpdate' && data?.type === 'models' ? marketCatalogue(db, session) : null]);
+    ['keys','routes','subscribe'].includes(action) || action === 'projectUpdate' && data?.type === 'models' ? marketCatalogue(db, session) : null]);
   if (state.revision !== expectedRevision || session.commitSeq!==row.commit_seq || !row.application_revision) conflict();
   if (tenant.internal && (action==='subscribe' || action==='keys' && data?.billing==='Token Plan')) {
     issue(403,'INTERNAL_SPACE','企业内用空间不使用订购套餐');
@@ -922,11 +929,6 @@ export async function tenantCommand(db, session, body) {
       next = tenantOrganizationChanges(context, { ...data, audit: [] });
       const pending=new Set(next.memberships.filter(member=>member.tenantId===tenant.id && member.status==='待加入').map(member=>member.id));
       revokedInvitations=state.memberships.filter(member=>member.tenantId===tenant.id && member.status==='待加入' && !pending.has(member.id)).map(member=>member.id);
-    } else if (action === 'projectRoute') {
-      const routeServices = services.filter(row=>!row.independentService && row.projectServiceId).map(row=>({...row,id:row.projectServiceId}));
-      next = projectRouteChanges(context, data?.route, {remove:data?.remove === true, operationId}, routeServices);
-      projectAudits = [{ projectId:data.route.projectId, action:data.remove ? '删除项目路由' : data.route.id ? '编辑项目路由' : '创建项目路由',
-        objectId:data.route.id || 'project-route-' + operationId }];
     } else {
       if (!data || data.id != null && !validId(data.id)) throw Error('路由配置无效');
       next = changeTenantRoute(context, data, catalogue.services.filter(row=>!row.independentService), 'route-' + operationId);
@@ -934,7 +936,7 @@ export async function tenantCommand(db, session, body) {
     }
     assertPersonalProjects(state, next);
   } catch (error) { issue(422, 'BUSINESS_BLOCKED', error.message); }
-  const now = Date.now(), actionName = { keys: '维护 API Key', organization: '维护组织成员', routes: '维护智能路由', projectRoute: '维护项目路由',
+  const now = Date.now(), actionName = { keys: '维护 API Key', organization: '维护组织成员', routes: '维护智能路由',
     subscribe:'订购 Token Plan',certifyPersonal:'提交个人实名认证',certifyEnterprise:'提交企业认证' }[action];
   const audits = projectAudits.length ? projectAudits : action === 'keys' ? [] : [{action:addingExistingMembers ? '批量添加成员' : actionName,prototypeFact:true,
     ...(action==='organization' && {departmentIds:organizationAuditDepartments(state,next,context)})}];

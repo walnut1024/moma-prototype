@@ -1,4 +1,5 @@
 import { useChannelText } from './channel-language';
+import { uiModified } from '../prototype-ui.mjs';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import AdminCollapsePanel from './AdminCollapsePanel';
@@ -36,6 +37,7 @@ import { deploymentPlaygroundTargets } from './deployment-playground';
 import { pdEffectiveEnvironment, pdNamedParameter, pdRoleRecipe, pdRouterCommand, pdRouterExample, roleEnvironmentEntries } from './deployment-pd-recipes';
 import { DeploymentHistoryPanel, DeploymentImportDialog, DeploymentInstancesTable, DeploymentLogPanel,
   DeploymentMonitorPanel, DeploymentYamlDialog, exportDeploymentYaml } from './DeploymentOperationsUI';
+import deploymentArtwork from './xa28-artwork/inference-deployments.png';
 import './deployment-management.css';
 
 const { Paragraph, Text, Title } = Typography;
@@ -1189,12 +1191,12 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
 
 const detailTabs = [['overview','概览'],['monitoring','监控'],['instances','实例'],['gpu','GPU 资源'],['config','配置']];
 
-function DeploymentActions({ item, can, go, ask, tools }) {
+function DeploymentActions({ item, can, go, ask, tools, inline = false }) {
   const t = useChannelText();
   const menu = [
-    { name:'编辑', disabled:!can || inProgress(item), onClick:()=>go({ view:'edit',deployment:item.id }) },
+    { key:'edit', name:'编辑', disabled:!can || inProgress(item), onClick:()=>go({ view:'edit',deployment:item.id }) },
     { name:t('在 Playground 中打开'), disabled:!tools.canPlayground(item), onClick:()=>tools.openPlayground(item) },
-    { name:'监控详情', onClick:()=>go({ deployment:item.id,tab:'monitoring' }) },
+    { key:'monitor', name:'监控详情', onClick:()=>go({ deployment:item.id,tab:'monitoring' }) },
     { name:'基准测试', disabled:!tools.canBenchmark(item), onClick:()=>tools.onBenchmark(item) },
     { name:item.scalingSchedule?.paused ? '恢复定时伸缩' : confirmTitles.start,
       disabled:!can || !['失败','停止'].includes(item.status), onClick:()=>ask(item,'start') },
@@ -1206,6 +1208,14 @@ function DeploymentActions({ item, can, go, ask, tools }) {
     { name:'导出 YAML', onClick:()=>tools.exportRows([item]) },
     { name:'删除', type:'danger', disabled:!can, onClick:()=>ask(item,'delete') },
   ].map(entry=>({node:'item',...entry}));
+  if (inline) {
+    const buttons = menu.filter(action => action.key === 'edit' || action.key === 'monitor');
+    return <div className="deployment-row-actions">
+      {buttons.map(action => <Button key={action.name} size="small" theme="borderless" disabled={action.disabled}
+        onClick={action.onClick}>{action.key === 'monitor' ? t('监控') : t(action.name)}</Button>)}
+      <AdminActionMenu label={`${item.name} ${t('更多')}`} items={menu.filter(item => !buttons.includes(item))}>{t('更多')}</AdminActionMenu>
+    </div>;
+  }
   return <AdminActionMenu label={`${item.name} ${t('操作')}`} items={menu}>{t('操作')}</AdminActionMenu>;
 }
 
@@ -1383,7 +1393,7 @@ function DeploymentReplicasCell({ item, can, save }) {
   const [issue,setIssue] = useState('');
   const roles = item.roles ? Object.entries(item.roles) : [];
   const instances = roles.length ? deploymentInstances([item]) : [];
-  if (!draft) return <div className="admin-table-record">
+  if (!draft) return <div className={`admin-table-record${uiModified && !roles.length ? ' deployment-replicas-inline' : ''}`}>
     <AdminStatus value={item.status}/>
     {roles.length ? roles.map(([role,count])=><Text key={role} size="small">{roleNames[role]} {item.readyReplicas == null ? '—' : instances.filter(row=>row.role===role && row.state==='running').length} / {count}</Text>)
       : <Text size="small">{item.readyReplicas ?? '—'} / {item.replicas}</Text>}
@@ -1481,67 +1491,91 @@ function DeploymentList({ state, params, can, go, ask, tools, infrastructure }) 
   const columns = [
     { title: '名称', width: 235, dataIndex: 'name', sorter:(a,b)=>a.name.localeCompare(b.name), render: (name, item) => {
       const categoryLabel = modelTypeOptions.find(([value])=>value===models.find(row=>row.id===item.modelId)?.type)?.[1];
-      return <Space wrap><Button size="small" theme="borderless" onClick={() => details(item)}>{name}</Button>
+      return <Space wrap={!uiModified} className={uiModified ? 'deployment-model-name' : undefined}>
+        <Button size="small" theme="borderless" title={name} onClick={() => details(item)}>{name}</Button>
         {categoryLabel && <Tag size="small">{categoryLabel}</Tag>}</Space>;
     } },
     { title: '集群', dataIndex:'clusterId', width: 142, sorter:(a,b)=>String(a.clusterId || '').localeCompare(String(b.clusterId || '')),
       render: (_, item) => state.clusters.find(row=>row.id===item.clusterId)?.name || '—' },
     { title: '来源', dataIndex:'source', width: 215, sorter:(a,b)=>String(a.repository || a.weightPath || '').localeCompare(String(b.repository || b.weightPath || '')),
       render: (_,item)=>item.repository ? `${item.source || ''} / ${item.repository}` : item.weightPath || item.source || '—' },
-    { title: '副本数', dataIndex:'replicas', width: 166, sorter:(a,b)=>a.replicas-b.replicas,
+    { title: '副本数', dataIndex:'replicas', width: uiModified ? 228 : 166, sorter:(a,b)=>a.replicas-b.replicas,
       render: (_,item)=><DeploymentReplicasCell key={item.id} item={item} can={can} save={tools.scaleDirect}/> },
-    { title: '创建时间', width: 150, dataIndex:'createdAt', render:time,
+    { title: '创建时间', width: uiModified ? 174 : 150, dataIndex:'createdAt',
+      render: value => uiModified ? <span className="deployment-model-created" title={time(value)}>{time(value)}</span> : time(value),
       sorter:(a,b)=>String(a.createdAt ?? '').localeCompare(b.createdAt ?? '') },
-    { title: '操作', key: 'actions', width: 90, fixed: 'right', render: (_, item) => <DeploymentActions item={item} can={can} go={go} ask={ask} tools={tools}/> },
+    { title: '操作', key: 'actions', width: uiModified ? 160 : 90, fixed: 'right', render: (_, item) =>
+      <DeploymentActions item={item} can={can} go={go} ask={ask} tools={tools} inline={uiModified}/> },
   ];
   const targetIndex = target ? deploymentTablePage(rows,columns,sort,{currentPage:1,pageSize:rows.length}).findIndex(item=>item.id===target) : -1;
   const landingPage = targetIndex < 0 ? 1 : Math.floor(targetIndex / size) + 1;
   const page = Math.max(1, Math.min(Math.floor(Number(params.get('page'))) || landingPage, Math.ceil(rows.length / size) || 1));
   const visible = deploymentTablePage(rows,columns,sort,{currentPage:page,pageSize:size});
+  const changeLayout = layout => change({ layout: layout === 'models' ? null : layout });
+  const layoutSelect = <Choice label="部署视图" value={instanceView ? 'instances' : 'models'}
+    options={[[ 'models', '模型列表' ], [ 'instances', '实例列表' ]]} onChange={changeLayout}/>;
+  const demoLink = !tools.inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/deployments' }}>
+    {translateLabel('进入可操作演示')}
+  </Text>;
+  const createDeployment = !instanceView && <Dropdown trigger="click" render={<Dropdown.Menu>
+    {deploymentSources.map(source=><Dropdown.Item key={source} disabled={tools.inferenceDemo && source==='模型库'}
+      onClick={()=>source==='模型库' ? tools.onNavigate('ops-model-library') : go({view:'create',source},false,true)}>{source}</Dropdown.Item>)}
+    <Dropdown.Item onClick={tools.openImport}>YAML 文件</Dropdown.Item>
+  </Dropdown.Menu>}>
+    <Button theme="solid" icon={uiModified ? <i className="haloe-icon haloe-icon-chevron-down" aria-hidden="true"/> : <IconPlus aria-hidden="true"/>}
+      iconPosition={uiModified ? 'right' : undefined} disabled={!can}>部署模型</Button>
+  </Dropdown>;
+  const batchActions = [
+    ...Object.entries({ start: '批量启动', stop: '批量停止', delete: '批量删除' }).map(([operation, name]) => ({ node: 'item', name,
+      type: operation === 'delete' ? 'danger' : undefined,
+      disabled: !can || !selectedRows.length || selectedRows.some(row=>operation==='start' && !['停止','失败'].includes(row.status) || operation==='stop' && row.status==='停止'),
+      onClick: () => tools.askBatch(selectedRows, operation, () => setSelected([])) })),
+    { node: 'item', name: '批量导出 YAML', disabled: !selectedRows.length, onClick: () => tools.exportRows(selectedRows) },
+    { node: 'item', name: '清空选择', disabled: !selectedRows.length, onClick: () => setSelected([]) },
+  ];
+  const modelFilters = <>
+    <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} showClear aria-label="搜索部署"
+      placeholder="搜索服务名称、部署编码或模型" value={query} onChange={q => change({ q })}/>
+    <Choice label="筛选集群" value={cluster} options={[[ 'all', '全部集群' ], ...state.clusters.map(item => [item.id, item.name])]}
+      onChange={cluster => change({ cluster })}/>
+    <Choice label="模型类型" value={category} options={[[ 'all','全部模型类型' ], ...modelTypeOptions]}
+      onChange={category=>change({category})}/>
+    <Choice label="按状态筛选" options={listTabs} value={filter} onChange={status=>change({status:status==='all' ? null : status})}/>
+    <FilterReset onClick={() => change({ q: null, status: null, cluster: null, category:null })}/>
+    <Button theme="borderless" icon={<IconRefresh aria-hidden="true"/>} aria-label="刷新" loading={tools.refreshing} onClick={tools.refresh}/>
+    <Button theme="borderless" onClick={()=>setExpanded(expanded.length?[]:visible.map(row=>row.id))}>{expanded.length?'全部收起':'全部展开'}</Button>
+  </>;
 
   return <>
-    <AdminPageHeading title={translateLabel("模型部署")} description="部署和管理自有模型推理服务，查看资源、就绪状态与部署事件。">
-      <Space wrap>
-        {!tools.inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/deployments' }}>
-          {translateLabel('进入可操作演示')}
-        </Text>}
-        {!instanceView && (
-          <Dropdown trigger="click" render={<Dropdown.Menu>
-            {deploymentSources.map(source=><Dropdown.Item key={source} disabled={tools.inferenceDemo && source==='模型库'}
-              onClick={()=>source==='模型库' ? tools.onNavigate('ops-model-library') : go({view:'create',source},false,true)}>{source}</Dropdown.Item>)}
-            <Dropdown.Item onClick={tools.openImport}>YAML 文件</Dropdown.Item>
-          </Dropdown.Menu>}>
-            <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!can}>部署模型</Button>
-          </Dropdown>
-        )}
-      </Space>
+    <AdminPageHeading title={translateLabel("模型部署")} description="部署和管理自有模型推理服务，查看资源、就绪状态与部署事件。"
+      artwork={uiModified ? deploymentArtwork : undefined}>
+      {!uiModified && <Space wrap>{demoLink}{createDeployment}</Space>}
     </AdminPageHeading>
-    <Card>
-      <Tabs activeKey={instanceView?'instances':'models'} onChange={layout=>change({layout:layout==='models'?null:layout})}>
+    <Card className={uiModified ? 'deployment-list-card' : undefined}>
+      {!uiModified && <Tabs activeKey={instanceView?'instances':'models'} onChange={changeLayout}>
         <Tabs.TabPane itemKey="models" tab="模型列表"/>
         <Tabs.TabPane itemKey="instances" tab="实例列表"/>
-      </Tabs>
+      </Tabs>}
+      {uiModified && <FilterToolbar className="admin-list-toolbar deployment-list-toolbar">
+        <Space wrap className="deployment-list-actions">
+          {createDeployment}
+          {layoutSelect}
+          {instanceView ? demoLink : <>
+            <Button disabled={batchActions[0].disabled} onClick={batchActions[0].onClick}>{batchActions[0].name}</Button>
+            <AdminActionMenu label="批量操作" items={batchActions.slice(1)}>更多</AdminActionMenu>
+            {selectedRows.length > 0 && <Text>已选 {selectedRows.length} 条</Text>}
+          </>}
+        </Space>
+        {!instanceView && modelFilters}
+      </FilterToolbar>}
       {instanceView ? <DeploymentInstanceList state={state} params={params} can={can} go={go} tools={tools} infrastructure={infrastructure}/> : <>
-      <FilterToolbar className="admin-list-toolbar">
-        <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} showClear aria-label="搜索部署"
-          placeholder="搜索服务名称、部署编码或模型" value={query} onChange={q => change({ q })}/>
-        <Choice label="筛选集群" value={cluster} options={[[ 'all', '全部集群' ], ...state.clusters.map(item => [item.id, item.name])]}
-          onChange={cluster => change({ cluster })}/>
-        <Choice label="模型类型" value={category} options={[[ 'all','全部模型类型' ], ...modelTypeOptions]}
-          onChange={category=>change({category})}/>
-        <Choice label="按状态筛选" options={listTabs} value={filter} onChange={status=>change({status:status==='all' ? null : status})}/>
-        <FilterReset onClick={() => change({ q: null, status: null, cluster: null, category:null })}/>
-        <Button theme="borderless" icon={<IconRefresh aria-hidden="true"/>} aria-label="刷新" loading={tools.refreshing} onClick={tools.refresh}/>
-        <Button theme="borderless" onClick={()=>setExpanded(expanded.length?[]:visible.map(row=>row.id))}>{expanded.length?'全部收起':'全部展开'}</Button>
-      </FilterToolbar>
-      <Space wrap className="admin-list-toolbar">
+      {!uiModified && <FilterToolbar className="admin-list-toolbar">{modelFilters}</FilterToolbar>}
+      {!uiModified && <Space wrap className="admin-list-toolbar">
         {selectedRows.length>0 && <Text>已选 {selectedRows.length} 条</Text>}
-        {['start','stop','delete'].map(operation=><Button key={operation} type={operation==='delete'?'danger':'primary'}
-          disabled={!can || !selectedRows.length || selectedRows.some(row=>operation==='start' && !['停止','失败'].includes(row.status) || operation==='stop' && row.status==='停止')}
-          onClick={()=>tools.askBatch(selectedRows,operation,()=>setSelected([]))}>{operation==='start'?'批量启动':operation==='stop'?'批量停止':'批量删除'}</Button>)}
-        <Button disabled={!selectedRows.length} onClick={()=>tools.exportRows(selectedRows)}>批量导出 YAML</Button>
-        <Button theme="borderless" disabled={!selectedRows.length} onClick={()=>setSelected([])}>清空选择</Button>
-      </Space>
+        {batchActions.slice(0, 4).map(action => <Button key={action.name} type={action.type || (action.name === '批量导出 YAML' ? undefined : 'primary')}
+          disabled={action.disabled} onClick={action.onClick}>{action.name}</Button>)}
+        <Button theme="borderless" disabled={batchActions[4].disabled} onClick={batchActions[4].onClick}>{batchActions[4].name}</Button>
+      </Space>}
       <Table size="small" rowKey="id" dataSource={visible} scroll={{ x: 'max(100%, 1000px)' }} onChange={({ sorter })=>setSort(sorter)}
         columns={columns.map(column=>column.sorter ? { ...column,sorter:true,sortOrder:sort?.dataIndex===column.dataIndex ? sort.sortOrder : false } : column)}
         rowSelection={{ selectedRowKeys:selected,onChange:setSelected }} expandedRowKeys={expanded}
@@ -1551,6 +1585,7 @@ function DeploymentList({ state, params, can, go, ask, tools, infrastructure }) 
         pagination={{ currentPage: page, pageSize: size, total: rows.length, pageSizeOpts: deploymentPageSizes, showSizeChanger: true, showTotal: true,
           onPageChange: page => go({ page }, false, true), onPageSizeChange: size => change({ size }) }}
         empty={query || filter !== 'all' || cluster !== 'all' ? '没有符合条件的部署，请调整或重置筛选。' : '暂无模型部署。'}/>
+      {uiModified && demoLink && <div className="deployment-list-demo">{demoLink}</div>}
       </>}
     </Card>
   </>;
