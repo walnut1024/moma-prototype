@@ -72,7 +72,5 @@ test('retired requirements links open the permitted workbench home after sign-in
     assert.equal(loginDestination(returnTo, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
     assert.equal(loginDestination(returnTo), LOGIN_BASE + '?page=home');
   }
-  for (const document of ['workbench-requirements', 'model-operations']) {
-    assert.equal(loginLocation('/api/v1/docs/' + document), LOGIN_BASE + '#/auth/login');
-  }
+  assert.equal(loginLocation('/api/v1/docs/model-operations'), LOGIN_BASE + '#/auth/login');
 });

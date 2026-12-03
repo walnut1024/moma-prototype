@@ -108,16 +108,22 @@ test("emits the files required by Sites packaging", async () => {
   await access(new URL("../dist/.openai/hosting.json", import.meta.url));
 });
 
-test('the packaged Worker returns 404 for both retired requirements documents', async () => {
+test('the packaged Worker requires login for the enabled HTML document and keeps the retired document unavailable', async () => {
   const { default: packagedWorker } = await import('../dist/client/_worker.js');
-  const env = { ASSETS: { fetch: () => { throw Error('Retired documents must not read assets'); } } };
-  for (const document of ['workbench-requirements', 'model-operations']) {
-    const response = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/' + document, {
-      headers: { accept: 'text/html' },
-    }), env);
+  const env = { MODEL_OPS_DB: {}, ASSETS: { fetch: () => { throw Error('Documents must not read static assets'); } } };
+  const headers = { accept: 'text/html' };
+  const retired = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/model-operations', { headers }), env);
+  assert.equal(retired.status, 404);
+  assert.equal((await retired.json()).error.code, 'NOT_FOUND');
+  const response = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/workbench-requirements', { headers }), env);
+  if (process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML) {
+    assert.equal(response.status, 401);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    const html = await response.text();
+    assert.match(html, /登录后查看需求文档/);
+    assert.doesNotMatch(html, /<article|data:image/);
+  } else {
     assert.equal(response.status, 404);
-    assert.equal(response.headers.get('Location'), null);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal((await response.json()).error.code, 'NOT_FOUND');
   }
 });

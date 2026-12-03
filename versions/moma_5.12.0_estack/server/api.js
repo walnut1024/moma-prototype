@@ -25,6 +25,9 @@ import { loadModelWorkspace } from './model-repository.js';
 import { supplierDirectory } from '../src/admin-v2/moma-provider.js';
 import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
 import { channelHealthCatalogue } from '../src/admin-v2/channel-health-catalogue.mjs';
+import { DEMO_BASE } from '../src/prototype-ui.mjs';
+import { WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_ROUTE, canReadWorkbenchRequirements } from '../src/workbench-requirements.mjs';
+import workbenchRequirementsHtml from './workbench-requirements-content.js';
 const COOKIE = 'moma5120_v2_session';
 const encoder = new TextEncoder();
 const MAX_BODY = 256 * 1024;
@@ -44,6 +47,32 @@ const json = (value, status = 200, fields = {}) => {
   headers.set('X-Content-Type-Options','nosniff');
   return Response.json(value,{status,headers});
 };
+function workbenchRequirementsResponse(body, method, status = 200) {
+  return new Response(method === 'HEAD' ? null : body, { status, headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'private, no-store',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Vary': 'Accept',
+  } });
+}
+
+function workbenchRequirementsSignIn(status) {
+  const title = status === 401 ? '登录后查看需求文档' : '当前账号无权查看需求文档';
+  const action = status === 401 ? '登录管理后台' : '切换后台账号';
+  const href = DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(WORKBENCH_REQUIREMENTS_PATH);
+  return `<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · MoMA</title><style>
+body{margin:0;padding:clamp(1rem,5vw,3rem);min-height:100vh;box-sizing:border-box;display:grid;place-items:center;background:#f3f6fb;color:#182b42;font:1rem/1.65 system-ui,sans-serif}
+main{width:min(100%,28rem);box-sizing:border-box;border:1px solid #dbe4ef;border-radius:.8rem;background:#fff;padding:clamp(1.25rem,5vw,2rem)}
+h1{margin:0;font-size:clamp(1.25rem,5vw,1.65rem);line-height:1.35}p{margin:.7rem 0 1.25rem;color:#46586d}
+a{display:inline-block;color:#fff;background:#164f9b;padding:.6rem 1rem;border-radius:.35rem;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}a:focus-visible{outline:3px solid #2b71c9;outline-offset:3px}
+</style></head><body><main><h1>${title}</h1><p>请使用平台管理员或运营人员账号登录。</p><a href="${href}">${action}</a></main></body></html>`;
+}
+
 const cookie = (token, age = 28800) => `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=${API_PREFIX}; Max-Age=${age}`;
 const fields = (body, allowed) => {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => !allowed.includes(key))) fail(400, 'INVALID_INPUT', '请求字段无效');
@@ -251,10 +280,27 @@ async function route(request, env, requestId) {
   const credentialPath = /^\/channels\/([A-Za-z0-9:_.-]{1,200})\/verify-credential$/.exec(path);
   const newServices = path === '/model-services-new';
   const serviceSalesPath = path === '/model-service-sales';
-  const known = path === '/channel-health' || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const requirementsPath = path === WORKBENCH_REQUIREMENTS_ROUTE && Boolean(workbenchRequirementsHtml);
+  const known = requirementsPath || path === '/channel-health' || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
+  if (requirementsPath) {
+    try {
+      const actor = await authenticate(request, db);
+      if (!canReadWorkbenchRequirements(actor.role)) fail(403, 'FORBIDDEN', '当前账号无权查看管理工作台需求文档');
+    } catch (error) {
+      const expectsHtml = method === 'GET' && request.headers.get('accept')?.includes('text/html');
+      if (expectsHtml && error instanceof ApiError && (error.code === 'SESSION_EXPIRED' || error.code === 'FORBIDDEN')) {
+        return workbenchRequirementsResponse(workbenchRequirementsSignIn(error.status), method, error.status);
+      }
+      throw error;
+    }
+    if (method !== 'GET' && method !== 'HEAD') {
+      return json({ error: { code: 'METHOD_NOT_ALLOWED', message: '请求方法不支持', requestId } }, 405, { Allow: 'GET, HEAD' });
+    }
+    return workbenchRequirementsResponse(workbenchRequirementsHtml, method);
+  }
   const installedLicense = await readInstalledLicense(db);
   const boundLicense = installedLicense ? effectiveInstalledLicense(installedLicense) : deploymentLicense(env);
   const license = !boundLicense.managed && (await readProjectSpacePolicy(db)).operatingMode === 'internal'
