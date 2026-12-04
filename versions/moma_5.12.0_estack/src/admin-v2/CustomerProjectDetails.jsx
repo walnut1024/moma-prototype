@@ -1,21 +1,18 @@
 import { useChannelText } from './channel-language';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { internalSpace } from '../operating-space.mjs';
-import { Banner, Button, Card, Input, Space, Tabs, Toast, Typography } from './xa24/HaloUI.jsx';
-import { IconArrowLeft, IconSearch } from './xa24/HaloIcons.jsx';
+import { Button, Card, Input, Space, Tabs, Typography } from './xa24/HaloUI.jsx';
+import { IconSearch } from './xa24/HaloIcons.jsx';
 import { maskApiKey } from '../api-key-utils.mjs';
 import { DEFAULT_PAGE_SIZE, FilterToolbar, PAGE_SIZES } from '../components/FilterControls';
-import { PROJECT_ADMIN, projectModelEnabled, projectRole, projectRoleLabel } from '../project-access.mjs';
+import { projectModelEnabled, projectRole, projectRoleLabel } from '../project-access.mjs';
 import { projectSpend } from '../project-call.mjs';
 import { activeProjectSpendBudget, millionTokens, PROJECT_BUDGET_PERIODS } from '../project-token-budget.mjs';
 import { EnterpriseDialog, EnterpriseFacts, EnterpriseStatus, EnterpriseTable } from './EnterpriseUI';
-import { Choice, CopyId } from './ServiceUI';
+import { CopyId } from './ServiceUI';
 import { customerKeys, customerModelIds, keyProjectAccess, yuanMicros } from './customer-projects.mjs';
 import { enterpriseProjectDepartment } from './enterprise-members';
 import { canAccessPage } from './navigation.mjs';
-import { tenantHref } from './access-control.mjs';
-import { useTenantData } from '../useTenantData';
-import { ProjectLifecycleDialog, ProjectMembers, ProjectModels, ProjectSettings, ProjectTokenBudget, projectLifecycle } from '../components/ProjectConfiguration';
 import AdminPageHeading from './AdminPageHeading';
 import '../components/project-workspace.css';
 
@@ -98,7 +95,7 @@ export function AdminProjectTable({ state, tenants, projects, onProject, paginat
     keyCounts.set(keyScope, (keyCounts.get(keyScope) || 0) + 1);
   }
   return <EnterpriseTable pagination={pagination} minWidth={1160} columns={[
-    {title:'项目名称 / ID',width:210}, {title:'所属单位',width:124}, {title:'所属部门',width:144}, {title:'负责人',width:92},
+    {title:'项目名称 / ID',width:210}, {title:'所属组织',width:124}, {title:'所属部门',width:144}, {title:'负责人',width:92},
     {title:'项目预算',width:102}, {title:'可用模型数',width:96}, {title:'API 密钥',width:88},
     {title:'创建人',width:85}, {title:'创建时间',width:158}, {title:'状态',width:82},
   ]} empty={empty}
@@ -119,67 +116,9 @@ export function AdminProjectTable({ state, tenants, projects, onProject, paginat
     })}/>;
 }
 
-function ProjectAdministratorDialog({ tenant, project, close, onSaved }) {
-  const t = useChannelText();
-  const [selection, setSelection] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const accounts = new Map(tenant.organization.members.map(row=>[row.id,row.account]));
-  const choices = (tenant.projectMembers[project.id] || []).filter(row=>row.role!==PROJECT_ADMIN)
-    .map(row=>[row.id,[row.name,accounts.get(row.id)].filter(Boolean).join(' · ')]);
-  const selected = choices.some(([id])=>id===selection?.memberId);
-  const dismiss = () => { if (!saving) close(); };
-  async function save() {
-    if (saving || !selected) return;
-    setSaving(true);
-    setError('');
-    try {
-      const { memberId, ...options } = selection;
-      await tenant.updateProject(project.id,'members',{memberId,role:PROJECT_ADMIN},options);
-    } catch (issue) {
-      setError(issue.message);
-      setSaving(false);
-      return;
-    }
-    onSaved();
-  }
-
-  return <EnterpriseDialog title={t('指定项目管理员')} description={project.name} close={dismiss} closeOnEsc={!saving}
-    footer={<>
-      <Button onClick={dismiss} disabled={saving}>{t('取消')}</Button>
-      {!!choices.length && <Button theme="solid" onClick={()=>void save()} loading={saving} disabled={!selected}>{t('确认指定')}</Button>}
-    </>}>
-    {choices.length ? <Choice label="选择企业成员" placeholder={t('选择企业成员')} filter showClear disabled={saving}
-      options={choices} value={selection?.memberId} onChange={memberId=>{
-        setSelection(memberId ? {memberId,expectedRevision:tenant.revision,identityKey:tenant.identity.key} : null);
-        setError('');
-      }}/> : <Text type="secondary">{t('暂无可指定的企业成员')}</Text>}
-    {error && <Banner type="danger" closeIcon={null} description={error}/>}
-  </EnterpriseDialog>;
-}
-
-export default function CustomerProjectDetails({ state, tenant, project, tab, onTabChange, back, canWrite, reload, dirtyRef }) {
+export default function CustomerProjectDetails({ state, tenant, project, tab, onTabChange }) {
   const translateLabel = useChannelText();
-  const [assigning,setAssigning] = useState(false);
-  const [lifecycle,setLifecycle] = useState('');
-  const assignTrigger = useRef(null);
   const enterprise = tenant.type !== '个人';
-  const canConfigure = canWrite && ['正常','需关注'].includes(tenant.status) && project.status!=='已删除';
-  const workspace = useTenantData({adminTenantId:tenant.id,enabled:canConfigure});
-  const current = canConfigure && workspace.projects.find(row=>row.id===project.id && row.canManage && row.status!=='已删除');
-  const editor = {
-    ...workspace,
-    updateProject:async (...args)=>{
-      const result = await workspace.updateProject(...args);
-      void reload();
-      return result;
-    },
-  };
-  const canAssign = enterprise && current;
-  const closeAssignment = () => {
-    setAssigning(false);
-    requestAnimationFrame(()=>assignTrigger.current?.focus({preventScroll:true}));
-  };
   const allowedModels = customerModelIds(state, tenant.id);
   const models = new Map(state.models.map(model => [model.id, model.name]));
   const permissions = project.inheritsSpaceModels ? [...allowedModels].map(modelId =>
@@ -233,7 +172,7 @@ export default function CustomerProjectDetails({ state, tenant, project, tab, on
         ['达到上限后', spendBudget.stop ? '停止按量调用' : '继续调用']] : []),
     ]}/>
     <Title heading={6} component="h3">{translateLabel('模型权限与限流')}</Title>
-    {(project.inheritsSpaceModels || project.modelPermissions == null) && <Text type="secondary">继承单位模型授权</Text>}
+    {(project.inheritsSpaceModels || project.modelPermissions == null) && <Text type="secondary">继承组织模型授权</Text>}
     <EnterpriseTable columns={['模型', '项目 RPM', '项目 TPM', '授权状态']} empty="暂无已授权的模型"
       rows={permissions.map(({ modelId, rpm, tpm }) => ({ id:modelId, cells:[models.get(modelId) || modelId,
         quantity(rpm, '次/分钟'), quantity(tpm, 'Token/分钟'), project.status !== '正常' ? '项目当前不可用'
@@ -241,63 +180,32 @@ export default function CustomerProjectDetails({ state, tenant, project, tab, on
       ] }))}/>
   </div>;
   const selectedTab = Object.hasOwn(projectViews,tab) && (enterprise || tab!=='members') ? tab : 'overview';
-  const lifecycleActions = current && workspace.canCreateProject ? current.status==='停用' ? ['start','delete'] : ['delete'] : [];
   return <div className="admin-page-stack">
-    <div>
-      <Button theme="borderless" type="tertiary" icon={<IconArrowLeft aria-hidden="true"/>} onClick={back}>{translateLabel('返回项目列表')}</Button>
-    </div>
-    <AdminPageHeading title={project.name} description={<Text link={{href:tenantHref(tenant)}}>{tenant.name}</Text>}>
+    <AdminPageHeading title={project.name}>
       <Space wrap>
         <EnterpriseStatus value={project.status}/>
         {records}
       </Space>
     </AdminPageHeading>
-    {canConfigure && workspace.error && <Banner type="warning" closeIcon={null} description={<>
-      {workspace.error} <Button onClick={workspace.reload}>{translateLabel('重试')}</Button>
-    </>}/>}
     <Card>
       <Tabs className="admin-tenant-project-tabs" tabPaneMotion={false} keepDOM={false}
         aria-label={translateLabel('项目详情')} activeKey={selectedTab} onChange={onTabChange}>
       <Tabs.TabPane itemKey="overview" tab={translateLabel(projectViews.overview)}>
-        {current && enterprise && <div className="admin-tenant-project-actions">
-          <ProjectSettings tenant={editor} project={current} mode="details"/>
-          {lifecycleActions.map(intent=><Button key={intent} type={intent==='delete' ? 'danger' : 'primary'}
-            onClick={()=>setLifecycle(intent)}>{translateLabel(projectLifecycle[intent].label)}</Button>)}
-        </div>}
         {overview}
       </Tabs.TabPane>
       {enterprise && <Tabs.TabPane itemKey="members" tab={translateLabel(projectViews.members)}>
         <div className="admin-analytics-fields">
-          {canAssign && <div className="admin-tenant-project-actions">
-            <Button theme="solid" onClick={event=>{
-              assignTrigger.current=event.currentTarget;
-              setAssigning(true);
-            }}>{translateLabel('指定项目管理员')}</Button>
-          </div>}
-          {current ? <ProjectMembers tenant={editor} project={current} adminMembers={members}/>
-            : <EnterpriseTable columns={['成员', '项目角色', '企业成员状态', '登录身份状态']} empty="暂无明确分配的项目成员"
-              rows={members.map(row=>({id:row.id,cells:[row.name,translateLabel(projectRoleLabel(row.role)),row.memberStatus,row.loginStatus]}))}/>}
+          <EnterpriseTable columns={['成员', '项目角色', '企业成员状态', '登录身份状态']} empty="暂无明确分配的项目成员"
+              rows={members.map(row=>({id:row.id,cells:[row.name,translateLabel(projectRoleLabel(row.role)),row.memberStatus,row.loginStatus]}))}/>
         </div>
       </Tabs.TabPane>}
       <Tabs.TabPane itemKey="limits" tab={translateLabel(projectViews.limits)}>
-        {current ? <div className="admin-analytics-fields">
-          {enterprise ? <ProjectTokenBudget tenant={editor} project={current}/>
-            : <ProjectSettings tenant={editor} project={current} showAudit={false}/>}
-          <Title heading={6} component="h3">{translateLabel('模型权限与限流')}</Title>
-          <ProjectModels tenant={editor} project={current} dirtyRef={dirtyRef}/>
-        </div> : limits}
+        {limits}
       </Tabs.TabPane>
       <Tabs.TabPane itemKey="keys" tab={translateLabel(projectViews.keys)}>
         <div className="admin-analytics-fields"><CustomerProjectKeys state={state} tenant={tenant} project={project}/></div>
       </Tabs.TabPane>
       </Tabs>
     </Card>
-    {canAssign && assigning && <ProjectAdministratorDialog tenant={editor} project={current} close={closeAssignment}
-      onSaved={()=>{
-        closeAssignment();
-        Toast.success(translateLabel('项目管理员已指定'));
-      }}/>}
-    {current && lifecycle && <ProjectLifecycleDialog tenant={editor} project={current} intent={lifecycle}
-      onClose={()=>setLifecycle('')} onDone={()=>setLifecycle('')}/>}
   </div>;
 }

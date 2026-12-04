@@ -1,4 +1,5 @@
 import { useChannelText } from './channel-language';
+import { appProfile } from '../prototype-ui.mjs';
 import { loadAdminState, prepareModelServiceShowcase, completeModelServiceShowcase } from './CloudModelOperations';
 import { useState } from 'react';
 import { Banner as SemiBanner, Button as SemiButton, Tabs as SemiTabs, Typography as SemiTypography } from '@douyinfe/semi-ui';
@@ -26,7 +27,7 @@ export default function DevelopmentNotesDialog({ admin, open, close }) {
   const service = area === '前台与服务';
   const supply = area === '模型接入';
   const content = (service ? <>
-      {admin && <Paragraph>「组织管理」直接打开组织详情。外营站点可从顶部切换组织、打开全部组织或新建组织。系统管理员可从「模型授权」批量授权服务中的模型服务。组织详情的「项目」页签展示当前组织的项目。内用项目可在管理工作台查看，由单位管理员在用户控制台建立项目、配置成员并开通模型。对外运营时，系统管理员可从「项目」页签新建外营企业项目，并在项目详情配置成员、预算和限流。个人单位可打开默认项目。</Paragraph>}
+      {admin && <Paragraph>「组织管理」直接打开组织详情。外营站点可从顶部切换组织、打开全部组织或新建组织。系统管理员可从「模型授权」批量授权服务中的模型服务。{appProfile.features.enterpriseProjects && '组织详情的「项目」页签可查看本组织的项目。'}个人组织可打开默认项目。项目由具备权限的用户在用户控制台建立和管理。</Paragraph>}
       {!fresh && <><Heading>统一登录</Heading><Paragraph>个人、企业和后台共用一个登录入口。后台按角色进入运营或运维，各模块共用服务端会话；过期回统一登录并保留有权访问的原地址，无权限时显示拒绝访问。退出和账号切换撤销旧会话。</Paragraph><Heading>模型运营演示包</Heading>
       <Button disabled={mockBusy} onClick={async () => {
         setMockBusy(true);

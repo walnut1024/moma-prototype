@@ -388,7 +388,7 @@ export default function TrafficOperations({ state, dirtyRef }) {
   const accountColumns = [
     { title: '账号名称 / 用户 ID', width: 165,
       render: (_, row) => <div className="traffic-rate-cell"><Text strong>{row.name}</Text><Text type="tertiary">{row.id}</Text></div> },
-    { title: '所属单位', width: 195, render: (_, row) => {
+    { title: '所属组织', width: 195, render: (_, row) => {
       const tenants = row.tenants.map(tenant => tenant.name + '（' + (tenant.type === '个人' ? '个人' : '政企') + '）');
       if (!tenants.length) return '—';
       return <div className="traffic-rate-cell">{tenants.map((name, index) => <span key={row.tenants[index].id}>{name}</span>)}</div>;
@@ -486,9 +486,9 @@ export default function TrafficOperations({ state, dirtyRef }) {
                 <Text className={selectedIds.length ? undefined : 'sr-only'} type="tertiary" aria-live="polite">已选 {selectedIds.length} 个账号</Text>
               </div>
               <div className="admin-list-toolbar traffic-filter-toolbar">
-                <Input className="admin-list-search" icon={'search'} showClear value={accountQuery} aria-label="搜索账号" placeholder="搜索账号名称、用户 ID 或所属单位"
+                <Input className="admin-list-search" icon={'search'} showClear value={accountQuery} aria-label="搜索账号" placeholder="搜索账号名称、用户 ID 或所属组织"
                   onChange={value => { setAccountQuery(value); clearSelection(); }} disabled={Boolean(draft)}/>
-                <Choice translateOptions label="筛选所属单位类型" className="traffic-tenant-type" options={[[ 'all', '全部单位类型' ], ['个人', '个人'], ['政企', '政企']]} value={type}
+                <Choice translateOptions label="筛选所属组织类型" className="traffic-tenant-type" options={[[ 'all', '全部组织类型' ], ['个人', '个人'], ['政企', '政企']]} value={type}
                   onSelect={value => { setType(value); clearSelection(); }} disabled={Boolean(draft)}/>
                 <DefaultInline title={translateLabel("全局默认")} description={userDefaultHelp}>
                   {global ? <>

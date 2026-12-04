@@ -98,6 +98,8 @@ export default defineConfig(({ mode }) => {
   return {
     root: import.meta.dirname,
     base,
+    // Keep optimized modules inside the Vite root so imports share one browser URL.
+    cacheDir: path.join(import.meta.dirname, 'node_modules', '.vite', base.slice(1, -1)),
     resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
     css: { postcss: { plugins: [scopeHaloeStyles] } },
     optimizeDeps: { entries: ['index.html'], esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {

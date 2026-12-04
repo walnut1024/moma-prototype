@@ -5,16 +5,27 @@ import { save } from './model-commands.js';
 
 export function addPrototypeAccounts(state) {
   state.admins.push({ id:'yyg', account:'yyg', name:'系统管理员', role:'平台管理员', status:'已启用' });
-  for (const [id, name, type] of [['zqzh','政企演示账号','企业'],['grzh','个人演示账号','个人']]) {
+  const record={ createdAt:state.updatedAt, updatedAt:state.updatedAt, status:'正常', demo:true };
+  for (const [id, name, type, accountName = name] of [
+    ['zqzh','中信银行','企业','政企演示账号'],
+    ['grzh','个人演示账号','个人'],
+  ]) {
     const projectId='project-'+id, organizationId='org-'+id;
-    const record={ createdAt:state.updatedAt, updatedAt:state.updatedAt, status:'正常', demo:true };
     state.tenants.push({ ...record, id, name, type, ownerId:id, source:'内置演示' });
-    state.users.push({ ...record, id, name, nickname:name, login:id, initialized:true, registeredAt:state.updatedAt });
+    state.users.push({ ...record, id, name:accountName, nickname:accountName, login:id, initialized:true, registeredAt:state.updatedAt });
     state.projects.push({ ...record, id:projectId, name:'默认项目', ownerId:id, tenantId:id, budget:0 });
     if (type === '企业') {
       state.organizations.push({ ...record, id:organizationId, parentId:null, name, tenantId:id, ownerId:id });
-      state.memberships.push({ ...record, id:'member-'+id, name, userId:id, tenantId:id, projectIds:[projectId], organizationId, role:'租户管理员' });
+      state.memberships.push({ ...record, id:'member-'+id, name:accountName, userId:id, tenantId:id, projectIds:[projectId], organizationId, role:'租户管理员' });
     }
+  }
+  for (const [id, name] of [
+    ['zqzh-citic-jiantou','中信建投'],
+    ['zqzh-citic-securities','中信证券'],
+    ['zqzh-citic-group','中信集团'],
+  ]) {
+    state.tenants.push({ ...record, id, name, type:'企业', source:'内置演示' });
+    state.organizations.push({ ...record, id:'org-'+id, parentId:null, name, tenantId:id });
   }
 }
 

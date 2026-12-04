@@ -10,6 +10,7 @@ import { tenantModelAllowed, tenantQuotaEnabled, tenantQuotaError } from '../src
 import { resourceId } from '../src/resource-id.mjs';
 import { independentModelServiceSql, loadModelWorkspace } from './model-repository.js';
 import { modelServiceSupply } from './model-service-sales.js';
+import { assertModelVersionAliasTarget } from './model-version-aliases.js';
 import { marketProjectFact, projectChargeWrites, projectFactWrite, readProjectFact } from './project-facts.js';
 import { trafficAdmission } from './traffic-calls.js';
 
@@ -30,9 +31,19 @@ function readModelService(row) {
   };
 }
 
-export async function marketModelService(db, tenantId, callId) {
-  const row = await db.prepare(selectServices + ' AND n.call_id=?').bind(tenantId, callId).first();
+export async function marketModelService(db, tenantId, callId, alias) {
+  const row = alias
+    ? await db.prepare(selectServices + ' AND n.id=?').bind(tenantId, alias.targetServiceId).first()
+    : await db.prepare(selectServices + ' AND n.call_id=?').bind(tenantId, callId).first();
   return row && readModelService(row);
+}
+
+export async function modelVersionAliasReplay(db, tenantId, requestId, requestHash, model) {
+  const receipt = await db.prepare(`SELECT response_json FROM model_service_calls
+    WHERE tenant_id=? AND request_id=? AND request_hash=?`).bind(tenantId, requestId, requestHash).first('response_json');
+  const response = receipt && JSON.parse(receipt);
+  // The hash identifies the original requested model, while the response records the fixed target.
+  return response && response.model !== model ? response : null;
 }
 
 async function commerceWorkspace(db, tenant) {
@@ -195,7 +206,7 @@ function keyUsagePolicy(state, key, model, quantity, at) {
 }
 
 export async function invokeModelService(db, entry, {
-  tenant, user, project, projectState, body, requestHash, key = null, experienceOutput, sessionHash, expectedSequence,
+  tenant, user, project, projectState, body, requestHash, key = null, experienceOutput, sessionHash, expectedSequence, alias,
 }) {
   const {row,service} = entry;
   if (row.commit_seq !== expectedSequence) fail(409,'REVISION_CONFLICT','服务配置已变化，请重试');
@@ -219,6 +230,7 @@ export async function invokeModelService(db, entry, {
   if (!internal && !row.order_id) callError('order_required');
 
   const workspace = await commerceWorkspace(db,tenant);
+  if (alias) assertModelVersionAliasTarget(workspace, service, alias);
   const input = body.messages.map(message => message.content).join('\n');
   const output = '模拟调用已完成。';
   const inputTokens = mockTextUsage(input,'').input;
@@ -282,6 +294,7 @@ export async function invokeModelService(db, entry, {
   const fact = {
     ...marketProjectFact({project,user,usage,response,request:body,service:{id:service.id,modelId:service.id,callId:service.callId,model},at,internal}),
     requestHash, source, resultSource:'mock', callId:service.callId, ...(key && { keyId:key.id }),
+    ...(alias && { requestedModel: body.model, modelVersionAliasId: alias.id, modelVersionAliasRevision: alias.revision }),
     ...(!internal && {priceVersionId:price.id}),
     ...(denied ? {} : {procurementSnapshot,procurementVersionId:cost?.versionId ?? null,costStatus:cost ? 'confirmed' : 'pending',
       publicAtCall:!internal && stage === 'formal'}),

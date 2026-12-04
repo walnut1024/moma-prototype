@@ -24,11 +24,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from 'react-dom';
 import './admin-v2/xa24/xa24-overrides.css';
 import "./admin-v2/admin-shell.css";
+import { isManagedCustomerAccount } from './admin-v2/account-data-source';
 import { managedIndividualAccounts } from "./admin-v2/individual-users";
 import { managedEnterpriseTenants } from "./admin-v2/enterprise";
 import { LICENSE_NAMES, LICENSE_UNAVAILABLE } from './deployment-license.mjs';
 import AdminPageBoundary from "./admin-v2/AdminPageBoundary";
-import { adminProjectListHref, tenantHref } from './admin-v2/access-control.mjs';
+import { adminProjectRouteRedirect, tenantHref } from './admin-v2/access-control.mjs';
 import { AdminUIContext } from "./components/admin-ui-context";
 import { serviceOperationsUi } from "./admin-v2/ServiceUI";
 
@@ -45,6 +46,7 @@ const LicensePage = lazy(() => import('./admin-v2/LicensePage'));
 const CommerceAnalysis = lazy(() => import('./admin-v2/CommerceAnalysis'));
 const ObservabilityPage = lazy(() => import('./admin-v2/ObservabilityPages'));
 const BusinessOperationsPage = lazy(() => import('./admin-v2/BusinessOperationsPages'));
+const BillingTestPage = lazy(() => import('./admin-v2/BillingTestPage'));
 const PackageProduction = lazy(() => import('./admin-v2/PackageProduction'));
 const PackageData = lazy(() => import('./admin-v2/PackageData'));
 const AdminAccounts = lazy(() => import('./admin-v2/AdminAccounts'));
@@ -84,6 +86,7 @@ const NAVIGATION_ICONS = {
   'model-links': IconFlowChartStroked,
   market: IconAppCenter,
   prices: IconPriceTag,
+  'billing-test': IconChecklistStroked,
   materials: IconBookStroked,
   'package-production': IconBox,
   'package-data': IconBarChartVStroked,
@@ -207,7 +210,8 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   });
   const previousRole = useRef(state.currentRole);
   const allowedWorkspaces = availableWorkspaces(state.currentRole);
-  const canVisit = canAccessPage(state.currentRole, active, license, detailParams);
+  const canVisit = canAccessPage(state.currentRole, active, license, detailParams)
+    && (active !== 'projects' || appProfile.features.enterpriseProjects || resourceTenant?.type === '个人');
   const currentWorkspace = allowedWorkspaces.includes(workspace) ? workspace : allowedWorkspaces[0] || 'operations';
   const navigate = id => {
     if (interactiveDemo && !inferenceDemoPages.has(id.split('?')[0])) return;
@@ -220,12 +224,14 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       const id = pageFromHash(location.hash, state.currentRole, appProfile), nextWorkspace = pageWorkspace(id);
       const path = location.hash.split('?')[0];
       const params = new URLSearchParams(location.hash.split('?')[1] || '');
-      if (/^#\/admin-2\/projects\/?$/.test(path) && !params.get('project')) {
+      const projectRedirect = adminProjectRouteRedirect(path, params, appProfile.features.enterpriseProjects, () => {
         const preferred = internalSite ? state.spacePolicy.internalTenantId : params.get('tenant');
         const enterprises = managedEnterpriseTenants(state);
         const personal = managedIndividualAccounts(state).map(row=>row.tenant);
-        const tenant = preferred ? [...enterprises, ...personal].find(row=>row.id===preferred) : enterprises[0] || personal[0];
-        location.replace(adminProjectListHref(params,tenant));
+        return preferred ? [...enterprises, ...personal].find(row=>row.id===preferred) : enterprises[0] || personal[0];
+      });
+      if (projectRedirect) {
+        location.replace(projectRedirect);
         return;
       }
       const canonical = '#/admin-2/' + id;
@@ -272,20 +278,23 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const enterpriseDetailId = canVisit && active === 'tenants' ? (organizationView ? organizationTenant?.id : detailParams.get('enterprise')) : null;
   const detailEnterprise = enterpriseDetailId ? managedEnterpriseTenants(pageState).find(item => item.id === enterpriseDetailId) : null;
   const personalTenant = canVisit && active === 'tenants' ? managedIndividualAccounts(state).find(row => row.tenant.ownerId === detailParams.get('personal'))?.tenant : null;
-  const projectTenant = resourceTenant || (organizationView && !detailParams.has('tenant') ? organizationTenant : null);
-  const detailProject = active==='projects' && projectTenant && state.projects.find(row=>row.id===detailParams.get('project') && row.tenantId===projectTenant.id);
+  const projectTenantId = detailParams.get('tenant') || (organizationView ? organizationTenant?.id : null);
+  const projectTenant = active === 'projects' ? pageState.tenants?.find(item => item.id === projectTenantId
+    && isManagedCustomerAccount(item) && (item.type !== '个人' || item.ownerId)) : null;
+  const detailProject = projectTenant && state.projects.find(row=>row.id===detailParams.get('project') && row.tenantId===projectTenant.id);
   const projectName = detailProject && (projectTenant.type==='个人' ? '默认项目' : detailProject.name);
   const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && (detailConnection.name || detailConnection.id), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant });
   const resourceNames = new Set([detailProvider?.name, detailConnection?.name, detailEnterprise?.name,
-    personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectName,
+    personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectTenant?.name, projectName,
     state.deployments.find(item => item.id === detailParams.get('deployment'))?.name]);
   const breadcrumbLabel = label => english && !resourceNames.has(label) ? channelEnglish(label) : label;
-  const backBreadcrumb = breadcrumbs.findLast(({ href }) => href);
-  const detailBreadcrumbs = breadcrumbs.length > 2 && !breadcrumbs[0].href ? breadcrumbs.slice(1) : breadcrumbs;
+  const organizationListIsLast = active === 'tenants' && Boolean(breadcrumbs.at(-1)?.href);
+  const backBreadcrumb = organizationListIsLast || active === 'projects' ? null : breadcrumbs.findLast(({ href }) => href);
+  const detailBreadcrumbs = active !== 'projects' && breadcrumbs.length > 2 && !breadcrumbs[0].href ? breadcrumbs.slice(1) : breadcrumbs;
   const detailView = active === 'model-templates'
     ? ['template', 'templateImport'].includes(detailParams.get('view'))
     : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members', 'projects'].includes(active)
-      || active === 'tenants' && detailParams.has('create')
+      || organizationListIsLast || active === 'tenants' && detailParams.has('create')
       || breadcrumbs.slice(1, -1).some(({ href }) => href?.split('?')[0] === '#/admin-2/' + active);
   const hasAccount = state.admins.some(account => account.id === state.adminSession?.accountId && account.status === '已启用');
   const showPage = hasAccount && canVisit;
@@ -437,7 +446,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             <Banner type="warning" title="无访问权限" description={<Button onClick={() => navigate(WORKSPACE_HOME[allowedWorkspaces[0]] || 'dashboard')}>返回首页</Button>} closeIcon={null}/>
           ) : interactiveDemo && !inferenceDemo ? <Banner type="info" title="此页面不在可操作演示范围内" closeIcon={null}
             description={<Button onClick={() => navigate('deployments')}>返回可操作演示</Button>}/>
-          : organizationView && !organizationTenant ? <Banner type="warning" title="尚未配置默认政企单位" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
+          : organizationView && !organizationTenant ? <Banner type="warning" title="尚未配置默认政企组织" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
             {active === "model-operations-guide" ? <ModelOperationsGuide english={english}/>
             : active === "dashboard" ? <OperationsOverview state={factState} workbenchName={workbenchName} onNavigate={navigate}
               shortcuts={overviewShortcuts.filter(({ id }) => profileAllowsAdminPage(appProfile, id) && canAccessPage(state.currentRole, id, license))}/>
@@ -457,6 +466,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === 'business-analysis' ? <CommerceAnalysis state={state}/>
             : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}/>
             : active === "model-prices" ? <ModelPrices state={state} transact={transactModel} conflict={conflict} reload={reload} readOnly={commerceReadOnly}/>
+            : active === 'billing-test' ? <BillingTestPage/>
             : active === "tariff-dictionary" ? <MaterialDictionaryPage state={state} transact={transactModel} conflict={conflict}/>
             : active === 'providers-reference' ? <ChannelManagementNew state={state} transact={transactModel} conflict={conflict} reload={reload}
               workspaceTabs={workspaceTabs}/>
@@ -468,8 +478,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === "package-production" ? <PackageProduction state={state} transact={transact} conflict={conflict} params={detailParams} dirty={draftDirty}/>
             : active === 'traffic-limits' ? <TrafficOperations key={state.adminSession.accountId} state={state} dirtyRef={draftDirty}/>
             : active === "tenants" ? <CustomerPage key={organizationView ? 'organization' : 'customers'} state={pageState} transact={transact} transactIndividual={transactIndividual} reload={reload} conflict={conflict} dirtyRef={draftDirty} internal={organizationView}/>
-            : active === 'projects' ? <AdminProjects state={pageState} params={detailParams} internal={internalSite}
-              reload={reload} conflict={conflict} dirtyRef={draftDirty}/>
+            : active === 'projects' ? <AdminProjects state={pageState} params={detailParams} internal={internalSite}/>
             : active === 'organization-members' ? <TenantResources key={resourceTenant?.id}
               tenantId={resourceTenant?.id} tenantName={resourceTenant?.name} tab={detailParams.get('tab')}
               returnHref={resourceTenant && tenantHref(resourceTenant,{tab:'organization'})}

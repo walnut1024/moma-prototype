@@ -17,7 +17,8 @@ import { diagnosticCall, mockTextUsage, projectBudgetUsage, projectCallErrors, p
 import { mergeProjectFacts, projectChargeWrites, projectFactWrite, readProjectFact, readProjectFacts } from './project-facts.js';
 import { loadModelWorkspace, modelChanges } from './model-repository.js';
 import { marketCatalogue } from './market.js';
-import { invokeModelService, marketModelService } from './model-service-market.js';
+import { invokeModelService, marketModelService, modelVersionAliasReplay } from './model-service-market.js';
+import { findModelVersionAlias, validModelVersionAlias } from './model-version-aliases.js';
 import { addPackageOrders } from './market-packages.js';
 import { receipt, save } from './model-commands.js';
 import { addPrototypeAccounts } from './prototype-presets.js';
@@ -164,6 +165,7 @@ const withRequestScope = (state, row) => ({
 });
 const operationalRequest = row => ({
   ...pick(row,['id','requestId','traceId','createdAt','startedAt','admittedAt','httpStatus','modelId','modelType','publicModelId','callId',
+    'requestedModel','modelVersionAliasId','modelVersionAliasRevision',
     'tenantId','tenantName','projectId','projectName','projectRouteId','routeMatch','purpose','userId','actorUserId','keyId','source',
     'providerId','channelId','endpointId','evidenceSource','status','finalStatus','requestStatus','isCanceled','isTimeout','streamInterrupted','finishReason',
     'stream','errorCode','error','errorSource','cacheHit','durationMs','firstPacketMs','ttftMs','taskStatus','routeVersion','releaseId','usageUnit','usageConfirmed']),
@@ -298,14 +300,21 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   const answer='模拟调用已完成。';
   // The null slot keeps existing request fingerprints stable for supported calls.
   const requestHash=await hash([key.id,key.credentialVersion,model,messages,null,...(body.routing ? [body.routing] : [])]);
-  const direct = await marketModelService(db,key.tenantId,model);
+  let alias;
+  if (validModelVersionAlias(model)) {
+    const previous = await modelVersionAliasReplay(db, key.tenantId, requestId, requestHash, model);
+    if (previous) return previous;
+    alias = await findModelVersionAlias(db, model);
+  }
+  const direct = await marketModelService(db,key.tenantId,model,alias);
   if (direct) {
     const project = customerProject(state,state.projects.find(item=>item.id===key.projectId && item.tenantId===key.tenantId));
     const facts = await readProjectFacts(db,key.tenantId);
     const projectState = {...state,requests:mergeProjectFacts(facts,state.requests)};
     return invokeModelService(db,direct,{tenant:{...tenant,internal},user:{id:key.ownerId},project,projectState,
-      body,requestHash,key,expectedSequence:row.commit_seq});
+      body,requestHash,key,expectedSequence:row.commit_seq,alias});
   }
+  if (alias) issue(409,'ALIAS_TARGET_UNAVAILABLE','模型别名的目标模型服务不可用');
   const route = isTenantRouteCall(model) && keyTenantRoute(state, key, model);
   const version = route?.enabled ? activeTenantVersion(route) : null;
   const input = messages.map(item => item.content).join('\n');
@@ -316,6 +325,7 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   if (previous && (previous.requestHash!==requestHash || previous.source!=='API 调用')) {
     issue(409,'REQUEST_ID_CONFLICT','调用标识已用于其他请求');
   }
+  if (previous?.modelVersionAliasId) issue(409,'CALL_RECEIPT_EXPIRED','此调用已保存，调用响应已过期');
   const simulationState={...state,requests:mergeProjectFacts(facts,state.requests)};
   const result=simulateRequest(simulationState,{requestId,keyId:key.id,modelId:model,
     marketOrders,cacheKey,internal,allowedModelTypes:['text','multimodal'],
@@ -416,6 +426,9 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
   const { operationId, expectedRevision, action } = body;
   if (!validId(operationId) || key !== operationId || !Number.isSafeInteger(expectedRevision) || typeof action?.type !== 'string') issue(400, 'INVALID_INPUT', '操作标识或修订号无效');
   safeAction(action);
+  if (action.type === 'enterprise' && action.operation === 'toggle-key') {
+    issue(403,'FORBIDDEN','后台项目只读，请在用户控制台管理');
+  }
   if (action.type === 'simulateInvocation' && ['平台管理员', '运维人员'].includes(actor.role)) {
     const data = action.data || {};
     const { requestId, keyId, modelId, forceTimeout, purpose } = data;
@@ -429,7 +442,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
   if (replay) return replay;
   const { row, reference, state } = await applicationState(db, actor);
   if (state.revision !== expectedRevision || !row.application_revision) conflict();
-  let next, cancellation, invocationFact, projectAudit, initialCredential;
+  let next, cancellation, invocationFact, initialCredential;
   const savedPolicy=await readProjectSpacePolicy(db);
   const policy=license?.managed ? { ...savedPolicy, operatingMode:license.commercial ? 'factory' : 'internal' } : savedPolicy;
   const commerceCollections = ['products','orders','bills','ledger','settlements','adjustments'];
@@ -516,12 +529,12 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     } else {
       let command;
       if (action.type==='tenantServiceSettings') {
-        if (actor.role!=='平台管理员') issue(403,'FORBIDDEN','只有系统管理员可以配置单位服务');
-        if (!validId(action.tenantId) || Object.values(action.ids || {}).some(id=>!validId(id))) issue(400,'INVALID_INPUT','单位或配置标识无效');
+        if (actor.role!=='平台管理员') issue(403,'FORBIDDEN','只有系统管理员可以配置组织服务');
+        if (!validId(action.tenantId) || Object.values(action.ids || {}).some(id=>!validId(id))) issue(400,'INVALID_INPUT','组织或配置标识无效');
         const tenant = state.tenants.find(row=>row.id===action.tenantId);
-        if (!tenant || !allowsSpace(policy,tenant)) issue(403,'FORBIDDEN','目标单位不在当前使用范围内');
+        if (!tenant || !allowsSpace(policy,tenant)) issue(403,'FORBIDDEN','目标组织不在当前使用范围内');
         if (action.operation==='quota' && (!license?.commerceWritable || internalSpace(policy,tenant))) {
-          issue(403,'LICENSE_REQUIRED','预付费配额仅开放给商业单位');
+          issue(403,'LICENSE_REQUIRED','预付费配额仅开放给商业组织');
         }
         const result=tenantServiceTransaction({...state,spacePolicy:policy},action);
         command={type:'batch',objectId:action.tenantId,...result};
@@ -531,10 +544,6 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
       if (policy.operatingMode==='internal' && (action.type==='individual' || action.type==='enterprise' &&
           (action.operation==='create' || action.tenantId!==policy.internalTenantId))) {
         issue(403,'INTERNAL_SPACE','企业内用站点仅管理本企业');
-      }
-      if (action.type==='enterprise' && action.operation==='toggle-key' &&
-          internalSpace(policy,state.tenants.find(tenant=>tenant.id===action.tenantId))) {
-        issue(403,'FORBIDDEN','企业内用项目请在用户控制台管理');
       }
       const openingPersonal=action.type==='individual' && action.operation==='create';
       const openingEnterprise=action.type==='enterprise' && ['create','add-admin'].includes(action.operation);
@@ -563,11 +572,6 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
               .bind(JSON.stringify([...values]),JSON.stringify([...values])).first()) {
           issue(409,'LOGIN_CONFLICT','登录信息已存在，请选择已有账号');
         }
-      }
-      if (action.type==='enterprise' && action.operation==='toggle-key') {
-        const updated=next.apiKeys.find(item=>item.id===action.keyId && item.tenantId===action.tenantId);
-        if (updated?.projectId) projectAudit={tenantId:updated.tenantId,projectId:updated.projectId,objectId:updated.id,
-          action:updated.status==='有效'?'启用 API Key':'停用 API Key'};
       }
     }
   } catch (error) {
@@ -609,8 +613,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
   const { action: label, objectId, result, createdAt } = audit;
   return save(db, actor, state, key, operationId, digest, 'application.'+action.type,
     { operationId, revision: next.revision, ...(invocationFact ? {request:operationalRequest(withRequestScope(state,invocationFact))} : {}) }, statements,
-    { id: resourceId('audit-event'), actor: actor.role, actorId: actor.id, action: label, objectId, result, createdAt,
-      ...(projectAudit ? {projectAudit} : {}) }, 'application');
+    { id: resourceId('audit-event'), actor: actor.role, actorId: actor.id, action: label, objectId, result, createdAt }, 'application');
 }
 
 function tenantContext(state, {tenant,user:sessionUser,admin}) {
@@ -725,7 +728,7 @@ export async function adminTenantSession(db, actor, tenantId, license) {
   const tenant = tenants?.find(item => item.id === tenantId);
   const internal = !license.commercial;
   if (!activeCustomer(tenant) || !allowsSpace(policy,tenant) || (internal && !internalSpace(policy,tenant))) {
-    issue(403,'FORBIDDEN','目标单位不可管理');
+    issue(403,'FORBIDDEN','目标组织不可管理');
   }
   return { admin:actor, user:actor, tenant:{ ...tenant, grant:grants?.find(grant=>grant.subjectType==='tenant' && grant.subjectId===tenantId), internal:internal || internalSpace(policy,tenant) }, spaces:[], commitSeq:row.commit_seq };
 }
@@ -825,13 +828,13 @@ export async function tenantWorkspace(db, session) {
       delete project.tokenBudget;
       if (project.modelPermissions) project.modelPermissions = project.modelPermissions.map(({modelId}) => ({modelId}));
     }
-    return project;
+    return session.admin ? { ...project, canManage:false, canEdit:false } : project;
   });
   return { identity,canManageOrganization, systemAdministrator:Boolean(session.admin), profile:user && {id:user.id,account:user.login,name:user.nickname || user.name || customer.name,type:customer.type,status:customer.status,
     phone:user.phone,realNameCertification:user.realNameCertification,passwordManaged:session.passwordManaged},
     applications:user ? state.customerApplications.filter(application=>application.applicantUserId===user.id) : [],
     backendUserId:identity.userId,canManage,internal, revision:state.revision, orders:publicOrders(orders), plans:publicOrders(plans), keys, requests, logKeys,
-    services: catalogue.services, projectServices, canCreateProject:access.canCreate,
+    services: catalogue.services, projectServices, canCreateProject:!session.admin && access.canCreate,
     projects:visibleProjects, accountProjects,
     routes: visibleProjectRoutes(context),
     models, organization, projectMembers, projectAudits, projectBudgets, report };

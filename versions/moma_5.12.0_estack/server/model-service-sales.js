@@ -119,7 +119,7 @@ const actionFields = { price: ['items'], start: ['stage', 'grayTenantIds'], paus
 const saleCommandFields = ['action', 'serviceId', 'revision', 'operationId'];
 
 function selectedTenants(workspace, ids) {
-  if (!Array.isArray(ids) || ids.length > 1000) invalid('请选择有效的灰度单位');
+  if (!Array.isArray(ids) || ids.length > 1000) invalid('请选择有效的灰度组织');
   try { return serviceScope(workspace, { openScope: 'selected', tenantIds: ids }).tenantIds; }
   catch (error) { invalid(error.message); }
 }
@@ -184,7 +184,7 @@ export async function changeModelServiceSale(db, actor, body, key) {
     next.stage = 'paused';
   }
   if (action === 'scope') {
-    if (before.stage !== 'gray') invalid('仅灰度在售可修改销售单位');
+    if (before.stage !== 'gray') invalid('仅灰度在售可修改销售组织');
     next.grayTenantIds = selectedTenants(workspace, body.grayTenantIds);
   }
   const { revision: nextRevision, ...record } = next;

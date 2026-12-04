@@ -85,6 +85,7 @@ export default defineConfig(({ mode }) => {
     envPrefix: [],
     define: {
       'import.meta.env.VITE_MOMA_XA27': 'true',
+      'import.meta.env.VITE_MOMA_PRIVATE_SITE': JSON.stringify(process.env.VITE_MOMA_PRIVATE_SITE || ''),
       'import.meta.env.VITE_PLATFORM': JSON.stringify('duoyun'),
       'import.meta.env.VITE_APP_PAGE_URL': JSON.stringify(base),
       'import.meta.env.VITE_APP_BASE_URL': JSON.stringify('/api/v1'),

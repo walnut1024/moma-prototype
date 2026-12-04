@@ -111,14 +111,14 @@ test('model sales enforce one stable sale, immutable quotes and real technical p
   assert.ok(checks.filter(check => !check.warning).every(check => check.passed));
   const tenantId = scopeTenants(source)[0].id;
   const missingGrayUnits = await command('start', 1, { stage: 'gray' }, 400);
-  assert.equal(missingGrayUnits.error.message, '请选择有效的灰度单位');
+  assert.equal(missingGrayUnits.error.message, '请选择有效的灰度组织');
   await command('start', 1, { stage: 'gray', grayTenantIds: ['unknown-tenant'] }, 400);
   await command('start', 1, { stage: 'gray', grayTenantIds: [tenantId] });
   assert.equal((await list()).rows[0].stage, 'gray');
   assert.deepEqual((await list()).rows[0].grayTenantIds, [tenantId]);
   await command('start', 2, { stage: 'formal' });
   const formalScopeError = await command('scope', 3, { grayTenantIds: [tenantId] }, 400);
-  assert.equal(formalScopeError.error.message, '仅灰度在售可修改销售单位');
+  assert.equal(formalScopeError.error.message, '仅灰度在售可修改销售组织');
   const operationId = crypto.randomUUID();
   await request('/model-operations/commands', { cookie: admin, body: {
     operationId, expectedRevision: source.revision,

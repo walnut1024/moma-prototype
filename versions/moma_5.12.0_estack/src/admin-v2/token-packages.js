@@ -2,7 +2,7 @@ import { resourceId } from '../resource-id.mjs';
 export const PACKAGE_KINDS = { subscription: '订阅套餐', pack: '资源包' };
 export const PACKAGE_STATUS = { draft: '草稿', ready: '待上架', listed: '已上架', unlisted: '已下架' };
 export const PACKAGE_PERIODS = { month: '月', quarter: '季', year: '年' };
-export const PACKAGE_USER_TYPES = { enterprise: '政企单位', individual: '个人单位' };
+export const PACKAGE_USER_TYPES = { enterprise: '政企组织', individual: '个人组织' };
 export const MAX_PACKAGE_DISPLAY_ORDER = 200;
 export const MAX_PACKAGE_TYPE_LENGTH = 24;
 export const MAX_PACKAGE_USAGE_LENGTH = 500;
@@ -135,9 +135,9 @@ export function packageConfig(values, publish, packageTypes, eligibleModels) {
   if (price && !/^\d+(\.\d{1,2})?$/.test(price)) throw new Error('售价须为非负金额，最多保留两位小数');
   const userTypes = values.userTypes ?? [];
   if (!Array.isArray(userTypes) || userTypes.some(type => typeof type !== 'string' || !Object.hasOwn(PACKAGE_USER_TYPES, type))) {
-    throw new Error('支持订购的单位类型无效');
+    throw new Error('支持订购的组织类型无效');
   }
-  if (publish && !userTypes.length) throw new Error('请至少选择一种支持订购的单位类型');
+  if (publish && !userTypes.length) throw new Error('请至少选择一种支持订购的组织类型');
   const packageType = text(values.packageType, '套餐类型', 80);
   if (packageType && !packageTypes.some(([id]) => id === packageType)) throw new Error('请选择已有的套餐类型');
   const modelIds = values.modelIds ?? [];

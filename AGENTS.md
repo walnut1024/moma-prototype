@@ -41,6 +41,7 @@
 
 ## 验证与交付
 
+- 给用户打开本地原型预览时，默认从本仓库运行 `npm run dev:preview`，用回环地址直接打开目标页面。预览使用隔离内存演示库，管理工作台自动建立演示会话。交付前用无会话浏览器确认目标页面可直接进入。验证登录流程时使用常规开发入口。
 - 按受影响行为运行目标版本既有检查；界面改动使用本地预览并实际核对相关状态、键盘操作、视口及共享组件影响。只有文档变化时检查链接、锚点、规则一致性和修改范围，不把文档校验当业务验收。
 - 保留 `.openai/hosting.json`、`worker/index.js`、`scripts/prepare-sites-build.mjs` 与 Sites 测试。交付 Sites 前运行 `npm run build`、`npm run test:sites`，确认 `dist/client/index.html`、`dist/server/index.js`、`dist/.openai/hosting.json`。
 - 后台交付证据和剩余事项归本地 PROGRESS（缺失时按需创建）；接入任务用版本内专属进度文档。发布时核对当前目标与基线、隔离无关工作并验证其他版本，不能把历史部署 ID、测试成绩或一次性授权当作本轮依据。

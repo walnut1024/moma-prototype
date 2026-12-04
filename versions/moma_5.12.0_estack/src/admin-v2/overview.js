@@ -60,8 +60,8 @@ function performance(rows) {
 }
 
 const customerTypes = [
-  { label: '政企单位', color: '#2668dc' },
-  { label: '个人单位', color: '#a38bed' },
+  { label: '政企组织', color: '#2668dc' },
+  { label: '个人组织', color: '#a38bed' },
   { label: '类型未归属', color: '#8498b3' },
 ];
 

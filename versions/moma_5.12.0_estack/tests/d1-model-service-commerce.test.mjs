@@ -373,7 +373,7 @@ test('a new internal service needs tenant and project authorization but no sale 
 
   const stopped = ok(await serviceCommand({...service,listed:false},service.revision)).row;
   const deleteIssue = ok(await request('/model-services-new?inspect='+service.id,{cookie:admin})).deleteIssue;
-  assert.equal(deleteIssue,'请先移除单位授权');
+  assert.equal(deleteIssue,'请先移除组织授权');
   const operationId = resourceId('operation');
   const blockedDelete = await request('/model-services-new',{cookie:admin,key:operationId,body:{
     action:'delete',id:service.id,revision:stopped.revision,operationId,

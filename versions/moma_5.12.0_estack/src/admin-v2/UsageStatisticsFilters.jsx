@@ -67,8 +67,8 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
         {control('-precision', '时间精度', <Input value={t(days <= 1 ? '按小时' : days > 30 ? '按周' : '按日')}
           aria-labelledby={id + '-precision'} readOnly/>)}
         {context && <>
-          {control('-tenant', '单位', <Select value={draft.scope.tenant} filter aria-labelledby={id + '-tenant'}
-            optionList={[{ value: '', label: t('全部单位') }, ...options(state.tenants)]}
+          {control('-tenant', '组织', <Select value={draft.scope.tenant} filter aria-labelledby={id + '-tenant'}
+            optionList={[{ value: '', label: t('全部组织') }, ...options(state.tenants)]}
             onChange={tenant => change({ scope: { tenant, project: '' } })}/>)}
           {control('-project', '项目', <Select value={draft.scope.project} filter aria-labelledby={id + '-project'}
             optionList={[{ value: '', label: t('全部项目') }, ...projects.map(row => ({
@@ -82,7 +82,7 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
         <div className="ua-statistics-actions-start">
           {views}
           {!live && <Button size="small" theme="borderless" aria-expanded={context}
-            icon={<ChevronDown size={14} aria-hidden="true"/>} onClick={() => setContext(value => !value)}>{t('单位与项目')}</Button>}
+            icon={<ChevronDown size={14} aria-hidden="true"/>} onClick={() => setContext(value => !value)}>{t('组织与项目')}</Button>}
           {details}
         </div>
         {!live && <div className="ua-statistics-actions-end">

@@ -3,6 +3,7 @@ import { API_PREFIX } from '../../api-path';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import Descriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
 import { Banner, Button, Card, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
@@ -11,6 +12,7 @@ import { resourceId } from '../resource-id.mjs';
 import { cloudAdminRequest } from './admin-client.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import ModelModuleHeading from './ModelModuleHeading';
+import ModelVersionAliases from './ModelVersionAliases';
 import serviceArtwork from './xa27-artwork/xaModelServices.png';
 import FailoverFields from './FailoverFields';
 import { failoverError, failoverValues, globalPolicyDefaults } from './global-routing-parameters.mjs';
@@ -35,6 +37,7 @@ import './model-services-new.css';
 
 const pageHref = '#/admin-2/listing-new';
 const pageTitle = pages['listing-new'].label;
+const showVersionAliases = appProfile.base === PLANNING_BASE;
 const { Text } = Typography;
 const tabs = [['basic', '基本信息'], ['channels', '关联上游模型'], ['failover', '故障转移策略']];
 const platformEndpoint = path => path.replace(/^\/v1(?=\/)/, '');
@@ -327,6 +330,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const [editState, setEditState] = useState(null);
   const formId = useId();
   const opener = useRef(null);
+  const focusAliasMode = useRef(false);
   const serviceId = params.get('service');
   if (editState && (editState.serviceId !== serviceId || (editState.kind === 'failover' && params.get('tab') !== 'failover'))) setEditState(null);
   const service = data.rows.find(row => row.id === serviceId);
@@ -335,12 +339,19 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const failover = service?.failoverCustom ? service.failover : failoverValues(defaults);
   const weighted = routingStrategy === DEFAULT_ROUTING_STRATEGY;
   const requestedTab = params.get('tab');
+  const listTab = showVersionAliases && requestedTab === 'aliases' ? 'aliases' : 'services';
+  const aliasSimulation = listTab === 'aliases' && params.get('simulation') === '1';
+  const toggleAliasSimulation = () => {
+    focusAliasMode.current = true;
+    location.hash = pageHref + '?tab=aliases' + (aliasSimulation ? '' : '&simulation=1');
+  };
   const activeTab = requestedTab === 'strategy' ? 'channels' : tabs.some(([id]) => id === requestedTab) ? requestedTab : 'basic';
   useEffect(() => {
     if (serviceId && requestedTab === 'strategy') location.replace(detailHref(serviceId, 'channels'));
   }, [requestedTab, serviceId]);
   const dialog = editState?.serviceId === serviceId ? editState : null;
-  const canEdit = !data.loading && !data.error && !sourceConflict && ['平台管理员', '运营人员'].includes(state.currentRole);
+  const writable = !sourceConflict && ['平台管理员', '运营人员'].includes(state.currentRole);
+  const canEdit = !data.loading && !data.error && writable;
   const registeredChannels = useMemo(() => registeredServiceUpstreams(state), [state]);
   const simulatedChannels = simulatedServiceChannels(service, registeredChannels);
   const candidates = [...registeredChannels, ...simulatedChannels];
@@ -619,29 +630,43 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     if (dirty) setEditState(current => ({ ...current, discard: true }));
     else close();
   };
+  const serviceList = <>
+    <div className="new-service-toolbar xa24-toolbar">
+      <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
+      <div className="new-service-filters">
+        <Input className="new-service-search" icon="search" showClear aria-label={t("搜索模型服务")}
+          placeholder={t('搜索模型服务名称、模型服务 ID 或模型 ID', 'Search service name, service ID, or model ID')} value={query} onChange={setQuery}/>
+        <Choice label="服务状态" className="new-service-status-filter" value={statusFilter} translateOptions
+          options={[[ '', '全部服务状态' ], [ '服务中', '服务中' ], [ '已停服', '已停服' ]]} onChange={setStatusFilter}/>
+      </div>
+    </div>
+    <Table className="new-service-list" columns={columns} dataSource={data.rows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
+      (!statusFilter || serviceStatus(row) === statusFilter))}
+      rowKey="id" scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination} empty={t("暂无匹配的模型服务")}/>
+  </>;
   return <div className="admin-page-stack new-model-services">
-    {data.error && <Banner type="danger" closeIcon={null} description={<Space>{data.error}
+    {data.error && (serviceId || listTab === 'services') && <Banner type="danger" closeIcon={null} description={<Space>{data.error}
       <Button onClick={reload}>重新加载</Button></Space>}/>}
-    {data.loading ? <Card>正在读取模型服务…</Card> : !serviceId ? <>
+    {data.loading && (serviceId || listTab === 'services') ? <Card>正在读取模型服务…</Card> : !serviceId ? <>
       <ModelModuleHeading module="service" title={t(pageTitle)} className="xa24-entry-header" artwork={serviceArtwork}/>
-      {canEdit && importable.length > 0 && <Banner type="info" closeIcon={null} description={<Space wrap>
+      {listTab === 'services' && canEdit && importable.length > 0 && <Banner type="info" closeIcon={null} description={<Space wrap>
         <Text>检测到此浏览器保存的模型服务</Text>
         {importable.map(row => <Button key={row.id} size="small" onClick={() => open('import', row)}>{t("导入")}{row.name}</Button>)}
       </Space>}/>}
-      {legacy.error && <Banner type="warning" description={legacy.error} closeIcon={null}/>}
+      {listTab === 'services' && legacy.error && <Banner type="warning" description={legacy.error} closeIcon={null}/>}
       <Card padding={20} className="xa24-page-card">
-        <div className="new-service-toolbar xa24-toolbar">
-          <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
-          <div className="new-service-filters">
-            <Input className="new-service-search" icon="search" showClear aria-label={t("搜索模型服务")}
-              placeholder={t('搜索模型服务名称、模型服务 ID 或模型 ID', 'Search service name, service ID, or model ID')} value={query} onChange={setQuery}/>
-            <Choice label="服务状态" className="new-service-status-filter" value={statusFilter} translateOptions
-              options={[[ '', '全部服务状态' ], [ '服务中', '服务中' ], [ '已停服', '已停服' ]]} onChange={setStatusFilter}/>
-          </div>
-        </div>
-        <Table className="new-service-list" columns={columns} dataSource={data.rows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
-          (!statusFilter || serviceStatus(row) === statusFilter))}
-          rowKey="id" scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination} empty={t("暂无匹配的模型服务")}/>
+        {showVersionAliases ? <Tabs aria-label={t('模型服务配置', 'Model Service Configuration')} activeKey={listTab} keepDOM={false}
+          onChange={tab => { location.hash = tab === 'aliases' ? pageHref + '?tab=aliases' : pageHref; }}>
+          <Tabs.TabPane itemKey="services" tab={t(pageTitle)}>
+            {listTab === 'services' && <div className="new-service-tab">{serviceList}</div>}
+          </Tabs.TabPane>
+          <Tabs.TabPane itemKey="aliases" tab={t('模型别名', 'Model Aliases')}>
+            {listTab === 'aliases' && <div className="new-service-tab">
+              <ModelVersionAliases key={String(aliasSimulation)} dirtyRef={dirtyRef} writable={writable}
+                simulation={aliasSimulation} toggleSimulation={toggleAliasSimulation} focusMode={focusAliasMode}/>
+            </div>}
+          </Tabs.TabPane>
+        </Tabs> : serviceList}
       </Card>
     </> : service ? <>
       <AdminPageHeading title={service.name}>
@@ -753,7 +778,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
             : dialog.check.revision === target?.revision ? <Text>检查通过</Text> : <Notice error>其他页面已更新模型服务，请载入最新配置</Notice>}
           {kind === 'unlist' && !checkIssue && dialog.check.sale &&
             <Notice>将同时停售「{dialog.check.sale.name}」（{dialog.check.sale.callId}，{dialog.check.sale.status}）。
-              停服期间已订购单位无法调用。重新启动服务后，须手动开售。</Notice>}
+              停服期间已订购组织无法调用。重新启动服务后，须手动开售。</Notice>}
         </div>}
         {['startChannel', 'stopChannel', 'removeChannel'].includes(kind)
           && <Text>{'确认' + titles[kind] + '「' + values.name + '」？'}</Text>}

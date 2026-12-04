@@ -99,7 +99,7 @@ export default function UserAnalysisPage({ state }) {
   const nameGroup = { label: '用户名', text: keyword || '全部用户', scope: '仅用户调用表' };
   const detailGroups = [
     { label: '模型', text: detailFilter.model || '全部模型', scope: '仅调用明细' },
-    { label: '单位', text: state.tenants.find(item => item.id === detailFilter.customer)?.name || detailFilter.customer || '全部单位', scope: '仅调用明细' },
+    { label: '组织', text: state.tenants.find(item => item.id === detailFilter.customer)?.name || detailFilter.customer || '全部组织', scope: '仅调用明细' },
   ];
   const columns = [
     { title: '用户 ID', dataIndex: 'id', width: 150, ellipsis: true },
@@ -166,7 +166,7 @@ export default function UserAnalysisPage({ state }) {
         {detailsOpen && <div className="user-analysis-details">
           <SavedFilterViews notify={Toast} scope="admin-user-analysis" value={{ period, range, keyword, detailFilter }} onApply={applyView}
             groups={[timeGroup, nameGroup, ...detailGroups]} currentGroups={[timeGroup, nameGroup]}
-            saveDescription="保存全页时间、用户名称及调用明细的模型和单位条件。"/>
+            saveDescription="保存全页时间、用户名称及调用明细的模型和组织条件。"/>
           <div className="admin-analysis-metrics user-analysis-active">
             {activeCards.map(([key, title, note]) => {
               const value = metrics?.[key].at(-1);

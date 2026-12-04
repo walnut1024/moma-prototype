@@ -63,7 +63,7 @@ export default function CustomerUsageDetail({ state }) {
     return value.complete ? `${amount(value.total)} ${meter.unit}` : '待确认';
   };
   const recent = [...rows].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 10);
-  if (!tenant) return <Banner type="warning" title="单位不存在" closeIcon={null}
+  if (!tenant) return <Banner type="warning" title="组织不存在" closeIcon={null}
     description={<a href="#/admin-2/user-analysis">返回用户数据重新选择</a>}/>;
   const counts = new Map();
   if (!projectId) for (const row of rows) {
@@ -102,7 +102,7 @@ export default function CustomerUsageDetail({ state }) {
     { title: '状态码', dataIndex: 'httpStatus', align: 'right', render: value => value ?? '—' },
   ];
   return <div className="admin-page-stack xa24-page">
-    <AdminPageHeading className="xa24-detail-header" title={internal ? '内部成本归集'+(project ? ' · '+project.name : '') : project && project.id!==unassignedProject ? '项目用量 · '+project.name : '单位用量'}>
+    <AdminPageHeading className="xa24-detail-header" title={internal ? '内部成本归集'+(project ? ' · '+project.name : '') : project && project.id!==unassignedProject ? '项目用量 · '+project.name : '组织用量'}>
       {tenant && <Typography.Text type="secondary">{tenant.name}</Typography.Text>}
       {canViewLogs && <a href={logHref(projectId)}>查看调用日志</a>}
     </AdminPageHeading>
@@ -115,7 +115,7 @@ export default function CustomerUsageDetail({ state }) {
         <FilterReset onClick={() => selectPeriod('yesterday')}/>
       </FilterToolbar>
     </Card>
-    {projectId && !project && <Banner type="warning" closeIcon={null} description="该项目不在当前单位的可查询范围。"/>}
+    {projectId && !project && <Banner type="warning" closeIcon={null} description="该项目不在当前组织的可查询范围。"/>}
     <div className="admin-analysis-metrics admin-analysis-metrics-four">
       <AnalysisMetric title="Token 调用量" value={amount(tokenTotal)}/>
       <AnalysisMetric title="模型调用次数" value={amount(rows.length)}/>

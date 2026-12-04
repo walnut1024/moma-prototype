@@ -40,7 +40,7 @@ export function tenantModelRules(state, tenant, catalogue) {
 export function tenantServiceTransaction(state, action, at = Date.now()) {
   const { tenantId, operation, data } = action;
   const tenant = state.tenants.find(row => row.id === tenantId);
-  if (!activeCustomer(tenant)) throw Error('请先启用单位');
+  if (!activeCustomer(tenant)) throw Error('请先启用组织');
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('请填写配置');
   const updateTenant = changes => [{type:'update', collection:'tenants', id:tenantId, changes}];
   if (operation === 'level') {
@@ -56,7 +56,7 @@ export function tenantServiceTransaction(state, action, at = Date.now()) {
       const { modelIds } = data;
       if (!Array.isArray(modelIds) || !modelIds.length || new Set(modelIds).size!==modelIds.length) throw Error('请选择要授权的模型服务');
       if (modelIds.some(id=>opened.has(id))) throw Error('已授权，请刷新后重试');
-      if (modelIds.some(id=>!catalogue.get(id)?.availability)) throw Error('存在当前单位无法授权的模型服务');
+      if (modelIds.some(id=>!catalogue.get(id)?.availability)) throw Error('存在当前组织无法授权的模型服务');
       return save('授权模型服务',[...modelIds.map(modelId=>({modelId,rpm:null,tpm:null})),...rules]);
     }
     const { modelId, rpm, tpm } = data;
@@ -64,7 +64,7 @@ export function tenantServiceTransaction(state, action, at = Date.now()) {
     if (operation==='remove-model') return save('移除授权',rules.filter(row=>row.modelId!==modelId));
     if ([rpm,tpm].some(value=>value!==null && (!Number.isSafeInteger(value) || value<1))) throw Error('RPM 和 TPM 须为正整数');
     if (tpm!==null && !tenantModelHasTpm(state.models.find(row=>row.id===modelId))) throw Error('该模型不支持 TPM 限流');
-    return save('设置单位模型限流',rules.map(row=>row.modelId===modelId ? {...row,rpm,tpm} : row));
+    return save('设置组织模型限流',rules.map(row=>row.modelId===modelId ? {...row,rpm,tpm} : row));
   }
   if (operation === 'quota') {
     const grant = enterpriseGrant(state,tenantId);
@@ -78,12 +78,12 @@ export function tenantServiceTransaction(state, action, at = Date.now()) {
     if (data.enabled && (typeof data.expiresAt !== 'string' || !(Date.parse(data.expiresAt) > at))) throw Error('有效期须晚于当前时间');
     if ((!grant && !action.ids?.grant) || !action.ids?.ledger) throw Error('缺少配额操作标识');
     const changes = { quotaEnabled:data.enabled, limit, used, expiresAt:data.enabled ? new Date(data.expiresAt).toISOString() : grant.expiresAt ?? null };
-    return { label:'调整单位 Token 配额', changes:[
+    return { label:'调整组织 Token 配额', changes:[
       grant ? {type:'update',collection:'grants',id:grant.id,changes} : {type:'add',collection:'grants',record:{
         id:action.ids.grant,subjectId:tenantId,subjectType:'tenant',period:'total',status:'生效中', ...changes }},
       { type:'add',collection:'ledger',record:{id:action.ids.ledger,accountId:tenantId,sourceId:action.ids.ledger,
         type:'租户配额调整', delta:limit-(grant?.limit || 0), balance:limit-used, reason:data.reason.trim(), status:'已完成', ...changes} },
     ] };
   }
-  throw Error('未知单位配置操作');
+  throw Error('未知组织配置操作');
 }

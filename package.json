@@ -7,6 +7,7 @@
   "scripts": {
     "dev:5120": "vite --config versions/moma_5.12.0_estack/vite.config.mjs",
     "dev:planning": "npm run dev:5120 -- --mode planning",
+    "dev:preview": "node versions/moma_5.12.0_estack/database/preview.js",
     "dev:backend:5120": "node versions/moma_5.12.0_estack/database/dev.js",
     "dev:tenant-demo:5120": "node versions/moma_5.12.0_estack/database/tenant-demo.js",
     "test:backend:5120": "node --test versions/moma_5.12.0_estack/tests/d1-*.test.mjs",

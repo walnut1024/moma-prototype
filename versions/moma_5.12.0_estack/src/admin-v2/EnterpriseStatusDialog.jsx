@@ -7,13 +7,13 @@ import { validateDemoAdminCode } from './enterprise';
 export default function EnterpriseStatusDialog({ state, confirmation, apply, close, complete, canWrite }) {
   const translateLabel = useChannelText();
   const formId = useId();
-  const { tenant, member, key } = confirmation;
-  const collection = key ? 'apiKeys' : member ? 'memberships' : 'tenants';
-  const targetId = (key || member || tenant).id;
+  const { tenant, member } = confirmation;
+  const collection = member ? 'memberships' : 'tenants';
+  const targetId = (member || tenant).id;
   const target = state[collection].find(item => item.id === targetId);
   const disabling = target?.status !== '停用';
-  const action = key || member ? disabling ? '停用' : '启用' : disabling ? '冻结' : '解冻';
-  const type = key ? 'API 密钥' : member ? '企业管理员' : '政企单位';
+  const action = member ? disabling ? '停用' : '启用' : disabling ? '冻结' : '解冻';
+  const type = member ? '企业管理员' : '政企组织';
   const scope = `${collection}:${targetId}:${action}`;
   const [challenge, setChallenge] = useState(null), [code, setCode] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -35,15 +35,13 @@ export default function EnterpriseStatusDialog({ state, confirmation, apply, clo
       if (!target) throw new Error('操作对象已不存在，请关闭后刷新列表');
       if (disabling) validateDemoAdminCode(challenge, { code, scope, actor: state.currentRole });
       setBusy(true);
-      apply({ type: 'enterprise', operation: key ? 'toggle-key' : member ? 'toggle-admin' : 'toggle-tenant', tenantId: tenant.id, memberId: member?.id, keyId: key?.id });
+      apply({ type: 'enterprise', operation: member ? 'toggle-admin' : 'toggle-tenant', tenantId: tenant.id, memberId: member?.id });
       setChallenge(null); complete();
     } catch (err) { setError(err.message); setBusy(false); }
   };
   const projectCount = state.projects.filter(item => item.tenantId === tenant.id).length;
   const keyCount = state.apiKeys.filter(item => item.tenantId === tenant.id).length;
-  const impact = key ? disabling ? '该 API 密钥的后续调用将被拒绝，其他 API 密钥不受影响。'
-    : '恢复当前 API 密钥，可在有效授权与额度范围内调用。'
-    : member ? disabling ? '该管理员将无法进入或管理当前企业，其他企业成员关系保留。'
+  const impact = member ? disabling ? '该管理员将无法进入或管理当前企业，其他企业成员关系保留。'
       : '恢复该人员在当前企业的管理员权限。'
       : disabling ? '该企业访问和所属 API 密钥调用将被拒绝，历史记录及管理员在其他企业的登录身份和成员关系保留。'
         : '恢复企业访问，已单独停用的管理员、项目和 API 密钥保持原状态。';
@@ -54,11 +52,11 @@ export default function EnterpriseStatusDialog({ state, confirmation, apply, clo
     </>}>
     <form id={formId} onSubmit={submit} className="admin-analytics-fields">
       <EnterpriseFacts rows={[
-        ['操作对象', target?.name || (key || member || tenant).name], [key ? 'API 密钥 ID' : '对象 ID', key ? key.keyId : targetId],
-        ...((key || member) ? [['所属企业', tenant.name], ['单位 ID', tenant.id]] : []),
+        ['操作对象', target?.name || (member || tenant).name], ['对象 ID', targetId],
+        ...(member ? [['所属企业', tenant.name], ['组织 ID', tenant.id]] : []),
         ['操作角色', state.currentRole],
       ]}/>
-      <Banner type={disabling ? 'warning' : 'info'} closeIcon={null} description={!key && !member
+      <Banner type={disabling ? 'warning' : 'info'} closeIcon={null} description={!member
         ? `${impact}涉及 ${projectCount} 个项目和 ${keyCount} 个 API 密钥。` : impact}/>
       {disabling && <>
         <Form.Slot label={{ text: '管理员校验码', name: 'ent-verify-code' }}>

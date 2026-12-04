@@ -80,7 +80,7 @@ function AnnouncementEditor({ formId, onSubmit, draft, update, busy, errorField,
     </Field>
     <Field label="公告正文" required error={fieldError('body')}>
       <TextArea className="announcement-body-input" value={draft.body} disabled={busy} maxLength={1200} maxCount={1200} rows={8} resize="vertical"
-        placeholder={t('说明发生了什么、影响范围，以及单位需要做什么。')} onChange={body => update({ body })}/>
+        placeholder={t('说明发生了什么、影响范围，以及组织需要做什么。')} onChange={body => update({ body })}/>
     </Field>
     <AdminDescriptions className="announcement-audience" data={[{ key: '发布范围', value: t(scopes.all) }]}/>
     <div className="announcement-time">

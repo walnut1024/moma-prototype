@@ -1,7 +1,7 @@
 import { channelManagementListRoute, pages, sections } from './navigation.mjs';
 import { TARIFF_KINDS } from './tariff-kinds.mjs';
 import { CLASSIFICATION_KINDS, classificationKind } from './model-classification.js';
-import { adminProjectListHref, tenantListHref } from './access-control.mjs';
+import { adminProjectListHref, tenantHref, tenantListHref } from './access-control.mjs';
 
 export function adminBreadcrumbs(active, params, names = {}) {
   const page = pages[active];
@@ -71,18 +71,25 @@ export function adminBreadcrumbs(active, params, names = {}) {
     } else {
       add('用户数据', href('user-analysis', {}, ['customer']));
     }
-    add(names.customer || '单位不存在');
+    add(names.customer || '组织不存在');
   } else if (active === 'projects') {
-    add(page.label, adminProjectListHref(params, names.projectTenant));
+    const tenant = names.projectTenant;
+    add(page.areaLabel, names.internal ? null : tenantListHref());
+    if (tenant) {
+      add(tenant.name || tenant.id, tenantHref(tenant));
+      if (tenant.type !== '个人') add(page.label, adminProjectListHref(params, tenant));
+    }
     add(names.project || '项目不存在');
   } else if (active === 'organization-members') {
     add('组织管理', '#/admin-2/tenants');
     add(page.label);
   } else if (active === 'tenants') {
     const key = params.has('personal') ? 'personal' : 'enterprise';
-    add(page.label, !names.internal && (params.has(key) || params.has('create')) ? tenantListHref(params) : null);
-    if (params.has(key)) add(names[key] || '单位不存在');
-    if (params.has('create')) add('开通单位');
+    const creating = params.has('create');
+    const showOrganizationTitle = key === 'enterprise' && names.enterprise && !names.internal && !creating;
+    add(page.label, !names.internal && (params.has(key) || creating) ? tenantListHref(params) : null);
+    if (params.has(key) && !showOrganizationTitle) add(names[key] || '组织不存在');
+    if (creating) add(params.get('create') === 'enterprise' ? '新建组织' : '开通组织');
   } else {
     if (page.areaLabel !== page.label) {
       const module = sections.flatMap(group => group.items).find(item => item.id === page.area);

@@ -8,7 +8,7 @@ import { internalSpace } from '../operating-space.mjs';
 import AdminStatus from './AdminStatus';
 import AdminTable from './AdminTable';
 import { TENANT_SERVICE_LEVELS, tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from './tenant-service-settings.mjs';
-import { createTenantModelAuthorizationDemo } from './tenant-model-authorization-demo.mjs';
+import { createTenantModelAuthorizationDemo, shouldShowTenantAuthorizationDemo } from './tenant-model-authorization-demo.mjs';
 import { EnterpriseDialog, EnterpriseTable } from './EnterpriseUI';
 
 const { Text } = Typography;
@@ -19,11 +19,8 @@ const levelOptions = TENANT_SERVICE_LEVELS.map(level=>({value:level,label:level}
 
 export function TenantServiceSettings(props) {
   const { section, state, tenant } = props;
-  if (section==='models' && tenant.source==='内置演示' && activeCustomer(tenant)) {
-    const catalogue = tenantModelCatalogue(state,tenant.id);
-    if (!tenantModelRules(state,tenant,catalogue).length && ![...catalogue.values()].some(row=>row.availability)) {
-      return <TenantModelAuthorizationDemo key={tenant.id} {...props}/>;
-    }
+  if (section === 'models' && shouldShowTenantAuthorizationDemo(state, tenant)) {
+    return <TenantModelAuthorizationDemo key={tenant.id} {...props}/>;
   }
   return <TenantServicePanel {...props}/>;
 }
@@ -121,7 +118,7 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
             <Button size="small" theme="borderless" type="danger" aria-label={'移除授权 '+name(modelId)}
               onClick={()=>open('remove-model',{modelId})}>{translateLabel("移除授权")}</Button>
           : '—',
-        ]}))} empty={query.trim() ? '暂无匹配的模型服务' : '当前单位暂无已授权的模型服务'}
+        ]}))} empty={query.trim() ? '暂无匹配的模型服务' : '当前组织暂无已授权的模型服务'}
         pagination={{currentPage:current,pageSize:size,total:rows.length,pageSizeOpts:PAGE_SIZES,showTotal:true,showSizeChanger:true,
           onPageChange:setPage,onPageSizeChange:value=>{setSize(value);setPage(1);}}}/>
     </>}
@@ -156,8 +153,8 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
               placeholder="搜索并选择可授权的模型服务" onChange={value=>set('modelIds',value || [])} disabled={saving}/>
           : <Text type="secondary">{translateLabel(eligible.length
             ? '符合条件的模型服务均已授权。'
-            : '请先上架模型服务，并将当前单位加入销售范围。')}</Text>)}
-        {removing && <Text>移除「{name(data.modelId)}」后，该单位下的项目将无法调用此模型。</Text>}
+            : '请先上架模型服务，并将当前组织加入销售范围。')}</Text>)}
+        {removing && <Text>移除「{name(data.modelId)}」后，该组织下的项目将无法调用此模型。</Text>}
         {error && <Banner type="danger" closeIcon={null} description={error}/>}
       </form>
     </EnterpriseDialog>}

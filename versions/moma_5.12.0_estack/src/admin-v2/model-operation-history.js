@@ -61,13 +61,13 @@ export function modelOperationHistory(state, model) {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
-const auditFields={name:'名称',serviceName:'模型服务名称',serviceMode:'服务模式',modelId:'模型关联 ID',callId:'模型 ID',upstreamModelId:'上游模型 ID',status:'状态',listingStatus:'售卖状态',releaseStage:'售卖阶段',releaseTenantIds:'销售对象',callsEnabled:'调用开关',marketVisible:'可见性',salesScope:'销售对象',purpose:'服务用途',archivedAt:'归档时间',baseUrl:'服务地址',protocol:'接口格式',openScope:'开放范围',tenantIds:'单位范围',enabled:'启用状态',amount:'价格',currency:'货币',unit:'单位',condition:'条件',listPrice:'服务商成本价',purchasePrice:'服务商成本价',strategy:'策略',supplyId:'关联上游模型',activeVersion:'生效路由',salesEnabled:'销售开关'};
+const auditFields={name:'名称',serviceName:'模型服务名称',serviceMode:'服务模式',modelId:'模型关联 ID',callId:'模型 ID',upstreamModelId:'上游模型 ID',status:'状态',listingStatus:'售卖状态',releaseStage:'售卖阶段',releaseTenantIds:'销售对象',callsEnabled:'调用开关',marketVisible:'可见性',salesScope:'销售对象',purpose:'服务用途',archivedAt:'归档时间',baseUrl:'服务地址',protocol:'接口格式',openScope:'开放范围',tenantIds:'组织范围',enabled:'启用状态',amount:'价格',currency:'货币',unit:'单位',condition:'条件',listPrice:'服务商成本价',purchasePrice:'服务商成本价',strategy:'策略',supplyId:'关联上游模型',activeVersion:'生效路由',salesEnabled:'销售开关'};
 const auditFieldName = (key, collection) => key === 'modelId'
   ? collection === 'modelTemplates' ? '模型编码' : collection === 'models' ? '模型 ID' : '模型关联 ID'
   : auditFields[key] || {items:'计费项',scenarios:'计费项',config:'路由配置',serviceProviders:'服务商服务'}[key];
 function auditValue(value,key,state) {
   if(key==='tenantIds' && Array.isArray(value))return value.map(id=>{const tenant=state.tenants?.find(row=>row.id===id);return tenant?tenant.name+' · '+id:id;});
-  if(key==='openScope')return {all:'全部有效单位',selected:'指定单位'}[value] || value;
+  if(key==='openScope')return {all:'全部有效组织',selected:'指定组织'}[value] || value;
   if(key==='strategy')return {fixed:'固定上游模型',weighted:'加权分流',latency:'最低延迟'}[value] || value;
   if(['amount','purchasePrice','listPrice'].includes(key) && typeof value==='number')return String(value/1000000);
   if(value===undefined || value===null)return '未设置';

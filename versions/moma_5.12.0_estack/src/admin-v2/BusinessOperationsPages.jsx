@@ -109,7 +109,7 @@ function Orders({ state, dispatch }) {
   const create = () => {
     const product = state.products.find(item => item.code === 'TOKEN-100M' && item.status === '已上架');
     const tenant = state.tenants[0];
-    if (!product || !tenant) return Toast.error('缺少可订购商品或单位');
+    if (!product || !tenant) return Toast.error('缺少可订购商品或组织');
     dispatch({ type: 'add', collection: 'orders', record: {
       id: resourceId('order'), orderNo: `ORD-${Date.now()}`, tenantId: tenant.id, productId: product.id, amount: product.price,
       entitlement: 100000000, quotaUnit: 'Token', status: '待开通', timeline: ['订单创建'],
@@ -124,7 +124,7 @@ function Orders({ state, dispatch }) {
     </AdminPageHeading>
     <BusinessTable rows={rows} minWidth={1100} columns={[
       { title: '订单号', dataIndex: 'orderNo', render: value => value || '—' },
-      { title: '所属单位', render: (_, order) => state.tenants.find(item => item.id === order.tenantId)?.name || '未记录' },
+      { title: '所属组织', render: (_, order) => state.tenants.find(item => item.id === order.tenantId)?.name || '未记录' },
       { title: '商品', render: (_, order) => order.serviceName || productFor(order)?.name || '未记录' },
       { title: '金额', dataIndex: 'amount', align: 'right', render: amount =>
         Number.isFinite(amount) ? money(amount.toLocaleString('zh-CN')) : '未记录' },
@@ -179,7 +179,7 @@ function Metering({ state, dispatch }) {
     <BusinessTable rows={latestRequests(state.requests).toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 40)}
       rowKey={requestIdentity} minWidth={1080} columns={[
       { title: 'Request ID', dataIndex: 'requestId', render: value => <Text code>{value}</Text> },
-      { title: '所属单位', render: (_, row) => state.tenants.find(tenant => tenant.id === row.tenantId)?.name },
+      { title: '所属组织', render: (_, row) => state.tenants.find(tenant => tenant.id === row.tenantId)?.name },
       { title: '项目', render: (_, row) => state.projects.find(project => project.id === row.projectId && project.tenantId === row.tenantId)?.name || row.projectId || '未归属' },
       { title: 'Model ID', render: (_, row) => row.publicModelId || modelFor(row).modelId || row.modelId || '—' },
       { title: '计量用量', align:'right', render: (_, row) => {
@@ -199,9 +199,9 @@ function Metering({ state, dispatch }) {
 
 function Ledger({ state }) {
   const owners = new Map((state.apiKeys || []).map(key => [key.id, 'API 密钥']));
-  for (const tenant of state.tenants) owners.set(tenant.id, '单位');
+  for (const tenant of state.tenants) owners.set(tenant.id, '组织');
   const accountLabel = (id, row) => {
-    const kind = owners.get(id) || { '调用扣减': 'API 密钥', '企业额度扣减': '单位', '套餐抵扣': '套餐' }[row.type];
+    const kind = owners.get(id) || { '调用扣减': 'API 密钥', '企业额度扣减': '组织', '套餐抵扣': '套餐' }[row.type];
     return kind ? kind + ' · ' + id : id;
   };
   const count = (value, row) => [value?.toLocaleString(), row.unit].filter(Boolean).join(' ') || '—';
@@ -211,7 +211,7 @@ function Ledger({ state }) {
       { title: '流水 ID', dataIndex: 'id', render: value => <Text code>{value}</Text> },
       { title: '额度归属', dataIndex: 'accountId', render: accountLabel },
       { title: '来源', dataIndex: 'sourceId' },
-      { title: '类型', dataIndex: 'type', render: value => value === '租户配额调整' ? '单位配额调整' : value },
+      { title: '类型', dataIndex: 'type', render: value => value === '租户配额调整' ? '组织配额调整' : value },
       { title: '变动', dataIndex: 'delta', align: 'right', render: count },
       { title: '余额', dataIndex: 'balance', align: 'right', render: count },
       { title: '原因', dataIndex: 'reason' },
@@ -258,12 +258,12 @@ function Bills({ state, dispatch, params }) {
     <AdminPageHeading title={titles.bills}>
       <Button theme="solid" disabled={!canWrite || scopeInvalid} onClick={() => dispatch({type:'generateBills', ...(scopedTenant && {tenantId:scopedTenant})})}>生成 {period} 模拟账单</Button>
     </AdminPageHeading>
-    {scopeInvalid && <Banner type="warning" closeIcon={null} description="所选单位或项目不存在，请调整筛选条件。"/>}
+    {scopeInvalid && <Banner type="warning" closeIcon={null} description="所选组织或项目不存在，请调整筛选条件。"/>}
     <BusinessTable rows={rows} minWidth={project ? 1275 : 1155} tableKey={params.toString()} columns={[
       { title: '账单号', dataIndex: 'billNo', width: 240 },
-      { title: '所属单位', width: 200, render: (_, row) => tenants.get(row.tenantId)?.name || row.tenantId },
+      { title: '所属组织', width: 200, render: (_, row) => tenants.get(row.tenantId)?.name || row.tenantId },
       { title: '账期', dataIndex: 'period', width: 100 },
-      { title: '单位应收', dataIndex: 'amount', width: 120, align: 'right', render: money },
+      { title: '组织应收', dataIndex: 'amount', width: 120, align: 'right', render: money },
       ...(project ? [{ title: '项目金额', width: 120, align: 'right', render: (_, row) => yuanMicros(projectBillAmount(row, project.id)) }] : []),
       { title: '优惠', dataIndex: 'discount', width: 120, align: 'right', render: money },
       { title: '实收', dataIndex: 'paid', width: 120, align: 'right', render: money },
@@ -275,8 +275,8 @@ function Bills({ state, dispatch, params }) {
       </Space>),
     ]}>
       <FilterToolbar>
-        <Choice label="账单单位" value={scopedTenant} options={[[ '', '全部单位' ],
-          ...state.tenants.map(row => [row.id, row.name]), ...(customerId && !tenants.has(customerId) ? [[customerId, '单位不存在']] : [])]}
+        <Choice label="账单组织" value={scopedTenant} options={[[ '', '全部组织' ],
+          ...state.tenants.map(row => [row.id, row.name]), ...(customerId && !tenants.has(customerId) ? [[customerId, '组织不存在']] : [])]}
           onChange={tenant => select({ tenant, project:'', period:'' })}/>
         <Choice label="账单项目" value={projectId} options={[[ '', '全部项目' ],
           ...projects.map(row => [row.id, scopedTenant ? row.name : row.name + ' · ' + (tenants.get(row.tenantId)?.name || row.tenantId)]),
@@ -292,8 +292,8 @@ function Bills({ state, dispatch, params }) {
       closeOnEsc maskClosable={false} footer={<Button onClick={() => setInspectId(null)}>{translateLabel("关闭")}</Button>}>
       <div className="admin-analytics-fields">
         <Descriptions align="left" data={[
-          { key:'账单号', value:inspect.billNo }, { key:'所属单位', value:tenants.get(inspect.tenantId)?.name || inspect.tenantId },
-          { key:'账期', value:inspect.period }, { key:'单位应收', value:money(inspect.amount) },
+          { key:'账单号', value:inspect.billNo }, { key:'所属组织', value:tenants.get(inspect.tenantId)?.name || inspect.tenantId },
+          { key:'账期', value:inspect.period }, { key:'组织应收', value:money(inspect.amount) },
         ]}/>
         <Title heading={5}>项目费用明细</Title>
         {billItems ? <Table size="small" rowKey="id" dataSource={billItems} pagination={false} empty="本期没有已归集的项目费用"

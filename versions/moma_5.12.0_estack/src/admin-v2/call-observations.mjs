@@ -9,7 +9,7 @@ const minute = 60_000, hour = 60 * minute, day = 24 * hour, week = 7 * day, beij
 const grains = [['minute', '按分钟', minute, 2 * hour], ['hour', '按小时', hour, week],
   ['day', '按天', day, 31 * day], ['week', '按周', week, 365 * day]];
 export const callPresets = [['today', '今日'], ['1h', '近 1 小时'], ['24h', '近 24 小时'], ['7d', '近 7 天'], ['30d', '近 30 天']];
-export const purposeLabels = { customer: '单位调用', diagnostic: '测试调用' };
+export const purposeLabels = { customer: '组织调用', diagnostic: '测试调用' };
 export const outcomes = { success: '成功', failed: '失败', canceled: '已取消', pending: '进行中', unknown: '未采集' };
 export const modelTypes = [['', '全部类型'], ...Object.entries(MODEL_TASK_LABELS)];
 export const errorSignals = [['rate-limit', '429'], ['timeout', '超时'], ['fallback', '回退']];
@@ -262,7 +262,7 @@ export function searchObservationIdentities(rows, dimension, tenants, input, lim
     const exact = id.toLowerCase() === query || displayId.toLowerCase() === query;
     if (!exact && (!tenants?.length || !name.toLowerCase().includes(query))) continue;
     if (items.size === limit) return { items: [...items.values()], hasMore: true };
-    items.set(id, { id, label: [...new Set([name, row.tenantName || '单位未采集', displayId])].join(' · ') });
+    items.set(id, { id, label: [...new Set([name, row.tenantName || '组织未采集', displayId])].join(' · ') });
   }
   return { items: [...items.values()], hasMore: false };
 }

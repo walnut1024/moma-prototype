@@ -1,14 +1,30 @@
+import { enterpriseGrant } from './enterprise.js';
+import { tenantModelCatalogue } from './tenant-service-settings.mjs';
+import { activeCustomer } from '../service-access.mjs';
+
 const services = [
-  { slug:'glm-53', name:'GLM-5.3', modelId:'glm-5.3', authorized:true },
-  { slug:'qwen3-32b', name:'Qwen3-32B', modelId:'qwen3-32b', authorized:true, stopped:true },
-  { slug:'deepseek-v4-flash', name:'DeepSeek-V4-Flash', modelId:'deepseek-v4-flash' },
-  { slug:'bge-m3', name:'BGE-M3', modelId:'bge-m3' },
-  { slug:'qwen3-embedding', name:'Qwen3-Embedding-8B', modelId:'qwen3-embedding-8b', gray:true },
+  { slug:'kb-chat', name:'知识库问答 · DeepSeek-V3.2', callId:'kb-chat-v1', type:'text', authorized:true },
+  { slug:'doc-vision', name:'票据与文档理解 · Qwen2.5-VL', callId:'doc-vision-v1', type:'multimodal', authorized:true },
+  { slug:'kb-embedding', name:'知识库向量检索 · BGE-M3', callId:'kb-embedding-v1', type:'embedding', authorized:true },
+  { slug:'kb-rerank', name:'检索结果重排 · BGE Reranker v2 M3', callId:'kb-rerank-v1', type:'rerank', authorized:true },
+  { slug:'legacy-chat', name:'存量问答 · Qwen2.5-72B-Instruct', callId:'kb-chat-legacy', type:'text', authorized:true, stopped:true },
+  { slug:'research-reasoning', name:'研报推理 · DeepSeek-R1', callId:'research-reasoning-v1', type:'text' },
+  { slug:'doc-summary', name:'文档摘要 · GLM-4-9B', callId:'doc-summary-v1', type:'text' },
+  { slug:'embedding-upgrade', name:'向量检索升级 · Qwen3-Embedding-8B', callId:'kb-embedding-v2', type:'embedding', gray:true },
 ];
 
+export function shouldShowTenantAuthorizationDemo(state, tenant) {
+  if (tenant.source !== '内置演示' || !activeCustomer(tenant)) return false;
+  if (Array.isArray(tenant.modelRules) || Array.isArray(enterpriseGrant(state, tenant.id)?.modelIds)) return false;
+  const available = [...tenantModelCatalogue(state, tenant.id)].filter(([, row]) => row.availability);
+  if (!available.length) return true;
+  const reviewExamples = new Set(state.models.filter(model => model.serviceReviewCase).map(model => model.id));
+  return tenant.id === 'zqzh' && available.every(([id, row]) => !row.service && reviewExamples.has(id));
+}
+
 export function createTenantModelAuthorizationDemo(tenant, spacePolicy) {
-  const models = services.map(({slug, name, modelId, gray, stopped}) => ({
-    id:'demo-tenant-auth-' + slug, name, modelId, serviceMode:'standard',
+  const models = services.map(({slug, name, callId, type, gray, stopped}) => ({
+    id:'demo-tenant-auth-' + slug, name, modelId:callId, type, serviceMode:'standard',
     visibility:'公开', listingStatus:stopped ? '已下架' : '已上架', callsEnabled:!stopped,
     releaseStage:gray ? 'gray' : 'formal', releaseTenantIds:gray ? [tenant.id] : [],
     salesScope:{openScope:'selected', tenantIds:[tenant.id]},

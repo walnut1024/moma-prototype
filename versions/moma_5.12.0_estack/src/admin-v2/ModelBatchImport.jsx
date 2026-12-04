@@ -8,7 +8,7 @@ import { IconDownload, IconUpload } from './xa24/HaloIcons.jsx';
 import { IMPORT_REPORT_HEADERS, MODEL_IMPORT_LIMIT, downloadModelCsv } from './model-import';
 import { parseDelimitedCells } from '../tabular-import.mjs';
 import { materialImportHeaders, materialImportRows, previewMaterialRows, submitMaterialRows } from './material-batch-import';
-import { TASK_OPTIONS, INPUT_MODALITY_OPTIONS, RESULT_TYPE_OPTIONS } from './model-profile';
+import { TASK_OPTIONS, INPUT_MODALITY_OPTIONS, MODEL_SUMMARY_MAX_LENGTH, RESULT_TYPE_OPTIONS } from './model-profile';
 import { MODEL_TYPES } from './model-management';
 import { MODEL_TYPE_LABELS, modelTypeLabel } from '../model-types.mjs';
 
@@ -20,10 +20,11 @@ function ImportHelp() {
       <div><dt>必填信息</dt><dd>模型编码、模型展示名称、模型类型。视觉模型还需填写视觉任务类型：图像或视频。其他字段未知时留空，不用填写 0 或“不支持”。</dd></div>
       <div><dt>{translateLabel("模型编码")}</dt><dd>以小写字母或数字开头，仅可使用小写字母、数字、点和中划线，最多 80 字符。已有标识不覆盖，同一批次不能重复。</dd></div>
       <div><dt>模型作者与系列</dt><dd>填写「模型作者」和「模型系列」页签中的标准名称或别名。填写系列时一并填写所属作者。</dd></div>
-      <div><dt>模板与字段</dt><dd>XLSX 模板将必填项排在最前：红色表头为必填，橙色表头为视觉模型必填，其余为选填。模板包含全部资料字段及“填写说明”工作表。可删除不需要的可选列或调整列顺序，请保留原表头；模板示例行请替换或删除。</dd></div>
-      <div><dt>多选与能力</dt><dd>多项用“、”分隔。输入与输出模态：{INPUT_MODALITY_OPTIONS.join('、')}。结果类型：{RESULT_TYPE_OPTIONS.join('、')}。流式响应、工具调用等能力填写“支持”或“不支持”，留空表示未填写。</dd></div>
-      <div><dt>日期与数值</dt><dd>日期用 YYYY-MM-DD；原厂发布日期、知识截止日期也可用 YYYY-MM。上下文长度和最大输出 Token 数使用 Token 正整数，参数规模使用 B；其他规格按表头单位填写，只填写适用于当前类型与任务的字段。</dd></div>
-      <div><dt>参数与来源</dt><dd>支持的参数填写参数名，如 temperature、max_tokens；默认参数为 JSON 对象，例如 {'{"temperature":0.7}'}，其中的参数名须已声明支持。版本状态：稳定版、预览版、已退役；资料状态：待核对、已核对。许可协议与架构使用资料表单中的选项名称或标识。模型 Logo、资料链接填写无凭据的 http / https 地址；批量导入不上传 Logo 图片。</dd></div>
+      <div><dt>模板与字段</dt><dd>默认 XLSX 模板列出新建模型资料的 16 个字段，附「填写说明」。红色表头为必填，橙色表头为视觉模型必填，其余为选填。可删除未用的选填列或调整列顺序，也可添加支持的扩展列。请保留列名，并替换或删除示例行。</dd></div>
+      <div><dt>简介与标签</dt><dd>模型中文简介、模型英文简介各最多 {MODEL_SUMMARY_MAX_LENGTH.toLocaleString('zh-CN')} 字。模型标签用顿号分隔，最多 20 个，每个最多 50 字。</dd></div>
+      <div><dt>输入与输出模态</dt><dd>多项用顿号分隔。输入模态可填 {INPUT_MODALITY_OPTIONS.join('、')}。输出模态还可填 {RESULT_TYPE_OPTIONS.join('、')}，可与普通模态填在同一格。</dd></div>
+      <div><dt>日期与数值</dt><dd>日期用 YYYY-MM-DD，模型发布日期、知识截止日期也可用 YYYY-MM。所有模型类型均可填写上下文长度，按实际 Token 数填写正整数。最大输出 Token 数按适用类型填写正整数。参数量（B）填写时须大于 0。其他规格按表头单位及适用范围填写。</dd></div>
+      <div><dt>图标与扩展资料</dt><dd>模型图标和资料链接填写无凭据的 HTTP 或 HTTPS 地址。扩展列中的流式响应、工具调用等能力可填「支持」或「不支持」。默认参数填 JSON 对象，参数名须在「支持的参数」中声明。</dd></div>
     </dl>
     <div className="materials-import-tasks"><Typography.Title heading={6} component="h4">模型类型与支持任务</Typography.Title><dl>{Object.entries({ ...MODEL_TYPES, other: MODEL_TYPE_LABELS.other }).map(([type, label]) => <div key={type}><dt>{label}</dt><dd>{TASK_OPTIONS[type].join('、')}</dd></div>)}</dl></div>
   </section>;

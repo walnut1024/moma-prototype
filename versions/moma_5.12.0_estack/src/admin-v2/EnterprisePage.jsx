@@ -1,5 +1,5 @@
 import { useChannelText } from './channel-language';
-import { appBase } from '../prototype-ui.mjs';
+import { appBase, appProfile } from '../prototype-ui.mjs';
 import { resourceId } from '../resource-id.mjs';
 import { useId, useEffect, useRef, useState } from 'react';
 import { Banner, Button, Card, Form, Input, Radio, RadioGroup, Select, Space, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -123,13 +123,13 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
   </>;
   const content = <>
     <form id={formId} className="admin-analytics-fields admin-enterprise-form" onSubmit={submit}
-      aria-label={translateLabel(edit ? '编辑政企单位信息' : addAdmin ? '添加单位管理员' : '开通政企单位')}>
+      aria-label={translateLabel(edit ? '编辑政企组织信息' : addAdmin ? '添加组织管理员' : '新建组织')}>
       {inline && <div className="admin-page-heading">
-        <div><Title heading={5} component="h2">{translateLabel("编辑信息")}</Title><Text type="secondary">单位 ID：{tenant.id}</Text></div>
+        <div><Title heading={5} component="h2">{translateLabel("编辑信息")}</Title><Text type="secondary">组织 ID：{tenant.id}</Text></div>
         <div className="admin-form-actions">{buttons}</div>
       </div>}
       {edit && <div className="admin-enterprise-fields">
-        {field('name', '单位名称 *', { maxLength: 120, required: true })}
+        {field('name', '组织名称 *', { maxLength: 120, required: true })}
         {notes}
       </div>}
       {addAdmin && <Field label="已有登录账号" required>
@@ -228,12 +228,12 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     {discard && serviceOperationsUi.renderLeaveDialog({ cancel: () => { pendingLeave.current = null; setDiscard(false); }, discard: abandon })}
   </>;
   return inline ? content : <EnterpriseDialog wide width={create ? 540 : undefined}
-    title={translateLabel(addAdmin ? '添加单位管理员' : '开通政企单位')}
+    title={translateLabel(addAdmin ? '添加组织管理员' : '新建组织')}
     close={requestClose} closeOnEsc={!discard && !busy && !adminPickerOpen} footer={buttons}
     description={create ? '建立政企主体，并开通首位企业管理员。' : undefined}>{content}</EnterpriseDialog>;
 }
 
-export default function EnterprisePage({ state, transact, reload, conflict, renderActions, renderSwitcher }) {
+export default function EnterprisePage({ state, transact, conflict, renderActions, renderSwitcher }) {
   const translateLabel = useChannelText();
   const [params, setParams] = useState(() => new URLSearchParams(location.hash.split('?')[1] || ''));
   const internalSite=state.spacePolicy?.operatingMode==='internal';
@@ -269,7 +269,7 @@ export default function EnterprisePage({ state, transact, reload, conflict, rend
   const companies=internalSite ? all.filter(item=>internalSpace(state.spacePolicy,item)) : all;
   const detailId=internalSite ? state.spacePolicy.internalTenantId || 'unconfigured' : params.get('enterprise');
   const tenant = companies.find(item => item.id === detailId);
-  const canViewProjects = tenant && canAccessPage(state.currentRole, 'projects', undefined, new URLSearchParams({tenant:tenant.id}));
+  const canViewProjects = appProfile.features.enterpriseProjects && tenant && canAccessPage(state.currentRole, 'projects', undefined, new URLSearchParams({ tenant: tenant.id }));
   const deploymentMode = tenant?.deploymentMode || '私有化';
   const query = params.get('q') || '';
   const status = params.get('status') || '';
@@ -291,7 +291,7 @@ export default function EnterprisePage({ state, transact, reload, conflict, rend
     location.replace('#/admin-2/tenants' + (next.size ? '?' + next : ''));
   };
   const handover = result ? [
-    '【政企单位账号交接信息】', `企业：${result.tenant.name}`, `单位 ID：${result.tenant.id}`, `管理员：${result.user.name}`,
+    '【政企组织账号交接信息】', `企业：${result.tenant.name}`, `组织 ID：${result.tenant.id}`, `管理员：${result.user.name}`,
     `登录账号：${result.user.login}`, `手机号码：${result.user.phone || '未填写'}`,
     `账号初始化：${result.user.initialized ? '已完成' : '待设置密码'}`,
   ].join('\n') : '';
@@ -300,27 +300,27 @@ export default function EnterprisePage({ state, transact, reload, conflict, rend
     catch { Toast.error('复制失败，请选择交接信息文本手动复制'); }
   };
   return <div className="admin-page-stack admin-enterprise-page">
-    <AdminPageHeading title={detailId ? tenant?.name || '单位详情' : '组织管理'}
+    <AdminPageHeading title={detailId ? tenant?.name || '组织详情' : '组织管理'}
       titleControl={tenant && renderSwitcher?.(editing)}>
       {detailId && renderActions?.(editing)}
       {!detailId && !internalSite && <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!canWrite}
         title={!canWrite ? '当前角色仅可查看' : undefined}
-        onClick={() => setEditor({ kind: 'create' })}>{translateLabel("开通政企单位")}</Button>}
+        onClick={() => setEditor({ kind: 'create' })}>{translateLabel("新建组织")}</Button>}
     </AdminPageHeading>
     {!canWrite && (!internalSite || state.storageError) && <Banner type="info" closeIcon={null} description={state.storageError ? '数据读取失败，请恢复数据后再操作。'
-      : conflict ? '单位数据已更新，请载入最新版本后再操作。' : '当前角色仅可查看单位信息。'}/>}
+      : conflict ? '组织数据已更新，请载入最新版本后再操作。' : '当前角色仅可查看组织信息。'}/>}
     {!detailId ? <Card>
       <FilterToolbar className="admin-list-toolbar">
-        <Input className="admin-list-search" aria-label="搜索政企单位" prefix={<IconSearch aria-hidden="true"/>} showClear value={query}
-          placeholder="搜索单位名称或单位 ID" onChange={q => navigate({ q, page: '' }, true)}/>
-        <Choice label="单位状态" value={status || 'all'} options={[[ 'all', '全部状态' ], [ '正常', '已启用' ], [ '需关注', '需关注' ], [ '停用', '已冻结' ]]}
+        <Input className="admin-list-search" aria-label="搜索政企组织" prefix={<IconSearch aria-hidden="true"/>} showClear value={query}
+          placeholder="搜索组织名称或组织 ID" onChange={q => navigate({ q, page: '' }, true)}/>
+        <Choice label="组织状态" value={status || 'all'} options={[[ 'all', '全部状态' ], [ '正常', '已启用' ], [ '需关注', '需关注' ], [ '停用', '已冻结' ]]}
           onChange={value => navigate({ status: value === 'all' ? '' : value, page: '' }, true)}/>
         <Choice label="数据来源" value={source || 'all'} options={accountDataSourceOptions}
           onChange={value => navigate({ source: value === 'all' ? '' : value, page: '' }, true)}/>
         <FilterReset onClick={() => navigate({ q: '', status: '', source: '', page: '' }, true)}/>
       </FilterToolbar>
       <EnterpriseTable minWidth={1050} columns={[
-        { title: '单位名称 / 单位 ID', width: 275 }, { title:'单位类型',width:95 }, { title:'部署方式',width:95 }, { title:'企业管理员', width: 175 },
+        { title: '组织名称 / 组织 ID', width: 275 }, { title:'组织类型',width:95 }, { title:'部署方式',width:95 }, { title:'企业管理员', width: 175 },
         { title: '成员数', width: 80, align: 'right' }, { title: '数据来源', width: 100 }, { title: '状态', width: 100 }, { title: '操作', width: 185 },
       ]} rows={rows.slice((page - 1) * size, page * size).map(item => {
         const members = enterpriseAdmins(state, item);
@@ -345,38 +345,37 @@ export default function EnterprisePage({ state, transact, reload, conflict, rend
             <Button size="small" theme="borderless" disabled={!canWrite} onClick={() => askToggle(item)}>{item.status === '停用' ? '解冻' : '冻结'}</Button>
           </Space>,
         ] };
-      })} empty={query || status || source ? '没有匹配的企业，请调整筛选条件。' : '尚未创建企业，点击“开通政企单位”开始开户。'}
+      })} empty={query || status || source ? '没有匹配的企业，请调整筛选条件。' : '尚未新建组织。'}
         pagination={{ currentPage: page, pageSize: size, total: rows.length, pageSizeOpts: PAGE_SIZES, showTotal: true, showSizeChanger: true,
           onPageChange: value => navigate({ page: String(value) }, true), onPageSizeChange: value => navigate({ size: String(value), page: '' }, true) }}/>
-    </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="单位不存在，请返回单位列表。"/> : <>
+    </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="组织不存在，请返回组织列表。"/> : <>
       {tenant.status === '停用' && <Banner type="warning" closeIcon={null} description="企业账号已冻结，所属成员和资源记录保留。解冻后可继续管理账号。"/>}
       <EnterpriseDetails key={tenant.id} state={state} tenant={tenant} params={params} navigate={navigate} canWrite={canWrite} transact={transact}
-        projects={canViewProjects && <OrganizationProjects state={state} tenant={tenant} params={params}
-          internal={internalSite} reload={reload} conflict={conflict} navigate={navigate}/>}
+        projects={canViewProjects && <OrganizationProjects state={state} tenant={tenant} params={params} navigate={navigate}/>}
         editing={editing} onEdit={() => setEditor({ kind: 'edit', tenant })} onAddAdmin={() => setEditor({ kind: 'add-admin', tenant })}
         editForm={editing && <EnterpriseEditor key={`edit-${tenant.id}`} inline state={state} tenant={tenant} kind="edit" deploymentMode={deploymentMode}
-          apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企单位信息已保存'); }}/>}/>
+          apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企组织信息已保存'); }}/>}/>
     </>}
     {editor && !editing && <EnterpriseEditor key={`${editor.kind}-${editor.tenant?.id || 'new'}`} state={state} tenant={editor.tenant}
       kind={editor.kind} deploymentMode={deploymentMode} apply={apply} canWrite={canWrite} close={() => { setEditor(null); closeCreation(); }}
       complete={value => {
         setEditor(null);
-        if (editor.kind === 'add-admin') Toast.success(translateLabel('单位管理员已添加'));
+        if (editor.kind === 'add-admin') Toast.success(translateLabel('组织管理员已添加'));
         else setResult(value);
       }}/>}
-    {result && <EnterpriseDialog title="政企单位已开通"
+    {result && <EnterpriseDialog title="政企组织已开通"
       description="请核对企业与管理员信息，妥善保管账号交接资料。" close={() => { setResult(null); closeCreation(); }} footer={<>
       <Button onClick={copy}>复制交接信息</Button>
       <Button theme="solid" onClick={() => { open(result.tenant, 'info'); setResult(null); }}>查看企业</Button>
     </>}>
       <EnterpriseFacts rows={[
-        ['单位名称', result.tenant.name], ['单位 ID', result.tenant.id], ['管理员', result.user.name],
+        ['组织名称', result.tenant.name], ['组织 ID', result.tenant.id], ['管理员', result.user.name],
         ['登录账号', result.user.login], ['手机号码', result.user.phone || '未填写'],
         ['账号初始化', result.user.initialized ? '已完成' : '待设置密码'],
       ]}/>
       <Form.Slot label={{ text: '账号交接信息', name: 'ent-handover' }}><TextArea id="ent-handover" readOnly value={handover}/></Form.Slot>
     </EnterpriseDialog>}
-    {confirmation && <EnterpriseStatusDialog key={(confirmation.key || confirmation.member || confirmation.tenant).id} state={state}
+    {confirmation && <EnterpriseStatusDialog key={(confirmation.member || confirmation.tenant).id} state={state}
       confirmation={confirmation} apply={apply} canWrite={canWrite} close={() => setConfirmation(null)}
       complete={() => { setConfirmation(null); Toast.success('状态已更新'); }}/>}
   </div>;

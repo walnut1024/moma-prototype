@@ -1,4 +1,5 @@
 import { changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
+import { changeModelVersionAlias, modelVersionAliases } from './model-version-aliases.js';
 import { changeModelServiceSale, readModelServiceSales } from './model-service-sales.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { serviceCallsEnabled, serviceReferences, offerKey, providerOffer } from '../src/service-access.mjs';
@@ -15,10 +16,11 @@ import { commercialModelWrite, deploymentLicense, LICENSE_UNAVAILABLE } from '..
 import { effectiveInstalledLicense, licenseDetails, readInstalledLicense, saveInstalledLicense, verifyDeploymentLicense } from './deployment-license.js';
 import { auditLogDetail, auditLogPage } from './audit-log.js';
 import { adminAnnouncements, changeAnnouncement, tenantAnnouncements } from './announcements.js';
-import { PRIVATE_SITE } from '../src/site-config.mjs';
+import { EMPTY_SITE_BRAND, normalizeSiteBrand, PRIVATE_SITE, SITE_BRAND_ENDPOINT } from '../src/site-config.mjs';
 import { isTenantRouteCall, validRouteOptions } from '../src/tenant-routing.mjs';
 import { readPublishedSiteSetting, savePublishedSiteSetting, validateAgreements } from './site-settings.js';
 import { PORTAL_HOME_ENDPOINT, portalHomeUrl } from '../src/portal-home.mjs';
+import { isPortalTemplate, normalizePortalConfig } from '../src/portal-templates.mjs';
 import { readProjectSpacePolicy, saveProjectSpacePolicy } from './project-space-policy.js';
 import { AUDIT_ACTIONS, AUDIT_OBJECT_FILTERS, AUDIT_RESULTS } from '../src/admin-v2/platform-audit.mjs';
 import { loadModelWorkspace } from './model-repository.js';
@@ -31,6 +33,10 @@ import workbenchRequirementsHtml from './workbench-requirements-content.js';
 const COOKIE = 'moma5120_v2_session';
 const encoder = new TextEncoder();
 const MAX_BODY = 256 * 1024;
+// D1 limits a row to 2 MB, including the serialized data URLs for uploaded images.
+const MAX_SITE_SETTING_BODY = 1_990_000;
+const MAX_BRAND_REQUEST = 2_115_000;
+const validSiteRevision = revision => Number.isSafeInteger(revision) && revision >= 0 && revision < Number.MAX_SAFE_INTEGER;
 const WRITE_ROLES = ['平台管理员', '运营人员'];
 const LOGIN_FIELDS = new Map([['/auth/sign-in', 'identifier'], ['/auth/login', 'accountId'], ['/market/login', 'username']]);
 const CHAT_COMPLETIONS = '/chat/completions';
@@ -276,12 +282,14 @@ async function route(request, env, requestId) {
   const announcementPath = path === '/announcements' || path === '/market/announcements';
   const agreementPath = path === '/site-agreements' && (PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1');
   const portalPath = path === PORTAL_HOME_ENDPOINT && (PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1');
+  const brandPath = path === SITE_BRAND_ENDPOINT && (PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1');
   const spacePolicyPath = path === '/project-space-policy' && (PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1');
   const credentialPath = /^\/channels\/([A-Za-z0-9:_.-]{1,200})\/verify-credential$/.exec(path);
   const newServices = path === '/model-services-new';
+  const versionAliases = path === '/model-version-aliases';
   const serviceSalesPath = path === '/model-service-sales';
   const requirementsPath = path === WORKBENCH_REQUIREMENTS_ROUTE && Boolean(workbenchRequirementsHtml);
-  const known = requirementsPath || path === '/channel-health' || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -393,20 +401,49 @@ async function route(request, env, requestId) {
   }
   if (portalPath) {
     const key = 'site-portal';
-    if (method === 'GET') return json(await readPublishedSiteSetting(db, key) || { revision: 0, url: '' });
+    if (method === 'GET') {
+      const saved = await readPublishedSiteSetting(db, key);
+      return json({ revision: saved?.revision ?? 0, url: saved?.url ?? '', template: saved?.template ?? '',
+        config: normalizePortalConfig(saved?.config) || {} });
+    }
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const actor = await authenticate(request, db);
-    if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可保存门户首页地址');
-    const body = await bodyJson(request, 16 * 1024);
-    fields(body, ['expectedRevision', 'url']);
-    const { expectedRevision, url: value } = body;
+    if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可保存门户配置');
+    const body = await bodyJson(request, MAX_SITE_SETTING_BODY);
+    fields(body, ['expectedRevision', 'url', 'template', 'config']);
+    const { expectedRevision, url: value, template = '' } = body;
     const address = portalHomeUrl(value, url.origin);
-    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= Number.MAX_SAFE_INTEGER ||
-        typeof value !== 'string' || (value.trim() && !address)) {
+    if (!validSiteRevision(expectedRevision) || typeof value !== 'string' || (value.trim() && !address)) {
       fail(400, 'INVALID_INPUT', '请填写有效的 HTTP 或 HTTPS 门户首页地址，或留空。门户地址不能指向 MoMA 首页。');
     }
-    const saved = await savePublishedSiteSetting(db, key, { revision: expectedRevision + 1, url: address });
-    if (!saved) fail(409, 'REVISION_CONFLICT', '门户首页地址已更新，请载入已保存地址。');
+    if (template !== '' && (!isPortalTemplate(template) || address)) {
+      fail(400, 'INVALID_INPUT', '请选择一个有效的内置门户，或填写门户首页地址。');
+    }
+    const config = normalizePortalConfig(body.config);
+    if (!config || (!template && Object.keys(config).length)) fail(400, 'INVALID_INPUT', '门户布局、文案、图片或服务入口无效。');
+    const saved = await savePublishedSiteSetting(db, key, { revision: expectedRevision + 1, url: address, template, config });
+    if (!saved) fail(409, 'REVISION_CONFLICT', '门户配置已更新，请载入已保存配置。');
+    return json(saved);
+  }
+  if (brandPath) {
+    const key = 'site-brand';
+    if (method === 'GET') {
+      const saved = await readPublishedSiteSetting(db, key);
+      return json({ revision: saved?.revision ?? 0, brand: normalizeSiteBrand(saved?.brand) || EMPTY_SITE_BRAND });
+    }
+    if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    const actor = await authenticate(request, db);
+    if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可保存基础配置');
+    const body = await bodyJson(request, MAX_BRAND_REQUEST);
+    fields(body, ['expectedRevision', 'brand']);
+    const brand = normalizeSiteBrand(body.brand);
+    if (!validSiteRevision(body.expectedRevision) || !brand) fail(400, 'INVALID_INPUT', '站点名称、标题或图片无效。');
+    const next = { revision: body.expectedRevision + 1, brand };
+    if (encoder.encode(JSON.stringify(next)).length > MAX_SITE_SETTING_BODY) {
+      fail(413, 'SCOPE_TOO_LARGE', '上传图片总大小超出站点存储限制，请缩小图片或改用图片链接。');
+    }
+    const saved = await savePublishedSiteSetting(db, key, next);
+    if (!saved) fail(409, 'REVISION_CONFLICT', '基础配置已更新，请载入已保存配置。');
     return json(saved);
   }
   if (spacePolicyPath) {
@@ -592,16 +629,11 @@ async function route(request, env, requestId) {
   }
   const actor = await authenticate(request, db);
   if (tenantResources) {
-    if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定单位的资源');
+    if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定组织的资源');
     const [,tenantId,resource] = tenantResources;
     const session = await adminTenantSession(db,actor,tenantId,license);
     if (resource === 'workspace' && method === 'GET') {
-      const workspace = await tenantWorkspace(db,session);
-      if (session.tenant.internal) {
-        workspace.canCreateProject = false;
-        workspace.projects = workspace.projects.map(project => ({ ...project, canManage:false, canEdit:false }));
-      }
-      return json(workspace);
+      return json(await tenantWorkspace(db,session));
     }
     if (resource === 'workspace' || method !== 'POST') fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
     const body = await bodyJson(request);
@@ -610,13 +642,7 @@ async function route(request, env, requestId) {
       return json(await issueCustomerInvitation(db,session,body.membershipId),201);
     }
     fields(body,['operationId','tenantId','expectedRevision','action','data']);
-    if (!['organization','projectCreate','projectUpdate','keys'].includes(body.action)) {
-      fail(403,'FORBIDDEN','此入口仅支持组织及项目管理');
-    }
-    if (session.tenant.internal && body.action !== 'organization') {
-      fail(403,'FORBIDDEN','企业内用项目请在用户控制台管理');
-    }
-    if (body.action === 'projectUpdate' && body.data?.type === 'exit') fail(403,'FORBIDDEN','当前身份没有项目成员关系');
+    if (body.action !== 'organization') fail(403,'FORBIDDEN','后台项目只读，请在用户控制台管理');
     return json(await tenantCommand(db,session,body));
   }
   if (credentialPath) {
@@ -670,6 +696,15 @@ async function route(request, env, requestId) {
     const body = await bodyJson(request);
     fields(body, ['action', 'id', 'revision', 'row', 'operationId', 'expectedSale']);
     return json(await changeNewModelService(db, actor, body, request.headers.get('idempotency-key')));
+  }
+  if (versionAliases) {
+    if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型别名管理权限');
+    if (method === 'GET') return json(await modelVersionAliases(db, actor));
+    if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    const body = await bodyJson(request, 2048);
+    fields(body, ['action', 'id', 'revision', 'operationId', 'row']);
+    if (body.row !== undefined) fields(body.row, ['id', 'alias', 'targetServiceId']);
+    return json(await changeModelVersionAlias(db, actor, body, request.headers.get('idempotency-key')));
   }
   if (serviceSalesPath) {
     if (!canAccessPage(actor.role, 'model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型销售访问权限');

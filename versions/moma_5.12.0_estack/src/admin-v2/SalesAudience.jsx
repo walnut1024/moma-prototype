@@ -7,7 +7,7 @@ import { offerKey } from '../service-access.mjs';
 import { appProfile } from '../prototype-ui.mjs';
 
 export function salesAudienceLabel(state, scope) {
-  if (scope.openScope === 'all') return '全部单位';
+  if (scope.openScope === 'all') return '全部组织';
   return scope.tenantIds.map(id => state.tenants.find(row => row.id === id)?.name || id).join('、') || '未设置';
 }
 

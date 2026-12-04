@@ -23,6 +23,23 @@ function organizationParams(filters) {
   return params;
 }
 
+export function adminProjectRouteRedirect(path, filters, enterpriseProjects, findTenant) {
+  const params = new URLSearchParams(filters);
+  if (!enterpriseProjects && /^#\/admin-2\/tenants\/?$/.test(path) && !params.has('personal') && params.get('tab') === 'projects') {
+    for (const key of ['tab', 'projectQuery', 'projectPage', 'projectSize']) params.delete(key);
+    return '#/admin-2/tenants' + (params.size ? '?' + params : '');
+  }
+
+  const projectRoute = enterpriseProjects ? /^#\/admin-2\/projects\/?$/ : /^#\/admin-2\/projects(?:\/|$)/;
+  if (!projectRoute.test(path) || enterpriseProjects && params.get('project')) return null;
+
+  const tenant = findTenant();
+  if (!enterpriseProjects && tenant?.type !== '个人') {
+    return tenant ? tenantHref(tenant) : '#/admin-2/tenants';
+  }
+  return params.get('project') ? null : adminProjectListHref(params, tenant);
+}
+
 export function tenantListHref(filters) {
   const params = organizationParams(filters);
   for (const key of ['projectQuery', 'projectPage', 'projectSize']) params.delete(key);
