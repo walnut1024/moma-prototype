@@ -1,4 +1,5 @@
 import { changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
+import { changeModelVersionAlias, modelVersionAliases } from './model-version-aliases.js';
 import { changeModelServiceSale, readModelServiceSales } from './model-service-sales.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { serviceCallsEnabled, serviceReferences, offerKey, providerOffer } from '../src/service-access.mjs';
@@ -250,8 +251,9 @@ async function route(request, env, requestId) {
   const spacePolicyPath = path === '/project-space-policy' && (PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1');
   const credentialPath = /^\/channels\/([A-Za-z0-9:_.-]{1,200})\/verify-credential$/.exec(path);
   const newServices = path === '/model-services-new';
+  const versionAliases = path === '/model-version-aliases';
   const serviceSalesPath = path === '/model-service-sales';
-  const known = path === '/channel-health' || newServices || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = path === '/channel-health' || newServices || versionAliases || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -624,6 +626,15 @@ async function route(request, env, requestId) {
     const body = await bodyJson(request);
     fields(body, ['action', 'id', 'revision', 'row', 'operationId', 'expectedSale']);
     return json(await changeNewModelService(db, actor, body, request.headers.get('idempotency-key')));
+  }
+  if (versionAliases) {
+    if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型别名管理权限');
+    if (method === 'GET') return json(await modelVersionAliases(db, actor));
+    if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    const body = await bodyJson(request, 2048);
+    fields(body, ['action', 'id', 'revision', 'operationId', 'row']);
+    if (body.row !== undefined) fields(body.row, ['id', 'alias', 'targetServiceId']);
+    return json(await changeModelVersionAlias(db, actor, body, request.headers.get('idempotency-key')));
   }
   if (serviceSalesPath) {
     if (!canAccessPage(actor.role, 'model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型销售访问权限');

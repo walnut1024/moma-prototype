@@ -8,6 +8,7 @@ import { domainModel } from '../src/mock/model-fields.js';
 import { offerKey, salesPaused } from '../src/service-access.mjs';
 import { loadModelWorkspace, modelChanges } from './model-repository.js';
 import { legacyModelServiceOfferId } from './model-service-sales.js';
+import { findModelVersionAlias, validModelVersionAlias, versionAliasKind } from './model-version-aliases.js';
 import { marketCardsByModel, marketCardsForService } from '../src/market-cards.mjs';
 
 const types = { ...MODEL_TYPES, ...SERVICE_MODEL_TYPES };
@@ -96,8 +97,9 @@ async function lifecycleCheck(db, row) {
         json_each(w.reference_json,'$.grants') grant, json_each(grant.value,'$.modelIds') model
         WHERE w.id=1 AND COALESCE(json_type(tenant.value,'$.modelRules'),'null')<>'array'
           AND json_extract(grant.value,'$.subjectType')='tenant' AND json_extract(grant.value,'$.status')='生效中'
-          AND json_extract(grant.value,'$.subjectId')=json_extract(tenant.value,'$.id') AND model.value=?) AS authorized`)
-      .bind(row.id,row.controlledOfferId || '',row.id,row.controlledOfferId || '',row.id,row.id,row.id),
+          AND json_extract(grant.value,'$.subjectId')=json_extract(tenant.value,'$.id') AND model.value=?) AS authorized,
+      EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.targetServiceId')=?) AS aliasReferenced`)
+      .bind(row.id,row.controlledOfferId || '',row.id,row.controlledOfferId || '',row.id,row.id,row.id,versionAliasKind,row.id),
   ]);
   const cards = JSON.parse(workspace.results[0]?.cards || '{}');
   const offer = offers.results[0];
@@ -118,10 +120,10 @@ async function lifecycleCheck(db, row) {
     ? { id: saleRow ? row.id : offer.record_id, name: row.name, callId: row.callId,
       status: stage === 'gray' ? '灰度在售' : '在售', ...(saleRow && { revision:saleRow.revision }) }
     : null;
-  const { ordered, packaged, legacySale, authorized } = references.results[0];
-  return { marketLinked, marketListed, saleRow, sale, offer, model, key,
+  const { ordered, packaged, legacySale, authorized, aliasReferenced } = references.results[0];
+  return { marketLinked, marketListed, saleRow, sale, offer, model, key, aliasReferenced,
     stopIssue: marketListed ? '请先在模型广场取消展示该服务' : '',
-    deleteIssue: row.listed ? '请先停止模型服务'
+    deleteIssue: aliasReferenced ? '请先切换或删除引用该服务的模型别名' : row.listed ? '请先停止模型服务'
       : saleRow || legacySale ? '该模型服务已配置模型售卖，不能删除'
         : marketLinked ? '请先解除模型广场关联' : authorized || row.grants?.length ? '请先移除租户授权'
         : ordered ? '该模型服务仍有有效订单' : packaged ? '该模型服务仍被套餐引用' : '' };
@@ -169,6 +171,7 @@ export async function changeNewModelService(db, actor, command, key) {
   const cascade = [];
   if (action === 'delete') {
     const check = await lifecycleCheck(db, before);
+    if (check.aliasReferenced) fail(409, 'MODEL_ALIAS_REFERENCED', check.deleteIssue);
     if (check.deleteIssue) invalid(check.deleteIssue);
     write = db.prepare('UPDATE new_model_services SET deleted_at=?,revision=revision+1 WHERE id=?').bind(at, id);
     label = '删除模型服务';
@@ -192,7 +195,9 @@ export async function changeNewModelService(db, actor, command, key) {
     if (!before) {
       const collision = await db.prepare(`SELECT 1 FROM new_model_services WHERE call_id=?
         UNION ALL SELECT 1 FROM offers WHERE id=? LIMIT 1`).bind(config.callId,config.callId).first();
-      if (collision) fail(409,'DUPLICATE_CALL_ID','模型 ID已存在');
+      if (collision || validModelVersionAlias(config.callId) && await findModelVersionAlias(db, config.callId)) {
+        fail(409,'DUPLICATE_CALL_ID','模型 ID已存在');
+      }
     }
     const statusChanged = before && before.listed !== row.listed;
     if (statusChanged) {

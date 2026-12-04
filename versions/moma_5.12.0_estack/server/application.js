@@ -17,7 +17,8 @@ import { diagnosticCall, mockTextUsage, projectBudgetUsage, projectCallErrors, p
 import { mergeProjectFacts, projectChargeWrites, projectFactWrite, readProjectFact, readProjectFacts } from './project-facts.js';
 import { loadModelWorkspace, modelChanges } from './model-repository.js';
 import { marketCatalogue } from './market.js';
-import { invokeModelService, marketModelService } from './model-service-market.js';
+import { invokeModelService, marketModelService, modelVersionAliasReplay } from './model-service-market.js';
+import { findModelVersionAlias, validModelVersionAlias } from './model-version-aliases.js';
 import { addPackageOrders } from './market-packages.js';
 import { receipt, save } from './model-commands.js';
 import { addPrototypeAccounts } from './prototype-presets.js';
@@ -164,6 +165,7 @@ const withRequestScope = (state, row) => ({
 });
 const operationalRequest = row => ({
   ...pick(row,['id','requestId','traceId','createdAt','startedAt','admittedAt','httpStatus','modelId','modelType','publicModelId','callId',
+    'requestedModel','modelVersionAliasId','modelVersionAliasRevision',
     'tenantId','tenantName','projectId','projectName','projectRouteId','routeMatch','purpose','userId','actorUserId','keyId','source',
     'providerId','channelId','endpointId','evidenceSource','status','finalStatus','requestStatus','isCanceled','isTimeout','streamInterrupted','finishReason',
     'stream','errorCode','error','errorSource','cacheHit','durationMs','firstPacketMs','ttftMs','taskStatus','routeVersion','releaseId','usageUnit','usageConfirmed']),
@@ -298,14 +300,21 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   const answer='模拟调用已完成。';
   // The null slot keeps existing request fingerprints stable for supported calls.
   const requestHash=await hash([key.id,key.credentialVersion,model,messages,null,...(body.routing ? [body.routing] : [])]);
-  const direct = await marketModelService(db,key.tenantId,model);
+  let alias;
+  if (validModelVersionAlias(model)) {
+    const previous = await modelVersionAliasReplay(db, key.tenantId, requestId, requestHash, model);
+    if (previous) return previous;
+    alias = await findModelVersionAlias(db, model);
+  }
+  const direct = await marketModelService(db,key.tenantId,model,alias);
   if (direct) {
     const project = customerProject(state,state.projects.find(item=>item.id===key.projectId && item.tenantId===key.tenantId));
     const facts = await readProjectFacts(db,key.tenantId);
     const projectState = {...state,requests:mergeProjectFacts(facts,state.requests)};
     return invokeModelService(db,direct,{tenant:{...tenant,internal},user:{id:key.ownerId},project,projectState,
-      body,requestHash,key,expectedSequence:row.commit_seq});
+      body,requestHash,key,expectedSequence:row.commit_seq,alias});
   }
+  if (alias) issue(409,'ALIAS_TARGET_UNAVAILABLE','模型别名的目标模型服务不可用');
   const route = isTenantRouteCall(model) && keyTenantRoute(state, key, model);
   const version = route?.enabled ? activeTenantVersion(route) : null;
   const input = messages.map(item => item.content).join('\n');
@@ -316,6 +325,7 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   if (previous && (previous.requestHash!==requestHash || previous.source!=='API 调用')) {
     issue(409,'REQUEST_ID_CONFLICT','调用标识已用于其他请求');
   }
+  if (previous?.modelVersionAliasId) issue(409,'CALL_RECEIPT_EXPIRED','此调用已保存，调用响应已过期');
   const simulationState={...state,requests:mergeProjectFacts(facts,state.requests)};
   const result=simulateRequest(simulationState,{requestId,keyId:key.id,modelId:model,
     marketOrders,cacheKey,internal,allowedModelTypes:['text','multimodal'],
