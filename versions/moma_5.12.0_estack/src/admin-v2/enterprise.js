@@ -124,7 +124,7 @@ export function enterpriseTransaction(state, command) {
       changes.push({ type: 'add', collection: 'users', record: account });
     }
     const name = required(data.companyName, '公司/机构名称', 120);
-    if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的租户类型');
+    if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的单位类型');
     if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
     if (deploymentMode !== undefined && !['私有云','私有化'].includes(deploymentMode)) throw Error('请选择有效的部署方式');
     const targetId = requireId('tenant');
@@ -136,7 +136,7 @@ export function enterpriseTransaction(state, command) {
   } else {
     if (!tenant) throw new Error('企业不存在，请返回列表');
     if (operation === 'edit') {
-      const name = required(data.name, '租户名称', 120);
+      const name = required(data.name, '单位名称', 120);
       if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
       changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { name, notes: String(data.notes || '').trim() } });
       const root = name !== tenant.name && state.organizations.find(org => org.tenantId === tenantId && org.parentId === null);

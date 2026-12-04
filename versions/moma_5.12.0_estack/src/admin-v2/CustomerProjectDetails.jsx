@@ -98,7 +98,7 @@ export function AdminProjectTable({ state, tenants, projects, onProject, paginat
     keyCounts.set(keyScope, (keyCounts.get(keyScope) || 0) + 1);
   }
   return <EnterpriseTable pagination={pagination} minWidth={1160} columns={[
-    {title:'项目名称 / ID',width:210}, {title:'所属租户',width:124}, {title:'所属部门',width:144}, {title:'负责人',width:92},
+    {title:'项目名称 / ID',width:210}, {title:'所属单位',width:124}, {title:'所属部门',width:144}, {title:'负责人',width:92},
     {title:'项目预算',width:102}, {title:'可用模型数',width:96}, {title:'API 密钥',width:88},
     {title:'创建人',width:85}, {title:'创建时间',width:158}, {title:'状态',width:82},
   ]} empty={empty}
@@ -233,7 +233,7 @@ export default function CustomerProjectDetails({ state, tenant, project, tab, on
         ['达到上限后', spendBudget.stop ? '停止按量调用' : '继续调用']] : []),
     ]}/>
     <Title heading={6} component="h3">{translateLabel('模型权限与限流')}</Title>
-    {(project.inheritsSpaceModels || project.modelPermissions == null) && <Text type="secondary">继承租户模型授权</Text>}
+    {(project.inheritsSpaceModels || project.modelPermissions == null) && <Text type="secondary">继承单位模型授权</Text>}
     <EnterpriseTable columns={['模型', '项目 RPM', '项目 TPM', '授权状态']} empty="暂无已授权的模型"
       rows={permissions.map(({ modelId, rpm, tpm }) => ({ id:modelId, cells:[models.get(modelId) || modelId,
         quantity(rpm, '次/分钟'), quantity(tpm, 'Token/分钟'), project.status !== '正常' ? '项目当前不可用'

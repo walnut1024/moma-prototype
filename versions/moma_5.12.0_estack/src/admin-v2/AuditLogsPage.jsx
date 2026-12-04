@@ -135,7 +135,7 @@ function AuditDetails({ row, accountId, close, onLogin, tenantName, projectName 
           { key: '原始操作 Code', value: <CopyId label="原始操作 Code" value={event.action_code}/> },
           { key: 'IP 地址', value: event.ip_address || '未记录' },
           { key: '客户端', value: clientName(event.source) },
-          { key: '租户', value: tenantName(event.scope?.tenant_id) || '—' },
+          { key: '单位', value: tenantName(event.scope?.tenant_id) || '—' },
           { key: '项目', value: projectName(event.scope?.project_id) || '—' },
           { key: '结果', value: resultTag(event.outcome.status) },
           { key: '操作 ID', value: event.operation_id },
@@ -218,7 +218,7 @@ export default function AuditLogsPage({ accountId, params, tenants = [], project
     { title: '模块', width: 165, render: (_, row) => moduleName(row) },
     { title: 'IP 地址', width: 106, dataIndex: 'ip_address', render: value => value || '—' },
     { title: '客户端', width: 77, dataIndex: 'source', render: clientName },
-    { title: '租户', width: 70, render: (_, row) => tenantName(row.scope?.tenant_id) || '—' },
+    { title: '单位', width: 70, render: (_, row) => tenantName(row.scope?.tenant_id) || '—' },
     { title: '项目', width: 70, render: (_, row) => projectName(row.scope?.project_id) || '—' },
     { title: '结果', width: 77, render: (_, row) => resultTag(row.outcome.status) },
     { title: '操作对象', width: 172, render: (_, row) => <>
@@ -250,8 +250,8 @@ export default function AuditLogsPage({ accountId, params, tenants = [], project
         <Button theme="solid" htmlType="submit">查询</Button>
         <Button onClick={() => { setDraft(initialFilters); changeFilters(initialFilters); }}>重置</Button>
         {more && <div className="audit-log-extra-filters">
-          <Choice label="租户" value={draft.tenant} onChange={value => update('tenant',value)}
-            options={scopeOptions(tenants,draft.tenant,'全部租户')}/>
+          <Choice label="单位" value={draft.tenant} onChange={value => update('tenant',value)}
+            options={scopeOptions(tenants,draft.tenant,'全部单位')}/>
           <Choice label="项目" value={draft.project} onChange={value => update('project',value)}
             options={scopeOptions(availableProjects,draft.project,'全部项目')}/>
 

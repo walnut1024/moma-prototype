@@ -31,11 +31,17 @@ test('only a system administrator can manage a selected tenant with the actual a
   const settings = (cookie,tenantId,operation,data)=>request('/application/commands',cookie,{
     operationId:randomUUID(),expectedRevision:application.data.revision,action:{type:'tenantServiceSettings',tenantId,operation,data},
   });
-  assert.equal((await settings(maintenance.cookie,'zqzh','level',{level:'L0'})).status,403);
+  const blockedSettings = await settings(maintenance.cookie,'zqzh','level',{level:'L0'});
+  assert.equal(blockedSettings.status,403);
+  assert.equal(blockedSettings.data.error.message,'只有系统管理员可以配置单位服务');
   const path = '/tenants/zqzh';
   assert.equal((await request(path+'/workspace')).status,401);
-  assert.equal((await request(path+'/workspace',maintenance.cookie)).status,403);
-  assert.equal((await request('/tenants/nonexistent/workspace',admin.cookie)).status,403);
+  const blockedView = await request(path+'/workspace',maintenance.cookie);
+  assert.equal(blockedView.status,403);
+  assert.equal(blockedView.data.error.message,'只有系统管理员可以管理指定单位的资源');
+  const missingUnit = await request('/tenants/nonexistent/workspace',admin.cookie);
+  assert.equal(missingUnit.status,403);
+  assert.equal(missingUnit.data.error.message,'目标单位不可管理');
   assert.equal((await request('/market/workspace',admin.cookie)).status,401);
   const view = await request(path+'/workspace',admin.cookie);
   assert.equal(view.status,200,JSON.stringify(view.data));

@@ -26,7 +26,7 @@ export const modelServiceSaleAudience = (state, sale) => salesAudienceLabel(stat
 });
 
 function TenantPicker({ choices, tenantIds, change, disabled }) {
-  return <Field label="销售对象租户" required><Select multiple filter value={tenantIds} optionList={choices}
+  return <Field label="销售对象" required><Select multiple filter value={tenantIds} optionList={choices}
     disabled={disabled} style={{ width: '100%' }} onChange={change}/></Field>;
 }
 
@@ -65,7 +65,7 @@ function SaleQuote({ state, row, ops, change, busy }) {
       <QuoteItems items={row.price?.items || []}/>
       <Typography.Paragraph>发布后模型刊例价</Typography.Paragraph>
       <QuoteItems items={preview}/>
-      <Typography.Paragraph>发布后，已有订购租户的后续新请求也按新价格计费。</Typography.Paragraph>
+      <Typography.Paragraph>发布后，已有订购单位的后续新请求也按新价格计费。</Typography.Paragraph>
     </Notice>}
     {editing && <div className="ss-footer">
       <Button type="tertiary" disabled={busy} onClick={() => preview ? setPreview(null) : close(false)}>{preview ? '取消预览' : '取消'}</Button>
@@ -175,7 +175,7 @@ export function ModelServiceSaleStatusDialog({ state, row, ops, stage, revision,
   </>}>
     {pause ? <p>停售后暂停新订购，已有订单与调用权限继续有效。</p> : <>
       {gray ? <TenantPicker choices={choices} tenantIds={tenantIds} disabled={busy || !ops.can} change={setTenantIds}/>
-        : <p>{t('销售范围：全部租户')}</p>}
+        : <p>{t('销售范围：全部单位')}</p>}
       <ul className="ss-checks">{checks.map(check => <li key={check.upstreamId || check.label}>
         <span>{check.passed ? '✓' : check.warning ? t('提醒') : t('待完成')} {check.label}</span>
         {!check.passed && targets[check.target] && <Button theme="borderless" disabled={busy} onClick={() => { close(); targets[check.target](check); }}>前往配置</Button>}

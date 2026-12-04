@@ -125,7 +125,7 @@ async function lifecycleCheck(db, row) {
     stopIssue: marketListed ? '请先在模型广场取消展示该服务' : '',
     deleteIssue: row.listed ? '请先停止模型服务'
       : saleRow || legacySale ? '该模型服务已配置模型售卖，不能删除'
-        : marketLinked ? '请先解除模型广场关联' : authorized || row.grants?.length ? '请先移除租户授权'
+        : marketLinked ? '请先解除模型广场关联' : authorized || row.grants?.length ? '请先移除单位授权'
         : ordered ? '该模型服务仍有有效订单' : packaged ? '该模型服务仍被套餐引用' : '' };
 }
 

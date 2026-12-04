@@ -37,7 +37,7 @@ export default function CommerceAnalysis({ state }) {
         {[
           ['账单应收', money(sum(rows.map(row => row.billed)))],
           ['账单实收', money(sum(rows.map(row => row.paid)))],
-          ['账单租户数', byCustomer.size],
+          ['账单单位数', byCustomer.size],
         ].map(([label, value]) => <div className="xa24-metric-card" key={label}>
           <dt>{translateLabel(label)}</dt><dd className="xa24-metric-value" style={{ marginInlineStart: 0 }}>{value}</dd>
         </div>)}
@@ -46,9 +46,9 @@ export default function CommerceAnalysis({ state }) {
     {activePeriods.length > 0 && <Card title="月度账单" className="xa24-page-card"><TimeSeriesChart labels={activePeriods}
       series={[{ label: '应收金额', values: activePeriods.map(month => sum(byMonth.get(month).map(bill => bill.amount))) }]}
       label="月度账单" unit="元" type="bar"/></Card>}
-    <Card title="租户账单排行" className="xa24-page-card">
+    <Card title="单位账单排行" className="xa24-page-card">
       <Table size="small" rowKey="id" dataSource={rows} pagination={false} empty="暂无账单"
-        columns={[{ title: '租户', dataIndex: 'name' }, { title: '应收金额', dataIndex: 'billed', render: money }, { title: '实收金额', dataIndex: 'paid', render: money }]}/>
+        columns={[{ title: '单位', dataIndex: 'name' }, { title: '应收金额', dataIndex: 'billed', render: money }, { title: '实收金额', dataIndex: 'paid', render: money }]}/>
     </Card>
   </div>;
 }

@@ -26,8 +26,8 @@ test('user project affiliations stay inside explicit tenant membership', () => {
 });
 
 test('access control lists tenant and project management and keeps operations project reads tenant-scoped', () => {
-  const group = sections.find(row => row.title === '访问控制');
-  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '租户管理'], ['projects', '项目管理']]);
+  const group = sections.find(row => row.title === '企业运营');
+  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '组织管理'], ['projects', '项目管理']]);
   assert(!sections.find(row => row.id === 'commerce').items.some(row=>row.id==='enterprise'));
   assert.equal(canAccessPage('运营人员', 'tenants'), true);
   assert.equal(canAccessPage('运维人员', 'tenants'), false);

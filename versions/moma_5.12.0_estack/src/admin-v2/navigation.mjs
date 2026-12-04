@@ -7,7 +7,7 @@ export const sections = [
   ]},
   { id: "analytics", workspace: "operations", title: "运营分析", items: [
     { id: "usage", label: "用量数据", children: [["usage-analysis", "用量数据"]] },
-    { id: "customers-analysis", label: "租户数据", children: [["customer-analysis", "租户数据"]] },
+    { id: "customers-analysis", label: "单位数据", children: [["customer-analysis", "单位数据"]] },
     { id: "users-analysis", label: "用户数据", children: [["user-analysis", "用户数据"]] },
   ]},
   { id: "models", workspace: "operations", title: "模型运营", items: [
@@ -28,8 +28,8 @@ export const sections = [
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
     { id: "traffic-limits", label: "限流配置", children: [["traffic-limits", "限流配置"]] },
   ]},
-  { id: "customers", workspace: "operations", menuMode: "internal", title: "访问控制", items: [
-    { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
+  { id: "customers", workspace: "operations", menuMode: "internal", title: "企业运营", items: [
+    { id: "enterprise", label: "组织管理", children: [["tenants", "组织管理"]] },
     { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
   ]},
   { id: "platform", workspace: "operations", title: "平台管理", home: "license", items: [
@@ -63,10 +63,10 @@ export const sections = [
 
 export const pages = {
   ...Object.fromEntries(sections.flatMap(group => group.items.flatMap(item => item.children.map(([id, label]) => [id, { id, label, area: item.id, areaLabel: item.label, group: group.title, groupId: group.id }])))),
-  'organization-members': {id:'organization-members',label:'组织及成员',area:'enterprise',areaLabel:'租户管理',group:'访问控制',groupId:'customers'},
+  'organization-members': {id:'organization-members',label:'组织及成员',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
   ...Object.fromEntries([['goods', '商品与套餐'], ['ledger', '账户与额度流水'], ['settlement', '服务商对账与结算'], ['adjustments', '退款与调账']].map(([id, label]) => [id, { id, label, area: 'commerce-orders', areaLabel: '订购与账单', group: '商业运营', groupId: 'commerce' }])),
-  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '租户详情', area: 'customers-analysis', areaLabel: '租户数据', group: '运营分析', groupId: 'analytics' },
-  'customer-usage-detail': { id: 'customer-usage-detail', label: '租户详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },
+  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '单位详情', area: 'customers-analysis', areaLabel: '单位数据', group: '运营分析', groupId: 'analytics' },
+  'customer-usage-detail': { id: 'customer-usage-detail', label: '单位详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },
 };
 
 export const WORKSPACES = { operations: '运营', maintenance: '运维' };

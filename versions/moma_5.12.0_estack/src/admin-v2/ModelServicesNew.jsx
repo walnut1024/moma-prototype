@@ -753,7 +753,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
             : dialog.check.revision === target?.revision ? <Text>检查通过</Text> : <Notice error>其他页面已更新模型服务，请载入最新配置</Notice>}
           {kind === 'unlist' && !checkIssue && dialog.check.sale &&
             <Notice>将同时停售「{dialog.check.sale.name}」（{dialog.check.sale.callId}，{dialog.check.sale.status}）。
-              停服期间已订购租户无法调用。重新启动服务后，须手动开售。</Notice>}
+              停服期间已订购单位无法调用。重新启动服务后，须手动开售。</Notice>}
         </div>}
         {['startChannel', 'stopChannel', 'removeChannel'].includes(kind)
           && <Text>{'确认' + titles[kind] + '「' + values.name + '」？'}</Text>}

@@ -429,7 +429,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             <Banner type="warning" title="无访问权限" description={<Button onClick={() => navigate(WORKSPACE_HOME[allowedWorkspaces[0]] || 'dashboard')}>返回首页</Button>} closeIcon={null}/>
           ) : interactiveDemo && !inferenceDemo ? <Banner type="info" title="此页面不在可操作演示范围内" closeIcon={null}
             description={<Button onClick={() => navigate('deployments')}>返回可操作演示</Button>}/>
-          : organizationView && !organizationTenant ? <Banner type="warning" title="尚未配置默认政企租户" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
+          : organizationView && !organizationTenant ? <Banner type="warning" title="尚未配置默认政企单位" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
             {active === "model-operations-guide" ? <ModelOperationsGuide english={english}/>
             : active === "dashboard" ? <OperationsOverview state={factState} workbenchName={workbenchName} onNavigate={navigate}
               shortcuts={overviewShortcuts.filter(({ id }) => profileAllowsAdminPage(appProfile, id) && canAccessPage(state.currentRole, id, license))}/>

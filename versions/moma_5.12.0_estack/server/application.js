@@ -516,12 +516,12 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     } else {
       let command;
       if (action.type==='tenantServiceSettings') {
-        if (actor.role!=='平台管理员') issue(403,'FORBIDDEN','只有系统管理员可以配置租户服务');
-        if (!validId(action.tenantId) || Object.values(action.ids || {}).some(id=>!validId(id))) issue(400,'INVALID_INPUT','租户或配置标识无效');
+        if (actor.role!=='平台管理员') issue(403,'FORBIDDEN','只有系统管理员可以配置单位服务');
+        if (!validId(action.tenantId) || Object.values(action.ids || {}).some(id=>!validId(id))) issue(400,'INVALID_INPUT','单位或配置标识无效');
         const tenant = state.tenants.find(row=>row.id===action.tenantId);
-        if (!tenant || !allowsSpace(policy,tenant)) issue(403,'FORBIDDEN','目标租户不在当前使用范围内');
+        if (!tenant || !allowsSpace(policy,tenant)) issue(403,'FORBIDDEN','目标单位不在当前使用范围内');
         if (action.operation==='quota' && (!license?.commerceWritable || internalSpace(policy,tenant))) {
-          issue(403,'LICENSE_REQUIRED','预付费配额仅开放给商业租户');
+          issue(403,'LICENSE_REQUIRED','预付费配额仅开放给商业单位');
         }
         const result=tenantServiceTransaction({...state,spacePolicy:policy},action);
         command={type:'batch',objectId:action.tenantId,...result};
@@ -725,7 +725,7 @@ export async function adminTenantSession(db, actor, tenantId, license) {
   const tenant = tenants?.find(item => item.id === tenantId);
   const internal = !license.commercial;
   if (!activeCustomer(tenant) || !allowsSpace(policy,tenant) || (internal && !internalSpace(policy,tenant))) {
-    issue(403,'FORBIDDEN','目标租户不可管理');
+    issue(403,'FORBIDDEN','目标单位不可管理');
   }
   return { admin:actor, user:actor, tenant:{ ...tenant, grant:grants?.find(grant=>grant.subjectType==='tenant' && grant.subjectId===tenantId), internal:internal || internalSpace(policy,tenant) }, spaces:[], commitSeq:row.commit_seq };
 }

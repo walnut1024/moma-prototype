@@ -284,8 +284,8 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
     {!linking && listing && <>
       {status === 'formal' && <Typography.Text>可见范围为全部用户。</Typography.Text>}
       {status === 'gray' && <Field label="可见范围" required>
-        <Select multiple filter searchPosition="dropdown" searchPlaceholder="搜索租户名称或 ID" maxTagCount={3} showRestTagsPopover
-          style={{ width: '100%' }} value={tenantIds} optionList={scopeOptions} placeholder={translateLabel("选择租户")}
+        <Select multiple filter searchPosition="dropdown" searchPlaceholder="搜索单位名称或 ID" maxTagCount={3} showRestTagsPopover
+          style={{ width: '100%' }} value={tenantIds} optionList={scopeOptions} placeholder={translateLabel("选择单位")}
           onChange={ids => { setTenantIds(ids); ops.dirty(true); }}/>
       </Field>}
       {issues.map(issue => <Notice key={issue} error>{issue}</Notice>)}

@@ -44,7 +44,7 @@ function scopeLabel(card, t) {
   if (marketCardStatus(card) === 'withdrawn') return '—';
   if (card.status === 'preview') return t('全部用户');
   if (card.scope.type === 'all') return t('全部用户');
-  return Object.entries({ tenantIds: '租户', organizationIds: '组织', projectIds: '项目' })
+  return Object.entries({ tenantIds: '单位', organizationIds: '组织', projectIds: '项目' })
     .flatMap(([key, label]) => card.scope[key]?.length ? [t(label) + '（' + card.scope[key].length + '）'] : []).join('、');
 }
 

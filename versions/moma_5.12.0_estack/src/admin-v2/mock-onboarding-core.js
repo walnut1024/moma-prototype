@@ -168,7 +168,7 @@ function evidence(state, binding, capabilities = []) {
 const activeRouteChannels = config => config.route.channels.filter(row => row.enabled !== false && (!['weighted', 'priority_weighted'].includes(config.route.strategy) || row.weight > 0));
 function qualify(state, service) {
   const config = service.candidate;
-  if (!config.tenantIds.length || !activeRouteChannels(config).length || !config.technical && !activePrices(config.salePrices, Date.now())) fail('service_incomplete', '租户范围、有效模型刊例价和路由尚未完整');
+  if (!config.tenantIds.length || !activeRouteChannels(config).length || !config.technical && !activePrices(config.salePrices, Date.now())) fail('service_incomplete', '单位范围、有效模型刊例价和路由尚未完整');
   return activeRouteChannels(config).map(row => { const binding = config.bindings.find(item => item.id === row.bindingId); if (!config.technical && !activePrices(binding.procurementPrices, Date.now())) fail('procurement_price_required', '服务商成本价缺失或已过期'); return evidence(state, binding, config.capabilities); });
 }
 function routeOrder(config) {

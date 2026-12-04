@@ -60,7 +60,7 @@ test('basic profile edits on existing tenants only update the display name and n
   assert.deepEqual(enterpriseTransaction(state, { ...edit, data:{name:'总部', notes:''} }).changes, [
     { type:'update', collection:'tenants', id:tenant.id, changes:{name:'总部', notes:''} },
   ]);
-  assert.throws(() => enterpriseTransaction(state, { ...edit, data:{name:' '} }), /请填写租户名称/);
+  assert.throws(() => enterpriseTransaction(state, { ...edit, data:{name:' '} }), /请填写单位名称/);
   assert.throws(() => enterpriseTransaction(state, { ...edit, data:{name:'总部', notes:'字'.repeat(501)} }), /备注不能超过/);
 });
 

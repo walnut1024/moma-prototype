@@ -86,7 +86,7 @@ export function platformCandidatePlan(state, model, { serviceId, tenantIds = [],
   const service = platformServices(state, model).find(row => row.id === serviceId);
   if (!service) issue('模型服务', '请选择要验证的模型服务');
   if (!service.callId || /\s/.test(service.callId)) issue('模型 ID', '请先完善当前服务的模型 ID');
-  if (!tenantIds.length || new Set(tenantIds).size !== tenantIds.length || tenantIds.some(id => !state.tenants?.some(tenant => tenant.id === id && !['已删除', '已停用', '停用'].includes(tenant.status)))) issue('租户范围', '请明确选择有效租户');
+  if (!tenantIds.length || new Set(tenantIds).size !== tenantIds.length || tenantIds.some(id => !state.tenants?.some(tenant => tenant.id === id && !['已删除', '已停用', '停用'].includes(tenant.status)))) issue('单位范围', '请明确选择有效单位');
   const version = activeRouteVersion(serviceRoute(state, service.id));
   if (!version) issue('路由配置', '请先发布当前服务的路由');
   const allowed = platformAllowedChannels(state, service);

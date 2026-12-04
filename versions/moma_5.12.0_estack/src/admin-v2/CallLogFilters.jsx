@@ -8,7 +8,7 @@ import { callPresets, changeObservationTenant, httpLabel, modelTypes, observatio
 
 const labels = {
   query: 'Request ID', request: 'Request ID', period: '时间范围', outcome: '请求结果', preflightType: '错误类型',
-  tenant: '所属租户', project: '项目', model: '模型', upstreamModelId: '上游模型', supply: '服务商 / 连接',
+  tenant: '所属单位', project: '项目', model: '模型', upstreamModelId: '上游模型', supply: '服务商 / 连接',
   http: 'HTTP 状态码', user: '调用用户', key: 'API 密钥', userRecord: '用户标识采集', source: '请求来源',
   purpose: '调用类型', callId: '模型 ID', endpoint: '端点', errorCode: '错误码', type: '模型类型',
 };
@@ -100,7 +100,7 @@ export default function CallLogFilters({ view, pool, filters, window, errors, on
   const updateDraft = patch => setDraft(current => ({ ...current, ...patch }));
   const apply = () => {
     if ('tenant' in draft && Object.keys(changeObservationTenant(pool, filters, draft.tenant)).length > 1) {
-      Toast.info('已移除新租户范围之外的调用方条件');
+      Toast.info('已移除新单位范围之外的调用方条件');
     }
     onChange(draft);
     setDraft({});

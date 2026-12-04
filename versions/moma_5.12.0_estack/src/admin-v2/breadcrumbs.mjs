@@ -63,28 +63,28 @@ export function adminBreadcrumbs(active, params, names = {}) {
     if (view === 'playground') add('Playground');
     if (view === 'create' || view === 'edit') add(view === 'edit' ? '更新部署配置' : params.has('clone') ? '克隆部署' : '部署模型');
   } else if (active === 'customer-analysis-detail') {
-    add('租户数据', href('customer-analysis', {}, ['customer', 'source']));
-    add('租户详情');
+    add('单位数据', href('customer-analysis', {}, ['customer', 'source']));
+    add('单位详情');
   } else if (active === 'customer-usage-detail') {
     if (names.internal) {
-      add('租户管理', '#/admin-2/tenants');
+      add('组织管理', '#/admin-2/tenants');
     } else {
       add('用户数据', href('user-analysis', {}, ['customer']));
     }
-    add(names.customer || '租户不存在');
+    add(names.customer || '单位不存在');
   } else if (active === 'projects') {
     const detail = params.has('project');
     add(page.label, detail ? adminProjectListHref(params) : null);
     if (detail) add(names.project || '项目不存在');
   } else if (active === 'organization-members') {
-    add('租户管理', '#/admin-2/tenants');
+    add('组织管理', '#/admin-2/tenants');
     add(page.label);
   } else if (active === 'tenants') {
     const key = params.has('personal') ? 'personal' : 'enterprise';
     add(page.label,
       params.has(key) ? href(active, {}, [key, 'tab', 'create']) : null);
-    if (params.has('create')) add('开通租户');
-    if (params.has(key)) add(names[key] || '租户不存在');
+    if (params.has('create')) add('开通单位');
+    if (params.has(key)) add(names[key] || '单位不存在');
   } else {
     if (page.areaLabel !== page.label) {
       const module = sections.flatMap(group => group.items).find(item => item.id === page.area);

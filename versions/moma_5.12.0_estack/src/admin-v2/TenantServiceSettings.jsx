@@ -121,7 +121,7 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
             <Button size="small" theme="borderless" type="danger" aria-label={'移除授权 '+name(modelId)}
               onClick={()=>open('remove-model',{modelId})}>{translateLabel("移除授权")}</Button>
           : '—',
-        ]}))} empty={query.trim() ? '暂无匹配的模型服务' : '当前租户暂无已授权的模型服务'}
+        ]}))} empty={query.trim() ? '暂无匹配的模型服务' : '当前单位暂无已授权的模型服务'}
         pagination={{currentPage:current,pageSize:size,total:rows.length,pageSizeOpts:PAGE_SIZES,showTotal:true,showSizeChanger:true,
           onPageChange:setPage,onPageSizeChange:value=>{setSize(value);setPage(1);}}}/>
     </>}
@@ -156,8 +156,8 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
               placeholder="搜索并选择可授权的模型服务" onChange={value=>set('modelIds',value || [])} disabled={saving}/>
           : <Text type="secondary">{translateLabel(eligible.length
             ? '符合条件的模型服务均已授权。'
-            : '请先上架模型服务，并将当前租户加入销售范围。')}</Text>)}
-        {removing && <Text>移除「{name(data.modelId)}」后，该租户下的项目将无法调用此模型。</Text>}
+            : '请先上架模型服务，并将当前单位加入销售范围。')}</Text>)}
+        {removing && <Text>移除「{name(data.modelId)}」后，该单位下的项目将无法调用此模型。</Text>}
         {error && <Banner type="danger" closeIcon={null} description={error}/>}
       </form>
     </EnterpriseDialog>}

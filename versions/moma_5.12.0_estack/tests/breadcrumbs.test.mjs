@@ -12,11 +12,11 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     .map(group => group.direct ? group.items[0].label : [group.title, ...group.items.map(item => item.label)]);
   assert.deepEqual(menu('operations'), [
     '首页',
-    ['运营分析', '用量数据', '租户数据', '用户数据'],
+    ['运营分析', '用量数据', '单位数据', '用户数据'],
     ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
     ['商业运营', '模型售卖', '套餐管理', '套餐数据', '协议管理'],
     ['流量运营', '限流配置'],
-    ['访问控制', '租户管理', '项目管理'],
+    ['企业运营', '组织管理', '项目管理'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
     ['研发须知', '平台术语'],
   ]);
@@ -164,11 +164,11 @@ test('section breadcrumbs open a real landing page and current pages remain plai
   assert.deepEqual(build('license'), [{ label: '平台管理' }, { label: '授权管理' }]);
   assert.deepEqual(labels(build('model-prices', 'service=example')), ['商业运营', '模型售卖', '售卖详情']);
   assert.equal(build('tenants')[0].href, undefined);
-  assert.deepEqual(labels(build('tenants')), ['访问控制', '租户管理']);
-  assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['访问控制', '租户管理']);
-  assert.deepEqual(labels(build('projects','tenant=test',{internal:true})), ['访问控制', '项目管理']);
+  assert.deepEqual(labels(build('tenants')), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(build('projects','tenant=test',{internal:true})), ['企业运营', '项目管理']);
   const scopedProject = build('projects','tenant=test&project=p1&tab=members&q=help',{project:'热线项目'});
-  assert.deepEqual(labels(scopedProject), ['访问控制','项目管理','热线项目']);
+  assert.deepEqual(labels(scopedProject), ['企业运营','项目管理','热线项目']);
   assert.equal(scopedProject[1].href, '#/admin-2/projects?tenant=test&q=help');
   const allProjects = build('projects','tenant=test&project=p1&fromList=all&tab=keys&page=2',{project:'热线项目'});
   assert.equal(allProjects[1].href, '#/admin-2/projects?page=2');
@@ -250,7 +250,7 @@ test('cost editing stays on the list and sale detail returns to its filtered lis
 
 test('customer data drill-down returns to the customer analysis date range', () => {
   const crumbs = build('customer-analysis-detail', 'customer=demo-7&source=history&mode=range&start=2026-11-15&end=2026-11-18');
-  assert.deepEqual(labels(crumbs), ['运营分析', '租户数据', '租户详情']);
+  assert.deepEqual(labels(crumbs), ['运营分析', '单位数据', '单位详情']);
   assert.equal(crumbs[1].href, '#/admin-2/customer-analysis?mode=range&start=2026-11-15&end=2026-11-18');
 });
 

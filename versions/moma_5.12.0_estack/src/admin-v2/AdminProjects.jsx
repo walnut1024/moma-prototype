@@ -50,7 +50,7 @@ function CreateProject({ tenants, state, initialTenant, close, onCreated }) {
     <Button form={formId} htmlType="submit" theme="solid" loading={busy} disabled={!selected}>{t('创建')}</Button>
   </>}>
     <form id={formId} className="project-form" onSubmit={submit}>
-      <Choice label="所属租户" placeholder={t('请选择企业租户')} disabled={busy} filter
+      <Choice label="所属单位" placeholder={t('请选择企业单位')} disabled={busy} filter
         value={tenantId || undefined} options={tenants.map(row=>[row.id,row.name + ' · ' + row.id])}
         onChange={id=>{setTenantId(id);setAdmin(null);setError('');}}/>
       {ready ? <>
@@ -60,7 +60,7 @@ function CreateProject({ tenants, state, initialTenant, close, onCreated }) {
           : <Typography.Text type="secondary">{t('暂无可指定的企业成员')}</Typography.Text>}
         <ProjectFields value={fields} setValue={setFields} tenant={tenant}/>
       </> : tenantId && (tenant.error || tenant.identity?.tenantId===tenantId
-        ? <Banner type="warning" closeIcon={null} description={tenant.error || t('当前租户不可新建项目')}/>
+        ? <Banner type="warning" closeIcon={null} description={tenant.error || t('当前单位不可新建项目')}/>
         : <Spin spinning aria-label={t('正在加载项目成员')}/>)}
       {error && <Banner type="danger" closeIcon={null} description={error}/>}
     </form>
@@ -107,7 +107,7 @@ export default function AdminProjects({ state, params, internal, reload, conflic
     } else location.hash=href;
   };
   const back = () => { location.hash=adminProjectListHref(filters); };
-  if (tenantId && !tenant) return <Banner type="warning" closeIcon={null} description={t('当前租户不可用')}/>;
+  if (tenantId && !tenant) return <Banner type="warning" closeIcon={null} description={t('当前单位不可用')}/>;
   if (projectId) {
     const project = tenant && visible.find(row=>row.id===projectId && row.tenantId===tenant.id);
     return project ? <CustomerProjectDetails key={tenant.id+'/'+project.id} state={state} tenant={tenant} project={project}
@@ -115,7 +115,7 @@ export default function AdminProjects({ state, params, internal, reload, conflic
       canWrite={canWrite} reload={reload} dirtyRef={dirtyRef}/>
       : <div className="admin-page-stack">
         <AdminPageHeading title={t('项目详情')}><Button onClick={back}>{t('返回项目列表')}</Button></AdminPageHeading>
-        <Banner type="warning" closeIcon={null} description={t('项目不存在或不属于当前租户。')}/>
+        <Banner type="warning" closeIcon={null} description={t('项目不存在或不属于当前单位。')}/>
       </div>;
   }
   return <div className="admin-page-stack">
@@ -127,8 +127,8 @@ export default function AdminProjects({ state, params, internal, reload, conflic
       <FilterToolbar>
         <Input className="admin-list-search" aria-label={t('搜索项目')} placeholder={t('搜索项目名称或 ID')} showClear
           prefix={<IconSearch aria-hidden="true"/>} value={query} onChange={q=>update({q,page:''},true)}/>
-        {!internal && state.currentRole==='平台管理员' && <Choice label="所属租户" translateOptions filter value={tenantId}
-          options={[[ '', '全部租户' ],...tenants.map(row=>[row.id,row.name+' · '+row.id])]}
+        {!internal && state.currentRole==='平台管理员' && <Choice label="所属单位" translateOptions filter value={tenantId}
+          options={[[ '', '全部单位' ],...tenants.map(row=>[row.id,row.name+' · '+row.id])]}
           onChange={tenant=>update({tenant,page:''},true)}/>}
       </FilterToolbar>
       <AdminProjectTable state={state} tenants={tenants} projects={listed.slice((page-1)*size,page*size)}

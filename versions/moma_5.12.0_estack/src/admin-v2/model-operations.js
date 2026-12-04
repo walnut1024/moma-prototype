@@ -224,7 +224,7 @@ export function operationsTransaction(state, action) {
     const entry=providerOffer(model,data.providerId);
     if (model.serviceMode==='provider' && !entry || model.serviceMode==='standard' && data.providerId) throw Error('请选择当前服务');
     if (servicePurpose(model,data.providerId)!==data.purpose && (working.orders || []).some(order=>!['已取消','已关闭','已过期'].includes(order.status) && (order.serviceId===(entry?'provider:'+model.id+':'+offerKey(entry):'standard:'+model.id) || working.products?.find(row=>row.id===order.productId)?.modelIds?.includes(model.id)))) throw Error('服务仍有商业依赖，不能变更用途');
-    if (data.purpose==='internal' && servicePurpose(model,data.providerId)!=='internal' && working.cloudOperations && (model.firstPublishedAt || !model.purpose && !entry?.purpose)) throw Error('已经营服务的租户权益尚无法完整核对，暂不能转为内部服务');
+    if (data.purpose==='internal' && servicePurpose(model,data.providerId)!=='internal' && working.cloudOperations && (model.firstPublishedAt || !model.purpose && !entry?.purpose)) throw Error('已经营服务的单位权益尚无法完整核对，暂不能转为内部服务');
     update('models',modelId,entry?{serviceProviders:model.serviceProviders.map(row=>row===entry?{...row,purpose:data.purpose}:row)}:{purpose:data.purpose});label='变更服务用途';
   } else if (operation === 'marketContentSave') {
     const model = working.models.find(row => row.id === modelId);
@@ -1280,7 +1280,7 @@ export function operationsTransaction(state, action) {
         if (working.models.some(item=>item.id===callId || modelCode(item)===callId || providerServices(item).some(service=>!(item.id===modelId && offerKey(service)===key) && service.callId===callId))) throw new Error('模型 ID 已存在');
         if(current.callId && current.callId!==callId) {
           if(['formal','gray'].includes(offerStage(model,current)) || current.callsEnabled!==false)throw Error('先下架模型并停用此服务商服务，再修改模型 ID');
-          if(data.confirmed!==true)throw Error('请确认模型 ID变更对租户的影响');
+          if(data.confirmed!==true)throw Error('请确认模型 ID变更对单位的影响');
         }
         if (operation !== 'configureServiceIdentity') {
           if (data.expectedSaleVersion!==providerPriceRevision(working,modelId,key)) throw new Error('服务商模型刊例价已有并发修订，请重新核对');

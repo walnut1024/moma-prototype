@@ -592,7 +592,7 @@ async function route(request, env, requestId) {
   }
   const actor = await authenticate(request, db);
   if (tenantResources) {
-    if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定租户的资源');
+    if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定单位的资源');
     const [,tenantId,resource] = tenantResources;
     const session = await adminTenantSession(db,actor,tenantId,license);
     if (resource === 'workspace' && method === 'GET') {
