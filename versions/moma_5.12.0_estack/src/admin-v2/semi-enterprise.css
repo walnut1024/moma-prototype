@@ -9,6 +9,8 @@
 }
 .xa28-admin .enterprise-list-toolbar > .xa24-control:has(> .haloe-btn-primary) { margin-inline-end: auto; }
 .xa28-admin .enterprise-list-toolbar .admin-list-search { width: 255px; max-width: 100%; }
+.xa24-admin .organization-heading-switcher { inline-size: 184px; max-inline-size: 100%; }
+.xa24-admin .organization-heading-switcher :is(.xa24-select-host, .haloe-select) { inline-size: 100%; }
 .admin-enterprise-page .admin-analytics-fields, .admin-enterprise-dialog.admin-analytics-fields,
 .admin-enterprise-dialog .admin-analytics-fields { grid-template-columns: minmax(0, 1fr); }
 .admin-enterprise-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--admin-control-gap, 12px); }

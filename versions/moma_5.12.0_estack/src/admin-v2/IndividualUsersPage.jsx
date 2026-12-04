@@ -265,7 +265,7 @@ function UserDetails({ account, state, tab, navigate, canWrite, transact, setEdi
   </Card>;
 }
 
-export default function IndividualUsersPage({ state, transact, conflict, renderActions }) {
+export default function IndividualUsersPage({ state, transact, conflict, renderActions, renderSwitcher }) {
   const translateLabel = useChannelText();
   const [params, setParams] = useState(() => new URLSearchParams(location.hash.split('?')[1] || ''));
   const [editing, setEditing] = useState(false);
@@ -327,6 +327,7 @@ export default function IndividualUsersPage({ state, transact, conflict, renderA
 
   return <div className="admin-page-stack admin-individual-page">
     <AdminPageHeading title={userId ? account ? individualName(account) : '个人单位不存在' : '个人单位'}
+      titleControl={account && renderSwitcher?.()}
       description={userId ? account?.tenant.ownerId : undefined}>
       {account && <Space wrap>
         <AccountStatus tenant={account.tenant}/>
@@ -404,7 +405,7 @@ export default function IndividualUsersPage({ state, transact, conflict, renderA
     }} complete={tenant=>{
       setOpening(false);
       Toast.success('个人空间和默认项目已开通');
-      navigate({personal:tenant.ownerId,create:'',tab:'',view:''});
+      navigate({enterprise:'',personal:tenant.ownerId,create:'',tab:'',view:''});
     }}/>}
     {editing && account?.user && <UserEditor account={account} transact={transact} canWrite={canWrite} close={() => setEditing(false)} complete={complete}/>}
     {confirmation && <StatusDialog key={confirmation.accounts ? 'bulk' : confirmation.tenant.id} accounts={confirmation.accounts}

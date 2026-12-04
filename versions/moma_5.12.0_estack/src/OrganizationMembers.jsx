@@ -98,7 +98,8 @@ export default function OrganizationMembers({ tenant, admin }) {
   const [data,setData]=useState(tenant.organization);
   useEffect(()=>setData(tenant.organization),[tenant.revision,tenant.identity?.key]);
   const storageError=!!tenant.error;
-  const [selectedDepartment, setSelectedDepartment] = useState("all");
+  const [departmentSelection, setSelectedDepartment] = useState("all");
+  const selectedDepartment = admin && departmentSelection === "unassigned" ? "all" : departmentSelection;
   const [treeQuery, setTreeQuery] = useState("");
   const [collapsed, setCollapsed] = useState([]);
   const [includeChildren, setIncludeChildren] = useState(true);
@@ -256,7 +257,9 @@ export default function OrganizationMembers({ tenant, admin }) {
     <div className="org-workspace">
       <aside className="org-directory" aria-label="部门导航">
         <div className="org-directory-group" role="group" aria-label="成员范围"><h3 className="org-directory-title">成员范围</h3>
-        {[["all", "全部成员", members.length, Users], ["admins", "企业管理员", members.filter(m => m.role === "企业管理员").length, ShieldCheck], ["unassigned", "未分配部门", members.filter(m => m.departmentId === "unassigned").length, Users]].map(([id, label, count, Icon]) => <Button key={id} type="tertiary" theme="borderless" className={`org-directory-view ${selectedDepartment === id ? "is-selected" : ""}`} aria-current={selectedDepartment === id ? "true" : undefined} onClick={() => selectDepartment(id)}><Icon /><span>{label}</span><small>{count}</small></Button>)}
+        {[["all", "全部成员", members.length, Users], ["admins", "企业管理员", members.filter(m => m.role === "企业管理员").length, ShieldCheck],
+          ...(!admin ? [["unassigned", "未分配部门", members.filter(m => m.departmentId === "unassigned").length, Users]] : [])]
+          .map(([id, label, count, Icon]) => <Button key={id} type="tertiary" theme="borderless" className={`org-directory-view ${selectedDepartment === id ? "is-selected" : ""}`} aria-current={selectedDepartment === id ? "true" : undefined} onClick={() => selectDepartment(id)}><Icon /><span>{label}</span><small>{count}</small></Button>)}
         </div>
         <div className="org-directory-group" role="group" aria-label="组织架构"><div className="org-directory-heading"><h3 className="org-directory-title">组织架构</h3><Button size="small" theme="borderless" type="tertiary" disabled={!tenant.canManage} aria-label="新建部门" title="新建部门" onClick={() => newDepartment()}><FolderPlus /></Button></div>
         <div className="org-tree-tools"><div className="org-search"><Input prefix={<Search size={14}/>} aria-label="搜索部门" placeholder="搜索部门" value={treeQuery} onChange={setTreeQuery} /></div></div>
