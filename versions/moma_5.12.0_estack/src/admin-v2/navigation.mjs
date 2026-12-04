@@ -30,7 +30,6 @@ export const sections = [
   ]},
   { id: "customers", workspace: "operations", menuMode: "internal", title: "企业运营", items: [
     { id: "enterprise", label: "组织管理", children: [["tenants", "组织管理"]] },
-    { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
   ]},
   { id: "platform", workspace: "operations", title: "平台管理", home: "license", items: [
     { id: "site-configuration", label: "站点配置", children: [["site-configuration", "站点配置"]] },
@@ -64,6 +63,7 @@ export const sections = [
 export const pages = {
   ...Object.fromEntries(sections.flatMap(group => group.items.flatMap(item => item.children.map(([id, label]) => [id, { id, label, area: item.id, areaLabel: item.label, group: group.title, groupId: group.id }])))),
   'organization-members': {id:'organization-members',label:'部门及成员',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
+  projects: {id:'projects',label:'项目',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
   ...Object.fromEntries([['goods', '商品与套餐'], ['ledger', '账户与额度流水'], ['settlement', '服务商对账与结算'], ['adjustments', '退款与调账']].map(([id, label]) => [id, { id, label, area: 'commerce-orders', areaLabel: '订购与账单', group: '商业运营', groupId: 'commerce' }])),
   'customer-analysis-detail': { id: 'customer-analysis-detail', label: '客户详情', area: 'customers-analysis', areaLabel: '客户数据', group: '商业运营', groupId: 'commerce' },
   'customer-usage-detail': { id: 'customer-usage-detail', label: '单位详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },

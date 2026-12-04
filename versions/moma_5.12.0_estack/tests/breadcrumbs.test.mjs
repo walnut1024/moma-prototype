@@ -17,7 +17,7 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
     ['商业运营', '模型售卖', '套餐管理', '套餐数据', '客户数据', '协议管理'],
     ['流量运营', '限流配置'],
-    ['企业运营', '组织管理', '项目管理'],
+    ['企业运营', '组织管理'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
     ['研发须知', '平台术语'],
   ]);
@@ -168,12 +168,12 @@ test('section breadcrumbs open a real landing page and current pages remain plai
   assert.equal(build('tenants')[0].href, undefined);
   assert.deepEqual(labels(build('tenants')), ['企业运营', '组织管理']);
   assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['企业运营', '组织管理']);
-  assert.deepEqual(labels(build('projects','tenant=test',{internal:true})), ['企业运营', '项目管理']);
-  const scopedProject = build('projects','tenant=test&project=p1&tab=members&q=help',{project:'热线项目'});
-  assert.deepEqual(labels(scopedProject), ['企业运营','项目管理','热线项目']);
-  assert.equal(scopedProject[1].href, '#/admin-2/projects?tenant=test&q=help');
-  const allProjects = build('projects','tenant=test&project=p1&fromList=all&tab=keys&page=2',{project:'热线项目'});
-  assert.equal(allProjects[1].href, '#/admin-2/projects?page=2');
+  const projectNames = {project:'热线项目', projectTenant:{id:'test', type:'企业'}};
+  const scopedProject = build('projects','tenant=test&project=p1&tab=members&projectQuery=help',projectNames);
+  assert.deepEqual(labels(scopedProject), ['企业运营','项目','热线项目']);
+  assert.equal(scopedProject[1].href, '#/admin-2/tenants?enterprise=test&tab=projects&projectQuery=help');
+  const oldProjectLink = build('projects','tenant=test&project=p1&fromList=all&tab=keys&page=2',projectNames);
+  assert.equal(oldProjectLink[1].href, '#/admin-2/tenants?enterprise=test&tab=projects&projectPage=2');
   assert.equal(build('deployments')[0].href, '#/admin-2/clusters');
   assert.deepEqual(labels(build('providers-health')), ['模型运营', '模型接入', '连接健康']);
   assert.deepEqual(labels(build('routes')), ['网关管理', '模型路由']);

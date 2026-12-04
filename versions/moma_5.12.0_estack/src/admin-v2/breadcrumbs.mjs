@@ -73,9 +73,8 @@ export function adminBreadcrumbs(active, params, names = {}) {
     }
     add(names.customer || '单位不存在');
   } else if (active === 'projects') {
-    const detail = params.has('project');
-    add(page.label, detail ? adminProjectListHref(params) : null);
-    if (detail) add(names.project || '项目不存在');
+    add(page.label, adminProjectListHref(params, names.projectTenant));
+    add(names.project || '项目不存在');
   } else if (active === 'organization-members') {
     add('组织管理', '#/admin-2/tenants');
     add(page.label);

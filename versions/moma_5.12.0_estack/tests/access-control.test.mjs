@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
+import { adminProjectListHref, tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
 import { sections, canAccessPage } from '../src/admin-v2/navigation.mjs';
 import { createTenantModelAuthorizationDemo } from '../src/admin-v2/tenant-model-authorization-demo.mjs';
 import { tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
@@ -25,9 +25,9 @@ test('user project affiliations stay inside explicit tenant membership', () => {
   assert.deepEqual(userAffiliations(state, 'missing'), []);
 });
 
-test('access control lists tenant and project management and keeps operations project reads tenant-scoped', () => {
+test('access control lists organization management and keeps operations project reads tenant-scoped', () => {
   const group = sections.find(row => row.title === '企业运营');
-  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '组织管理'], ['projects', '项目管理']]);
+  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '组织管理']]);
   assert(!sections.find(row => row.id === 'commerce').items.some(row=>row.id==='enterprise'));
   assert.equal(canAccessPage('运营人员', 'tenants'), true);
   assert.equal(canAccessPage('运维人员', 'tenants'), false);
@@ -36,6 +36,16 @@ test('access control lists tenant and project management and keeps operations pr
   assert.equal(canAccessPage('平台管理员', 'projects'), true);
   assert.equal(canAccessPage('运营人员', 'projects'), false);
   assert.equal(canAccessPage('运营人员', 'projects', undefined, new URLSearchParams('tenant=a')), true);
+});
+
+test('project list links open the organization project tab with its own filters', () => {
+  const organization = { id:'a', type:'企业' };
+  assert.equal(
+    adminProjectListHref(new URLSearchParams('tenant=a&project=p1&tab=members&projectQuery=help&projectPage=2'), organization),
+    '#/admin-2/tenants?enterprise=a&tab=projects&projectQuery=help&projectPage=2',
+  );
+  assert.equal(adminProjectListHref(new URLSearchParams('tenant=p1'), { id:'p1', type:'个人', ownerId:'u1' }), '#/admin-2/tenants?personal=u1');
+  assert.equal(adminProjectListHref(new URLSearchParams()), '#/admin-2/tenants');
 });
 
 test('opening, limiting and removing a model preserve other models already granted to the tenant', () => {

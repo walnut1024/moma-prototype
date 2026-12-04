@@ -28,7 +28,7 @@ import { managedIndividualAccounts } from "./admin-v2/individual-users";
 import { managedEnterpriseTenants } from "./admin-v2/enterprise";
 import { LICENSE_NAMES, LICENSE_UNAVAILABLE } from './deployment-license.mjs';
 import AdminPageBoundary from "./admin-v2/AdminPageBoundary";
-import { tenantHref } from './admin-v2/access-control.mjs';
+import { adminProjectListHref, tenantHref } from './admin-v2/access-control.mjs';
 import { AdminUIContext } from "./components/admin-ui-context";
 import { serviceOperationsUi } from "./admin-v2/ServiceUI";
 
@@ -219,12 +219,20 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     const sync = () => {
       const id = pageFromHash(location.hash, state.currentRole, appProfile), nextWorkspace = pageWorkspace(id);
       const path = location.hash.split('?')[0];
+      const params = new URLSearchParams(location.hash.split('?')[1] || '');
+      if (/^#\/admin-2\/projects\/?$/.test(path) && !params.get('project')) {
+        const preferred = internalSite ? state.spacePolicy.internalTenantId : params.get('tenant');
+        const enterprises = managedEnterpriseTenants(state);
+        const personal = managedIndividualAccounts(state).map(row=>row.tenant);
+        const tenant = preferred ? [...enterprises, ...personal].find(row=>row.id===preferred) : enterprises[0] || personal[0];
+        location.replace(adminProjectListHref(params,tenant));
+        return;
+      }
       const canonical = '#/admin-2/' + id;
       if (path !== canonical && !path.startsWith(canonical + '/')) {
         location.replace(canonical);
         return;
       }
-      const params = new URLSearchParams(location.hash.split('?')[1] || '');
       setNavOpen(false); setActive(id); setDetailParams(params);
       if (canAccessPage(state.currentRole, id, license, params)) {
         if (nextWorkspace) { setWorkspace(nextWorkspace); lastVisits.current[nextWorkspace] = location.hash; }
@@ -240,7 +248,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     const handleHashChange = () => { clearTimeout(pendingHash); pendingHash = setTimeout(sync, 0); };
     sync(); window.addEventListener('hashchange', handleHashChange);
     return () => { clearTimeout(pendingHash); window.removeEventListener('hashchange', handleHashChange); };
-  }, [state.currentRole, license.commercial]);
+  }, [state.currentRole, license.commercial, internalSite, workspaceState.tenants, workspaceState.spacePolicy?.internalTenantId]);
   const switchWorkspace = nextWorkspace => {
     if (interactiveDemo || !allowedWorkspaces.includes(nextWorkspace) || nextWorkspace === currentWorkspace) return;
     if (canVisit && pageWorkspace(active)) lastVisits.current[currentWorkspace] = location.hash;
@@ -267,7 +275,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const projectTenant = resourceTenant || (organizationView && !detailParams.has('tenant') ? organizationTenant : null);
   const detailProject = active==='projects' && projectTenant && state.projects.find(row=>row.id===detailParams.get('project') && row.tenantId===projectTenant.id);
   const projectName = detailProject && (projectTenant.type==='个人' ? '默认项目' : detailProject.name);
-  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && (detailConnection.name || detailConnection.id), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName });
+  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && (detailConnection.name || detailConnection.id), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant });
   const resourceNames = new Set([detailProvider?.name, detailConnection?.name, detailEnterprise?.name,
     personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectName,
     state.deployments.find(item => item.id === detailParams.get('deployment'))?.name]);
@@ -276,7 +284,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const detailBreadcrumbs = breadcrumbs.length > 2 && !breadcrumbs[0].href ? breadcrumbs.slice(1) : breadcrumbs;
   const detailView = active === 'model-templates'
     ? ['template', 'templateImport'].includes(detailParams.get('view'))
-    : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members'].includes(active)
+    : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members', 'projects'].includes(active)
       || active === 'tenants' && detailParams.has('create')
       || breadcrumbs.slice(1, -1).some(({ href }) => href?.split('?')[0] === '#/admin-2/' + active);
   const hasAccount = state.admins.some(account => account.id === state.adminSession?.accountId && account.status === '已启用');

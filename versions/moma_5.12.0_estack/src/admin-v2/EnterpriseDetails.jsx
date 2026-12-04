@@ -8,6 +8,7 @@ import TenantResources from './TenantResources';
 const enterpriseTabs = {
   organization: '部门及成员',
   models: '模型授权',
+  projects: '项目',
   admins: '组织管理员',
   info: '基本资料',
 };
@@ -42,10 +43,10 @@ function TenantAdministrators({ state, tenant, canWrite, onAddAdmin }) {
   </>;
 }
 
-export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, editing, editForm, onEdit, onAddAdmin }) {
+export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, editing, editForm, projects, onEdit, onAddAdmin }) {
   const translateLabel = useChannelText();
   const canManageResources = state.currentRole==='平台管理员' && ['正常','需关注'].includes(tenant.status);
-  const tabs = Object.entries(enterpriseTabs).filter(([id])=>id!=='organization' || canManageResources);
+  const tabs = Object.entries(enterpriseTabs).filter(([id])=>id === 'projects' ? projects : id !== 'organization' || canManageResources);
   const requestedTab = params.get('tab');
   const tab = tabs.some(([id])=>id===requestedTab) ? requestedTab : tabs[0][0];
   const content = (
@@ -67,6 +68,7 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
       {tab==='organization' && <TenantResources tenantId={tenant.id} embedded
         tab={params.get('organizationView')} onTabChange={organizationView=>navigate({organizationView},true)}/>}
       {tab==='models' && <TenantServiceSettings state={state} tenant={tenant} section="models" canWrite={canWrite} transact={transact}/>}
+      {tab==='projects' && projects}
     </div>
   );
   return <Card>

@@ -14,7 +14,8 @@ import { encodeAuthPassword } from '../auth-state.mjs';
 import { accountDataSource, accountDataSourceLabel, accountDataSourceOptions } from './account-data-source';
 import { EnterpriseDialog, EnterpriseFacts, EnterpriseStatus, EnterpriseTable } from './EnterpriseUI';
 import EnterpriseDetails from './EnterpriseDetails';
-import { adminProjectHref } from './access-control.mjs';
+import { OrganizationProjects } from './AdminProjects';
+import { canAccessPage } from './navigation.mjs';
 import EnterpriseStatusDialog from './EnterpriseStatusDialog';
 import { countries, chinaRegions, industries, changeEnterpriseLocation } from './enterprise-options';
 
@@ -232,7 +233,7 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     description={create ? '建立政企主体，并开通首位企业管理员。' : undefined}>{content}</EnterpriseDialog>;
 }
 
-export default function EnterprisePage({ state, transact, conflict, renderActions, renderSwitcher }) {
+export default function EnterprisePage({ state, transact, reload, conflict, renderActions, renderSwitcher }) {
   const translateLabel = useChannelText();
   const [params, setParams] = useState(() => new URLSearchParams(location.hash.split('?')[1] || ''));
   const internalSite=state.spacePolicy?.operatingMode==='internal';
@@ -268,6 +269,7 @@ export default function EnterprisePage({ state, transact, conflict, renderAction
   const companies=internalSite ? all.filter(item=>internalSpace(state.spacePolicy,item)) : all;
   const detailId=internalSite ? state.spacePolicy.internalTenantId || 'unconfigured' : params.get('enterprise');
   const tenant = companies.find(item => item.id === detailId);
+  const canViewProjects = tenant && canAccessPage(state.currentRole, 'projects', undefined, new URLSearchParams({tenant:tenant.id}));
   const deploymentMode = tenant?.deploymentMode || '私有化';
   const query = params.get('q') || '';
   const status = params.get('status') || '';
@@ -300,10 +302,7 @@ export default function EnterprisePage({ state, transact, conflict, renderAction
   return <div className="admin-page-stack admin-enterprise-page">
     <AdminPageHeading title={detailId ? tenant?.name || '单位详情' : '组织管理'}
       titleControl={tenant && renderSwitcher?.(editing)}>
-      {detailId && <Space wrap>
-        {tenant && <Button disabled={editing} onClick={()=>{location.hash=adminProjectHref({tenant:tenant.id});}}>{translateLabel('查看项目')}</Button>}
-        {renderActions?.(editing)}
-      </Space>}
+      {detailId && renderActions?.(editing)}
       {!detailId && !internalSite && <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!canWrite}
         title={!canWrite ? '当前角色仅可查看' : undefined}
         onClick={() => setEditor({ kind: 'create' })}>{translateLabel("开通政企单位")}</Button>}
@@ -352,6 +351,8 @@ export default function EnterprisePage({ state, transact, conflict, renderAction
     </Card> : !tenant ? <Banner type="warning" closeIcon={null} description="单位不存在，请返回单位列表。"/> : <>
       {tenant.status === '停用' && <Banner type="warning" closeIcon={null} description="企业账号已冻结，所属成员和资源记录保留。解冻后可继续管理账号。"/>}
       <EnterpriseDetails key={tenant.id} state={state} tenant={tenant} params={params} navigate={navigate} canWrite={canWrite} transact={transact}
+        projects={canViewProjects && <OrganizationProjects state={state} tenant={tenant} params={params}
+          internal={internalSite} reload={reload} conflict={conflict} navigate={navigate}/>}
         editing={editing} onEdit={() => setEditor({ kind: 'edit', tenant })} onAddAdmin={() => setEditor({ kind: 'add-admin', tenant })}
         editForm={editing && <EnterpriseEditor key={`edit-${tenant.id}`} inline state={state} tenant={tenant} kind="edit" deploymentMode={deploymentMode}
           apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企单位信息已保存'); }}/>}/>

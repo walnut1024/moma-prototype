@@ -26,14 +26,13 @@ test('both editions share model sales and retain separate browser storage', () =
 test('demo navigation and direct admin links use the release scope without changing role checks', () => {
   const visible = profile => adminMenuSections('operations', 'internal', profile)
     .flatMap(group => group.items.map(item => item.children[0][0]));
-  assert(visible(planning).includes('projects'));
-  assert(!visible(demo).includes('projects'));
   assert.equal(pageFromHash('#/admin-2/projects', admin, demo), 'dashboard');
-  assert.equal(pageFromHash('#/admin-2/projects?tenant=zqzh', admin, demo), 'projects');
   assert.equal(pageFromHash('#/admin-2/ops-model-library', admin, demo), 'dashboard');
   assert.equal(pageFromHash('#/admin-2/ops-model-library', admin, planning), 'ops-model-library');
   assert(!canAccessPage('运营人员', 'ops-model-library'));
   for (const profile of [demo, planning]) {
+    assert(!visible(profile).includes('projects'));
+    assert.equal(pageFromHash('#/admin-2/projects?tenant=zqzh&project=p1', admin, profile), 'projects');
     assert.equal(pageFromHash('#/admin-2/model-operations-requirements', admin, profile), 'dashboard');
   }
 });

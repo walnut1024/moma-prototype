@@ -5,11 +5,16 @@ export function adminProjectHref(filters = {}) {
   return '#/admin-2/projects' + (params.size ? '?' + params : '');
 }
 
-export function adminProjectListHref(filters) {
+export function adminProjectListHref(filters, tenant) {
+  if (!tenant) return '#/admin-2/tenants';
+  if (tenant.type === '个人') return tenantHref(tenant);
   const params = new URLSearchParams(filters);
-  if (params.get('fromList') === 'all') params.delete('tenant');
-  for (const key of ['fromList','project','tab']) params.delete(key);
-  return adminProjectHref(params);
+  const patch = {tab:'projects'};
+  for (const [current, previous] of [['projectQuery','q'],['projectPage','page'],['projectSize','size']]) {
+    const value = params.get(current) ?? params.get(previous);
+    if (value) patch[current] = value;
+  }
+  return tenantHref(tenant, patch);
 }
 
 function organizationParams(filters) {
