@@ -265,7 +265,7 @@ function UserDetails({ account, state, tab, navigate, canWrite, transact, setEdi
   </Card>;
 }
 
-export default function IndividualUsersPage({ state, transact, conflict }) {
+export default function IndividualUsersPage({ state, transact, conflict, renderActions }) {
   const translateLabel = useChannelText();
   const [params, setParams] = useState(() => new URLSearchParams(location.hash.split('?')[1] || ''));
   const [editing, setEditing] = useState(false);
@@ -335,6 +335,7 @@ export default function IndividualUsersPage({ state, transact, conflict }) {
           {account.tenant.status === '停用' ? '解冻单位' : '冻结单位'}
         </Button>
       </Space>}
+      {userId && renderActions?.()}
       {canOpenPersonal && !userId && !selecting && state.spacePolicy?.personalEnabled && <Button theme="solid" disabled={!canWrite} onClick={()=>setOpening(true)}>{translateLabel("开通个人单位")}</Button>}
       {!userId && !selecting && <Button id="iu-bulk-action" disabled={!canWrite} onClick={() => { setSelected([]); setBulkMode(true); }}>批量操作</Button>}
     </AdminPageHeading>
@@ -393,8 +394,18 @@ export default function IndividualUsersPage({ state, transact, conflict }) {
       <UserDetails key={account.tenant.id} account={account} state={state} tab={tab}
         navigate={navigate} canWrite={canWrite} transact={transact} setEditor={setEditing}/>
     </>}
-    {opening && <OpenIndividual state={state} transact={transact} canWrite={canWrite} close={()=>{setOpening(false);if(params.has("create"))location.hash="#/admin-2/tenants";}}
-      complete={tenant=>{setOpening(false);Toast.success('个人空间和默认项目已开通');navigate({personal:tenant.ownerId,create:'',tab:''});}}/>}
+    {opening && <OpenIndividual state={state} transact={transact} canWrite={canWrite} close={()=>{
+      setOpening(false);
+      if (params.has('create')) {
+        const next = new URLSearchParams(params);
+        next.delete('create');
+        location.replace('#/admin-2/tenants' + (next.size ? '?' + next : ''));
+      }
+    }} complete={tenant=>{
+      setOpening(false);
+      Toast.success('个人空间和默认项目已开通');
+      navigate({personal:tenant.ownerId,create:'',tab:'',view:''});
+    }}/>}
     {editing && account?.user && <UserEditor account={account} transact={transact} canWrite={canWrite} close={() => setEditing(false)} complete={complete}/>}
     {confirmation && <StatusDialog key={confirmation.accounts ? 'bulk' : confirmation.tenant.id} accounts={confirmation.accounts}
       account={confirmation.accounts ? undefined : managedIndividualAccounts(state).find(item => item.tenant.id === confirmation.tenant.id) || confirmation}

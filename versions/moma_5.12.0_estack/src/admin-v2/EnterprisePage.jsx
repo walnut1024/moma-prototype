@@ -232,11 +232,12 @@ function EnterpriseEditor({ state, tenant, kind, deploymentMode, apply, close, c
     description={create ? '建立政企主体，并开通首位企业管理员。' : undefined}>{content}</EnterpriseDialog>;
 }
 
-export default function EnterprisePage({ state, transact, conflict }) {
+export default function EnterprisePage({ state, transact, conflict, renderActions }) {
   const translateLabel = useChannelText();
   const [params, setParams] = useState(() => new URLSearchParams(location.hash.split('?')[1] || ''));
-  const [editor, setEditor] = useState(() => state.spacePolicy?.operatingMode !== 'internal' &&
-    new URLSearchParams(location.hash.split('?')[1] || '').get('create') === 'enterprise' ? { kind: 'create' } : null);
+  const internalSite=state.spacePolicy?.operatingMode==='internal';
+  const createRequested = !internalSite && params.get('create') === 'enterprise';
+  const [editor, setEditor] = useState(() => createRequested ? { kind: 'create' } : null);
   const [result, setResult] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   useEffect(() => {
@@ -248,6 +249,10 @@ export default function EnterprisePage({ state, transact, conflict }) {
     addEventListener('hashchange', sync);
     return () => removeEventListener('hashchange', sync);
   }, []);
+  useEffect(() => {
+    setEditor(previous => createRequested ? (previous?.kind === 'create' ? previous : { kind: 'create' })
+      : (previous?.kind === 'create' ? null : previous));
+  }, [createRequested]);
   const navigate = (patch, replace = false) => {
     const next = new URLSearchParams(location.hash.split('?')[1] || '');
     for (const [key, value] of Object.entries(patch)) {
@@ -259,7 +264,6 @@ export default function EnterprisePage({ state, transact, conflict }) {
     else location.hash = hash;
     setParams(next);
   };
-  const internalSite=state.spacePolicy?.operatingMode==='internal';
   const all=managedEnterpriseTenants(state);
   const companies=internalSite ? all.filter(item=>internalSpace(state.spacePolicy,item)) : all;
   const detailId=internalSite ? state.spacePolicy.internalTenantId || 'unconfigured' : params.get('enterprise');
@@ -276,8 +280,14 @@ export default function EnterprisePage({ state, transact, conflict }) {
   const size = normalizePageSize(params.get('size'));
   const page = Math.max(1, Math.min(Math.floor(Number(params.get('page'))) || 1, Math.ceil(rows.length / size) || 1));
   const askToggle = (tenant, member) => setConfirmation({ tenant, member });
-  const open = (item, tab = '') => navigate({ enterprise: item.id, tab, create: '' });
+  const open = (item, tab = '') => navigate({ enterprise: item.id, personal: '', tab, create: '', view: '' });
   const editing = editor?.kind === 'edit';
+  const closeCreation = () => {
+    if (!createRequested) return;
+    const next = new URLSearchParams(location.hash.split('?')[1]);
+    next.delete('create');
+    location.replace('#/admin-2/tenants' + (next.size ? '?' + next : ''));
+  };
   const handover = result ? [
     '【政企单位账号交接信息】', `企业：${result.tenant.name}`, `单位 ID：${result.tenant.id}`, `管理员：${result.user.name}`,
     `登录账号：${result.user.login}`, `手机号码：${result.user.phone || '未填写'}`,
@@ -289,9 +299,10 @@ export default function EnterprisePage({ state, transact, conflict }) {
   };
   return <div className="admin-page-stack admin-enterprise-page">
     <AdminPageHeading title={detailId ? tenant?.name || '单位详情' : '组织管理'}>
-      {tenant && <Space wrap>
-        <EnterpriseStatus value={tenant.status} enterprise/>
-        <Button disabled={editing} onClick={()=>{location.hash=adminProjectHref({tenant:tenant.id});}}>{translateLabel('查看项目')}</Button>
+      {detailId && <Space wrap>
+        {tenant && <EnterpriseStatus value={tenant.status} enterprise/>}
+        {tenant && <Button disabled={editing} onClick={()=>{location.hash=adminProjectHref({tenant:tenant.id});}}>{translateLabel('查看项目')}</Button>}
+        {renderActions?.(editing)}
       </Space>}
       {!detailId && !internalSite && <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!canWrite}
         title={!canWrite ? '当前角色仅可查看' : undefined}
@@ -346,14 +357,14 @@ export default function EnterprisePage({ state, transact, conflict }) {
           apply={apply} canWrite={canWrite} close={() => setEditor(null)} complete={() => { setEditor(null); Toast.success('政企单位信息已保存'); }}/>}/>
     </>}
     {editor && !editing && <EnterpriseEditor key={`${editor.kind}-${editor.tenant?.id || 'new'}`} state={state} tenant={editor.tenant}
-      kind={editor.kind} deploymentMode={deploymentMode} apply={apply} canWrite={canWrite} close={() => { setEditor(null); if (params.has('create')) location.hash = '#/admin-2/tenants'; }}
+      kind={editor.kind} deploymentMode={deploymentMode} apply={apply} canWrite={canWrite} close={() => { setEditor(null); closeCreation(); }}
       complete={value => {
         setEditor(null);
         if (editor.kind === 'add-admin') Toast.success(translateLabel('单位管理员已添加'));
         else setResult(value);
       }}/>}
     {result && <EnterpriseDialog title="政企单位已开通"
-      description="请核对企业与管理员信息，妥善保管账号交接资料。" close={() => { setResult(null); if (params.has('create')) location.hash = '#/admin-2/tenants'; }} footer={<>
+      description="请核对企业与管理员信息，妥善保管账号交接资料。" close={() => { setResult(null); closeCreation(); }} footer={<>
       <Button onClick={copy}>复制交接信息</Button>
       <Button theme="solid" onClick={() => { open(result.tenant, 'info'); setResult(null); }}>查看企业</Button>
     </>}>

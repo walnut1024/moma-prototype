@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
+import { defaultTenantHref, tenantHref, tenantListHref } from '../src/admin-v2/access-control.mjs';
 import { classificationHref } from '../src/admin-v2/model-classification.js';
 import { adminSections, canAccessPage, commercialPage, isInfrastructurePage, pageFromHash, pageWorkspace, sections } from '../src/admin-v2/navigation.mjs';
 const build = (page, query = '', names = {}) => adminBreadcrumbs(page, new URLSearchParams(query), names);
@@ -141,6 +142,7 @@ test('user and analytics detail breadcrumbs preserve their original list scope',
   const enterprise = build('tenants', 'enterprise=t1&scenario=private&tab=members&q=企业', { enterprise: '某企业' });
   assert.equal(params(enterprise[1]).get('scenario'), 'private');
   assert.equal(params(enterprise[1]).has('enterprise'), false);
+  assert.equal(params(enterprise[1]).get('view'), 'list');
   assert.equal(enterprise.at(-1).label, '某企业');
   const individual = build('tenants', 'personal=u1&status=active', { personal: '某用户' });
   assert.equal(params(individual[1]).get('status'), 'active');
@@ -267,4 +269,23 @@ test('channel detail entry preserves the list search and pagination in its bread
   const costs = build(route, 'q=GLM&page=2&size=20&connection=c1&tab=model-costs', { connection: 'GLM 接入' });
   assert.deepEqual(costs, detail);
   assert.equal(build(route, 'connection=invalid').at(-1).label, '连接不存在');
+});
+
+test('organization management opens a default detail and honors explicit list and detail routes', () => {
+  const enterprise = { id:'citic', type:'企业' };
+  const other = { id:'broker', type:'企业' };
+  const personal = { id:'person', ownerId:'account', type:'个人' };
+  const entry = (organizations, query = '', preferredId) =>
+    defaultTenantHref(organizations, new URLSearchParams(query), preferredId);
+  assert.equal(entry([]), null);
+  assert.equal(entry([enterprise]), '#/admin-2/tenants?enterprise=citic');
+  assert.equal(entry([personal]), '#/admin-2/tenants?personal=account');
+  assert.equal(entry([personal, enterprise, other]), '#/admin-2/tenants?enterprise=citic');
+  assert.equal(entry([personal, enterprise, other], '', other.id), '#/admin-2/tenants?enterprise=broker');
+  for (const query of ['view=list', 'q=bank', 'enterprise=broker&tab=projects', 'personal=account', 'create=enterprise']) {
+    assert.equal(entry([enterprise], query), null);
+  }
+  const list = tenantListHref(new URLSearchParams('enterprise=citic&organizationView=audit&q=bank&page=2&projectQuery=project'));
+  assert.equal(list, '#/admin-2/tenants?q=bank&page=2&view=list');
+  assert.equal(tenantHref(personal, {}, new URLSearchParams(list.split('?')[1])), '#/admin-2/tenants?q=bank&page=2&personal=account');
 });

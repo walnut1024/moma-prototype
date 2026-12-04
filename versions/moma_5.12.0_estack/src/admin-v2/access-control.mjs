@@ -12,9 +12,27 @@ export function adminProjectListHref(filters) {
   return adminProjectHref(params);
 }
 
-export function tenantHref(tenant, patch = {}, filters) {
+function organizationParams(filters) {
   const params = new URLSearchParams(filters);
-  ['enterprise','personal','user','tab','project','create','organizationView'].forEach(key => params.delete(key));
+  for (const key of ['enterprise', 'personal', 'user', 'tab', 'project', 'create', 'organizationView', 'view']) params.delete(key);
+  return params;
+}
+
+export function tenantListHref(filters) {
+  const params = organizationParams(filters);
+  for (const key of ['projectQuery', 'projectPage', 'projectSize']) params.delete(key);
+  params.set('view', 'list');
+  return '#/admin-2/tenants?' + params;
+}
+
+export function defaultTenantHref(tenants, params, preferredId) {
+  if (['view', 'enterprise', 'personal', 'create', 'q', 'type', 'status', 'source', 'page', 'size'].some(key => params.has(key))) return null;
+  const tenant = tenants.find(item => item.id === preferredId) || tenants.find(item => item.type !== '个人') || tenants[0];
+  return tenant ? tenantHref(tenant, {}, params) : null;
+}
+
+export function tenantHref(tenant, patch = {}, filters) {
+  const params = organizationParams(filters);
   params.set(tenant.type === '个人' ? 'personal' : 'enterprise', tenant.type === '个人' ? tenant.ownerId : tenant.id);
   for (const [key, value] of Object.entries(patch)) params.set(key, value);
   return '#/admin-2/tenants?' + params;

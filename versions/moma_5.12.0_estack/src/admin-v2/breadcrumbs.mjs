@@ -1,7 +1,7 @@
 import { channelManagementListRoute, pages, sections } from './navigation.mjs';
 import { TARIFF_KINDS } from './tariff-kinds.mjs';
 import { CLASSIFICATION_KINDS, classificationKind } from './model-classification.js';
-import { adminProjectListHref } from './access-control.mjs';
+import { adminProjectListHref, tenantListHref } from './access-control.mjs';
 
 export function adminBreadcrumbs(active, params, names = {}) {
   const page = pages[active];
@@ -81,10 +81,9 @@ export function adminBreadcrumbs(active, params, names = {}) {
     add(page.label);
   } else if (active === 'tenants') {
     const key = params.has('personal') ? 'personal' : 'enterprise';
-    add(page.label,
-      params.has(key) ? href(active, {}, [key, 'tab', 'create']) : null);
-    if (params.has('create')) add('开通单位');
+    add(page.label, !names.internal && (params.has(key) || params.has('create')) ? tenantListHref(params) : null);
     if (params.has(key)) add(names[key] || '单位不存在');
+    if (params.has('create')) add('开通单位');
   } else {
     if (page.areaLabel !== page.label) {
       const module = sections.flatMap(group => group.items).find(item => item.id === page.area);
