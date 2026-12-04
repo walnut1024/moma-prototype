@@ -11,7 +11,7 @@ test('tenant management is shared and resource management requires the system ad
   const commercial = deploymentLicense({ MOMA_LICENSE_EDITION: 'commercial' });
   const commercialGroup = adminSections.find(row=>row.id==='commerce');
   const licensedItems = commercialGroup.items.filter(item=>commercialPage(item.children[0][0]));
-  assert.deepEqual(licensedItems.map(row=>row.label), ['模型售卖','套餐管理','套餐数据','协议管理']);
+  assert.deepEqual(licensedItems.map(row=>row.label), ['模型售卖','套餐管理','套餐数据','客户数据','协议管理']);
   assert(!adminSections.some(row=>row.id==='organization'));
   assert(canAccessPage('平台管理员','projects',commercial));
   assert(canAccessPage('平台管理员','organization-members',internal));
@@ -23,10 +23,9 @@ test('tenant management is shared and resource management requires the system ad
   assert(isOrganizationPage('projects', true));
   assert(!isOrganizationPage('projects', false));
   assert(!isOrganizationPage('orders', false));
-  assert.equal(canAccessPage('运营人员', 'customer-analysis', internal), false);
   assert(canAccessPage('运营人员', 'model-market', internal));
   assert(canAccessPage('运营人员', 'tenants', internal));
-  for (const id of ['model-prices', 'orders', 'bills', 'metering', 'package-production', 'package-data', 'business-analysis']) {
+  for (const id of ['model-prices', 'orders', 'bills', 'metering', 'package-production', 'package-data', 'customer-analysis', 'customer-analysis-detail', 'business-analysis']) {
     assert(commercialPage(id));
     assert.equal(canAccessPage('平台管理员', id, internal), false);
     assert.equal(canAccessPage('运营人员', id, commercial), true);

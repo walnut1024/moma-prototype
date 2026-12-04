@@ -37,3 +37,20 @@ test('demo navigation and direct admin links use the release scope without chang
     assert.equal(pageFromHash('#/admin-2/model-operations-requirements', admin, profile), 'dashboard');
   }
 });
+
+test('both editions show customer data only in the commercial menu', () => {
+  for (const profile of [demo, planning]) {
+    const navigation = adminMenuSections('operations', 'commercial', profile);
+    const groups = navigation.filter(group => group.items.some(item => item.id === 'customers-analysis'));
+    assert.deepEqual(groups.map(group => group.id), ['commerce']);
+    assert.deepEqual(groups[0].items.find(item => item.id === 'customers-analysis').children, [['customer-analysis', '客户数据']]);
+    const internal = adminMenuSections('operations', 'internal', profile);
+    assert(!internal.some(group => group.items.some(item => item.id === 'customers-analysis')));
+    for (const route of ['customer-analysis', 'customer-analysis-detail']) {
+      assert.equal(pageFromHash(`#/admin-2/${route}`, admin, profile), route);
+      assert(canAccessPage('运营人员', route, { commercial: true }));
+      assert(!canAccessPage('运营人员', route, { commercial: false }));
+      assert(!canAccessPage(admin, route, { commercial: false }));
+    }
+  }
+});

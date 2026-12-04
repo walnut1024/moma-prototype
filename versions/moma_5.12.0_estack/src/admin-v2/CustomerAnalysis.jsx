@@ -25,16 +25,16 @@ import './customer-analysis.css';
 const { Text, Title } = Typography;
 const historicalDay = '2026-11-18';
 const { start: weekStart, end: liveDay } = customerDetailWindow;
-const titleHome = '单位数据';
-const titleInfo = '单位信息总览';
-const titleFlow = '单位流量拓扑';
+const titleHome = '客户数据';
+const titleInfo = '客户信息总览';
+const titleFlow = '客户流量拓扑';
 const customers = sample.demoTenants;
 const customerOptions = customers.map(({ id, name }) => ({ value: id, label: name }));
 const detailCustomer = customers.find(row => row.name === sample.beijing);
 const lookupFields = [
-  { value: 'tenantId', label: '单位 ID', example: detailCustomer.id },
+  { value: 'tenantId', label: '客户 ID', example: detailCustomer.id },
   { value: 'userId', label: '用户 ID', example: sample.demoCallUser.id },
-  { value: 'tenantName', label: '单位名称' },
+  { value: 'tenantName', label: '客户名称' },
 ];
 const modelOptions = sample.models.filter(row => row[0] !== '未知').map(([model]) => ({ label: model, value: model }));
 const dailyCounts = [
@@ -123,7 +123,7 @@ function TenantLookup({ lookup, onChange, range, onOpen }) {
   const matches = submitted ? sample.lookupDemoTenants(field, submitted) : [];
   const prompt = `请输入${label}`;
   return <Section className="ca-filter ca-tenant-lookup">
-    <CopyTitle id="ca-lookup-title">单位实时数据查询</CopyTitle>
+    <CopyTitle id="ca-lookup-title">客户实时数据查询</CopyTitle>
     <search>
       <form aria-labelledby="ca-lookup-title" noValidate onSubmit={event => {
         event.preventDefault();
@@ -141,14 +141,14 @@ function TenantLookup({ lookup, onChange, range, onOpen }) {
         <Button theme="solid" htmlType="submit">查询</Button>
       </form>
       <div id="ca-lookup-status" role="status" className="ca-lookup-status" data-invalid={missing}>
-        {missing ? prompt : submitted ? (matches.length ? `找到 ${matches.length} 个单位` : '未找到匹配的单位') : null}
+        {missing ? prompt : submitted ? (matches.length ? `找到 ${matches.length} 个客户` : '未找到匹配的客户') : null}
       </div>
-      {matches.length > 0 && <ul aria-label="匹配单位" className="ca-lookup-results">
+      {matches.length > 0 && <ul aria-label="匹配客户" className="ca-lookup-results">
         {matches.map(tenant => {
           const usage = tenant.liveTokens ?? (billions(customerDetailSample(tenant, liveRange).tokens));
           return <li key={tenant.id}>
             <a href={detailHref(tenant.name, range, 'live')} onClick={onOpen}>{tenant.name}</a>
-            <span>单位 ID {tenant.displayId}</span>
+            <span>客户 ID {tenant.displayId}</span>
             <span>{usage == null ? '暂无实时用量样本' : `今日调用量 ${usage} 亿 Token`}</span>
           </li>;
         })}
@@ -176,13 +176,13 @@ function Overview({ params }) {
   const metrics = sample.metrics.map(([label, value, unit], index) => [
     label, hasSnapshot ? value : index === 0 && hasSelectedDay ? fmt(amount) : '—', unit,
   ]);
-  const download = () => exportCsv('单位数据_' + range.end, ['统计日期', '区块', '指标或单位', '数值', '单位或占比'], [
+  const download = () => exportCsv('客户数据_' + range.end, ['统计日期', '区块', '指标或客户', '数值', '单位或占比'], [
     ...sample.liveCustomers.map(([, name, value]) => [liveDay, '今日实时', name, Number(value), '亿 Token']),
     ...metrics.map(([label, value, unit]) => [range.end, '数据概览', label, value, unit]),
-    ...points.map(([day, count]) => [day, '日活跃单位数趋势', '日活跃单位数', count, '个']),
+    ...points.map(([day, count]) => [day, '日活跃客户数趋势', '日活跃客户数', count, '个']),
     ...(hasSnapshot ? [
-      ...sample.categories.map(([label, count, , percent]) => [range.end, '单位分类情况', label, count, percent]),
-      ...[['单位调用量排行榜', sample.usageRanks], ['Token 用量增长', sample.gains], ['Token 用量下降', sample.drops]]
+      ...sample.categories.map(([label, count, , percent]) => [range.end, '客户分类情况', label, count, percent]),
+      ...[['客户调用量排行榜', sample.usageRanks], ['Token 用量增长', sample.gains], ['Token 用量下降', sample.drops]]
         .flatMap(([group, rows]) => rows.map(([name, , value, change]) => [range.end, group, name, Number(value), change || '亿 Token'])),
     ] : []),
   ]);
@@ -199,7 +199,7 @@ function Overview({ params }) {
   }
   return <>
     <AdminPageHeading title={titleHome} className="xa24-entry-header"><Space><Text type="tertiary" size="small">演示数据</Text><ExportButton onClick={download}/></Space></AdminPageHeading>
-    <Section title="单位 Token 总调用量" note="今日实时">
+    <Section title="客户 Token 总调用量" note="今日实时">
       <div className="ca-live">{sample.liveCustomers.map(([code, name, value], index) => <a
         href={detailHref(name, range, 'live')} onClick={openCustomer} className={'ca-live-customer ca-top-' + (index + 1)} key={code}>
         <span className="ca-place">{index + 1}</span>
@@ -218,17 +218,17 @@ function Overview({ params }) {
     </form></Section>
     <Section title="数据概览"><Metrics rows={metrics}/></Section>
     <div className="ca-two">
-      <Ring title="单位分类情况" data={sample.categories} number="3,554" center="总单位数" available={hasSnapshot}/>
-      <Section title="日活跃单位数趋势（个）">
-        {points.length ? <TimeSeriesChart compact legendAtTop showData={false} type="area" unit="个" label="日活跃单位数趋势"
+      <Ring title="客户分类情况" data={sample.categories} number="3,554" center="总客户数" available={hasSnapshot}/>
+      <Section title="日活跃客户数趋势（个）">
+        {points.length ? <TimeSeriesChart compact legendAtTop showData={false} type="area" unit="个" label="日活跃客户数趋势"
           height={238} domain={[0, 5000]} labels={points.map(row => row[0])}
-          series={[{ label: '日活跃单位数', color: '#0874f8', values: points.map(row => row[1]), smooth: true }]}/> : empty('所选日期暂无趋势样本')}
+          series={[{ label: '日活跃客户数', color: '#0874f8', values: points.map(row => row[1]), smooth: true }]}/> : empty('所选日期暂无趋势样本')}
       </Section>
     </div>
     <div className="ca-three">
-      <Rankings onOpen={openCustomer} title="单位调用量排行榜" rows={hasSnapshot ? sample.usageRanks : []} range={range}/>
-      <Rankings onOpen={openCustomer} title="Token 用量增长 TOP10 单位" rows={hasSnapshot ? sample.gains : []} range={range} direction="up"/>
-      <Rankings onOpen={openCustomer} title="Token 用量下降 TOP10 单位" rows={hasSnapshot ? sample.drops : []} range={range} direction="down"/>
+      <Rankings onOpen={openCustomer} title="客户调用量排行榜" rows={hasSnapshot ? sample.usageRanks : []} range={range}/>
+      <Rankings onOpen={openCustomer} title="Token 用量增长 TOP10 客户" rows={hasSnapshot ? sample.gains : []} range={range} direction="up"/>
+      <Rankings onOpen={openCustomer} title="Token 用量下降 TOP10 客户" rows={hasSnapshot ? sample.drops : []} range={range} direction="down"/>
     </div>
   </>;
 }
@@ -308,20 +308,20 @@ function Traffic({ initialCustomer, initialRange, routing }) {
     <form id="ca-flow-export" hidden onSubmit={event => {
       event.preventDefault();
       if (view === 'history' && historyRows.length) {
-        exportCsv('单位历史流量_' + historyEnd, historyColumns.map(column => column.title),
+        exportCsv('客户历史流量_' + historyEnd, historyColumns.map(column => column.title),
           historyRows.map(row => historyColumns.map(column => row[column.dataIndex])));
         return;
       }
       if (!observed || view !== 'current' || !snapshot.edges.length) { EMessage.info('暂无可导出的流量样本'); return; }
       const columns = ['起点', '去向', '模型', '实时 TPM', '占上游流量'];
       if (serviceModels) columns.push('模型服务 ID', '连接 ID', '上游模型调用标识', '上游模型关联 ID');
-      exportCsv('单位流量拓扑', columns, snapshot.edges.map(edge => [
+      exportCsv('客户流量拓扑', columns, snapshot.edges.map(edge => [
         edge.fromName, edge.toName, edge.model, edge.tpm, flowPercent(edge.tpm, edge.total),
         ...(serviceModels ? [edge.serviceId, edge.connectionId, edge.upstreamModel, edge.associationId] : []),
       ]));
     }}/>
     <Section className="ca-filter"><form onSubmit={query}>
-      <label>{translateLabel("单位")}<Select aria-label={translateLabel("单位")} filter capture={false} optionList={customerOptions} value={draft.customer}
+      <label>{translateLabel("客户")}<Select aria-label={translateLabel("客户")} filter capture={false} optionList={customerOptions} value={draft.customer}
         onChange={customer => setDraft(previous => previous.customer === customer ? previous : { customer, model: '' })}/></label>
       <label>{usesCurrentServices(draft.customer) ? '模型服务' : translateLabel("模型")}<Select aria-label="拓扑模型" filter capture={false} showClear
         placeholder={usesCurrentServices(draft.customer) ? '全部模型服务 / 输入关键词' : '全部模型 / 输入关键词'} optionList={draftOptions}
@@ -363,7 +363,7 @@ function Traffic({ initialCustomer, initialRange, routing }) {
             {observed ? (serviceModels
               ? <CustomerServiceFlow snapshot={snapshot} focus={focus ?? { gateway: '', cluster: '' }} onFocus={setFocus} running={active}/>
               : <CustomerFlow snapshot={snapshot} focus={focus ?? initialFocus(snapshot)} onFocus={setFocus} onDetails={setNodeId} running={active}/>)
-              : empty(configurationUnavailable ? routeMessage(routing) : '所选单位暂无流量观测样本')}
+              : empty(configurationUnavailable ? routeMessage(routing) : '所选客户暂无流量观测样本')}
           </div>
         </Tabs.TabPane>
         <Tabs.TabPane tab="历史流量" itemKey="history">
@@ -412,8 +412,8 @@ function CustomerInfo({ customer, initial, routing }) {
   const minutes = demo?.calls ?? (ownsSample && inRange(liveDay, query) ? sample.detailRows.filter(row => matchesModel(row[1])) : []);
   const limits = demo?.limits ?? (ownsSample ? limitRows.filter(row => matchesModel(row.model)) : []);
   const identity = [
-    ['单位名称', customer.name], ['单位 ID', customer.displayId],
-    ['单位类型', demo || ownsSample ? sample.enterpriseCustomer : '—'],
+    ['客户名称', customer.name], ['客户 ID', customer.displayId],
+    ['客户类型', demo || ownsSample ? sample.enterpriseCustomer : '—'],
     ['省份 / 城市 / 区县', ownsSample ? '江苏　苏州　相城区分公司' : '—'],
     ['活跃天数', hasSummary ? (demo?.activeDays ?? 7) + ' 天' : '—'], ['专业公司名称', '—'],
   ];
@@ -439,10 +439,10 @@ function CustomerInfo({ customer, initial, routing }) {
       <Button theme="solid" htmlType="submit">查询</Button>
       <ExportButton onClick={downloads[section]} disabled={!canExport}>导出表格</ExportButton>
     </form></Section>
-    <Section title="单位基础信息">
+    <Section title="客户基础信息">
       <dl className="ca-identity">{identity.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>
-        {value}{label === '单位类型' && (demo || ownsSample) && (tagged ? <Tag size="small" color="blue">大单位</Tag>
-          : <Button theme="borderless" size="small" onClick={() => setTagged(true)}>添加大单位标签</Button>)}
+        {value}{label === '客户类型' && (demo || ownsSample) && (tagged ? <Tag size="small" color="blue">大型客户</Tag>
+          : <Button theme="borderless" size="small" onClick={() => setTagged(true)}>添加大型客户标签</Button>)}
       </dd></div>)}</dl>
     </Section>
     {serviceModels && !serviceModels.length && <Section>{empty(routeMessage(routing))}</Section>}
@@ -460,13 +460,13 @@ function CustomerInfo({ customer, initial, routing }) {
           columns={modelColumns} dataSource={models.map(row => Object.fromEntries(modelColumns.map((column, index) => [column.dataIndex, row[index]])))}
           empty={empty('所选条件暂无模型用量样本')}/>
       </Section></Tabs.TabPane>
-      <Tabs.TabPane itemKey="calls" tab="单位调用明细"><Section>
+      <Tabs.TabPane itemKey="calls" tab="客户调用明细"><Section>
         {section === 'calls' && <CustomerCallDetail rows={minutes} grain={grain} setGrain={setGrain}
           showSampleTrend={!demo && whole} matchesModel={matchesModel} modelLimits={demo?.limits} serviceNames={serviceNames}/>}
       </Section></Tabs.TabPane>
       <Tabs.TabPane itemKey="limits" tab="用户模型限流信息"><Section>
         <Table size="small" rowKey="model" columns={limitColumns} pagination={false} dataSource={limits}
-          empty={empty('暂无该单位的用户模型限流样本')}/>
+          empty={empty('暂无该客户的用户模型限流样本')}/>
       </Section></Tabs.TabPane>
     </Tabs></div>
   </div>;
@@ -510,14 +510,14 @@ export default function CustomerAnalysis({ detail, params, workspace }) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   return <div className="admin-page-stack xa24-page ca-page">
-    <div className="ca-detail-heading xa24-detail-header"><Button icon={<ChevronLeft size={16} aria-hidden="true"/>} aria-label="返回单位数据" theme="borderless" onClick={returnToList}/>
-      <AdminPageHeading title="单位详情"><Space><Text type="tertiary" size="small">演示数据</Text>
+    <div className="ca-detail-heading xa24-detail-header"><Button icon={<ChevronLeft size={16} aria-hidden="true"/>} aria-label="返回客户数据" theme="borderless" onClick={returnToList}/>
+      <AdminPageHeading title="客户详情"><Space><Text type="tertiary" size="small">演示数据</Text>
         <Button htmlType="submit" form={tab === 'flow' ? 'ca-flow-export' : 'ca-info-export'} theme="light" type="tertiary"
           icon={<Download size={16} aria-hidden="true"/>} disabled={!customer}>数据导出</Button></Space></AdminPageHeading></div>
     {customer ? <Tabs activeKey={tab} onChange={setTab}>
       <Tabs.TabPane itemKey="info" tab={titleInfo}><CustomerInfo key={customer.id} customer={customer} initial={initial} routing={routing}/></Tabs.TabPane>
       <Tabs.TabPane itemKey="flow" tab={titleFlow}><Traffic key={customer.id} initialCustomer={customer} initialRange={initial} routing={routing}/></Tabs.TabPane>
-    </Tabs> : empty('单位不存在，请返回单位数据重新选择')}
+    </Tabs> : empty('客户不存在，请返回客户数据重新选择')}
   </div>;
 }
 

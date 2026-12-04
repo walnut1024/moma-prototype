@@ -63,8 +63,8 @@ export function adminBreadcrumbs(active, params, names = {}) {
     if (view === 'playground') add('Playground');
     if (view === 'create' || view === 'edit') add(view === 'edit' ? '更新部署配置' : params.has('clone') ? '克隆部署' : '部署模型');
   } else if (active === 'customer-analysis-detail') {
-    add('单位数据', href('customer-analysis', {}, ['customer', 'source']));
-    add('单位详情');
+    add(page.areaLabel, href('customer-analysis', {}, ['customer', 'source']));
+    add(page.label);
   } else if (active === 'customer-usage-detail') {
     if (names.internal) {
       add('组织管理', '#/admin-2/tenants');

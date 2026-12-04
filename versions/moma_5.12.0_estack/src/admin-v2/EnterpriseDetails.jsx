@@ -5,7 +5,12 @@ import { enterpriseAdmins, enterpriseDisplayValue, enterpriseMetadataFields } fr
 import { TenantServiceSettings } from './TenantServiceSettings';
 import TenantResources from './TenantResources';
 
-const enterpriseTabs = { info:'基本资料', admins:'单位管理员', organization:'组织及成员', models:'模型授权' };
+const enterpriseTabs = {
+  organization: '部门及成员',
+  models: '模型授权',
+  admins: '组织管理员',
+  info: '基本资料',
+};
 const { Title } = Typography;
 const time = value => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—';
 
@@ -41,7 +46,8 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
   const translateLabel = useChannelText();
   const canManageResources = state.currentRole==='平台管理员' && ['正常','需关注'].includes(tenant.status);
   const tabs = Object.entries(enterpriseTabs).filter(([id])=>id!=='organization' || canManageResources);
-  const tab = tabs.some(([id])=>id===params.get('tab')) ? params.get('tab') : 'info';
+  const requestedTab = params.get('tab');
+  const tab = tabs.some(([id])=>id===requestedTab) ? requestedTab : tabs[0][0];
   const content = (
     <div className="admin-analytics-fields">
       {tab==='info' && (editing ? editForm : <>

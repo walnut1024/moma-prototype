@@ -8,7 +8,7 @@ export default function TenantResources({ tenantId, tenantName, tab, onTabChange
   if (!tenantId) return <Banner type="warning" title="请从单位详情选择管理对象" closeIcon={null}/>;
   if (embedded) return <OrganizationWorkspace tenant={tenant} tab={tab} onTabChange={onTabChange} admin/>;
   return <div className="admin-page-stack">
-    <AdminPageHeading title="组织及成员" description={tenantName}>
+    <AdminPageHeading title="部门及成员" description={tenantName}>
       {returnHref && <Typography.Text link={{href:returnHref}}>返回单位详情</Typography.Text>}
     </AdminPageHeading>
     <OrganizationWorkspace tenant={tenant} tab={tab} onTabChange={onTabChange} admin/>

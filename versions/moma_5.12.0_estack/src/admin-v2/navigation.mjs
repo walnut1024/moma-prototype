@@ -7,7 +7,6 @@ export const sections = [
   ]},
   { id: "analytics", workspace: "operations", title: "运营分析", items: [
     { id: "usage", label: "用量数据", children: [["usage-analysis", "用量数据"]] },
-    { id: "customers-analysis", label: "单位数据", children: [["customer-analysis", "单位数据"]] },
     { id: "users-analysis", label: "用户数据", children: [["user-analysis", "用户数据"]] },
   ]},
   { id: "models", workspace: "operations", title: "模型运营", items: [
@@ -22,6 +21,7 @@ export const sections = [
     { id: "commerce-orders", label: "订购与账单", sidebar: false, children: [["orders", "订购记录"], ["bills", "账单"], ["metering", "消费明细"]] },
     { id: "package-production", label: "套餐管理", children: [["package-production", "套餐管理"]] },
     { id: "package-data", label: "套餐数据", children: [["package-data", "套餐数据"]] },
+    { id: "customers-analysis", label: "客户数据", children: [["customer-analysis", "客户数据"]] },
     { id: "site-agreements", label: "协议管理", children: [["site-agreements", "协议管理"]] },
     { id: "business-analysis", label: "经营分析", sidebar: false, children: [["business-analysis", "经营分析"]] },
   ]},
@@ -63,9 +63,9 @@ export const sections = [
 
 export const pages = {
   ...Object.fromEntries(sections.flatMap(group => group.items.flatMap(item => item.children.map(([id, label]) => [id, { id, label, area: item.id, areaLabel: item.label, group: group.title, groupId: group.id }])))),
-  'organization-members': {id:'organization-members',label:'组织及成员',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
+  'organization-members': {id:'organization-members',label:'部门及成员',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
   ...Object.fromEntries([['goods', '商品与套餐'], ['ledger', '账户与额度流水'], ['settlement', '服务商对账与结算'], ['adjustments', '退款与调账']].map(([id, label]) => [id, { id, label, area: 'commerce-orders', areaLabel: '订购与账单', group: '商业运营', groupId: 'commerce' }])),
-  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '单位详情', area: 'customers-analysis', areaLabel: '单位数据', group: '运营分析', groupId: 'analytics' },
+  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '客户详情', area: 'customers-analysis', areaLabel: '客户数据', group: '商业运营', groupId: 'commerce' },
   'customer-usage-detail': { id: 'customer-usage-detail', label: '单位详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },
 };
 
@@ -108,10 +108,7 @@ export function isOrganizationPage(id, internalSite) {
 }
 
 export function canAccessPage(role, id, license, params) {
-  if (license && !license.commercial && (
-    commercialPage(id) && !['tenants','projects'].includes(id) ||
-    ['customer-analysis','customer-analysis-detail'].includes(id)
-  )) return false;
+  if (license && !license.commercial && commercialPage(id)) return false;
   if (id === 'organization-members' && role !== '平台管理员') return false;
   if (id === 'projects' && role !== '平台管理员' && !(role === '运营人员' && params?.get('tenant'))) return false;
   if (!Object.hasOwn(pages, id)) return false;

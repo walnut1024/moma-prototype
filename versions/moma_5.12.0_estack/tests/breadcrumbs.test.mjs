@@ -12,9 +12,9 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     .map(group => group.direct ? group.items[0].label : [group.title, ...group.items.map(item => item.label)]);
   assert.deepEqual(menu('operations'), [
     '首页',
-    ['运营分析', '用量数据', '单位数据', '用户数据'],
+    ['运营分析', '用量数据', '用户数据'],
     ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
-    ['商业运营', '模型售卖', '套餐管理', '套餐数据', '协议管理'],
+    ['商业运营', '模型售卖', '套餐管理', '套餐数据', '客户数据', '协议管理'],
     ['流量运营', '限流配置'],
     ['企业运营', '组织管理', '项目管理'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
@@ -250,7 +250,7 @@ test('cost editing stays on the list and sale detail returns to its filtered lis
 
 test('customer data drill-down returns to the customer analysis date range', () => {
   const crumbs = build('customer-analysis-detail', 'customer=demo-7&source=history&mode=range&start=2026-11-15&end=2026-11-18');
-  assert.deepEqual(labels(crumbs), ['运营分析', '单位数据', '单位详情']);
+  assert.deepEqual(labels(crumbs), ['商业运营', '客户数据', '客户详情']);
   assert.equal(crumbs[1].href, '#/admin-2/customer-analysis?mode=range&start=2026-11-15&end=2026-11-18');
 });
 
