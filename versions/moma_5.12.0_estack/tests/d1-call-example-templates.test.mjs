@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { startLocalBackend } from '../database/local-runtime.js';
+import { callExampleTemplateDefinitions, chatCompletionSnippets, optionalCallExampleLanguages } from '../src/admin-v2/call-example-snippets.mjs';
+import { savePublishedSiteSetting } from '../server/site-settings.js';
+
+const origin = 'https://example.test';
+const baseUrl = 'https://model-gateway.example.test/api/v3';
+const adminPath = '/call-example-templates';
+const tenantPath = '/market/call-example-templates';
+const builtIn = 'openai-chat';
+const streaming = 'openai-chat-stream';
+const anthropic = 'anthropic-messages';
+const defaults = chatCompletionSnippets.map(snippet => ({ ...snippet, revision: 0 }));
+const optionalDefaults = optionalCallExampleLanguages.map(language => ({ language, code: '', revision: 0 }));
+const initialTemplates = callExampleTemplateDefinitions.map(({ id, protocol, mode, snippets }) => ({
+  id, protocol, mode, snippets: [...snippets.map(snippet => ({ ...snippet, revision: 0 })), ...optionalDefaults],
+}));
+
+test('call templates are role-gated, saved per language, and shared with the signed tenant', { timeout: 30_000 }, async t => {
+  const accessCode = randomUUID();
+  const digest = createHash('sha256').update(accessCode).digest('hex');
+  const loginHashes = Object.fromEntries(['admin-001', 'call-template-operator', 'call-template-ops', 'zqzh'].map(id => [id, digest]));
+  const local = await startLocalBackend({ presets: true, loginHashes, gatewayBaseUrl: baseUrl + '/' });
+  t.after(() => local.runtime.dispose());
+  await local.db.batch([
+    local.db.prepare('INSERT INTO admin_accounts(id,name,role) VALUES(?,?,?)').bind('call-template-operator', '运营测试', '运营人员'),
+    local.db.prepare('INSERT INTO admin_accounts(id,name,role) VALUES(?,?,?)').bind('call-template-ops', '运维测试', '运维人员'),
+  ]);
+
+  async function request(path, { body, cookie, requestOrigin = origin } = {}) {
+    return local.runtime.dispatchFetch(origin + '/api/v1' + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { ...(cookie && { cookie }), ...(body !== undefined && {
+        origin: requestOrigin, 'x-moma-request': '1', 'content-type': 'application/json',
+      }) },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  async function login(path, identity, cookieName) {
+    const response = await request(path, { body: { ...identity, accessCode } });
+    assert.equal(response.status, 200);
+    const session = response.headers.getSetCookie().find(value => value.startsWith(cookieName + '=') && !value.includes('Max-Age=0'));
+    assert(session);
+    return session.split(';')[0];
+  }
+
+  const administrator = await login('/auth/login', { accountId: 'admin-001' }, 'moma5120_v2_session');
+  const operator = await login('/auth/login', { accountId: 'call-template-operator' }, 'moma5120_v2_session');
+  const ops = await login('/auth/login', { accountId: 'call-template-ops' }, 'moma5120_v2_session');
+  const tenant = await login('/market/login', { username: 'zqzh', accountType: 'enterprise' }, 'moma5120_v2_market');
+
+  assert.equal((await request(adminPath)).status, 401);
+  assert.equal((await request(adminPath, { cookie: tenant })).status, 401);
+  assert.equal((await request(adminPath, { cookie: ops })).status, 403);
+  assert.equal((await request(tenantPath)).status, 401);
+  assert.equal((await request(tenantPath, { cookie: administrator })).status, 401);
+  const initial = await request(adminPath, { cookie: operator });
+  assert.equal(initial.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(initialTemplates.map(({ id }) => id).sort(), [
+    anthropic, 'anthropic-messages-stream', 'ark-video', 'dashscope-video', 'minimax-video',
+    builtIn, streaming, 'openai-embeddings', 'openai-responses', 'openai-responses-stream',
+  ]);
+  assert.deepEqual(await initial.json(), { baseUrl, canEdit: true, templates: initialTemplates });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: defaults });
+  const builtInCreation = await request(adminPath, { cookie: operator,
+    body: { action: 'create', protocol: ' ａｎｔｈｒｏｐｉｃ   MESSAGES ', mode: ' 普通对话 ' } });
+  assert.equal(builtInCreation.status, 409);
+  assert.equal((await builtInCreation.json()).error.code, 'TEMPLATE_EXISTS');
+
+  const [anthropicCurl, ...otherAnthropicDefaults] = initialTemplates.find(({ id }) => id === anthropic).snippets;
+  const legacyCode = anthropicCurl.code + '\n# Previous local example';
+  await savePublishedSiteSetting(local.db, `call-template:${anthropic}`, { revision: 1 });
+  const legacySnippetKey = `call-template:${anthropic}:${anthropicCurl.language}`;
+  await savePublishedSiteSetting(local.db, legacySnippetKey, { code: anthropicCurl.code, revision: 1 });
+  await savePublishedSiteSetting(local.db, legacySnippetKey, { code: legacyCode, revision: 2 });
+  const { templates: upgradedTemplates } = await (await request(adminPath, { cookie: operator })).json();
+  assert.deepEqual(upgradedTemplates.find(({ id }) => id === anthropic)?.snippets, [
+    { language: anthropicCurl.language, code: legacyCode, revision: 2 }, ...otherAnthropicDefaults,
+  ]);
+  const anthropicDraft = { templateId: anthropic, language: anthropicCurl.language, code: anthropicCurl.code, expectedRevision: 0 };
+  const staleAnthropic = await request(adminPath, { cookie: operator, body: anthropicDraft });
+  assert.equal(staleAnthropic.status, 409);
+  assert.equal((await staleAnthropic.json()).error.code, 'REVISION_CONFLICT');
+  const updatedAnthropic = await request(adminPath, { cookie: operator, body: { ...anthropicDraft, expectedRevision: 2 } });
+  assert.equal(updatedAnthropic.status, 200);
+  assert.deepEqual(await updatedAnthropic.json(), { template: { ...anthropicCurl, revision: 3 } });
+
+  const draft = (index, label = 'edited') => ({
+    templateId: builtIn, language: defaults[index].language, code: defaults[index].code.replace('Hello!', label), expectedRevision: 0,
+  });
+  const curl = draft(0);
+  assert.equal((await request(adminPath, { cookie: ops, body: curl })).status, 403);
+  assert.equal((await request(adminPath, { cookie: tenant, body: curl })).status, 401);
+  assert.equal((await request(tenantPath, { cookie: tenant, body: curl })).status, 405);
+  assert.equal((await request(adminPath, { cookie: administrator, requestOrigin: 'https://other.test', body: curl })).status, 403);
+  const fakeCredential = 'sk-' + '0'.repeat(32);
+  for (const body of [
+    { ...curl, templateId: 'constructor' },
+    { ...curl, language: '__proto__' },
+    { ...curl, expectedRevision: -1 },
+    { ...curl, code: curl.code.replace('{{BASE_URL}}', 'https://example.test') },
+    { ...curl, code: curl.code + '\n# ' + fakeCredential },
+    { ...curl, code: curl.code + ' '.repeat(24_000) },
+  ]) {
+    const denied = await request(adminPath, { cookie: administrator, body });
+    assert.equal(denied.status, 400);
+    const error = await denied.json();
+    assert.equal(error.error.code, 'INVALID_INPUT');
+    assert(!JSON.stringify(error).includes(fakeCredential));
+  }
+
+  const competingBodies = [curl, draft(0, 'competing')];
+  const competing = await Promise.all(competingBodies.map(body => request(adminPath, { cookie: operator, body })));
+  assert.deepEqual(competing.map(response => response.status).sort(), [200, 409]);
+  const winner = competing.findIndex(response => response.status === 200);
+  const savedCurl = { language: curl.language, code: competingBodies[winner].code, revision: 1 };
+  assert.deepEqual(await competing[winner].json(), { template: savedCurl });
+  assert.equal((await competing[1 - winner].json()).error.code, 'REVISION_CONFLICT');
+  const retry = await request(adminPath, { cookie: operator, body: competingBodies[winner] });
+  assert.deepEqual(await retry.json(), { template: savedCurl });
+  const python = draft(1);
+  const savedPython = { language: python.language, code: python.code, revision: 1 };
+  assert.deepEqual(await (await request(adminPath, { cookie: operator, body: python })).json(), { template: savedPython });
+  const shared = [savedCurl, savedPython, ...defaults.slice(2)];
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: shared });
+
+  const [streamCurl, ...otherStreamDefaults] = initialTemplates.find(({ id }) => id === streaming).snippets;
+  const legacyStreamCode = streamCurl.code + '\n# Previous operator example';
+  await savePublishedSiteSetting(local.db, `call-template:${streaming}`, { revision: 1 });
+  await savePublishedSiteSetting(local.db, `call-template:${streaming}:${streamCurl.language}`, { code: legacyStreamCode, revision: 1 });
+  const streamDraft = { templateId: streaming, language: streamCurl.language, code: streamCurl.code, expectedRevision: 0 };
+  const staleStream = await request(adminPath, { cookie: operator, body: streamDraft });
+  assert.equal(staleStream.status, 409);
+  assert.equal((await staleStream.json()).error.code, 'REVISION_CONFLICT');
+  const { canEdit, templates } = await (await request(adminPath, { cookie: administrator })).json();
+  assert.equal(canEdit, true);
+  assert.deepEqual(templates.find(template => template.id === builtIn)?.snippets, [...shared, ...optionalDefaults]);
+  assert.deepEqual(templates.find(template => template.id === streaming)?.snippets, [
+    { ...streamCurl, code: legacyStreamCode, revision: 1 }, ...otherStreamDefaults,
+  ]);
+  const updatedStream = await request(adminPath, { cookie: operator, body: { ...streamDraft, expectedRevision: 1 } });
+  assert.equal(updatedStream.status, 200);
+  assert.deepEqual(await updatedStream.json(), { template: { ...streamCurl, revision: 2 } });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: shared });
+
+  const nodeDraft = draft(defaults.findIndex(({ language }) => language === 'Node.js'), 'Hello from Node.js!');
+  const savedNode = { language: 'Node.js', code: nodeDraft.code, revision: 1 };
+  const updatedNode = await request(adminPath, { cookie: operator, body: nodeDraft });
+  assert.equal(updatedNode.status, 200);
+  assert.deepEqual(await updatedNode.json(), { template: savedNode });
+  const tenantTemplates = await (await request(tenantPath, { cookie: tenant })).json();
+  assert.deepEqual(tenantTemplates, { baseUrl, templates: [...shared.slice(0, -1), savedNode] });
+
+  const optionalLanguage = 'C#（.NET）';
+  const optionalCode = [
+    'var endpoint = "{{BASE_URL}}/chat/completions";',
+    'var model = "{{MODEL_ID}}";',
+    '// Set MOMA_API_KEY to YOUR_API_KEY locally.',
+    'var apiKey = Environment.GetEnvironmentVariable("MOMA_API_KEY");',
+  ].join('\n');
+  const optionalDraft = { templateId: builtIn, language: optionalLanguage, code: optionalCode, expectedRevision: 0 };
+  assert.equal((await request(adminPath, { cookie: ops, body: optionalDraft })).status, 403);
+  assert.equal((await request(tenantPath, { cookie: tenant, body: optionalDraft })).status, 405);
+  const storedOptional = await request(adminPath, { cookie: operator, body: optionalDraft });
+  const savedOptional = { language: optionalLanguage, code: optionalCode, revision: 1 };
+  assert.equal(storedOptional.status, 200);
+  assert.deepEqual(await storedOptional.json(), { template: savedOptional });
+  assert.deepEqual(
+    await (await request(tenantPath, { cookie: tenant })).json(),
+    { baseUrl, templates: [...tenantTemplates.templates, savedOptional] },
+  );
+
+  const readOptional = async templateId => {
+    const { templates: current } = await (await request(adminPath, { cookie: administrator })).json();
+    return current.find(template => template.id === templateId).snippets.find(snippet => snippet.language === optionalLanguage);
+  };
+  assert.deepEqual(await readOptional(builtIn), savedOptional);
+  assert.deepEqual(await readOptional(streaming), { language: optionalLanguage, code: '', revision: 0 });
+  const staleClear = await request(adminPath, { cookie: operator, body: { ...optionalDraft, code: '' } });
+  assert.equal(staleClear.status, 409);
+  assert.equal((await staleClear.json()).error.code, 'REVISION_CONFLICT');
+  const clear = { ...optionalDraft, code: '', expectedRevision: 1 };
+  for (const editor of [operator, administrator]) {
+    const cleared = await request(adminPath, { cookie: editor, body: clear });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual(await cleared.json(), { template: { language: optionalLanguage, code: '', revision: 2 } });
+  }
+  assert.deepEqual(await readOptional(builtIn), { language: optionalLanguage, code: '', revision: 2 });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
+
+  const create = (protocol, mode) => ({ action: 'create', protocol, mode });
+  for (const body of [create('', '向量化'), create('Test API', '   '), create('X'.repeat(81), '向量化'),
+    create('Test\u202e API', '向量化'), create('Test API', '换\n行'), { action: 'create', templateId: 'custom' }]) {
+    assert.equal((await request(adminPath, { cookie: operator, body })).status, 400);
+  }
+  const customDraft = create('Partner API', '图片描述');
+  assert.equal((await request(adminPath, { cookie: ops, body: customDraft })).status, 403);
+  assert.equal((await request(adminPath, { cookie: tenant, body: customDraft })).status, 401);
+  assert.equal((await request(adminPath, { cookie: administrator, requestOrigin: 'https://other.test', body: customDraft })).status, 403);
+
+  const newTemplates = await Promise.all([customDraft, create(' partner  api ', ' 图片描述 ')]
+    .map(body => request(adminPath, { cookie: operator, body })));
+  assert.deepEqual(newTemplates.map(response => response.status).sort(), [201, 409]);
+  const { template: added } = await newTemplates.find(response => response.status === 201).json();
+  assert.match(added.id, /^custom-[0-9a-f]{64}$/);
+  assert.equal(added.custom, true);
+  assert.equal(added.mode, '图片描述');
+  const blankSnippets = [...defaults, ...optionalDefaults].map(({ language }) => ({ language, code: '', revision: 0 }));
+  assert.deepEqual(added.snippets, blankSnippets);
+  assert.equal((await newTemplates.find(response => response.status === 409).json()).error.code, 'TEMPLATE_EXISTS');
+
+  const readTemplate = async id => {
+    const { templates: current } = await (await request(adminPath, { cookie: administrator })).json();
+    return current.find(template => template.id === id);
+  };
+  assert.deepEqual(await readTemplate(added.id), added);
+  const reusedProtocol = await request(adminPath, { cookie: administrator, body: create(' OPENAI CHAT ', '工具调用') });
+  assert.equal(reusedProtocol.status, 201);
+  assert.equal((await reusedProtocol.json()).template.protocol, 'OpenAI Chat');
+  const reusedCustomProtocol = await request(adminPath, { cookie: administrator, body: create('PARTNER API', '向量化') });
+  assert.equal(reusedCustomProtocol.status, 201);
+  assert.equal((await reusedCustomProtocol.json()).template.protocol, added.protocol);
+
+  const addedCurl = { ...curl, templateId: added.id, expectedRevision: 0 };
+  const savedCustom = { language: 'cURL', code: curl.code, revision: 1 };
+  const savedCustomResult = await request(adminPath, { cookie: operator, body: addedCurl });
+  assert.equal(savedCustomResult.status, 200);
+  assert.deepEqual(await savedCustomResult.json(), { template: savedCustom });
+  assert.deepEqual((await readTemplate(added.id)).snippets[0], savedCustom);
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
+
+  const clearedCustom = await request(adminPath, { cookie: operator, body: { ...addedCurl, code: '', expectedRevision: 1 } });
+  assert.equal(clearedCustom.status, 200);
+  assert.deepEqual((await readTemplate(added.id)).snippets[0], { language: 'cURL', code: '', revision: 2 });
+  assert.equal((await request(adminPath, { cookie: operator, body: { ...curl, code: '', expectedRevision: 1 } })).status, 400);
+});

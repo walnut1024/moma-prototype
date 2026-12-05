@@ -10,11 +10,12 @@ export function loginLocation(address = window.location.pathname + window.locati
   return editionBase + '#/auth/login?returnTo=' + encodeURIComponent(address)
 }
 
-export async function marketRequest(path, body, { signal } = {}) {
+export async function marketRequest(path, body, { signal, cache } = {}) {
   const hasBody = body !== undefined && body !== null
   const response = await fetch(MARKET_BASE + path, {
     credentials: 'same-origin',
     signal,
+    cache,
     ...(hasBody && { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MoMA-Request': '1' }, body: JSON.stringify(body) })
   })
   const data = await response.json().catch(() => null)

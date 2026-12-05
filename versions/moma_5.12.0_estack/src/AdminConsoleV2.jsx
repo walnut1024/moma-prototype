@@ -17,7 +17,7 @@ import { XaToastRegion } from './admin-v2/xa24/HaloFeedback.jsx';
 import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from './admin-v2/breadcrumbs.mjs';
 import { inferenceConnectionExample } from './admin-v2/inference-connection-example.mjs';
-import { appProfile, profileAllowsAdminPage } from './prototype-ui.mjs';
+import { appProfile, PLANNING_BASE, profileAllowsAdminPage } from './prototype-ui.mjs';
 import AdminNavigationIcon from './admin-v2/AdminNavigationIcon.jsx';
 import { modelMaterial } from './admin-v2/model-library';
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -75,6 +75,7 @@ const ModelServicesNew = lazy(loadModelServices);
 const ModelLinks = lazy(() => import('./admin-v2/ModelLinks'));
 const ProviderMaterials = lazy(() => import('./admin-v2/ProviderMaterials'));
 const MaterialDictionaryPage = lazy(() => import('./admin-v2/MaterialDictionaryPage'));
+const ModelCallExamples = lazy(() => import('./admin-v2/ModelCallExamples'));
 
 const NAVIGATION_ICONS = {
   overview: IconGridStroked,
@@ -464,7 +465,9 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === 'global-routing' ? <GlobalRouting saved={state.globalRoutingParameters} revision={state.revision} transact={transact} conflict={conflict} dirtyRef={draftDirty}/>
             : active === 'license' ? <LicensePage license={license}/>
             : active === 'business-analysis' ? <CommerceAnalysis state={state}/>
-            : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}/>
+            : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}
+              activeTab={detailParams.get('tab')} onNavigate={navigate} examples={appProfile.base === PLANNING_BASE
+                ? <ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/> : null}/>
             : active === "model-prices" ? <ModelPrices state={state} transact={transactModel} conflict={conflict} reload={reload} readOnly={commerceReadOnly}/>
             : active === 'billing-test' ? <BillingTestPage/>
             : active === "tariff-dictionary" ? <MaterialDictionaryPage state={state} transact={transactModel} conflict={conflict}/>

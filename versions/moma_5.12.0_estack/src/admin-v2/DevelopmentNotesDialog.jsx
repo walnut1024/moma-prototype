@@ -1,5 +1,5 @@
 import { useChannelText } from './channel-language';
-import { appProfile } from '../prototype-ui.mjs';
+import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import { loadAdminState, prepareModelServiceShowcase, completeModelServiceShowcase } from './CloudModelOperations';
 import { useState } from 'react';
 import { Banner as SemiBanner, Button as SemiButton, Tabs as SemiTabs, Typography as SemiTypography } from '@douyinfe/semi-ui';
@@ -40,6 +40,10 @@ export default function DevelopmentNotesDialog({ admin, open, close }) {
       {fresh && <Paragraph>在「基础资料 → 服务商」维护主体及供应登记，在「模型接入 → 连接列表」创建和维护模型连接。</Paragraph>}
       <Heading>连接接口格式、容量和密钥</Heading><Paragraph>新建第三方连接时，接口格式决定只读的接口端点，完整请求地址随接口格式和服务地址实时更新。编辑手动配置的连接时可核对和修改端点路径。新建内置模型推理服务连接时，单选一个就绪模型实例。服务商固定为「内置模型推理」。接口格式、接口端点和服务地址从对应的部署端点带出，均只读。填写连接名称，可填写简介。调用时保留服务地址的完整路径和版本前缀，忽略末尾斜杠，再追加已保存的接口端点。基本信息与列表展示生效的接口格式、接口端点和服务地址。服务商侧的上游接口格式下拉按顺序提供「OpenAI Chat」「OpenAI Responses」「Anthropic Messages」。两种 OpenAI 接口分别保存类型，并使用各自路径、请求字段及响应解析。图像、视频、语音等模型沿用对应 OpenAI 任务接口；已保存的任务端点和业务数据保留。容量只展示已配置指标：零项显示「未配置」，一至两项直接显示数值和单位，超过两项显示前两项及「更多 N 项」，浮层只列剩余指标。从连接详情的「模型列表」查看容量并打开「容量设置」。「模型成本」展示采购成本并提供「成本设置」。容量缺失值不代表零或无限。连接可选用上游 API 密钥或输入连接专属密钥。多把密钥的优先级和选择策略在当前连接维护。连接配置与测试不再内联添加共享密钥。</Paragraph>
       <Heading>模型运营管理流程</Heading><Paragraph>新建模型服务后，按接口格式和连接关联已登记的上游模型。路由策略继承全局。「模型广场」在卡片维护展示资料，运营人员从模型服务列表选择服务并确认是否同款。「商业运营 → 模型售卖」自动展示模型服务，首次成功发布刊例价时创建一条对应的售卖记录。服务配置、卡片、价目和订单由 D1 按各自 ID 保存。</Paragraph>
+      {admin && appProfile.base === PLANNING_BASE && <>
+        <Heading>API 调用示例</Heading>
+        <Paragraph>规划版在「模型广场 → API 调用示例」按接口格式分组展示普通对话、流式对话、向量化和视频生成。选中场景后，右侧显示对应的语言模板。三个视频接口示例包含任务提交和查询。后台可选择已有接口格式或填写新接口格式，新增场景后逐语言编辑和保存。待补充语言可从空白开始填写，也可清空已保存的示例。部署通过 Worker 运行时变量 MOMA_API_BASE_URL 提供共用网关地址。租户控制台读取已保存的 OpenAI Chat 普通对话代码，用该地址和所选模型调用名替换 {'{{BASE_URL}}'}、{'{{MODEL_ID}}'}。运行示例时，在本地将 YOUR_API_KEY 换成目标服务的 API Key 并设置为 MOMA_API_KEY。内置示例分别使用 cURL 7.76+、Python 3、Go 1.18+、JDK 17 和 Node.js 22+。</Paragraph>
+      </>}
       <Heading>账号与空间</Heading><Paragraph>用户面按用户名及账号类型登录。政企账号进入已加入的政企空间，个人账号进入自己的个人空间。链接未指定项目时，恢复当前账号与空间最近选择的可用项目，否则选中第一个可用项目。组织邀请由成员本人确认，后台角色独立于租户空间。</Paragraph>
       <Paragraph>后台政企用户和个人用户可以按数据来源筛选已开通、已注册及可登录的内置演示账号。纯样例仍用于订单、成员及限流演示。个人用户的最近登录在成功登录后更新，缺少实际记录时显示「未记录」。</Paragraph>
       {!fresh && <ul><li>用户面：zqzh（政企账号）、grzh（个人账号）。</li><li>后台：yyg 和 admin-001（系统管理员）、admin-002（运维管理员）、admin-003（运营管理员）。</li></ul>}

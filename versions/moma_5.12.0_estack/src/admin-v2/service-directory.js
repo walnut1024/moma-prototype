@@ -6,6 +6,9 @@ const platformEndpoints = [
   { protocol: 'OpenAI Chat', method: 'POST', path: '/api/v1/chat/completions', modelTypes: ['text', 'multimodal'] },
 ];
 
+export const supportsPublicChatCompletions = modelType =>
+  platformEndpoints.some(endpoint => endpoint.protocol === 'OpenAI Chat' && endpoint.modelTypes.includes(modelType));
+
 export const callStateLabel = started => started ? '服务中' : '已停服';
 export const matchesCallStatus = (status, started) => status !== 'started' && status !== 'stopped' || started === (status === 'started');
 

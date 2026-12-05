@@ -437,7 +437,6 @@ const handleHideOrDisplay = async (item) => {
 }
 
 const sessionObj = ref({})
-const providerList = ref([])
 const onApiCall = () => {
   document.getElementById('api_call')?.scrollIntoView({ behavior: 'smooth' })
 }
@@ -586,6 +585,7 @@ const queryInfo = () => {
         modelConfigList.value = modelConfigList.value.filter((item) => item.key !== 'contextwindow')
       }
       modelProviderList.value = providerRes.dataRows
+      const providerList = []
       for (const item of modelProviderList.value) {
         getProviderIcon(item.providerId)
         item.funcLeftList = JSON.parse(JSON.stringify(funcLeftList.value))
@@ -604,9 +604,11 @@ const queryInfo = () => {
 
         // 默认全部收起
         item.expended = false
-        // if (item.apiEnable) {
-        providerList.value.push({ displayName: getProviderDisplayName(item.providerName, item.displayName), providerName: item.providerName })
-        // }
+        providerList.push({
+          serviceId: item.chaGroupId,
+          displayName: getProviderDisplayName(item.providerName, item.displayName),
+          providerName: item.providerName,
+        })
       }
       // 进入页面时为每个服务商预取价格场景，用于收起状态汇总行展示
       await Promise.all(
@@ -641,7 +643,7 @@ const queryInfo = () => {
         domainType: modelInfo.domainType,
         subTypes: modelInfo.subTypes,
         requestUrl: modelInfo.requestUrl,
-        providerList: providerList.value
+        providerList
       }
       if (route.query.scrollToApiCall) {
         nextTick(() => {

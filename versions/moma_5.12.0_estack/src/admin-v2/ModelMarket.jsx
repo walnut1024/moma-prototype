@@ -1,12 +1,13 @@
 import { useChannelText } from './channel-language';
 import MarketCardDialogs from './MarketCardDialogs';
 import { marketCardIndex, marketCardServices, marketCardStatus, marketCardStatuses } from '../market-cards.mjs';
+import { appProfile, DEMO_BASE } from '../prototype-ui.mjs';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import AdminActionMenu from './AdminActionMenu';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import { useMemo, useRef, useState } from 'react';
-import { Button, Card, Empty, Input, InputNumber, RadioGroup, Space, Typography } from './xa24/HaloUI.jsx';
+import { Button, Card, Empty, Input, InputNumber, RadioGroup, Space, Tabs, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
 import { ChevronDown } from 'lucide-react';
 import { IconBox, IconChevronRight, IconHandle, IconImageStroked, IconMicrophoneStroked, IconPlus, IconTextStroked, IconVideoStroked } from './xa24/HaloIcons.jsx';
@@ -35,6 +36,7 @@ const filters = [
 ];
 const visibilityColors = { preview: 'blue', gray: 'orange', formal: 'green' };
 const marketFilterKeys = ['q', 'type', 'visibility', 'page'];
+const apiExamplesTab = 'api-call-examples';
 const pageSize = 20;
 const cardSupplierLimit = 3;
 const emptyMessage = '没有符合条件的模型卡片';
@@ -158,7 +160,7 @@ function MarketCard({ model, services, groups, position, canReorder, savingOrder
   </li>;
 }
 
-export default function ModelMarket(live) {
+export default function ModelMarket({ activeTab, onNavigate, examples, ...live }) {
   const t = useChannelText();
   const [demo, setDemo] = useState(null);
   const savedFilters = useRef(null);
@@ -169,6 +171,13 @@ export default function ModelMarket(live) {
   }} : live;
   const ops = useOperations({ ...props, ...serviceOperationsUi }, 'model-market');
   const { params, go } = ops;
+  const showExamples = Boolean(examples) && activeTab === apiExamplesTab;
+  const changeTab = tab => ops.proceed(() => {
+    const next = new URLSearchParams(params);
+    if (tab === apiExamplesTab) next.set('tab', apiExamplesTab);
+    else next.delete('tab');
+    onNavigate('model-market' + (next.size ? '?' + next : ''));
+  });
   const [cardDialog, setCardDialog] = useState(null);
   const [supplyDetail, setSupplyDetail] = useState(null);
   const [orderEdit, setOrderEdit] = useState(null);
@@ -307,15 +316,13 @@ export default function ModelMarket(live) {
     <Button size="small" theme="borderless" type="danger" disabled={!ops.can || busy}
       onClick={event => openCard('delete', row.cardId, event.currentTarget)}>{t('删除')}</Button>
   </Space>;
-  return <div className="semi-services admin-page-stack">
-    <ModelModuleHeading module="market" className="market-heading xa24-entry-header"/>
-    <Card className="market-workspace-card xa24-page-card">
+  const cards = <>
       {demo && <p className="market-demo-note" role="status">模拟数据仅用于当前页面，退出后清除。</p>}
       <div className="market-toolbar xa24-toolbar">
         <Space wrap spacing={4}>
           <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!ops.can || busy}
             onClick={event => openCard('create', null, event.currentTarget)}>{t('新建模型卡片')}</Button>
-          <Button onClick={toggleDemo}>{t(demo ? '退出模拟' : '模拟数据')}</Button>
+          {appProfile.base === DEMO_BASE && <Button onClick={toggleDemo}>{t(demo ? '退出模拟' : '模拟数据')}</Button>}
         </Space>
         <Space wrap spacing={12} className="market-filters">
           <RadioGroup type="button" className="market-view-switch" aria-label={t("模型广场视图")}
@@ -389,11 +396,20 @@ export default function ModelMarket(live) {
         { title: '可见范围', width: 173, render: (_, row) => scopeLabel(row.card, t) },
         { title: '操作', width: 220, render: (_, row) => listActions(row) },
       ]}/>}
+  </>;
+  return <div className="semi-services admin-page-stack">
+    <ModelModuleHeading module="market" className="market-heading xa24-entry-header"/>
+    <Card className="market-workspace-card xa24-page-card">
+      {examples ? <Tabs type="line" activeKey={showExamples ? apiExamplesTab : 'cards'} keepDOM={false}
+        onChange={changeTab} aria-label={t('模型广场')}>
+        <Tabs.TabPane itemKey="cards" tab={t('模型卡片')}>{cards}</Tabs.TabPane>
+        <Tabs.TabPane itemKey={apiExamplesTab} tab={t('API 调用示例')}>{examples}</Tabs.TabPane>
+      </Tabs> : cards}
     </Card>
-    {cardDialog && (cardDialog.kind === 'create' || cardRow) && <MarketCardDialogs
+    {!showExamples && cardDialog && (cardDialog.kind === 'create' || cardRow) && <MarketCardDialogs
       key={cardDialog.kind + ':' + cardDialog.cardId} kind={cardDialog.kind} row={cardRow} state={props.state}
       materials={materials} internal={props.internal} ops={ops} close={closeCard} open={openCard}/>}
-    {supplyModel && <Modal title={t("服务商与上游模型")} description={supplyModel.name} wide centered onClose={() => !busy && closeSupplies()}
+    {!showExamples && supplyModel && <Modal title={t("服务商与上游模型")} description={supplyModel.name} wide centered onClose={() => !busy && closeSupplies()}
       footer={<Button disabled={busy} onClick={closeSupplies}>{t("关闭")}</Button>}>
       <div className="market-supply-detail">
         <MarketSupplies groups={supplyGroups(supplyModel, supplyUpstreams)} expandedProviderId={supplyDetail.providerId}/>
@@ -420,7 +436,7 @@ export default function ModelMarket(live) {
         {ops.error && <Notice error>{ops.error}</Notice>}
       </div>
     </Modal>}
-    {orderEdit && <Modal title="调整序号" description={orderEdit.name} onClose={() => !busy && closeOrder()} footer={<>
+    {!showExamples && orderEdit && <Modal title="调整序号" description={orderEdit.name} onClose={() => !busy && closeOrder()} footer={<>
       <Button theme="light" disabled={busy} onClick={closeOrder}>{t("取消")}</Button>
       <Button loading={busy} disabled={!ops.can || busy || orderChanged || !validPosition || position === positions.get(orderEdit.id)}
         onClick={async () => { if (await saveOrder(orderEdit.id, position, orderEdit.revision)) closeOrder(); }}>{t("保存")}</Button>

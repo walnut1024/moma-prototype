@@ -230,10 +230,11 @@ const queryInfo = () => {
 const sessionObj = ref({})
 const apiCallModalRef = ref(null)
 const onApiCall = (modelItem) => {
+  const selectedService = modelItem.inferenceIds.find(inference =>
+    inference.inferenceId && (inference.creditSubscribed || inference.planSubscribed)) || modelItem.inferenceIds[0]
   sessionObj.value = {
-    inferenceId:
-      modelItem.inferenceIds.find((inference) => inference.creditSubscribed || inference.planSubscribed)?.inferenceId ||
-      modelItem.inferenceIds[0]?.inferenceId,
+    inferenceId: selectedService?.inferenceId,
+    publicChatCompletions: selectedService?.publicChatCompletions === true && selectedService.apiEnable === true,
     inferenceName: modelItem.modelName,
     apiExample: modelItem.apiExample,
     subscribeRequired: modelItem.subscribeRequired,

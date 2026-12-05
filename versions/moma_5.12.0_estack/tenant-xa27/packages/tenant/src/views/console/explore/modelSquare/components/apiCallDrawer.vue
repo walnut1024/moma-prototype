@@ -69,6 +69,7 @@
                 >{{ $t('apiKeyManage.copy') }}</e-button
               >
               <e-button
+                v-if="!useSharedExample"
                 style="background: none"
                 type="text"
                 @click="onFillApiKey(row)"
@@ -158,20 +159,27 @@
             >
           </div>
         </div>
-        <div class="model-provider">
+        <div class="model-provider" :class="{ 'model-provider-wrap': planningExamples }">
           <!-- <span>模型服务商</span> -->
-          <div
+          <component
+            :is="planningExamples ? 'button' : 'div'"
             v-for="item in sessionObj.providerList"
-            :key="item.providerName"
-            :class="['model-provider-name', { 'is-selected': selectedProvider === item.providerName }]"
-            @click="onSelectProvider(item.providerName)"
+            :key="providerKey(item)"
+            :type="planningExamples ? 'button' : undefined"
+            :class="['model-provider-name', { 'is-selected': selectedProviderKey === providerKey(item) }]"
+            :aria-pressed="planningExamples ? selectedProviderKey === providerKey(item) : undefined"
+            @click="selectedProviderKey = providerKey(item)"
           >
-            {{ item.displayName }}
-          </div>
+            {{ providerLabel(item) }}
+          </component>
         </div>
         <div class="header-bar">
-          <!-- <img src="@/assets/img/experience/header-bar.svg" />
-          <span>{{ $t('explore.newExperienceCenter.exampleCode') }}</span> -->
+          <template v-if="useSharedExample">
+            <span>{{ $t('explore.newExperienceCenter.chatExampleMode') }}</span>
+            <e-button type="text" class="shared-example-copy" :disabled="!currentCode" @click.stop="handleCopyCode">
+              {{ $t('explore.newExperienceCenter.copyExampleCode') }}
+            </e-button>
+          </template>
 
           <div
             class="api-style"
@@ -197,7 +205,7 @@
           </div>
           <div
             class="copy-icon-style"
-            v-if="labelList.length > 0"
+            v-if="!useSharedExample && labelList.length > 0"
             @click.stop="handleCopyCode"
           >
             <img
@@ -207,11 +215,13 @@
             />
           </div>
         </div>
+        <p v-if="useSharedExample" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
         <div
           class="code-tabs-wrapper"
-          v-if="labelList.length > 0"
+          v-if="labelList.length > 0 || legacyLabels.length > 0"
         >
           <e-tabs
+            v-if="labelList.length > 0"
             v-model="currentType"
             class="code-tabs"
           >
@@ -222,7 +232,7 @@
               :label="type"
             >
               <Codemirror
-                :key="`${currentType}-${selectedProvider}-${streamMode}-${filledApiKey}`"
+                :key="useSharedExample ? currentCode : `${currentType}-${selectedProvider}-${streamMode}-${filledApiKey}`"
                 :model-value="currentCode"
                 :style="{ marginTop: '12px', fontSize: '14px' }"
                 :autofocus="true"
@@ -234,7 +244,7 @@
               />
             </e-tab-pane>
           </e-tabs>
-          <div class="stream-toggle">
+          <div v-if="legacyLabels.length > 0" class="stream-toggle">
             <span
               :class="['stream-btn', { active: streamMode === 'streaming' }]"
               @click="streamMode = 'streaming'"
@@ -264,7 +274,7 @@
           </div>
         </div>
         <div
-          v-if="sessionObj.requestUrl && currentinferenceName && !currentinferenceName.includes('AICC') && sessionObj.selfOperated"
+          v-if="!useSharedExample && sessionObj.requestUrl && currentinferenceName && !currentinferenceName.includes('AICC') && sessionObj.selfOperated"
           class="api-url-wrapper"
         >
           <span class="api-url-label">{{ $t('explore.newExperienceCenter.apiCallDrawerRequestUrl') }}</span>
@@ -305,6 +315,9 @@ import copyIconHover from '@/assets/img/experience/newCopyHover.svg'
 import useClipboard from 'vue-clipboard3'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
 import { CUSTOMER_TYPE, goApiKeyManagePage } from '@/utils/common'
+import { useChatExample } from '@preview/use-chat-example.js'
+import { PLANNING_BASE } from '@prototype/prototype-ui.mjs'
+import { editionBase } from '@preview/live.js'
 const { toClipboard } = useClipboard()
 const { config } = store.configStore
 const { userInfo } = store.userStore
@@ -349,17 +362,37 @@ const props = defineProps({
 const tokenNumValue = computed(() => {
   return props.tokenNum
 })
-const selectedProvider = ref('')
-const onSelectProvider = (providerName) => {
-  selectedProvider.value = providerName
+const planningExamples = editionBase === PLANNING_BASE
+const selectedProviderKey = ref('')
+const providerKey = item => (planningExamples && item.serviceId) || item.providerName
+const serviceFor = item => item?.serviceId && props.sessionObj.inferenceIds?.find(service => service.id === item.serviceId)
+const supportsSharedExample = service => service?.publicChatCompletions === true && service.apiEnable === true
+const providerLabel = item => {
+  if (!planningExamples) return item.displayName
+  const service = serviceFor(item)
+  const duplicate = props.sessionObj.providerList.some(other => other !== item && other.displayName === item.displayName)
+  if (item.displayName && duplicate && service?.inferenceId) return `${item.displayName} · ${service.inferenceId}`
+  return item.displayName || service?.inferenceId || item.providerName
 }
+const selectedProviderRow = computed(() => props.sessionObj.providerList?.find(item => providerKey(item) === selectedProviderKey.value))
+const selectedProvider = computed(() => selectedProviderRow.value?.providerName || '')
+const selectedChatService = computed(() => {
+  const service = planningExamples && serviceFor(selectedProviderRow.value)
+  return supportsSharedExample(service) ? service : null
+})
+const useSharedExample = computed(() => Boolean(selectedChatService.value) && streamMode.value === 'non-streaming')
 watch(
   () => props.sessionObj?.providerList,
   (list) => {
-    selectedProvider.value = Array.isArray(list) && list.length ? list[0].providerName : ''
+    const preferred = planningExamples && list?.find(item => supportsSharedExample(serviceFor(item)))
+    const first = preferred || list?.[0]
+    selectedProviderKey.value = first ? providerKey(first) : ''
   },
   { immediate: true }
 )
+watch(selectedChatService, (service, previous) => {
+  if (Boolean(service) !== Boolean(previous)) streamMode.value = service ? 'non-streaming' : 'streaming'
+}, { immediate: true })
 const isExpEnd = computed(() => {
   return props.expEnd
 })
@@ -428,11 +461,16 @@ const getLabelList = (expData) => {
     .map((item) => item.label)
 }
 
-const labelList = computed(() => {
-  return getLabelList(props.sessionObj)
-})
-
+const legacyLabels = computed(() => getLabelList(props.sessionObj))
+const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
+  useSharedExample,
+  computed(() => selectedChatService.value?.inferenceId)
+)
+const labelList = computed(() => useSharedExample.value ? sharedSnippets.value.map(item => item.language) : legacyLabels.value)
 const currentType = ref('Python')
+watch(useSharedExample, enabled => {
+  currentType.value = enabled ? 'cURL' : 'Python'
+}, { immediate: true })
 
 const apiKeyColumns = computed(() => [
   { title: t('apiKeyManage.name'), key: 'name', minWidth: 120, ellipsis: true, tooltip: true },
@@ -460,6 +498,7 @@ const onCopyApiKeyAction = async (row) => {
   }
 }
 const onFillApiKey = async (row) => {
+  if (useSharedExample.value) return
   try {
     const { cryptKey } = await import('@/utils/common')
     const { aesDecrypt } = await import('@/utils/rsaDecrypt.js')
@@ -504,6 +543,7 @@ const splitStreamCode = (rawCode) => {
 }
 
 const currentCode = computed(() => {
+  if (useSharedExample.value) return sharedSnippets.value.find(item => item.language === currentType.value)?.code || ''
   const currentFiled = typeMap.find((item) => item.label === currentType.value)?.field
   if (!props.sessionObj || !currentFiled) return ''
   const rawCode = props.sessionObj[currentFiled]
@@ -540,7 +580,17 @@ const currentCode = computed(() => {
   }
   return code
 })
-const handleCopyCode = () => {
+const handleCopyCode = async () => {
+  if (useSharedExample.value) {
+    if (!currentCode.value) return
+    try {
+      await navigator.clipboard.writeText(currentCode.value)
+      proxy.$Message.success(t('explore.common.copySuccess'))
+    } catch {
+      proxy.$Message.error(t('common.copyFailed'))
+    }
+    return
+  }
   toClipboard(`${currentCode.value}`)
   proxy.$Message.success(t('explore.common.copySuccess'))
 }
@@ -830,6 +880,9 @@ onMounted(() => {
   gap: 15px;
   align-items: center;
 }
+.model-provider-wrap {
+  flex-wrap: wrap;
+}
 .model-provider-name {
   min-width: 116px;
   height: 34px;
@@ -851,6 +904,18 @@ onMounted(() => {
     color: rgba(26, 106, 255, 1);
     background: rgba(220, 232, 255, 0.5);
   }
+}
+button.model-provider-name {
+  border: 0;
+  padding: 0 12px;
+}
+.shared-example-copy {
+  margin-left: auto;
+}
+.shared-example-tip {
+  margin: 10px 0;
+  color: #66748e;
+  font-size: 14px;
 }
 .apiCall-table {
   border: 1px solid rgba(232, 234, 239, 1);

@@ -19,6 +19,10 @@ import { adminAnnouncements, changeAnnouncement, tenantAnnouncements } from './a
 import { EMPTY_SITE_BRAND, normalizeSiteBrand, PRIVATE_SITE, SITE_BRAND_ENDPOINT } from '../src/site-config.mjs';
 import { isTenantRouteCall, validRouteOptions } from '../src/tenant-routing.mjs';
 import { readPublishedSiteSetting, savePublishedSiteSetting, validateAgreements } from './site-settings.js';
+import { createCallExampleTemplate, readCallExampleTemplate, readCallExampleTemplates,
+  readPublicCallExampleSnippets, saveCallExampleSnippet } from './call-example-templates.js';
+import { callExampleBaseUrl, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName,
+  validateChatCompletionTemplate } from '../src/admin-v2/call-example-snippets.mjs';
 import { PORTAL_HOME_ENDPOINT, portalHomeUrl } from '../src/portal-home.mjs';
 import { isPortalTemplate, normalizePortalConfig } from '../src/portal-templates.mjs';
 import { readProjectSpacePolicy, saveProjectSpacePolicy } from './project-space-policy.js';
@@ -288,8 +292,10 @@ async function route(request, env, requestId) {
   const newServices = path === '/model-services-new';
   const versionAliases = path === '/model-version-aliases';
   const serviceSalesPath = path === '/model-service-sales';
+  const callTemplatesPath = path === '/call-example-templates';
+  const tenantCallTemplatesPath = path === '/market/call-example-templates';
   const requirementsPath = path === WORKBENCH_REQUIREMENTS_ROUTE && Boolean(workbenchRequirementsHtml);
-  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -522,6 +528,11 @@ async function route(request, env, requestId) {
     const state = await db.prepare('SELECT schema_version FROM db_state WHERE id=1').first();
     return json({ status: 'ok', version: '5.12.0', schemaVersion: state.schema_version });
   }
+  if (tenantCallTemplatesPath) {
+    if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    if (!await marketSession(db, request, license)) fail(401, 'TENANT_SESSION_REQUIRED', '请先登录客户账号');
+    return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), templates: await readPublicCallExampleSnippets(db) });
+  }
   if (marketPaths.includes(path)) {
     if(path==='/market/experience-options'){
       if(method!=='GET')fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
@@ -628,6 +639,43 @@ async function route(request, env, requestId) {
     return json(await marketCompletion(db,session,body));
   }
   const actor = await authenticate(request, db);
+  if (callTemplatesPath) {
+    if (!canAccessPage(actor.role, 'model-market', license)) fail(403, 'FORBIDDEN', '当前账号无调用示例访问权限');
+    const canEdit = WRITE_ROLES.includes(actor.role);
+    if (method === 'GET') {
+      return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), canEdit, templates: await readCallExampleTemplates(db) });
+    }
+    if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    if (!canEdit) fail(403, 'FORBIDDEN', '当前账号无调用示例编辑权限');
+    const body = await bodyJson(request);
+    const creating = body?.action === 'create';
+    fields(body, creating ? ['action', 'protocol', 'mode'] : ['templateId', 'language', 'code', 'expectedRevision']);
+    if (creating) {
+      const { protocol, mode } = body;
+      const validName = name => typeof name === 'string' && name.trim().length <= callExampleTemplateNameMaxLength &&
+        !/[\p{Cc}\p{Cf}]/u.test(name) && Boolean(normalizeCallExampleTemplateName(name));
+      if (!validName(protocol) || !validName(mode)) {
+        fail(400, 'INVALID_INPUT', '接口格式和调用模式均须填写，每项最多 80 字');
+      }
+      const created = await createCallExampleTemplate(db, protocol.trim(), mode.trim());
+      if (!created) fail(409, 'TEMPLATE_EXISTS', '该接口格式与调用模式的模板已存在');
+      return json({ template: created }, 201);
+    }
+    const template = await readCallExampleTemplate(db, body.templateId);
+    if (!template) fail(400, 'INVALID_INPUT', '调用模板类型无效');
+    if (!validSiteRevision(body.expectedRevision)) fail(400, 'INVALID_INPUT', '模板版本无效');
+    const issue = validateChatCompletionTemplate(body.language, body.code, template);
+    if (issue) fail(400, 'INVALID_INPUT', {
+      'invalid-language': '模板语言无效',
+      'invalid-length': '请输入有效代码，最多 24,000 字符',
+      'missing-parameters': '请保留服务地址、模型调用名和本地 API Key 设置',
+      'unknown-parameter': '请使用通用模板参数中的键',
+      'contains-key': '请使用 YOUR_API_KEY 占位符',
+    }[issue] || '模板内容无效');
+    const saved = await saveCallExampleSnippet(db, template, body.language, body.code, body.expectedRevision);
+    if (!saved) fail(409, 'REVISION_CONFLICT', '该语言的模板已更新，请核对后再保存');
+    return json({ template: saved });
+  }
   if (tenantResources) {
     if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','只有系统管理员可以管理指定组织的资源');
     const [,tenantId,resource] = tenantResources;

@@ -77,6 +77,25 @@ test('billing test is a standalone commercial page in planning only', () => {
   assert(!canAccessPage('运维人员', 'billing-test', { commercial: true }));
 });
 
+test('model call examples use the market route and leave materials navigation', () => {
+  const hash = '#/admin-2/model-market?tab=api-call-examples';
+  const materials = (profile, mode) => adminMenuSections('operations', mode, profile)
+    .find(group => group.id === 'models').items.find(item => item.id === 'materials').children;
+  for (const profile of [planning, demo]) {
+    for (const mode of ['internal', 'commercial']) {
+      assert.deepEqual(materials(profile, mode).at(-1), ['tariff-dictionary', '计费项']);
+      assert(!materials(profile, mode).some(([page]) => page === 'model-call-examples'));
+    }
+    for (const role of [admin, '运营人员']) {
+      assert.equal(pageFromHash(hash, role, profile), 'model-market');
+      assert.equal(pageFromHash('#/admin-2/model-call-examples', role, profile), 'dashboard');
+    }
+  }
+  assert(canAccessPage(admin, 'model-market'));
+  assert(canAccessPage('运营人员', 'model-market'));
+  assert(!canAccessPage('运维人员', 'model-market'));
+});
+
 test('both editions show customer data only in the commercial menu', () => {
   for (const profile of [demo, planning]) {
     const navigation = adminMenuSections('operations', 'commercial', profile);

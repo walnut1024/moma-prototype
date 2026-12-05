@@ -136,7 +136,10 @@
             </div>
             <div class="header-bar">
               <img src="@/assets/img/experience/header-bar.svg" />
-              <span>{{ $t('explore.newExperienceCenter.exampleCode') }}</span>
+              <span>{{ $t(useSharedExample ? 'explore.newExperienceCenter.chatExampleMode' : 'explore.newExperienceCenter.exampleCode') }}</span>
+              <e-button v-if="useSharedExample" type="text" class="shared-example-copy" :disabled="!currentCode" @click.stop="handleCopyCode">
+                {{ $t('explore.newExperienceCenter.copyExampleCode') }}
+              </e-button>
 
               <div
                 class="api-style"
@@ -162,7 +165,7 @@
               </div>
               <div
                 class="copy-icon-style"
-                v-if="labelList.length > 0"
+                v-if="!useSharedExample && labelList.length > 0"
                 @click.stop="handleCopyCode"
               >
                 <img
@@ -172,6 +175,7 @@
                 />
               </div>
             </div>
+            <p v-if="useSharedExample" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
             <e-tabs
               v-model="currentType"
               v-if="labelList.length > 0"
@@ -183,6 +187,7 @@
                 :label="type"
               >
                 <Codemirror
+                  :key="useSharedExample ? currentCode : undefined"
                   :model-value="currentCode"
                   :style="{ marginTop: '12px', fontSize: '14px' }"
                   :autofocus="true"
@@ -211,7 +216,7 @@
               </div>
             </div>
             <div
-              v-if="sessionObj.requestUrl && currentinferenceName && !currentinferenceName.includes('AICC') && sessionObj.selfOperated"
+              v-if="!useSharedExample && sessionObj.requestUrl && currentinferenceName && !currentinferenceName.includes('AICC') && sessionObj.selfOperated"
               class="api-url-wrapper"
             >
               <span class="api-url-label">{{ $t('explore.newExperienceCenter.apiCallDrawerRequestUrl') }}</span>
@@ -252,6 +257,9 @@ import copyIconHover from '@/assets/img/experience/newCopyHover.svg'
 import useClipboard from 'vue-clipboard3'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
 import { CUSTOMER_TYPE, goApiKeyManagePage } from '@/utils/common'
+import { useChatExample } from '@preview/use-chat-example.js'
+import { PLANNING_BASE } from '@prototype/prototype-ui.mjs'
+import { editionBase } from '@preview/live.js'
 const { toClipboard } = useClipboard()
 const config = useAppConfig()
 const { userInfo } = store.userStore
@@ -358,9 +366,12 @@ const getLabelList = (expData) => {
     .map((item) => item.label)
 }
 
-const labelList = computed(() => {
-  return getLabelList(props.sessionObj)
-})
+const useSharedExample = computed(() => editionBase === PLANNING_BASE && props.sessionObj.publicChatCompletions === true)
+const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
+  computed(() => apiCallVisible.value && useSharedExample.value),
+  currentinferenceId
+)
+const labelList = computed(() => useSharedExample.value ? sharedSnippets.value.map(item => item.language) : getLabelList(props.sessionObj))
 // 选中的模型服务商，默认选第一个
 const selectedProvider = ref('')
 const onSelectProvider = (providerName) => {
@@ -375,7 +386,11 @@ watch(
 )
 
 const currentType = ref('Python')
+watch(useSharedExample, enabled => {
+  currentType.value = enabled ? 'cURL' : 'Python'
+})
 const currentCode = computed(() => {
+  if (useSharedExample.value) return sharedSnippets.value.find(item => item.language === currentType.value)?.code || ''
   // 从接口返回的示例代码取当前语言，替换占位符为选中的服务商+模型名
   const currentFiled = typeMap.find((item) => item.label === currentType.value)?.field
   if (!props.sessionObj || !currentFiled) return ''
@@ -411,7 +426,17 @@ const currentCode = computed(() => {
 //       return curlCode
 //   }
 // })
-const handleCopyCode = () => {
+const handleCopyCode = async () => {
+  if (useSharedExample.value) {
+    if (!currentCode.value) return
+    try {
+      await navigator.clipboard.writeText(currentCode.value)
+      proxy.$Message.success(t('explore.common.copySuccess'))
+    } catch {
+      proxy.$Message.error(t('common.copyFailed'))
+    }
+    return
+  }
   toClipboard(`${currentCode.value}`)
   proxy.$Message.success(t('explore.common.copySuccess'))
 }
@@ -554,6 +579,7 @@ const clickDownloadSDK = () => {
 watch(
   () => apiCallVisible.value,
   () => {
+    if (apiCallVisible.value && useSharedExample.value) currentType.value = 'cURL'
     window.parent.postMessage({ isShowMask: apiCallVisible.value })
   }
 )
@@ -626,6 +652,14 @@ defineExpose({
     color: rgb(26, 106, 255);
     font-size: 12px;
   }
+}
+.shared-example-copy {
+  margin-left: auto;
+}
+.shared-example-tip {
+  margin: 10px 0;
+  color: #66748e;
+  font-size: 14px;
 }
 .api-url-wrapper {
   position: relative;

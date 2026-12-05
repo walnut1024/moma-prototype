@@ -2,6 +2,7 @@ import defaultIcon from '@/assets/img/agent/agentModelDefault.svg?raw'
 import { currentWorkspace as selectedWorkspace, isTenantAdmin, isEnterprise } from '@workspace/workspaceNavigation.js'
 import { currentCatalogue, currentWorkspace, editionBase, marketCommand, tenantBase, tenantSnapshot } from './live.js'
 import { customerPriceRows, experienceTasks, marketModels } from '../../src/service-directory.mjs'
+import { supportsPublicChatCompletions } from '../../src/admin-v2/service-directory.js'
 import { projectServiceEnabled } from '../../src/project-access.mjs'
 import { activeTenantVersion, tenantRouteLabel } from '../../src/tenant-routing.mjs'
 import { tenantXa27MediaHref } from '../../src/tenant-xa27-navigation.mjs'
@@ -30,6 +31,7 @@ function serviceRow(service) {
     poolId: 'moma', providerId: service.providerId, providerName: service.providerName, displayName: service.providerName,
     domainType: domainFor(service), subTypes: tasks.includes('text') ? ['TEXT'] : [], subscribed: service.callable === true,
     apiEnable: service.callable === true, expSupported: tasks.length > 0,
+    publicChatCompletions: Boolean(service.callId) && supportsPublicChatCompletions(service.type),
     chaGroupId: service.id, chaGroupType: 2, orderable: service.canOrder === true, isOrdered: service.ordered === true,
     subscribeRequired: (service.salePrices || []).length > 0, creditSubscribed: service.callable === true,
     apiUrl: '/api/v1/chat/completions', requestUrl: '/api/v1/chat/completions',
