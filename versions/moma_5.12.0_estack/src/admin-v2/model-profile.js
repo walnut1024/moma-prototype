@@ -1,5 +1,6 @@
 // Catalogue metadata is separate from verified supply capabilities and routing.
 const field = (key, label, kind = 'text', placeholder = '待确认') => ({ key, label, kind, placeholder });
+export const MODEL_SUMMARY_MAX_LENGTH = 5000;
 export const ARCHITECTURE_OPTIONS = [['Dense', 'Dense（稠密）'], ['MoE', 'MoE（混合专家）'], ['Diffusion', 'Diffusion（扩散）'], ['Autoregressive', 'Autoregressive（自回归）'], ['Hybrid', 'Hybrid（混合架构）'], ['Other', '其他架构']];
 export const LICENSE_OPTIONS = [['Apache-2.0', 'Apache 2.0'], ['MIT', 'MIT'], ['BSD-3-Clause', 'BSD 3-Clause'], ['CC-BY-4.0', 'CC BY 4.0'], ['CC-BY-NC-4.0', 'CC BY-NC 4.0'], ['Proprietary', '专有协议'], ['Custom', '服务商自定义协议']];
 export const LANGUAGE_OPTIONS = ['中文', '中文繁体', '英文', '日文', '韩文', '法文', '德文', '西班牙文', '葡萄牙文', '俄文', '阿拉伯文', '印地文', '越南文', '泰文', '印尼文', '粤语'];
@@ -99,7 +100,9 @@ export function normalizeModelProfile(value = {}, type, usageUnit) {
     if (typeof value[key] === 'string' && value[key]) result[key] = value[key];
   }
   if (value.descriptionEn != null && value.descriptionEn !== '') {
-    if (typeof value.descriptionEn !== 'string' || value.descriptionEn.length > 5000) throw Error('模型英文简介最多 5000 字');
+    if (typeof value.descriptionEn !== 'string' || value.descriptionEn.length > MODEL_SUMMARY_MAX_LENGTH) {
+      throw Error(`模型英文简介最多 ${MODEL_SUMMARY_MAX_LENGTH} 字`);
+    }
     if (value.descriptionEn.trim()) result.descriptionEn = value.descriptionEn.trim();
   }
   if (value.tags != null) {

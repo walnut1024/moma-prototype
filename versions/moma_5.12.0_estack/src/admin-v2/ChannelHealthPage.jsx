@@ -28,7 +28,6 @@ export default function ChannelHealthPage({ state, params, simulation, setSimula
     history.replaceState(history.state, '', channelManagementListRoute(path, params, query));
   };
   const [statusFilter, setStatusFilter] = useState('');
-  const [healthFilter, setHealthFilter] = useState('');
   const [filters, setFilters] = useState(() => channelHealthObservationFilters(params));
   const [grain, setGrain] = useState(() => params.get('grain'));
   const [trendGroupId, setTrendGroupId] = useState(null);
@@ -64,8 +63,7 @@ export default function ChannelHealthPage({ state, params, simulation, setSimula
   const labels = buckets.map(bucket => bucket.label);
   const grouped = useMemo(() => observationGroups(rows, 'channelModel'), [rows]);
   const healthRows = useMemo(() => channelHealthRows(catalogue, grouped, filters, attempts), [catalogue, grouped, filters, attempts]);
-  const visibleHealthRows = healthRows.filter(row => (!statusFilter || statusFilter === row.enabledLabel) &&
-    (!healthFilter || healthFilter === row.health));
+  const visibleHealthRows = healthRows.filter(row => !statusFilter || statusFilter === row.enabledLabel);
   const trendGroup = grouped.find(group => group.id === trendGroupId);
   const summaries = buckets.map(bucket => new Map(observationGroups(bucket.rows, 'channelModel')
     .map(group => [group.id, channelHealthPerformance(group.rows)])));
@@ -86,7 +84,6 @@ export default function ChannelHealthPage({ state, params, simulation, setSimula
     setFilters(channelHealthObservationFilters());
     setGrain(null);
     setStatusFilter('');
-    setHealthFilter('');
   };
   const toggleSimulation = () => {
     reset();
@@ -95,11 +92,10 @@ export default function ChannelHealthPage({ state, params, simulation, setSimula
         setFilters(realFilters.current.filters);
         setGrain(realFilters.current.grain);
         setStatusFilter(realFilters.current.statusFilter);
-        setHealthFilter(realFilters.current.healthFilter);
       }
       setSimulation(null);
     } else {
-      realFilters.current = { filters, grain, statusFilter, healthFilter };
+      realFilters.current = { filters, grain, statusFilter };
       const session = createCallLogSimulation(Date.now(), { channelTrend: true });
       if (session.channelTrendFilters) setFilters({ ...channelHealthObservationFilters(), ...session.channelTrendFilters });
       setSimulation(session);
@@ -116,8 +112,6 @@ export default function ChannelHealthPage({ state, params, simulation, setSimula
       <ObservationPick dimension="upstreamModelId" label="上游模型" rows={supplyOptions} filters={filters} onChange={change}/>
       <Choice label={t('状态')} size="small" value={statusFilter}
         options={['', '已启用', '已停用'].map(value => [value, t(value || '全部状态')])} onChange={setStatusFilter}/>
-      <Choice label={t('健康度')} size="small" value={healthFilter}
-        options={['', '异常', '健康', '样本不足', '暂无观测'].map(value => [value, t(value || '全部健康度')])} onChange={setHealthFilter}/>
     </>}>
       <ObservationFilterGroup label={t('模型与连接')}>
         {filtersShown.filter(([dimension]) => dimension !== 'endpoint' || filters.endpoint != null)

@@ -11,7 +11,7 @@ export const requestLogSections = [
   ]],
   ['Token 用量', [['总 Token', 'total'], ['输入 Token', 'input'], ['输出 Token', 'output']]],
   ['调用方', [
-    ['请求来源', 'source'], ['调用类型', 'purpose', value => purposeLabels[value]], ['所属租户', 'tenantName'],
+    ['请求来源', 'source'], ['调用类型', 'purpose', value => purposeLabels[value]], ['所属组织', 'tenantName'],
     ['项目', 'projectName'], ['项目 ID', 'project'], ['调用用户', 'userName'], ['调用用户 ID', 'user'],
     ['API 密钥名称', 'keyName'], ['API 密钥 ID', 'keyDisplayId'], ['API 密钥（脱敏）', 'keyMasked'],
   ]],

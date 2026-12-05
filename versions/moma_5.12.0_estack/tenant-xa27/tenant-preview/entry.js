@@ -17,16 +17,23 @@ import '@workspace/sidebarLocale'
 import '@workspace/style.css'
 import '@workspace/module-headers.css'
 import { loadTenant, MARKET_CHANGE, tenantBase } from './live.js'
+import { PRIVATE_SITE, readPublicSiteSetting, SITE_BRAND_ENDPOINT } from '@prototype/site-config.mjs'
 
 async function mount() {
   const root = document.querySelector('#app')
+  let brand
   const app = createApp({
-    setup: () => () => h('div', { style: 'height:100%' }, [h(PreviewHeader), h(RouterView)])
+    setup: () => () => h('div', { style: 'height:100%' }, [h(PreviewHeader, { brand }), h(RouterView)])
   })
   app.use(createPinia())
 
   try {
-    const [configResponse, initial] = await Promise.all([fetch(tenantBase + 'config.json'), loadTenant()])
+    const [configResponse, initial, site] = await Promise.all([
+      fetch(tenantBase + 'config.json'), loadTenant(), PRIVATE_SITE ? readPublicSiteSetting(SITE_BRAND_ENDPOINT) : null
+    ])
+    brand = site?.brand
+    if (brand?.title) document.title = brand.title
+    if (brand?.favicon) document.querySelector('link[rel="icon"]').href = brand.favicon
     if (!configResponse.ok) throw Error('无法载入租户控制台配置')
     const config = await configResponse.json()
     config.enableWelcome = true

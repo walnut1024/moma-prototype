@@ -19,11 +19,12 @@ import { applyMemberBatch } from "./organization-import.mjs";
 import OrganizationMemberBatch from "./OrganizationMemberBatch";
 import "./organization-members.css";
 
-function Choice({ admin, label, value, onChange, options, disabled = false }) {
+function Choice({ admin, label, value, onChange, options, disabled = false, required, placeholder }) {
   const Select = admin ? AdminSelect : FrontSelect;
   const labelId = useId();
   return <div className="org-field"><span id={labelId}>{label}</span>
-    <Select aria-labelledby={labelId} value={value} onChange={onChange} optionList={options} disabled={disabled} />
+    <Select aria-labelledby={labelId} aria-required={required} placeholder={placeholder}
+      value={value} onChange={onChange} optionList={options} disabled={disabled} />
   </div>;
 }
 
@@ -40,6 +41,10 @@ function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentO
   };
   const add = async () => {
     if (saving || !userIds.length) return;
+    if (!departmentOptions.some(option => option.value === departmentId)) {
+      setError('请选择主部门');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -63,7 +68,7 @@ function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentO
           emptyContent={<span role="status">没有可添加的账号</span>} value={userIds} optionList={options}
           onDropdownVisibleChange={setOpenPicker} onChange={next => { setUserIds(next ?? []); setError(''); }}/>
       </div>
-      <Choice admin label="主部门" disabled={saving} value={departmentId} options={departmentOptions}
+      <Choice admin required label="主部门" placeholder="请选择主部门" disabled={saving} value={departmentId} options={departmentOptions}
         onChange={next => { setDepartmentId(next); setError(''); }}/>
     </div>
     {error && <p className="org-form-error" role="alert">{error}</p>}
@@ -98,7 +103,8 @@ export default function OrganizationMembers({ tenant, admin }) {
   const [data,setData]=useState(tenant.organization);
   useEffect(()=>setData(tenant.organization),[tenant.revision,tenant.identity?.key]);
   const storageError=!!tenant.error;
-  const [selectedDepartment, setSelectedDepartment] = useState("all");
+  const [departmentSelection, setSelectedDepartment] = useState("all");
+  const selectedDepartment = admin && departmentSelection === "unassigned" ? "all" : departmentSelection;
   const [treeQuery, setTreeQuery] = useState("");
   const [collapsed, setCollapsed] = useState([]);
   const [includeChildren, setIncludeChildren] = useState(true);
@@ -129,8 +135,15 @@ export default function OrganizationMembers({ tenant, admin }) {
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const checked = members.filter(m => selectedMembers.includes(m.id));
-  const defaultDepartment = department?.id || (departmentOnly ? departments[0]?.id : 'unassigned');
-  const departmentOptions = [...(departmentOnly ? [] : [{ value: 'unassigned', label: '未分配部门' }]), ...departments.map(d => ({ value: d.id, label: departmentPath(departments, d.id) }))];
+  const selectableDepartments = admin ? departments.filter(d => d.status !== '停用') : departments;
+  const departmentOptions = [
+    ...(!admin && !departmentOnly ? [{ value: 'unassigned', label: '未分配部门' }] : []),
+    ...selectableDepartments.map(d => ({ value: d.id, label: departmentPath(departments, d.id) })),
+  ];
+  const defaultDepartment = admin
+    ? (selectableDepartments.find(d => d.id === department?.id) ?? selectableDepartments.find(d => d.id === 'root'))?.id
+    : department?.id || (departmentOnly ? departments[0]?.id : 'unassigned');
+  const missingAdminDepartment = admin && !departmentOptions.some(option => option.value === form.departmentId);
   const editingWithoutPhone = admin && modal?.type === 'member' && !modal.isNew &&
     !members.find(member => member.id === form.id)?.phone;
   const selectDepartment = id => { setSelectedDepartment(id); setSelectedMembers([]); setPage(1); };
@@ -157,6 +170,10 @@ export default function OrganizationMembers({ tenant, admin }) {
   const roleScope = m => m.role === "部门管理员" ? `${departmentPath(departments, m.scopeId)}${m.includeChildren ? "（含子部门）" : "（仅本部门）"}` : m.role === "普通成员" ? "按项目授权" : "全企业";
   const submit = async e => {
     e.preventDefault();
+    if ((modal.type === 'member' || modal.type === 'move') && missingAdminDepartment) {
+      setError(modal.type === 'move' ? '请选择目标部门' : '请选择主部门');
+      return;
+    }
     if (modal.type === "department") {
       const { grantAdmin, ...draft } = form;
       if (await commit({ type: "department.save", department: { ...draft, ownerId: draft.ownerId === "none" ? null : draft.ownerId }, grantAdmin }, "部门已保存")) selectDepartment(draft.id);
@@ -230,10 +247,18 @@ export default function OrganizationMembers({ tenant, admin }) {
           {modal.isNew && inviteMode === "existing" ? <><Choice admin={admin} label="选择平台账号" value={form.account || "none"} onChange={account => { const identity = platformAccounts.find(a => a.account === account); if (identity) setForm({ ...form, ...identity, phone: identity.phone || "" }); }} options={[{ value: "none", label: "请选择已有平台账号" }, ...platformAccounts.filter(a => !members.some(m => m.account === a.account)).map(a => ({ value: a.account, label: `${a.name} · ${a.account}` }))]} /><p className="org-hint">选择已有平台账号，加入当前企业。</p></> : <><label className="org-field"><span>成员姓名 <b>*</b></span><Input aria-label="成员姓名" value={form.name} maxLength={30} required onChange={value => setForm({ ...form, name: value })} placeholder="输入成员姓名" /></label><label className="org-field"><span>{modal.isNew ? "邮箱（选填）" : "登录账号"}</span><Input aria-label={modal.isNew ? "成员邮箱" : "登录账号"} type={modal.isNew ? "email" : "text"} value={form.account} readonly={!modal.isNew} onChange={value => setForm({ ...form, account: value })} placeholder="选填，不填写时使用手机号作为账号" /></label>{modal.isNew && <p className="org-hint">创建后为“待加入”，可在列表中确认加入。</p>}</>}
           <label className="org-field"><span>手机号 {!editingWithoutPhone && <b>*</b>}</span><Input aria-label="手机号" type="tel" autoComplete="tel" required={!editingWithoutPhone} value={form.phone || ""} onChange={value => setForm({ ...form, phone: value })} placeholder="11 位大陆手机号或 +国家区号号码" /></label>
           {!editingWithoutPhone && <p className="org-hint">手机号用于识别成员，必须填写；列表和详情中脱敏展示。</p>}
-          <Choice admin={admin} label="主部门" value={form.departmentId} onChange={departmentId => setForm({ ...form, departmentId })} options={departmentOptions} />
+          <Choice admin={admin} required={admin} label="主部门" placeholder={admin ? '请选择主部门' : undefined}
+            value={missingAdminDepartment ? '' : form.departmentId} options={departmentOptions}
+            onChange={departmentId => { setForm({ ...form, departmentId }); setError(''); }} />
           {!departmentOnly && <RoleFields admin={admin} form={form} setForm={setForm} departments={departments} />}
         </form>}
-        {modal?.type === "move" && <form id="org-edit-form" onSubmit={submit} className="org-form"><p>将 {members.filter(m => modal.ids.includes(m.id)).map(m => m.name).join("、")} 的主部门调整为：</p><Choice admin={admin} label="目标部门" value={form.departmentId} onChange={departmentId => setForm({ ...form, departmentId })} options={departmentOptions} /><p className="org-hint">管理角色与管理范围保持不变。此操作会保留操作记录。</p></form>}
+        {modal?.type === "move" && <form id="org-edit-form" onSubmit={submit} className="org-form">
+          <p>将 {members.filter(m => modal.ids.includes(m.id)).map(m => m.name).join("、")} 的主部门调整为：</p>
+          <Choice admin={admin} required={admin} label="目标部门" placeholder={admin ? '请选择目标部门' : undefined}
+            value={missingAdminDepartment ? '' : form.departmentId} options={departmentOptions}
+            onChange={departmentId => { setForm({ ...form, departmentId }); setError(''); }} />
+          <p className="org-hint">管理角色与管理范围保持不变。此操作会保留操作记录。</p>
+        </form>}
         {modal?.type === "detail" && <><div className="org-profile"><span className="org-avatar">{modal.member.name.slice(-2)}</span><div><strong>{modal.member.name}</strong><p>{displayMemberAccount(modal.member.account)}</p></div></div><dl className="org-detail">{[["手机号", maskMemberPhone(modal.member.phone)], ["成员 ID", modal.member.id], ["主部门", departmentPath(departments, modal.member.departmentId)], ["管理角色", modal.member.role], ["管理范围", roleScope(modal.member)], ["成员状态", modal.member.status], ["成员来源", modal.member.source], ["邀请时间", modal.member.invitedAt], ["加入时间", modal.member.joinedAt || "尚未加入"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>{memberProjects.length>0 && <section aria-label="项目归属"><h3>项目归属</h3><ul>{memberProjects.map(row=><li key={row.id}>{row.name} · {row.role}</li>)}</ul></section>}</>}
 
       </div>
@@ -256,7 +281,9 @@ export default function OrganizationMembers({ tenant, admin }) {
     <div className="org-workspace">
       <aside className="org-directory" aria-label="部门导航">
         <div className="org-directory-group" role="group" aria-label="成员范围"><h3 className="org-directory-title">成员范围</h3>
-        {[["all", "全部成员", members.length, Users], ["admins", "企业管理员", members.filter(m => m.role === "企业管理员").length, ShieldCheck], ["unassigned", "未分配部门", members.filter(m => m.departmentId === "unassigned").length, Users]].map(([id, label, count, Icon]) => <Button key={id} type="tertiary" theme="borderless" className={`org-directory-view ${selectedDepartment === id ? "is-selected" : ""}`} aria-current={selectedDepartment === id ? "true" : undefined} onClick={() => selectDepartment(id)}><Icon /><span>{label}</span><small>{count}</small></Button>)}
+        {[["all", "全部成员", members.length, Users], ["admins", "企业管理员", members.filter(m => m.role === "企业管理员").length, ShieldCheck],
+          ...(!admin ? [["unassigned", "未分配部门", members.filter(m => m.departmentId === "unassigned").length, Users]] : [])]
+          .map(([id, label, count, Icon]) => <Button key={id} type="tertiary" theme="borderless" className={`org-directory-view ${selectedDepartment === id ? "is-selected" : ""}`} aria-current={selectedDepartment === id ? "true" : undefined} onClick={() => selectDepartment(id)}><Icon /><span>{label}</span><small>{count}</small></Button>)}
         </div>
         <div className="org-directory-group" role="group" aria-label="组织架构"><div className="org-directory-heading"><h3 className="org-directory-title">组织架构</h3><Button size="small" theme="borderless" type="tertiary" disabled={!tenant.canManage} aria-label="新建部门" title="新建部门" onClick={() => newDepartment()}><FolderPlus /></Button></div>
         <div className="org-tree-tools"><div className="org-search"><Input prefix={<Search size={14}/>} aria-label="搜索部门" placeholder="搜索部门" value={treeQuery} onChange={setTreeQuery} /></div></div>
@@ -264,7 +291,16 @@ export default function OrganizationMembers({ tenant, admin }) {
         </div>
       </aside>
       <section className="org-members-panel" aria-label="成员列表">
-        <div className="org-department-head"><div className="org-department-icon">{department ? <Folder /> : selectedDepartment === "admins" ? <ShieldCheck /> : <Users />}</div><div className="org-department-info"><h2>{title}</h2>{department?.id !== "root" && <p>{department ? departmentPath(departments, department.id) : selectedDepartment === "all" ? "查看企业内所有部门及未分配部门的成员" : selectedDepartment === "admins" ? "查看企业管理员及成员状态" : "已加入企业，尚未设置主部门的成员"}</p>}<small>{department && <>负责人：{members.find(m => m.id === department.ownerId)?.name || "未设置"}<i /> </>}已加入 {scopedMembers.filter(m => m.status === "已加入").length} 人 <i />待加入 {scopedMembers.filter(m => m.status === "待加入").length} 人 <i />已停用 {scopedMembers.filter(m => m.status === "已停用").length} 人</small></div>
+        <div className="org-department-head">
+          <div className="org-department-icon">{department ? <Folder /> : selectedDepartment === "admins" ? <ShieldCheck /> : <Users />}</div>
+          <div className="org-department-info">
+            <h2>{title}</h2>
+            {department?.id !== "root" && (!admin || selectedDepartment !== "all") && <p>{department ? departmentPath(departments, department.id) : selectedDepartment === "all" ? "查看企业内所有部门及未分配部门的成员" : selectedDepartment === "admins" ? "查看企业管理员及成员状态" : "已加入企业，尚未设置主部门的成员"}</p>}
+            {(department || !admin) && <small>
+              {department && <>负责人：{members.find(m => m.id === department.ownerId)?.name || "未设置"}</>}
+              {!admin && <>{department && <i />}已加入 {scopedMembers.filter(m => m.status === "已加入").length} 人 <i />待加入 {scopedMembers.filter(m => m.status === "待加入").length} 人 <i />已停用 {scopedMembers.filter(m => m.status === "已停用").length} 人</>}
+            </small>}
+          </div>
           <div className="org-head-actions">
             {department && department.id !== "root" && tenant.canManage && <>
               {admin && <Button onClick={() => newDepartment(department.id)}>新建子部门</Button>}
@@ -308,7 +344,10 @@ export default function OrganizationMembers({ tenant, admin }) {
               } },
               { title: '手机号', dataIndex: 'phone', width: admin ? 112 : undefined, className: 'org-phone', render: maskMemberPhone },
               { title: '登录账号', dataIndex: 'account', width: admin ? 122 : undefined, className: 'org-account', render: displayMemberAccount },
-              { title: '主部门', dataIndex: 'departmentId', width: admin ? 126 : undefined, render: id => <span title={departmentPath(departments, id)}>{departments.find(d => d.id === id)?.name || '未分配部门'}</span> },
+              { title: '主部门', dataIndex: 'departmentId', width: admin ? 126 : undefined, render: id => {
+                const name = departments.find(d => d.id === id)?.name;
+                return <span title={name || !admin ? departmentPath(departments, id) : undefined}>{name || (admin ? '—' : '未分配部门')}</span>;
+              } },
               { title: '管理角色', dataIndex: 'role', width: admin ? 125 : undefined, render: (role, m) => <><span className="org-role">{role !== '普通成员' && <ShieldCheck/>}{role}</span>
                 {role === '部门管理员' && <small className="org-cell-sub" title={roleScope(m)}>{departments.find(d => d.id === m.scopeId)?.name}{m.includeChildren ? ' · 含子部门' : ' · 仅本部门'}</small>}</> },
               { title: '状态', dataIndex: 'status', width: admin ? 86 : undefined, render: status => <Tag color={status === '已加入' ? 'green' : status === '待加入' ? 'amber' : 'grey'}>{status}</Tag> },

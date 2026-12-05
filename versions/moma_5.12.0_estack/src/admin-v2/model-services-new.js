@@ -4,7 +4,12 @@ import { MODEL_TYPE_LABELS, modelCategory } from '../model-types.mjs';
 const storageKey = workspaceStoragePrefix + 'model-services-new:v1';
 const simulatedChannelNames = ['上游模型 A', '上游模型 B', '备用上游模型'];
 export const SERVICE_DESCRIPTION_LIMIT = 300;
+export const MAX_SERVICE_PRIORITY_GROUPS = 5;
+export const MAX_GROUP_UPSTREAM_MODELS = 10;
+export const SERVICE_PRIORITY_GROUP_LIMIT = `每个模型服务最多配置 ${MAX_SERVICE_PRIORITY_GROUPS} 个优先级组`;
+export const GROUP_UPSTREAM_MODEL_LIMIT = `每个优先级组最多关联 ${MAX_GROUP_UPSTREAM_MODELS} 个上游模型`;
 export const MODEL_ID_LABEL = '模型 ID';
+export const MODEL_ID_LOCKED = '模型 ID 创建后不可修改';
 
 export const MODEL_SERVICE_TYPES = {
   text: [MODEL_TYPE_LABELS.text, '普通对话、文本生成、推理、代码生成'],
@@ -20,6 +25,10 @@ export const serviceStatus = row => row.listed ? '服务中' : '已停服';
 
 export const contextRoutingEnabled = service => typeof service.tokenizer === 'string' && Boolean(service.tokenizer.trim()) && !service.contextPaused;
 export const validContextLength = value => Number.isSafeInteger(value) && value > 0;
+
+export function servicePriorityGroups({ priorityGroups, channels }) {
+  return [...new Set([...(priorityGroups ?? []), ...channels.map(channel => channel.priority)])].sort((a, b) => a - b);
+}
 
 export function channelSetupIssue(service) {
   if (!contextRoutingEnabled(service)) return '';

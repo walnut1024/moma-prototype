@@ -7,7 +7,6 @@ export const sections = [
   ]},
   { id: "analytics", workspace: "operations", title: "运营分析", items: [
     { id: "usage", label: "用量数据", children: [["usage-analysis", "用量数据"]] },
-    { id: "customers-analysis", label: "租户数据", children: [["customer-analysis", "租户数据"]] },
     { id: "users-analysis", label: "用户数据", children: [["user-analysis", "用户数据"]] },
   ]},
   { id: "models", workspace: "operations", title: "模型运营", items: [
@@ -19,18 +18,19 @@ export const sections = [
   ]},
   { id: "commerce", workspace: "operations", menuMode: "commercial", title: "商业运营", items: [
     { id: "prices", label: "模型售卖", children: [["model-prices", "模型售卖"]] },
+    { id: "billing-test", label: "计费测试", children: [["billing-test", "计费测试"]] },
     { id: "commerce-orders", label: "订购与账单", sidebar: false, children: [["orders", "订购记录"], ["bills", "账单"], ["metering", "消费明细"]] },
     { id: "package-production", label: "套餐管理", children: [["package-production", "套餐管理"]] },
     { id: "package-data", label: "套餐数据", children: [["package-data", "套餐数据"]] },
+    { id: "customers-analysis", label: "客户数据", children: [["customer-analysis", "客户数据"]] },
     { id: "site-agreements", label: "协议管理", children: [["site-agreements", "协议管理"]] },
     { id: "business-analysis", label: "经营分析", sidebar: false, children: [["business-analysis", "经营分析"]] },
   ]},
   { id: "traffic", workspace: "operations", title: "流量运营", items: [
     { id: "traffic-limits", label: "限流配置", children: [["traffic-limits", "限流配置"]] },
   ]},
-  { id: "customers", workspace: "operations", menuMode: "internal", title: "访问控制", items: [
-    { id: "enterprise", label: "租户管理", children: [["tenants", "租户管理"]] },
-    { id: "projects", label: "项目管理", children: [["projects", "项目管理"]] },
+  { id: "customers", workspace: "operations", menuMode: "internal", title: "企业运营", items: [
+    { id: "enterprise", label: "组织管理", children: [["tenants", "组织管理"]] },
   ]},
   { id: "platform", workspace: "operations", title: "平台管理", home: "license", items: [
     { id: "site-configuration", label: "站点配置", children: [["site-configuration", "站点配置"]] },
@@ -63,10 +63,11 @@ export const sections = [
 
 export const pages = {
   ...Object.fromEntries(sections.flatMap(group => group.items.flatMap(item => item.children.map(([id, label]) => [id, { id, label, area: item.id, areaLabel: item.label, group: group.title, groupId: group.id }])))),
-  'organization-members': {id:'organization-members',label:'组织及成员',area:'enterprise',areaLabel:'租户管理',group:'访问控制',groupId:'customers'},
+  'organization-members': {id:'organization-members',label:'部门及成员',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
+  projects: {id:'projects',label:'项目',area:'enterprise',areaLabel:'组织管理',group:'企业运营',groupId:'customers'},
   ...Object.fromEntries([['goods', '商品与套餐'], ['ledger', '账户与额度流水'], ['settlement', '服务商对账与结算'], ['adjustments', '退款与调账']].map(([id, label]) => [id, { id, label, area: 'commerce-orders', areaLabel: '订购与账单', group: '商业运营', groupId: 'commerce' }])),
-  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '租户详情', area: 'customers-analysis', areaLabel: '租户数据', group: '运营分析', groupId: 'analytics' },
-  'customer-usage-detail': { id: 'customer-usage-detail', label: '租户详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },
+  'customer-analysis-detail': { id: 'customer-analysis-detail', label: '客户详情', area: 'customers-analysis', areaLabel: '客户数据', group: '商业运营', groupId: 'commerce' },
+  'customer-usage-detail': { id: 'customer-usage-detail', label: '组织详情', area: 'users-analysis', areaLabel: '用户数据', group: '运营分析', groupId: 'analytics' },
 };
 
 export const WORKSPACES = { operations: '运营', maintenance: '运维' };
@@ -108,10 +109,7 @@ export function isOrganizationPage(id, internalSite) {
 }
 
 export function canAccessPage(role, id, license, params) {
-  if (license && !license.commercial && (
-    commercialPage(id) && !['tenants','projects'].includes(id) ||
-    ['customer-analysis','customer-analysis-detail'].includes(id)
-  )) return false;
+  if (license && !license.commercial && commercialPage(id)) return false;
   if (id === 'organization-members' && role !== '平台管理员') return false;
   if (id === 'projects' && role !== '平台管理员' && !(role === '运营人员' && params?.get('tenant'))) return false;
   if (!Object.hasOwn(pages, id)) return false;

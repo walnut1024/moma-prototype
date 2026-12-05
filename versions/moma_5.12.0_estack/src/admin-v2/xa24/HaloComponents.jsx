@@ -460,7 +460,7 @@ export function XaCheckbox({
 }
 
 export function XaTabs({
-  children, tabList, activeKey, defaultActiveKey, onChange, className, size, type, keepDOM, tabBarExtraContent, style, ...props
+  children, tabList, activeKey, defaultActiveKey, onChange, className, size, type, keepDOM, showArrow, tabBarExtraContent, style, ...props
 }) {
   const host = useRef(null);
   const tabs = useRef(null);
@@ -542,7 +542,7 @@ export function XaTabs({
   return <HaloHost hostRef={host} style={style} className={['xa24-tabs', className].filter(Boolean).join(' ')}
     renderVue={target => h(ETabs, {
       ref: instance => { tabs.current = instance; },
-      type: type === 'button' ? 'card' : 'line', size: controlSize(size), animated: false, modelValue: selected,
+      type: type === 'button' ? 'card' : 'line', size: controlSize(size), animated: false, modelValue: selected, showArrow,
       'onUpdate:modelValue': next => {
         // HaloE selects before emitting. Keep the current pane until its React owner accepts the change.
         if (activeKey != null && tabs.current) tabs.current.activeKey = activeKey;

@@ -214,4 +214,42 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.equal(duplicateName.status, 200, JSON.stringify(duplicateName.data));
   assert.equal(duplicateName.data.row.name, service.name);
   assert.equal((await run(command('save', { ...withSameName, id: resourceId('model-service') }))).data.error.code, 'DUPLICATE_CALL_ID');
+
+  const limits = { ...model, id: resourceId('model-service'), callId: 'capacity-example',
+    priorityGroups: [0, 2, 4, 6, 8], channels: Array.from({ length: 11 }, (_, index) => ({
+      ...model.channels[0], id: resourceId('service-channel'),
+      channelId: 'capacity-channel-' + index, enabled: index % 2 === 0, priority: index === 10 ? 2 : 0,
+    })) };
+  const full = await run(command('import', limits));
+  assert.equal(full.status, 200, JSON.stringify(full.data));
+  assert.deepEqual(full.data.row.priorityGroups, limits.priorityGroups);
+  assert.deepEqual(full.data.row.channels, limits.channels);
+  const { row: stored } = full.data;
+  const changeAtCapacity = patch => run(command('save', { ...stored, ...patch }, stored.revision));
+  for (const [patch, message] of [
+    [{ priorityGroups: [0, 2, 4, 6, 8, 10] }, /最多配置 5 个优先级组/],
+    [{ channels: stored.channels.map(channel => channel.priority === 2 ? { ...channel, priority: 10 } : channel) }, /最多配置 5 个优先级组/],
+    [{ channels: stored.channels.map(channel => ({ ...channel, priority: 0 })) }, /最多关联 10 个上游模型/],
+    [{ callId: 'different-capacity-id' }, /模型 ID 创建后不可修改/],
+  ]) {
+    const rejected = await changeAtCapacity(patch);
+    assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+    assert.match(rejected.data.error.message, message);
+  }
+  const changedNote = await changeAtCapacity({ note: '可在达到上限时编辑备注' });
+  assert.equal(changedNote.status, 200, JSON.stringify(changedNote.data));
+  assert.equal(changedNote.data.row.callId, stored.callId);
+  assert.deepEqual(changedNote.data.row.channels, stored.channels);
+  assert.equal(await db.prepare('SELECT call_id FROM new_model_services WHERE id=?').bind(stored.id).first('call_id'), stored.callId);
+
+  const legacy = { ...changedNote.data.row, priorityGroups: [0, 2, 4, 6, 8, 10, 12],
+    channels: [...stored.channels.map(channel => ({ ...channel, priority: 0 })), {
+      ...stored.channels[0], id: resourceId('service-channel'), channelId: 'older-channel', enabled: false,
+    }] };
+  await db.prepare('UPDATE new_model_services SET record_json=? WHERE id=?').bind(JSON.stringify(legacy), legacy.id).run();
+  const reduced = await run(command('save', { ...legacy,
+    priorityGroups: legacy.priorityGroups.slice(0, -1), channels: legacy.channels.slice(0, -1) }, legacy.revision));
+  assert.equal(reduced.status, 200, JSON.stringify(reduced.data));
+  assert.equal(reduced.data.row.priorityGroups.length, 6);
+  assert.equal(reduced.data.row.channels.length, 11);
 });

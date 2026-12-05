@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { startLocalBackend } from '../database/local-runtime.js';
 
-test('only a system administrator can manage a selected tenant with the actual admin account', async t => {
+test('system administrators can manage the organization and inspect its projects without modifying them', async t => {
   const previousPrivateSite = process.env.VITE_MOMA_PRIVATE_SITE;
   process.env.VITE_MOMA_PRIVATE_SITE='1';
   t.after(()=>{
@@ -31,44 +31,86 @@ test('only a system administrator can manage a selected tenant with the actual a
   const settings = (cookie,tenantId,operation,data)=>request('/application/commands',cookie,{
     operationId:randomUUID(),expectedRevision:application.data.revision,action:{type:'tenantServiceSettings',tenantId,operation,data},
   });
-  assert.equal((await settings(maintenance.cookie,'zqzh','level',{level:'L0'})).status,403);
-  const path = '/tenants/zqzh';
+  const blockedSettings = await settings(maintenance.cookie,'zqzh','level',{level:'L0'});
+  assert.equal(blockedSettings.status,403);
+  assert.equal(blockedSettings.data.error.message,'只有系统管理员可以配置组织服务');
+  const tenantId = 'zqzh';
+  const path = '/tenants/' + tenantId;
   assert.equal((await request(path+'/workspace')).status,401);
-  assert.equal((await request(path+'/workspace',maintenance.cookie)).status,403);
-  assert.equal((await request('/tenants/nonexistent/workspace',admin.cookie)).status,403);
+  const blockedView = await request(path+'/workspace',maintenance.cookie);
+  assert.equal(blockedView.status,403);
+  assert.equal(blockedView.data.error.message,'只有系统管理员可以管理指定组织的资源');
+  const missingUnit = await request('/tenants/nonexistent/workspace',admin.cookie);
+  assert.equal(missingUnit.status,403);
+  assert.equal(missingUnit.data.error.message,'目标组织不可管理');
   assert.equal((await request('/market/workspace',admin.cookie)).status,401);
+  const tenantAdmin = await request('/auth/sign-in',undefined,{identifier:'zqzh',accessCode:password});
+  assert.equal(tenantAdmin.status,200,JSON.stringify(tenantAdmin.data));
+  const customer = await request('/market/workspace',tenantAdmin.cookie);
+  assert.equal(customer.data.canCreateProject,true);
+  const created = await request('/market/commands',tenantAdmin.cookie,{
+    operationId:randomUUID(),expectedRevision:customer.data.revision,tenantId,action:'projectCreate',
+    data:{name:'租户管理员创建的项目'},
+  });
+  assert.equal(created.status,200,JSON.stringify(created.data));
+  const projectId = 'project-'+created.data.operationId;
+  const customerProjectView = await request('/market/workspace',tenantAdmin.cookie);
+  assert(customerProjectView.data.projects.some(row=>row.id===projectId && row.canManage && row.canEdit));
+  const keyId = randomUUID();
+  const keyCreated = await request('/market/commands',tenantAdmin.cookie,{
+    operationId:randomUUID(),expectedRevision:customerProjectView.data.revision,tenantId,action:'keys',
+    data:{projectId,billing:'按量付费',rows:[{id:keyId,name:'项目密钥',enabled:true,models:null,secretPreview:'sk-demo*****abcd'}]},
+  });
+  assert.equal(keyCreated.status,200,JSON.stringify(keyCreated.data));
   const view = await request(path+'/workspace',admin.cookie);
   assert.equal(view.status,200,JSON.stringify(view.data));
-  assert.equal(view.data.identity.tenantId,'zqzh');
-  assert.equal(view.data.canCreateProject,true);
-  assert(view.data.projects.every(row=>!row.tenantId || row.tenantId==='zqzh'));
-  const member = view.data.organization.members.find(row=>row.status==='已加入');
-  const command = (action,data,tenantId='zqzh')=>request(path+'/commands',admin.cookie,{
-    operationId:randomUUID(),expectedRevision:view.data.revision,tenantId,action,data,
+  assert.equal(view.data.identity.tenantId,tenantId);
+  assert.equal(view.data.canCreateProject,false);
+  assert(view.data.projects.every(row=>(!row.tenantId || row.tenantId===tenantId) && !row.canManage && !row.canEdit));
+  assert(view.data.projects.some(row=>row.id===projectId));
+  assert(view.data.projectMembers[projectId].some(row=>row.role==='项目管理员'));
+  assert(view.data.projectAudits.some(row=>row.projectId===projectId && row.actor));
+  assert(view.data.keys.some(row=>row.id===keyId && row.projectId===projectId));
+  const member = view.data.organization.members.find(row=>row.userId===customer.data.identity.userId);
+  const command = (workspace,action,data,targetTenantId=tenantId)=>request(path+'/commands',admin.cookie,{
+    operationId:randomUUID(),expectedRevision:workspace.data.revision,tenantId:targetTenantId,action,data,
   });
-  assert.equal((await command('projectCreate',{name:'隔离检查',administratorId:member.id},'grzh')).status,409);
-  assert.equal((await command('subscribe',{})).status,403);
-  const created = await command('projectCreate',{name:'系统管理员创建的项目',administratorId:member.id});
-  assert.equal(created.status,200,JSON.stringify(created.data));
+  assert.equal((await command(view,'organization',view.data.organization,'grzh')).status,409);
+  assert.equal((await command(view,'subscribe',{})).status,403);
+  const projectChanges = [
+    ['projectCreate',{name:'需要用户控制台创建',administratorId:member.id}],
+    ['projectUpdate',{projectId,type:'settings',input:{name:'需要用户控制台更新'}}],
+    ['projectUpdate',{projectId,type:'status',input:{status:'已删除'}}],
+    ['projectUpdate',{projectId,type:'members',input:{memberId:member.id,role:null}}],
+    ['projectUpdate',{projectId,type:'tokenBudget',input:{limit:'2',period:'month'}}],
+    ['projectUpdate',{projectId,type:'models',input:[]}],
+    ['routes',{projectId}],
+    ['keys',{projectId,rows:[],billing:'按量付费'}],
+  ];
+  for (const [action,data] of projectChanges) {
+    const blocked = await command(view,action,data);
+    assert.equal(blocked.status,403,JSON.stringify({action,data,response:blocked.data}));
+    assert.equal(blocked.data.error.code,'FORBIDDEN');
+  }
+  const legacyToggle = await request('/application/commands',admin.cookie,{
+    operationId:randomUUID(),expectedRevision:view.data.revision,
+    action:{type:'enterprise',operation:'toggle-key',tenantId,keyId},
+  });
+  assert.equal(legacyToggle.status,403,JSON.stringify(legacyToggle.data));
   const after = await request(path+'/workspace',admin.cookie);
-  const projectId = 'project-'+created.data.operationId;
-  assert(after.data.projects.some(row=>row.id===projectId));
-  assert(after.data.projectMembers[projectId].some(row=>row.id===member.id && row.role==='项目管理员'));
-  const audit=after.data.projectAudits.find(row=>row.projectId===projectId);
-  assert(audit?.actor);
+  assert.equal(after.data.revision,view.data.revision);
+  for (const field of ['projects','keys','projectMembers','projectAudits']) {
+    assert.deepEqual(after.data[field],view.data[field],field);
+  }
   const other = await request('/tenants/grzh/workspace',admin.cookie);
   assert.equal(other.status,200,JSON.stringify(other.data));
   assert(!other.data.projects.some(row=>row.id===projectId));
-  const backoffice = await request('/auth/me',admin.cookie);
   const record = await local.db.prepare('SELECT reference_json FROM model_workspace WHERE id=1').first('reference_json');
-  const persisted = JSON.parse(record).audits.find(row=>row.projectId===projectId);
-  assert.equal(persisted.actorId,backoffice.data.account.id);
-  assert.equal(persisted.actorRole,'系统管理员');
-  assert.equal(persisted.tenantId,'zqzh');
-  assert.equal(JSON.parse(record).projects.find(row=>row.id===projectId).createdBy,backoffice.data.account.name);
-
   const state=JSON.parse(record);
-  const tenantId='zqzh';
+  const persisted = state.audits.find(row=>row.projectId===projectId && row.action==='创建项目');
+  assert.equal(persisted.actorId,customer.data.identity.userId);
+  assert.equal(persisted.tenantId,tenantId);
+  assert.equal(state.projects.find(row=>row.id===projectId).createdBy,customer.data.identity.name);
   const root=state.organizations.find(row=>row.tenantId===tenantId && !row.parentId);
   state.organizations.push({id:'dept-in',tenantId,parentId:root.id,name:'授权部门',status:'正常'},
     {id:'dept-out',tenantId,parentId:root.id,name:'其他部门',status:'正常'});
@@ -107,16 +149,7 @@ test('only a system administrator can manage a selected tenant with the actual a
   assert.equal(designated.status,200,JSON.stringify(designated.data));
   const designatedView = await request(path+'/workspace',admin.cookie);
   assert.equal(designatedView.data.canCreateProject,false);
-  const internalCommand = (workspace, action, data)=>request(path+'/commands',admin.cookie,{
-    operationId:randomUUID(),expectedRevision:workspace.data.revision,tenantId,action,data,
-  });
-  const projectChanges = [
-    ['projectCreate',{name:'需要用户控制台创建',administratorId:member.id}],
-    ['projectUpdate',{projectId,type:'settings',input:{name:'需要用户控制台更新'}}],
-    ['projectRoute',{route:{projectId}}],
-    ['keys',{projectId,rows:[],billing:'按量付费'}],
-  ];
-  assert.equal((await internalCommand(designatedView,...projectChanges[0])).status,403);
+  assert.equal((await command(designatedView,...projectChanges[0])).status,403);
   assert.equal((await request('/tenants/grzh/workspace',admin.cookie)).status,200);
   const saved = await request('/project-space-policy',admin.cookie,{
     expectedRevision:designated.data.revision, operatingMode:'internal', internalTenantId:tenantId, personalEnabled:false,
@@ -127,7 +160,7 @@ test('only a system administrator can manage a selected tenant with the actual a
   assert.equal(internalView.data.canCreateProject,false);
   assert(internalView.data.projects.some(row=>row.id===projectId));
   assert(internalView.data.projects.every(row=>!row.canManage && !row.canEdit));
-  for (const change of projectChanges) assert.equal((await internalCommand(internalView,...change)).status,403);
+  for (const change of projectChanges) assert.equal((await command(internalView,...change)).status,403);
   const afterRejected = await request(path+'/workspace',admin.cookie);
   assert.equal(afterRejected.data.revision,internalView.data.revision);
   assert.deepEqual(afterRejected.data.projects,internalView.data.projects);
@@ -137,11 +170,10 @@ test('only a system administrator can manage a selected tenant with the actual a
     ...internalView.data.organization,
     departments:[...internalView.data.organization.departments,{id:'dept-extra',name:'内用部门',parentId:'root'}],
   };
-  const savedOrganization = await internalCommand(internalView,'organization',organization);
+  const savedOrganization = await command(internalView,'organization',organization);
   assert.equal(savedOrganization.status,200,JSON.stringify(savedOrganization.data));
   assert((await request(path+'/workspace',admin.cookie)).data.organization.departments.some(row=>row.id==='dept-extra'));
 
-  const tenantAdmin = await request('/auth/sign-in',undefined,{identifier:'zqzh',accessCode:password});
   const customerView = await request('/market/workspace',tenantAdmin.cookie);
   assert.equal(customerView.data.canCreateProject,true);
   const customerProject = await request('/market/commands',tenantAdmin.cookie,{

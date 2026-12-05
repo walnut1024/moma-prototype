@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { LOGIN_BASE, editionSwitchLocation, loginLocation, loginReturn, loginDestination } from '../src/login-navigation.mjs';
 import { cloudAdminRequest } from '../src/admin-v2/admin-client.mjs';
 import { DEMO_BASE, PLANNING_BASE } from '../src/prototype-ui.mjs';
+import { WORKBENCH_REQUIREMENTS_PATH } from '../src/workbench-requirements.mjs';
 import { tenantXa27EditionBase, tenantXa27Location, tenantXa27MediaHref } from '../src/tenant-xa27-navigation.mjs';
 
 test('both edition links preserve console views and rebase a validated login return address', () => {
@@ -16,6 +17,21 @@ test('both edition links preserve console views and rebase a validated login ret
   assert.equal(href, DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(DEMO_BASE + admin));
   assert.equal(editionSwitchLocation({search:'', hash:'#/auth/login?returnTo=https%3A%2F%2Felsewhere.test'}, DEMO_BASE),
     PLANNING_BASE + '#/auth/login');
+});
+
+test('only authorized workbench roles can return to the exact document URL', () => {
+  const path = WORKBENCH_REQUIREMENTS_PATH;
+  const hash = '#/auth/login?returnTo=' + encodeURIComponent(path);
+  assert.equal(loginReturn(path), path);
+  assert.equal(loginLocation(path), LOGIN_BASE + hash);
+  assert.equal(editionSwitchLocation({ search: '', hash }, DEMO_BASE), PLANNING_BASE + hash);
+  assert.equal(editionSwitchLocation({ search: '', hash }, PLANNING_BASE), DEMO_BASE + hash);
+  for (const role of ['平台管理员', '运营人员']) assert.equal(loginDestination(path, { role }), path);
+  assert.equal(loginDestination(path, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
+  assert.equal(loginDestination(path), LOGIN_BASE + '?page=home');
+  for (const invalid of [path + '/extra', path + '?returnTo=/admin', path + '#模型接入', '//example.test' + path, '/api/v1/docs/model-operations']) {
+    assert.equal(loginReturn(invalid), '');
+  }
 });
 
 test('one login entry preserves a complete local return address, including order and detail parameters', () => {

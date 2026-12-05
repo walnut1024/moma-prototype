@@ -14,16 +14,13 @@ function projectDetails(state, identity, { name, description, departmentId }) {
 
 export function newProject({ state, identity, link }, input, id, at = new Date().toISOString()) {
   if (identity.spaceId === 'personal') throw Error('个人空间固定使用默认项目');
-  if (!projectAccess(state, identity, link).canCreate) throw Error('当前身份无权创建项目');
-  const administrator = link.systemAdministrator
-    ? activeProjectMembers(state, identity.tenantId).find(row => row.id === input.administratorId)
-    : { id:link.backendMembershipId, userId:link.backendUserId };
-  if (!administrator?.id) throw Error('请选择本企业的有效项目管理员');
+  const { backendMembershipId, backendUserId } = link;
+  if (!backendMembershipId || !backendUserId || !projectAccess(state, identity, link).canCreate) throw Error('当前身份无权创建项目');
   return {
-    id: id, tenantId: identity.tenantId, ownerId: administrator.userId,
+    id, tenantId: identity.tenantId, ownerId: backendUserId,
     ...projectDetails(state, identity, input), status: '正常', createdAt: at, updatedAt: at,
     modelPermissions: [], retainContent: false,
-    memberRoles: { [administrator.id]: PROJECT_ADMIN },
+    memberRoles: { [backendMembershipId]: PROJECT_ADMIN },
   };
 }
 

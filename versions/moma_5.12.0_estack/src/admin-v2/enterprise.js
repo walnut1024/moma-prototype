@@ -124,7 +124,7 @@ export function enterpriseTransaction(state, command) {
       changes.push({ type: 'add', collection: 'users', record: account });
     }
     const name = required(data.companyName, '公司/机构名称', 120);
-    if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的租户类型');
+    if (!['企业', '政府'].includes(data.type)) throw new Error('请选择有效的组织类型');
     if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
     if (deploymentMode !== undefined && !['私有云','私有化'].includes(deploymentMode)) throw Error('请选择有效的部署方式');
     const targetId = requireId('tenant');
@@ -136,7 +136,7 @@ export function enterpriseTransaction(state, command) {
   } else {
     if (!tenant) throw new Error('企业不存在，请返回列表');
     if (operation === 'edit') {
-      const name = required(data.name, '租户名称', 120);
+      const name = required(data.name, '组织名称', 120);
       if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
       changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { name, notes: String(data.notes || '').trim() } });
       const root = name !== tenant.name && state.organizations.find(org => org.tenantId === tenantId && org.parentId === null);
@@ -175,11 +175,6 @@ export function enterpriseTransaction(state, command) {
         assertProjectAdministratorsPreserved(state, { ...state, memberships }, tenantId);
       }
       changes.push({ type: 'update', collection: 'memberships', id: member.id, changes: { status } });
-    } else if (operation === 'toggle-key') {
-      const key = state.apiKeys.find(item => item.id === command.keyId && item.tenantId === tenantId && state.projects.some(project => project.id === item.projectId && project.tenantId === tenantId));
-      if (!key || key.kind === 'experience' || !['有效', '停用'].includes(key.status)) throw new Error('API 密钥不存在、已撤销或归属异常');
-      if (tenant.status === '停用' && key.status === '停用') throw new Error('请先解冻企业账号，再启用 API 密钥');
-      changes.push({ type: 'update', collection: 'apiKeys', id: key.id, changes: { status: key.status === '停用' ? '有效' : '停用' } });
     } else if (operation === 'configure-grant') {
       if (tenant.status === '停用') throw new Error('请先解冻企业账号，再配置授权额度');
       const reason = required(data.reason, '调整原因', 500), limit = Number(data.limit);
@@ -194,5 +189,5 @@ export function enterpriseTransaction(state, command) {
       changes.push({ type: 'add', collection: 'ledger', record: { id: requireId('ledger'), accountId: tenantId, sourceId: requireId('ledger'), type: '企业授权额度调整', delta: limit - (grant?.limit || 0), balance: limit - used, reason, status: '已完成' } });
     } else throw new Error('未知企业操作');
   }
-  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'add-admin': '添加企业管理员', 'add-admins': '批量添加企业管理员', edit: '编辑企业信息', 'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'toggle-key': '变更企业 API 密钥状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
+  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'add-admin': '添加企业管理员', 'add-admins': '批量添加企业管理员', edit: '编辑企业信息', 'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
 }

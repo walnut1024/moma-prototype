@@ -29,8 +29,9 @@ import { pages } from './navigation.mjs';
 import { DEFAULT_ROUTING_STRATEGY, ROUTING_STRATEGIES } from './service-routing-strategies.mjs';
 import {
   channelSetupIssue, contextRoutingEnabled, groupWeights, preferredServiceChannels, readNewServices, SERVICE_DESCRIPTION_LIMIT,
-  MODEL_ID_LABEL, MODEL_SERVICE_TYPES, modelServiceType, serviceStatus,
-  serviceChannelShares, serviceFormIssue, simulatedServiceChannels, validContextLength,
+  MAX_GROUP_UPSTREAM_MODELS, MAX_SERVICE_PRIORITY_GROUPS, GROUP_UPSTREAM_MODEL_LIMIT, MODEL_ID_LABEL, MODEL_ID_LOCKED,
+  MODEL_SERVICE_TYPES, modelServiceType, SERVICE_PRIORITY_GROUP_LIMIT, serviceStatus,
+  serviceChannelShares, serviceFormIssue, servicePriorityGroups, simulatedServiceChannels, validContextLength,
 } from './model-services-new';
 import './model-services-new.css';
 
@@ -60,10 +61,6 @@ const defaultChannelWeight = 100;
 const numericValue = value => value === '' || value == null ? null : Number(value);
 
 const validWeight = value => Number.isSafeInteger(value) && value > 0;
-
-function groupPriorities(service) {
-  return [...new Set([...(service.priorityGroups || []), ...service.channels.map(row => row.priority)])].sort((a, b) => a - b);
-}
 
 function channelKey(row) {
   return row.simulated ? row.id : JSON.stringify([row.provider.id, row.endpointId || row.endpoint.id]);
@@ -237,7 +234,7 @@ function ChannelModels({ service, rows, canEdit, open }) {
     : preferredServiceChannels(rows, tokens).map(row => row.name));
   const filtered = rows.filter(row => searchMatches(input, row.provider, row.name, row.upstreamId)
     && (status === 'all' || status === (row.enabled ? 'enabled' : 'disabled')));
-  const priorities = groupPriorities(service);
+  const priorities = servicePriorityGroups(service);
   const matchingGroups = Map.groupBy(filtered, row => row.priority);
   const visibleGroups = !input.trim() && status === 'all' ? priorities : priorities.filter(priority => matchingGroups.has(priority));
   const columns = [
@@ -265,7 +262,8 @@ function ChannelModels({ service, rows, canEdit, open }) {
           showClear aria-label={t('搜索上游模型')} placeholder={t('搜索连接或模型')}/>
       </div>
       <Space wrap>
-        <Button disabled={!canEdit} theme="solid" icon={<IconPlus/>}
+        <Text type="secondary">{priorities.length} / {MAX_SERVICE_PRIORITY_GROUPS} 个优先级组</Text>
+        <Button disabled={!canEdit || priorities.length >= MAX_SERVICE_PRIORITY_GROUPS} theme="solid" icon={<IconPlus/>}
           onClick={() => open('newGroup', { priority: Math.max(-1, ...priorities) + 1 })}>添加优先级组</Button>
       </Space>
     </div>
@@ -275,12 +273,12 @@ function ChannelModels({ service, rows, canEdit, open }) {
       const total = group.reduce((sum, row) => sum + row.weight, 0);
       return <section key={priority} className="new-service-priority-group">
         <div className="new-service-toolbar">
-          <Space wrap><h3 className="new-service-group-title"><TableFieldHelp name="优先级" description={priorityHelp}/> {priority}</h3><Text type="secondary">{group.length} 个上游模型</Text>
+          <Space wrap><h3 className="new-service-group-title"><TableFieldHelp name="优先级" description={priorityHelp}/> {priority}</h3><Text type="secondary">{group.length} / {MAX_GROUP_UPSTREAM_MODELS} 个上游模型</Text>
             {group.length > 0 && <Text type={total === 100 ? 'secondary' : 'warning'}>组内权重 {total} / 100</Text>}</Space>
           <Space wrap><Button size="small" disabled={!canEdit} onClick={() => open('weights', {
             priority, originalPriority: priority, ...Object.fromEntries(group.map(row => [row.id, row.weight]))
           })}>配置优先级与权重</Button>
-          <Button size="small" disabled={!canEdit || group.length >= 100} onClick={() => open('addChannels', {
+          <Button size="small" disabled={!canEdit || group.length >= MAX_GROUP_UPSTREAM_MODELS} onClick={() => open('addChannels', {
             ids: [], connections: [], formats: [], priority
           })}>{t('关联上游模型', 'Link Provider Models')}</Button>
           {group.length === 0 && <Button size="small" type="danger" disabled={!canEdit}
@@ -440,7 +438,12 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         return;
       }
       if (kind === 'create' || kind === 'editDetails') {
-        const fields = Object.fromEntries(['name', 'callId', 'note', 'description'].map(key => [key, values[key]?.trim() || '']));
+        const fields = {
+          name: values.name.trim(),
+          callId: kind === 'create' ? values.callId.trim() : service.callId,
+          note: values.note?.trim() || '',
+          description: values.description?.trim() || '',
+        };
         const issue = serviceFormIssue(fields, data.rows, service?.id);
         if (issue) throw Error(issue);
         if (kind === 'create') {
@@ -468,17 +471,18 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         next.failover = values.custom ? values.policy : record.failover;
       } else if (kind === 'newGroup') {
         if (!Number.isSafeInteger(values.priority) || values.priority < 0) throw Error('优先级需为非负整数');
-        const priorities = groupPriorities(service);
+        const priorities = servicePriorityGroups(record);
+        if (priorities.length >= MAX_SERVICE_PRIORITY_GROUPS) throw Error(SERVICE_PRIORITY_GROUP_LIMIT);
         if (priorities.includes(values.priority)) throw Error('该优先级已存在');
         next.priorityGroups = [...priorities, values.priority];
       } else if (kind === 'removeGroup') {
         if (groupRemovalBlocked) throw Error(t('该优先级组不存在或仍有成员，请重新核对。', 'Check again. The priority group is missing or still has members.'));
-        next.priorityGroups = groupPriorities(record).filter(priority => priority !== values.priority);
+        next.priorityGroups = servicePriorityGroups(record).filter(priority => priority !== values.priority);
       } else if (kind === 'addChannels' || kind === 'channel') {
         const previous = service.channels.find(row => row.id === values.id);
         const ids = kind === 'channel' ? [values.channelId] : values.ids;
         if (!ids.length) throw Error('请选择上游模型');
-        if (kind === 'addChannels' && associationGroupTooLarge) throw Error('每组最多支持 100 个上游模型');
+        if (kind === 'addChannels' && associationGroupTooLarge) throw Error(GROUP_UPSTREAM_MODEL_LIMIT);
         if (kind === 'addChannels' && weighted && !associationWeightsValid) throw Error('组内权重须为正整数且合计为 100');
         if (kind === 'addChannels' && contextRoutingEnabled(service) && !validContextLength(values.context)) throw Error('请输入正整数的上下文长度');
         const links = ids.map(id => {
@@ -504,9 +508,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       } else if (kind === 'weights') {
         const group = service.channels.filter(row => row.priority === values.originalPriority);
         if (!Number.isSafeInteger(values.priority) || values.priority < 0) throw Error('优先级需为非负整数');
-        if (values.priority !== values.originalPriority && groupPriorities(service).includes(values.priority)) throw Error('该优先级已存在');
+        if (values.priority !== values.originalPriority && servicePriorityGroups(record).includes(values.priority)) throw Error('该优先级已存在');
         if (group.length && weighted && (group.some(row => !validWeight(values[row.id])) || group.reduce((sum, row) => sum + values[row.id], 0) !== 100)) throw Error('组内权重须为正整数且合计为 100');
-        next.priorityGroups = groupPriorities(service).map(priority => priority === values.originalPriority ? values.priority : priority);
+        next.priorityGroups = servicePriorityGroups(record).map(priority => priority === values.originalPriority ? values.priority : priority);
         next.channels = service.channels.map(row => row.priority === values.originalPriority
           ? { ...row, priority: values.priority, weight: weighted ? values[row.id] : row.weight } : row);
       } else if (['stopChannel', 'startChannel', 'removeChannel'].includes(kind)) {
@@ -528,11 +532,13 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         return;
       }
       if (kind === 'addChannels' || kind === 'removeChannel') {
-        next.priorityGroups = groupPriorities(service);
+        next.priorityGroups = servicePriorityGroups(record);
         if (kind === 'removeChannel' || !weighted) {
           const group = next.channels.filter(row => row.priority === values.priority).map(row => ({ ...row, weight: normalizedWeights[row.id] ?? row.weight }));
-          const weights = groupWeights(group);
-          next.channels = next.channels.map(row => row.priority === values.priority ? { ...row, weight: weights[row.id] } : row);
+          if (group.length <= 100) {
+            const weights = groupWeights(group);
+            next.channels = next.channels.map(row => row.priority === values.priority ? { ...row, weight: weights[row.id] } : row);
+          }
         }
       }
       if (await save(next, 'save', kind === 'unlist' ? dialog.check.sale : undefined)
@@ -590,7 +596,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const associating = kind === 'addChannels';
   const selectedSources = associating ? values.ids.map(id => candidatesById.get(id)).filter(Boolean) : [];
   const existingGroup = associating ? channels.filter(row => row.priority === values.priority) : [];
-  const associationGroupTooLarge = associating && existingGroup.length + values.ids.length > 100;
+  const associationGroupTooLarge = associating && existingGroup.length + values.ids.length > MAX_GROUP_UPSTREAM_MODELS;
   const associationGroup = weighted && selectedSources.length ? [...existingGroup, ...selectedSources.map(source => ({
     id: source.id, name: source.sourceName || source.name || source.endpoint.name, provider: source.provider.name,
     upstreamId: source.upstreamModelId, priority: values.priority, weight: defaultChannelWeight,
@@ -607,7 +613,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const nameDraft = ['create', 'edit', 'editDetails'].includes(kind) ? values.name.trim() : '';
   const duplicateName = nameDraft && data.rows.some(row => row.id !== target?.id && row.name.trim() === nameDraft);
   const groupMembers = kind === 'removeGroup' ? target?.channels.filter(row => row.priority === values.priority).length : 0;
-  const groupRemovalBlocked = kind === 'removeGroup' && (!target || !groupPriorities(target).includes(values.priority) || groupMembers > 0);
+  const groupRemovalBlocked = kind === 'removeGroup' && (!target || !servicePriorityGroups(target).includes(values.priority) || groupMembers > 0);
   const requiresCheck = kind === 'unlist' || kind === 'remove';
   const checkIssue = kind === 'unlist' ? dialog?.check?.stopIssue : dialog?.check?.deleteIssue;
   const checkBlocked = requiresCheck && (!dialog.check || dialog.check.revision !== target?.revision || Boolean(checkIssue));
@@ -716,8 +722,10 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           </Field>
         }
         {['create', 'editDetails'].includes(kind) && <>
-          <Field label={<FieldLabel name={MODEL_ID_LABEL} description={t("调用方在 API 请求的 model 字段填写此值。")}/>} required>
-            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} disabled={kind === 'editDetails'} maxLength={128} onChange={value => change({ callId: value })}/>
+          <Field label={<FieldLabel name={MODEL_ID_LABEL} description={t("调用方在 API 请求的 model 字段填写此值。")}/>}
+            hint={kind === 'editDetails' ? MODEL_ID_LOCKED : undefined} required>
+            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} disabled={kind === 'editDetails'} maxLength={128}
+              onChange={kind === 'create' ? value => change({ callId: value }) : undefined}/>
           </Field>
           {kind === 'create' && <Field label="模型类型">
             <Select showClear value={values.type || undefined} placeholder="选择模型类型"
@@ -748,7 +756,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         ]}/>}
         {kind === 'addChannels' && <>
           <BatchChannelFields state={state} candidates={candidates} linked={channels} values={values} change={change} weighted={weighted}/>
-          {associationGroupTooLarge ? <Notice error>每组最多支持 100 个上游模型</Notice>
+          {associationGroupTooLarge ? <Notice error>{GROUP_UPSTREAM_MODEL_LIMIT}</Notice>
             : associationGroup.length > 0 && <>
               <Text strong>{t('设置组内权重')}</Text>
               <ChannelWeightFields rows={associationGroup} values={associationWeights} total={associationTotal} valid={associationWeightsValid}
@@ -770,7 +778,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
             : dialog.check.revision === target?.revision ? <Text>检查通过</Text> : <Notice error>其他页面已更新模型服务，请载入最新配置</Notice>}
           {kind === 'unlist' && !checkIssue && dialog.check.sale &&
             <Notice>将同时停售「{dialog.check.sale.name}」（{dialog.check.sale.callId}，{dialog.check.sale.status}）。
-              停服期间已订购租户无法调用。重新启动服务后，须手动开售。</Notice>}
+              停服期间已订购组织无法调用。重新启动服务后，须手动开售。</Notice>}
         </div>}
         {['startChannel', 'stopChannel', 'removeChannel'].includes(kind)
           && <Text>{'确认' + titles[kind] + '「' + values.name + '」？'}</Text>}

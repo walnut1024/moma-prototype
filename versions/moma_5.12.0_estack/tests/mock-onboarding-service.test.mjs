@@ -179,6 +179,16 @@ test('custom task endpoints reject generic discovery while manual task testing r
   await assert.rejects(env.post('/discover', { channelId: ch.id }), issue => issue.code === 'discovery_unsupported'); assert.equal((await env.prove(ch)).items[0].status, 'passed');
 });
 
+test('model-list discovery exposes distinct failure codes without running a model test', async t => {
+  const env = fixture(t), channel = await env.channel('discovery');
+  for (const [scenario, code] of [['auth', 'upstream_unauthorized'], ['ratelimit', 'upstream_rate_limited'], ['timeout', 'request_timeout']]) {
+    setMockScenario(scenario);
+    await assert.rejects(env.post('/discover', { channelId: channel.id }), { code });
+  }
+  assert.deepEqual(JSON.parse(env.stored.get(mockStorageKey)).batches, []);
+  assert.equal(env.fetchCalls(), 0);
+});
+
 test('browser delay is visible and aborts before dispatch without any network request', async t => {
   const env = fixture(t), previous = Object.getOwnPropertyDescriptor(globalThis, 'window'), timers = [];
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { dispatchEvent() {} } });

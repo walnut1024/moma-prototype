@@ -1,8 +1,9 @@
 import { workspaceStoragePrefix } from './workspace-storage.mjs';
 import { appBase } from './prototype-ui.mjs';
+import { API_PREFIX } from '../api-path.js';
 export const PRIVATE_SITE = import.meta.env?.VITE_MOMA_PRIVATE_SITE === '1';
 export const SITE_CONFIG_KEY = workspaceStoragePrefix + 'site-config';
-export const SITE_CONFIG_EVENT = 'moma:5120-site-config';
+export const SITE_BRAND_ENDPOINT = '/site-brand';
 export const DEFAULT_SITE_TITLE = '模型市场';
 export const DEFAULT_USER_CONSOLE_NAME = '模型服务平台 MoMA 政企版';
 export const DEFAULT_WORKBENCH_NAME = 'Token 管理工作台';
@@ -21,7 +22,10 @@ export const SITE_IMAGES = [
 ];
 export const AGREEMENTS = [['terms', '用户协议'], ['privacy', '隐私政策']];
 const EMPTY_AGREEMENT = { text: '', url: '' };
-const DEFAULT_SITE = { userConsoleName: '', workbenchName: '', title: '', logo: '', favicon: '', loginImage: '', terms: EMPTY_AGREEMENT, privacy: EMPTY_AGREEMENT };
+const BRAND_TEXT_FIELDS = ['userConsoleName', 'workbenchName', 'title'];
+const BRAND_IMAGE_FIELDS = SITE_IMAGES.map(([key]) => key);
+export const EMPTY_SITE_BRAND = Object.freeze(Object.fromEntries([...BRAND_TEXT_FIELDS, ...BRAND_IMAGE_FIELDS].map(key => [key, ''])));
+const DEFAULT_SITE = { ...EMPTY_SITE_BRAND, terms: EMPTY_AGREEMENT, privacy: EMPTY_AGREEMENT };
 
 export function siteUrl(value) {
   const input = typeof value === 'string' ? value.trim() : '';
@@ -38,7 +42,32 @@ export function siteImage(value) {
   if (typeof value !== 'string') return '';
   if (!value.startsWith('data:')) return siteUrl(value);
   const [, mime, bytes] = /^data:([^;,]+);base64,([a-z0-9+/]+={0,2})$/i.exec(value) || [];
-  return IMAGE_TYPES.includes(mime) && bytes.length <= Math.ceil(MAX_IMAGE_BYTES / 3) * 4 ? value : '';
+  if (!IMAGE_TYPES.includes(mime) || bytes.length % 4 !== 0) return '';
+  const size = bytes.length / 4 * 3 - (bytes.endsWith('==') ? 2 : Number(bytes.endsWith('=')));
+  return size <= MAX_IMAGE_BYTES ? value : '';
+}
+
+export function normalizeSiteBrand(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const brand = { ...EMPTY_SITE_BRAND };
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(brand, key) || typeof value !== 'string') return null;
+    const clean = value.trim();
+    brand[key] = BRAND_IMAGE_FIELDS.includes(key) ? siteImage(clean) : clean.slice(0, MAX_SITE_TEXT);
+    if (clean && !brand[key] || BRAND_TEXT_FIELDS.includes(key) && clean.length > MAX_SITE_TEXT) return null;
+  }
+  return brand;
+}
+
+export async function readPublicSiteSetting(endpoint, prefetched) {
+  try {
+    const response = await (prefetched ?? fetch(API_PREFIX + endpoint, {
+      credentials: 'omit', signal: AbortSignal.timeout(2500),
+    }));
+    return response?.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 export function readSiteConfig(raw) {
@@ -60,10 +89,4 @@ export function readSiteConfig(raw) {
   } catch {
     return DEFAULT_SITE;
   }
-}
-
-export function saveSiteConfig(storage, expected, config) {
-  if (storage.getItem(SITE_CONFIG_KEY) !== expected) return false;
-  storage.setItem(SITE_CONFIG_KEY, JSON.stringify(config));
-  return true;
 }

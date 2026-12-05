@@ -33,8 +33,8 @@ export default function ServiceListingDialog({state,model,ops,stage,close,initia
   </>}>
     {gray ? <>
       <Typography.Title heading={6}>{translateLabel("销售对象")}</Typography.Title>
-      <Table pagination={false} rowKey="id" dataSource={tenants} columns={[{title:'选择',width:80,render:(_,tenant)=><Checkbox aria-label={`销售对象 ${tenant.name}`} checked={tenantIds.includes(tenant.id)} disabled={!ops.can || busy} onChange={event=>{setTenantIds(ids=>event.target.checked?[...ids,tenant.id]:ids.filter(id=>id!==tenant.id));ops.dirty(true);}}/>},{title:'租户名称',dataIndex:'name'},{title:'租户 ID',dataIndex:'id'}]} empty="暂无有效租户。"/>
-    </> : <p>{translateLabel('销售范围：全部租户')}</p>}
+      <Table pagination={false} rowKey="id" dataSource={tenants} columns={[{title:'选择',width:80,render:(_,tenant)=><Checkbox aria-label={`销售对象 ${tenant.name}`} checked={tenantIds.includes(tenant.id)} disabled={!ops.can || busy} onChange={event=>{setTenantIds(ids=>event.target.checked?[...ids,tenant.id]:ids.filter(id=>id!==tenant.id));ops.dirty(true);}}/>},{title:'组织名称',dataIndex:'name'},{title:'组织 ID',dataIndex:'id'}]} empty="暂无有效组织。"/>
+    </> : <p>{translateLabel('销售范围：全部组织')}</p>}
     <ul className="ss-checks">{checks.map((check,index)=>{
       const destination = check.connectionId ? {page:'providers-reference',connection:check.connectionId,tab:'model-costs',modelCost:check.upstreamId} : serviceConfigurationTarget(model,check);
       return <li key={index}><span>{check.passed?'✓':check.warning?translateLabel('提醒'):translateLabel('待完成')} {check.label}</span>{!check.passed && destination && <Button theme="borderless" disabled={busy} onClick={()=>ops.proceed(()=>{

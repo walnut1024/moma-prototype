@@ -6,7 +6,7 @@ import { TagInput, Upload } from './xa24/HaloUI.jsx';
 import { IconUpload } from './xa24/HaloIcons.jsx';
 import { modelMetadataDraft } from './model-metadata-draft';
 import { MODEL_TYPE_LABELS, modelCategory } from '../model-types.mjs';
-import { INPUT_MODALITY_OPTIONS, RESULT_TYPE_OPTIONS, TASK_OPTIONS } from './model-profile';
+import { INPUT_MODALITY_OPTIONS, MODEL_SUMMARY_MAX_LENGTH, RESULT_TYPE_OPTIONS, TASK_OPTIONS } from './model-profile';
 import { materialContextLabel, materialContextUnit, materialContextUnits } from './model-material-fields';
 import MaterialLogo, { readMaterialLogo } from './MaterialLogo';
 import { classificationHref, classificationIndex, classificationKey, modelClassification, modelClassificationFor } from './model-classification';
@@ -90,7 +90,8 @@ export default function MaterialMetadataForm({state, conflict, reload, model, in
   const input = (key, label, value, onChange, extra) => slot(key, label, value,
     <Input aria-label={label} aria-required value={value || ''} disabled={!editable} onChange={onChange} {...extra}/>);
   const textArea = (key, label, value, onChange) => slot(key, label, value,
-    <TextArea aria-label={label} aria-required value={value || ''} rows={3} disabled={!editable} onChange={onChange}/>);
+    <TextArea aria-label={label} aria-required value={value || ''} rows={3} maxLength={MODEL_SUMMARY_MAX_LENGTH}
+      maxCount={MODEL_SUMMARY_MAX_LENGTH} disabled={!editable} onChange={onChange}/>);
   const submit = async () => {
     if (!editable || uploading || saving) return;
     const required = [
@@ -104,6 +105,11 @@ export default function MaterialMetadataForm({state, conflict, reload, model, in
     const missing = required.filter(([, value]) => !value).map(([label]) => label);
     if (missing.length) { setError('请填写必填项：' + missing.join('、')); return; }
     if (!Number.isSafeInteger(tokens) || tokens < 1) { setError('上下文长度换算后须为正整数 Token'); return; }
+    const parameters = profile.parameters == null || profile.parameters === '' ? null : Number(profile.parameters);
+    if (parameters !== null && (!Number.isFinite(parameters) || parameters <= 0)) {
+      setError('参数量（B）须大于 0');
+      return;
+    }
     const tasks = profile.tasks?.filter(task => TASK_OPTIONS[form.type]?.includes(task));
     setSaving(true);
     try {

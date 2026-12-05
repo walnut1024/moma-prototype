@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
+import { defaultTenantHref, tenantHref, tenantListHref } from '../src/admin-v2/access-control.mjs';
 import { classificationHref } from '../src/admin-v2/model-classification.js';
 import { adminSections, canAccessPage, commercialPage, isInfrastructurePage, pageFromHash, pageWorkspace, sections } from '../src/admin-v2/navigation.mjs';
 const build = (page, query = '', names = {}) => adminBreadcrumbs(page, new URLSearchParams(query), names);
@@ -12,11 +13,11 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     .map(group => group.direct ? group.items[0].label : [group.title, ...group.items.map(item => item.label)]);
   assert.deepEqual(menu('operations'), [
     '首页',
-    ['运营分析', '用量数据', '租户数据', '用户数据'],
+    ['运营分析', '用量数据', '用户数据'],
     ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
-    ['商业运营', '模型售卖', '套餐管理', '套餐数据', '协议管理'],
+    ['商业运营', '模型售卖', '计费测试', '套餐管理', '套餐数据', '客户数据', '协议管理'],
     ['流量运营', '限流配置'],
-    ['访问控制', '租户管理', '项目管理'],
+    ['企业运营', '组织管理'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
     ['研发须知', '平台术语'],
   ]);
@@ -141,9 +142,11 @@ test('user and analytics detail breadcrumbs preserve their original list scope',
   const enterprise = build('tenants', 'enterprise=t1&scenario=private&tab=members&q=企业', { enterprise: '某企业' });
   assert.equal(params(enterprise[1]).get('scenario'), 'private');
   assert.equal(params(enterprise[1]).has('enterprise'), false);
-  assert.equal(enterprise.at(-1).label, '某企业');
+  assert.equal(params(enterprise[1]).get('view'), 'list');
+  assert.deepEqual(labels(enterprise), ['企业运营', '组织管理']);
   const individual = build('tenants', 'personal=u1&status=active', { personal: '某用户' });
   assert.equal(params(individual[1]).get('status'), 'active');
+  assert.equal(individual.at(-1).label, '某用户');
   const customer = build('customer-usage-detail', 'customer=t1&start=2026-10-01&end=2026-10-18', { customer: '某客户' });
   assert.ok(customer[1].href.startsWith('#/admin-2/user-analysis?'));
   assert.equal(params(customer[1]).get('customer'), null);
@@ -164,17 +167,72 @@ test('section breadcrumbs open a real landing page and current pages remain plai
   assert.deepEqual(build('license'), [{ label: '平台管理' }, { label: '授权管理' }]);
   assert.deepEqual(labels(build('model-prices', 'service=example')), ['商业运营', '模型售卖', '售卖详情']);
   assert.equal(build('tenants')[0].href, undefined);
-  assert.deepEqual(labels(build('tenants')), ['访问控制', '租户管理']);
-  assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['访问控制', '租户管理']);
-  assert.deepEqual(labels(build('projects','tenant=test',{internal:true})), ['访问控制', '项目管理']);
-  const scopedProject = build('projects','tenant=test&project=p1&tab=members&q=help',{project:'热线项目'});
-  assert.deepEqual(labels(scopedProject), ['访问控制','项目管理','热线项目']);
-  assert.equal(scopedProject[1].href, '#/admin-2/projects?tenant=test&q=help');
-  const allProjects = build('projects','tenant=test&project=p1&fromList=all&tab=keys&page=2',{project:'热线项目'});
-  assert.equal(allProjects[1].href, '#/admin-2/projects?page=2');
+  assert.deepEqual(labels(build('tenants')), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['企业运营', '组织管理']);
+  const organization = build('tenants','enterprise=test&tab=projects&q=bank&projectPage=2&projectQuery=help',{enterprise:'测试组织'});
+  assert.equal(organization[1].href, '#/admin-2/tenants?q=bank&view=list');
+  assert.deepEqual(labels(organization), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(build('tenants', 'enterprise=test&create=enterprise', { enterprise: '测试组织' })),
+    ['企业运营', '组织管理', '测试组织', '新建组织']);
+  assert.deepEqual(labels(build('tenants', 'enterprise=missing')), ['企业运营', '组织管理', '组织不存在']);
   assert.equal(build('deployments')[0].href, '#/admin-2/clusters');
   assert.deepEqual(labels(build('providers-health')), ['模型运营', '模型接入', '连接健康']);
   assert.deepEqual(labels(build('routes')), ['网关管理', '模型路由']);
+});
+
+test('enterprise project breadcrumbs link to the organization and its filtered project tab', () => {
+  const projectNames = { project: '热线项目', projectTenant: { id: 'test', type: '企业', name: '测试组织' } };
+  const query = 'tenant=test&project=p1&tab=members&projectQuery=help&projectPage=2&projectSize=40';
+  const scopedProject = build('projects', query, projectNames);
+  assert.deepEqual(scopedProject, [
+    { label: '企业运营' },
+    { label: '组织管理', href: '#/admin-2/tenants?view=list' },
+    { label: '测试组织', href: '#/admin-2/tenants?enterprise=test' },
+    { label: '项目', href: '#/admin-2/tenants?enterprise=test&tab=projects&projectQuery=help&projectPage=2&projectSize=40' },
+    { label: '热线项目' },
+  ]);
+  const internal = build('projects', query, { ...projectNames, internal: true });
+  assert.deepEqual(internal[1], { label: '组织管理' });
+  assert.deepEqual(internal.slice(2), scopedProject.slice(2));
+  const oldProjectLink = build('projects', 'tenant=test&project=p1&fromList=all&tab=keys&page=2', projectNames);
+  assert.equal(oldProjectLink[3].href, '#/admin-2/tenants?enterprise=test&tab=projects&projectPage=2');
+});
+
+test('personal default and missing projects link only to available organization pages', () => {
+  const personal = build('projects', 'tenant=person&project=p1', {
+    project: '默认项目', projectTenant: { id: 'person', ownerId: 'account', type: '个人', name: '示例账号' },
+  });
+  assert.deepEqual(personal, [
+    { label: '企业运营' },
+    { label: '组织管理', href: '#/admin-2/tenants?view=list' },
+    { label: '示例账号', href: '#/admin-2/tenants?personal=account' },
+    { label: '默认项目' },
+  ]);
+  const missing = build('projects', 'tenant=missing&project=missing');
+  assert.deepEqual(missing, [
+    { label: '企业运营' },
+    { label: '组织管理', href: '#/admin-2/tenants?view=list' },
+    { label: '项目不存在' },
+  ]);
+});
+
+test('organization management opens a default detail and honors explicit list and detail routes', () => {
+  const enterprise = { id:'citic', type:'企业' };
+  const other = { id:'broker', type:'企业' };
+  const personal = { id:'person', ownerId:'account', type:'个人' };
+  const entry = (organizations, query = '', preferredId) =>
+    defaultTenantHref(organizations, new URLSearchParams(query), preferredId);
+  assert.equal(entry([]), null);
+  assert.equal(entry([enterprise]), '#/admin-2/tenants?enterprise=citic');
+  assert.equal(entry([personal]), '#/admin-2/tenants?personal=account');
+  assert.equal(entry([personal, enterprise, other]), '#/admin-2/tenants?enterprise=citic');
+  assert.equal(entry([personal, enterprise, other], '', other.id), '#/admin-2/tenants?enterprise=broker');
+  for (const query of ['view=list', 'q=bank', 'enterprise=broker&tab=projects', 'personal=account', 'create=enterprise']) {
+    assert.equal(entry([enterprise], query), null);
+  }
+  const list = tenantListHref(new URLSearchParams('enterprise=citic&organizationView=audit&q=bank&page=2&projectQuery=project'));
+  assert.equal(list, '#/admin-2/tenants?q=bank&page=2&view=list');
+  assert.equal(tenantHref(personal, {}, new URLSearchParams(list.split('?')[1])), '#/admin-2/tenants?q=bank&page=2&personal=account');
 });
 
 test('retired model operations addresses resolve to the role workspace home', () => {
@@ -250,7 +308,7 @@ test('cost editing stays on the list and sale detail returns to its filtered lis
 
 test('customer data drill-down returns to the customer analysis date range', () => {
   const crumbs = build('customer-analysis-detail', 'customer=demo-7&source=history&mode=range&start=2026-11-15&end=2026-11-18');
-  assert.deepEqual(labels(crumbs), ['运营分析', '租户数据', '租户详情']);
+  assert.deepEqual(labels(crumbs), ['商业运营', '客户数据', '客户详情']);
   assert.equal(crumbs[1].href, '#/admin-2/customer-analysis?mode=range&start=2026-11-15&end=2026-11-18');
 });
 

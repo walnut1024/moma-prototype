@@ -2,7 +2,7 @@ import { legacySupplierState } from './legacy-supplier-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAdminState, commitAdminState, serializeAdminState } from '../src/admin-v2/store.js';
-import { channelOnboardingTransaction, channelDrafts, channelDraftIssue, previewChannelModels, validateChannelRows } from '../src/admin-v2/channel-onboarding.js';
+import { channelOnboardingTransaction, channelDrafts, channelDraftIssue, directoryDiscoveryFailureReason, directoryDiscoverySignature, previewChannelModels, validateChannelRows } from '../src/admin-v2/channel-onboarding.js';
 import { libraryRemovalIssue, libraryRecord, modelMaterial } from '../src/admin-v2/model-library.js';
 import { resolveChannelAssociationModel } from '../src/admin-v2/channel-association-model.js';
 import { channelEvidenceSignature, candidateTestPlan } from '../src/admin-v2/channel-change-management.js';
@@ -63,6 +63,22 @@ test('partial discovery cannot declare deletion and preview never changes saved 
   const s = state(), provider = s.providers.find(row => row.id === value.providerId), endpointId = provider.catalogConnections.find(row => row.endpointId).endpointId;
   const partial = previewChannelModels(s, provider.id, [], { endpointId, complete: false }); assert.deepEqual(partial.missing, []);
   const before = structuredClone(s); run(s, 'channelDiscoveryPreview', { providerId: provider.id, endpointId, models: [], complete: true }); assert.deepEqual(s, before);
+});
+
+test('failed discovery records an actionable reason without changing the associated models', () => {
+  const s = state(), provider = s.providers.find(row => row.id === value.providerId);
+  const endpoint = s.endpoints.find(row => row.id === provider.catalogConnections.find(row => row.endpointId).endpointId);
+  const reason = directoryDiscoveryFailureReason('upstream_unauthorized');
+  const receipt = { providerId: provider.id, endpointId: endpoint.id, signature: directoryDiscoverySignature(provider, endpoint), reason };
+  const next = run(s, 'channelDiscoveryRecord', { taskId: 'failed-discovery', rows: [receipt] });
+  assert.match(reason, /鉴权失败/);
+  assert.match(directoryDiscoveryFailureReason('request_timeout'), /超时/);
+  assert.match(directoryDiscoveryFailureReason('upstream_rate_limited'), /限流/);
+  assert.equal(directoryDiscoveryFailureReason('untrusted-response-body'), directoryDiscoveryFailureReason('unknown'));
+  assert.equal(next.endpoints.find(row => row.id === endpoint.id).directoryDiscovery.reason, reason);
+  assert.equal(next.endpoints.find(row => row.id === endpoint.id).directoryDiscovery.result, null);
+  assert.deepEqual(next.providers, s.providers);
+  assert.throws(() => run(s, 'channelDiscoveryRecord', { taskId: 'raw-failure', rows: [{ ...receipt, reason: 'untrusted-response-body' }] }), /未获取原因无效/);
 });
 
 test('row validation identifies duplicates, missing identity, incompatible task and incomplete cost by stable row id', () => {

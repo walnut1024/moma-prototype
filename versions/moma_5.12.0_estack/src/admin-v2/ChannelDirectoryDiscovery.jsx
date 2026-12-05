@@ -5,6 +5,7 @@ import { Button, Checkbox, Empty, Input, InputNumber, Pagination, Space, Table, 
 import { IconSearch } from './xa24/HaloIcons.jsx';
 import { Modal, Notice, CopyId } from './ModelOperationsUI';
 import { channelDiscoveryPreview, directoryDiscoveryPolicy, directoryDiscoveryReceipt, directoryDiscoverySignature, ignoredDiscoveryModel } from './channel-discovery-diff';
+import { directoryDiscoveryFailureReason } from './channel-onboarding';
 import { connectionCredentialsReady } from './connection-state';
 import { libraryRecord, modelLibrary } from './model-library';
 import { onboardingApi, prepareServerChannel } from './onboarding-client';
@@ -28,6 +29,16 @@ function modelListRequest(endpoint) {
     } catch { /* A missing or invalid address has no request preview. */ }
   }
   return { baseUrl, protocol, url, method: adapter?.method || 'GET' };
+}
+
+function discoveryConfigurationIssue({ provider, endpoint }) {
+  if (provider.status !== '已启用') return 'provider_unavailable';
+  if (endpoint.frozen) return 'connection_frozen';
+  if (endpoint.adapterDraft || !endpoint.interfaceType) return 'interface_not_configured';
+  if (endpoint.interfaceType === 'custom' && !endpoint.customAdapter?.models) return 'discovery_unsupported';
+  if (!modelListRequest(endpoint).url) return 'invalid_address';
+  if (!connectionCredentialsReady(endpoint, provider)) return 'credential_missing';
+  return '';
 }
 
 function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onRefresh, onConfigure, configureDisabled, close, error }) {
@@ -87,7 +98,7 @@ function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onR
       </Space>
       {demo ? <Notice>当前显示模拟数据，仅供预览。</Notice> : <>
         {active?.outdated && <Notice>连接配置或模型关联已变化，请重新获取模型列表。</Notice>}
-        {active?.receipt?.reason && <Notice error>{active.receipt.reason}</Notice>}
+        {active?.receipt?.reason && <Notice error>获取模型列表失败：{active.receipt.reason}</Notice>}
         {result?.source === 'mock' && <Notice>上游模型列表为模拟结果。</Notice>}
         {error && <Notice error>{error}</Notice>}
       </>}
@@ -162,17 +173,22 @@ export default function ChannelDirectoryDiscovery({ state, connections, ops, clo
         if (stop.current || !scope.current.ops.isCurrent()) break;
         setProgress({ done: index, total: targets.length, name: row.name });
         const data = { providerId: row.provider.id, endpointId: row.id, signature: row.signature };
-        if (row.provider.status !== '已启用' || row.endpoint.frozen || !row.endpoint.interfaceType ||
-          row.endpoint.interfaceType === 'custom' && !row.endpoint.customAdapter?.models || !connectionCredentialsReady(row.endpoint, row.provider)) {
-          results.push({ ...data, reason: '连接配置暂不支持检测' });
+        const configurationIssue = discoveryConfigurationIssue(row);
+        if (configurationIssue) {
+          results.push({ ...data, reason: directoryDiscoveryFailureReason(configurationIssue) });
           continue;
         }
         try {
           const channel = await prepareServerChannel(row.provider, row.endpoint);
           const result = await onboardingApi('/discover', { method: 'POST', body: { channelId: channel.id } });
-          if (result.signature !== channel.signature && channel.signature) throw Error('配置已变化');
-          results.push({ ...data, result: directoryDiscoveryReceipt(result) });
-        } catch { results.push({ ...data, reason: '上游模型列表检测失败' }); }
+          if (channel.signature && result.signature !== channel.signature) {
+            results.push({ ...data, reason: directoryDiscoveryFailureReason('configuration_changed') });
+          } else {
+            results.push({ ...data, result: directoryDiscoveryReceipt(result) });
+          }
+        } catch (issue) {
+          results.push({ ...data, reason: directoryDiscoveryFailureReason(issue.code ?? (issue instanceof TypeError ? 'network_error' : 'unknown')) });
+        }
       }
       if (mounted.current && results.length) {
         // The simulator saves its own receipts before a workspace command can record the comparison.

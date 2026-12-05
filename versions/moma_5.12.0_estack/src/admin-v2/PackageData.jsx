@@ -102,7 +102,7 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
     { title: '套餐 ID', dataIndex: 'packageId', width: 150, ellipsis: { showTitle: true } },
     { title: '实例 ID', dataIndex: 'id', width: 140, ellipsis: { showTitle: true } },
     { title: '用户 ID', dataIndex: 'userId', width: 140, ellipsis: { showTitle: true } },
-    { title: demo ? '用户名' : '租户名称', dataIndex: 'accountName', width: 100,
+    { title: demo ? '用户名' : '组织名称', dataIndex: 'accountName', width: 100,
       render: name => <span className="package-report-account-name" title={name}>{name}</span> },
     { title: '用户类型', dataIndex: 'accountType', width: 120, align: 'center',
       render: value => {

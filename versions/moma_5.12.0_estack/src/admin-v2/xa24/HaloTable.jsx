@@ -25,6 +25,19 @@ function valueAt(row, path) {
   return path == null ? undefined : row?.[path];
 }
 
+function indexColumns(tree, leaves, translate) {
+  return tree.map(column => {
+    if (!column.children?.length) return leaves.push(column) - 1;
+    return { title:translate(String(column.title ?? '')), align:column.align ?? 'center',
+      children:indexColumns(column.children, leaves, translate) };
+  });
+}
+
+function nativeColumnTree(layout, leaves) {
+  return layout.map(column => typeof column === 'number' ? leaves[column]
+    : { ...column, children:nativeColumnTree(column.children, leaves) });
+}
+
 function ColumnFilter({ title, options, values, multiple, onChange }) {
   const t = useChannelText();
   const id = useId();
@@ -51,13 +64,15 @@ function ColumnFilter({ title, options, values, multiple, onChange }) {
 }
 
 export default function HaloTable({
-  columns = [], dataSource = emptyRows, rowKey = 'id', empty = '暂无数据', rowSelection, scroll, loading, className,
+  columns: columnTree = [], dataSource = emptyRows, rowKey = 'id', empty = '暂无数据', rowSelection, scroll, loading, className,
   size = 'small', rowClassName, onRow, bordered, onChange, showHeader = true, 'aria-label': label,
   'aria-labelledby': labelledBy,
   pagination = false, renderPagination, expandedRowRender, rowExpandable, expandedRowKeys, defaultExpandedRowKeys,
   onExpand, onExpandedRowsChange, hideExpandedColumn, expandIcon,
 }) {
   const t = useChannelText();
+  const columns = [];
+  const columnLayout = indexColumns(columnTree, columns, t);
   const columnCache = useRef(null);
   const rowAttrs = useRef([]);
   const checkboxLabels = useRef([]);
@@ -207,7 +222,7 @@ export default function HaloTable({
     </span>);
     columnSpecs[index].title = null;
   });
-  const activeSignature = JSON.stringify([rowSelection && [selectionWidth, rowSelection.hideSelectAll], showExpansion, columnSpecs]);
+  const activeSignature = JSON.stringify([rowSelection && [selectionWidth, rowSelection.hideSelectAll], showExpansion, columnSpecs, columnLayout]);
   targets.set('empty', typeof empty === 'string' ? t(empty) : empty);
   const viewportHeight = typeof scroll?.y === 'number' ? scroll.y : Number(scroll?.y?.match?.(/^([0-9]+(?:\.[0-9]+)?)(?:px)?$/)?.[1]);
   const relativeHeight = typeof scroll?.y === 'string' && !Number.isFinite(viewportHeight) ? scroll.y : null;
@@ -316,12 +331,13 @@ export default function HaloTable({
     renderVue={target => {
       if (columnCache.current?.signature !== activeSignature || columnCache.current.target !== target) {
         // HaloE rebuilds its cell DOM when columns change. Keep column identity stable on selection and row updates.
-        const nativeColumns = columnSpecs.map(({ title, width, align, fixed, className, custom }, index) => ({
+        const nativeLeaves = columnSpecs.map(({ title, width, align, fixed, className, custom }, index) => ({
           key: columnKey(index), title: title ?? '', align, fixed, className,
           ...(Number.isFinite(width) && { minWidth: width, ...(fixed && { width }) }),
           ...(custom && { render: (_, { row }) => target(cellKey(row[nativeKey], index), 'span', visibleCell) }),
           ...(title === null && { renderHeader: () => target(headerKey(index), 'span', visibleCell) }),
         }));
+        const nativeColumns = nativeColumnTree(columnLayout, nativeLeaves);
         if (showExpansion) nativeColumns.unshift({ type: 'expand', width: 42, align: 'center' });
         if (rowSelection) nativeColumns.unshift({ type: 'selection', width: selectionWidth, align: 'center', hideSelectAll: rowSelection.hideSelectAll });
         columnCache.current = { signature: activeSignature, target, columns: nativeColumns };

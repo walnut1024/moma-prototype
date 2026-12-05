@@ -63,9 +63,14 @@ test('admin links existing accounts as ordinary members in a single organization
   assert.equal(denied.status, 403);
   const invalid = await save({ ...input, operationId:randomUUID(), data:{...input.data, userIds:[noPhone.id, 'unknown-account']} });
   assert.equal(invalid.status, 422);
+  const unassigned = await save({ ...input, operationId:randomUUID(), data:{...input.data, departmentId:'unassigned'} });
+  assert.equal(unassigned.status, 422);
+  assert.equal(unassigned.data.error.code, 'BUSINESS_BLOCKED');
+  assert.equal(unassigned.data.error.message, '部门不存在，请重新选择');
   const unchanged = await load();
   assert.equal(unchanged.revision, before.revision);
   assert.deepEqual(unchanged.organization.members, before.organization.members);
+  assert.deepEqual(unchanged.organization.audit, before.organization.audit);
 
   const saved = await save();
   assert.equal(saved.status, 200, JSON.stringify(saved.data.error));

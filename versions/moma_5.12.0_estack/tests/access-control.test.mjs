@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
+import { adminProjectListHref, tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
 import { sections, canAccessPage } from '../src/admin-v2/navigation.mjs';
-import { createTenantModelAuthorizationDemo } from '../src/admin-v2/tenant-model-authorization-demo.mjs';
+import { createTenantModelAuthorizationDemo, shouldShowTenantAuthorizationDemo } from '../src/admin-v2/tenant-model-authorization-demo.mjs';
 import { tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
 
 test('tenant detail links preserve list filters and distinguish accounts from tenants', () => {
@@ -25,9 +25,9 @@ test('user project affiliations stay inside explicit tenant membership', () => {
   assert.deepEqual(userAffiliations(state, 'missing'), []);
 });
 
-test('access control lists tenant and project management and keeps operations project reads tenant-scoped', () => {
-  const group = sections.find(row => row.title === '访问控制');
-  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '租户管理'], ['projects', '项目管理']]);
+test('access control lists organization management and keeps operations project reads tenant-scoped', () => {
+  const group = sections.find(row => row.title === '企业运营');
+  assert.deepEqual(group.items.map(row => row.children[0]), [['tenants', '组织管理']]);
   assert(!sections.find(row => row.id === 'commerce').items.some(row=>row.id==='enterprise'));
   assert.equal(canAccessPage('运营人员', 'tenants'), true);
   assert.equal(canAccessPage('运维人员', 'tenants'), false);
@@ -36,6 +36,16 @@ test('access control lists tenant and project management and keeps operations pr
   assert.equal(canAccessPage('平台管理员', 'projects'), true);
   assert.equal(canAccessPage('运营人员', 'projects'), false);
   assert.equal(canAccessPage('运营人员', 'projects', undefined, new URLSearchParams('tenant=a')), true);
+});
+
+test('project list links open the organization project tab with its own filters', () => {
+  const organization = { id:'a', type:'企业' };
+  assert.equal(
+    adminProjectListHref(new URLSearchParams('tenant=a&project=p1&tab=members&projectQuery=help&projectPage=2'), organization),
+    '#/admin-2/tenants?enterprise=a&tab=projects&projectQuery=help&projectPage=2',
+  );
+  assert.equal(adminProjectListHref(new URLSearchParams('tenant=p1'), { id:'p1', type:'个人', ownerId:'u1' }), '#/admin-2/tenants?personal=u1');
+  assert.equal(adminProjectListHref(new URLSearchParams()), '#/admin-2/tenants');
 });
 
 test('opening, limiting and removing a model preserve other models already granted to the tenant', () => {
@@ -80,16 +90,30 @@ test('tenant authorization demo covers grants, eligible services and stopped ser
     const granted = new Set(rules.map(rule=>rule.modelId));
     const candidates = [...catalogue].filter(([id,row])=>row.availability && !granted.has(id)).map(([id])=>id);
     const stopped = rules.find(({modelId})=>!catalogue.get(modelId)?.availability);
-    assert.equal(rules.length,2);
+    assert.equal(rules.length,5);
     assert.equal(candidates.length,3);
     assert.ok(stopped);
+    assert.equal(catalogue.get(granted.values().next().value).calls.values().next().value,'kb-chat-v1');
+    assert.equal(new Set(demo.models.map(model => model.modelId)).size,demo.models.length);
     assert.equal(catalogue.get(candidates[2]).availability,spacePolicy.internalTenantId ? '服务中' : '灰度上架');
     const apply = (operation,data) => tenantServiceTransaction(demo,{tenantId:tenant.id,operation,data}).changes[0].changes.modelRules;
     demoTenant.modelRules = apply('open-models',{modelIds:candidates.slice(0,2)});
-    assert.equal(demoTenant.modelRules.length,4);
+    assert.equal(demoTenant.modelRules.length,7);
     demoTenant.modelRules = apply('remove-model',{modelId:stopped.modelId});
-    assert.equal(demoTenant.modelRules.length,3);
+    assert.equal(demoTenant.modelRules.length,6);
     assert.throws(()=>apply('open-models',{modelIds:[stopped.modelId]}),/无法授权的模型服务/);
   }
   assert.deepEqual(tenant.modelRules,[{modelId:'saved-model',rpm:60,tpm:null}]);
+});
+
+test('built-in authorization examples yield to stored rules, grants and actual services', () => {
+  const tenant = {id:'zqzh',type:'企业',source:'内置演示',status:'正常'};
+  const published = {id:'catalog-demo-qwen',modelId:'sample-call',serviceReviewCase:'qwen',serviceMode:'standard',
+    visibility:'公开',listingStatus:'已上架',callsEnabled:true};
+  const state = {tenants:[tenant],grants:[],models:[published]};
+  assert.equal(shouldShowTenantAuthorizationDemo(state,tenant),true);
+  assert.equal(shouldShowTenantAuthorizationDemo(state,{...tenant,modelRules:[]}),false);
+  assert.equal(shouldShowTenantAuthorizationDemo({...state,grants:[{subjectType:'tenant',subjectId:tenant.id,modelIds:['saved']}]},tenant),false);
+  assert.equal(shouldShowTenantAuthorizationDemo({...state,models:[{...published,id:'available',serviceReviewCase:undefined}]},tenant),false);
+  assert.equal(shouldShowTenantAuthorizationDemo(state,{...tenant,source:'后台创建'}),false);
 });

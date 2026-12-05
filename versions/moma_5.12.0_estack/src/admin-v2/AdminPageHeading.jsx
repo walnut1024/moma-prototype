@@ -1,10 +1,11 @@
 import { Typography } from './xa24/HaloUI.jsx';
 import './admin-page-heading.css';
 
-export default function AdminPageHeading({ title, description, children, className, artwork }) {
+export default function AdminPageHeading({ title, titleControl, description, children, className, artwork }) {
   const heading = <>
     <div>
-      <Typography.Title heading={3} component="h1">{title}</Typography.Title>
+      <Typography.Title heading={3} component="h1" className={titleControl ? 'sr-only' : undefined}>{title}</Typography.Title>
+      {titleControl}
       {description && <Typography.Paragraph type="secondary">{description}</Typography.Paragraph>}
     </div>
     {children}

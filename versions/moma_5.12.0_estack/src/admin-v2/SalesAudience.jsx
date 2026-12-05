@@ -7,7 +7,7 @@ import { offerKey } from '../service-access.mjs';
 import { appProfile } from '../prototype-ui.mjs';
 
 export function salesAudienceLabel(state, scope) {
-  if (scope.openScope === 'all') return '全部租户';
+  if (scope.openScope === 'all') return '全部组织';
   return scope.tenantIds.map(id => state.tenants.find(row => row.id === id)?.name || id).join('、') || '未设置';
 }
 
@@ -25,7 +25,7 @@ export default function SalesAudience({ state, service, ops }) {
   const changed = tenantIds.length !== current.tenantIds.length || tenantIds.some(id => !current.tenantIds.includes(id));
   return <div className="ss-body">
     <Typography.Text>当前范围：{salesAudienceLabel(state, current)}</Typography.Text>
-    {canEditScope && <><Field label="销售对象租户" required>
+    {canEditScope && <><Field label="销售对象" required>
       <Select multiple filter value={tenantIds} optionList={choices} disabled={locked}
         style={{ width: '100%' }} onChange={ids => { setTenantIds(ids); ops.dirty(true); }}/>
     </Field>

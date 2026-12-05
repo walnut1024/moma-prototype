@@ -27,7 +27,9 @@
 
 ### 政企租户演示
 
-运行 `npm run dev:tenant-demo:5120` 启动独立内存库，再运行 `npm run dev:5120`。如果常规本地后端正在运行，两个命令使用同一个空闲 `MOMA_5120_BACKEND_PORT`。在 Vite 地址打开 `/ui-modified/#/admin-2/tenants?enterprise=zqzh`，登录账号为 `admin-001`，密码为 `moma-tenant-demo-5120`。进入「租户管理 → 政企演示账号」可查看顾宁、周婧、许明远三个虚构成员和「政务热线知识助手」项目。DeepSeek-V4-Flash-0731 和 GLM-5.3 经原型模拟验证后按租户范围上架。DeepSeek 已授权并订购，GLM 可继续授权。演示库退出后清除，下次启动重新创建。
+运行 `npm run dev:tenant-demo:5120` 启动独立内存库，再运行 `npm run dev:5120`。如果常规本地后端正在运行，两个命令使用同一个空闲 `MOMA_5120_BACKEND_PORT`。在 Vite 地址打开 `/ui-modified/#/admin-2/tenants?enterprise=zqzh`，登录账号为 `admin-001`，密码为 `moma-tenant-demo-5120`。进入「组织管理 → 中信银行」可查看顾宁、周婧、许明远三个虚构成员和「政务热线知识助手」项目。DeepSeek-V4-Flash-0731 和 GLM-5.3 经原型模拟验证后按租户范围上架。DeepSeek 已授权并订购，GLM 可继续授权。演示库退出后清除，下次启动重新创建。
+
+新初始化的演示库在「组织管理」中提供中信银行、中信建投、中信证券和中信集团。后三个单位用于列表和详情演示，管理员、项目和模型授权初始为空。
 
 ### 模型推理演示
 

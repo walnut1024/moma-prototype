@@ -19,6 +19,29 @@ const update = (collection, id, changes) => ({ type: 'update', collection, id, c
 const add = (collection, record) => ({ type: 'add', collection, record });
 const requestSignature = request => JSON.stringify([request?.operationId, request?.channelId, request?.confirmExpensive === true, request?.models?.map(model => Object.entries(model).sort(([left], [right]) => left.localeCompare(right)))]);
 const testModelFields = ['id', 'associationId', 'upstreamModelId', 'type', 'check', 'probe', 'dimensions', 'voice', 'imageSize', 'statusPath', 'maxOutputTokens'];
+const discoveryFailureReasons = {
+  provider_unavailable: '服务商已停用，请先启用服务商。',
+  connection_frozen: '连接已冻结，暂时无法获取模型列表。',
+  interface_not_configured: '连接尚未配置可用的接口格式。',
+  discovery_unsupported: '连接未配置模型列表接口，可通过「手动添加」接入模型。',
+  invalid_address: '模型列表请求地址无效，请检查连接配置。',
+  credential_missing: '当前连接缺少可用的 API 密钥，请检查密钥池。',
+  channel_not_found: '连接不存在或已变更，请重新打开连接后重试。',
+  configuration_changed: '连接配置已变化，请重新获取模型列表。',
+  request_timeout: '请求上游模型列表超时，请稍后重试。',
+  upstream_unauthorized: '上游鉴权失败，请检查当前连接的 API 密钥。',
+  upstream_forbidden: '上游拒绝访问模型列表，请检查账号权限。',
+  upstream_rate_limited: '上游触发限流，请稍后重试。',
+  invalid_response: '上游返回的模型列表格式不符合接口要求。',
+  insufficient_balance: '上游账号余额或配额不足。',
+  network_error: '无法连接模型列表服务，请稍后重试。',
+  unknown: '暂未取得具体失败原因，请稍后重试。',
+};
+const persistedDiscoveryFailureReasons = new Set(Object.values(discoveryFailureReasons));
+export function directoryDiscoveryFailureReason(code) {
+  return Object.hasOwn(discoveryFailureReasons, code) ? discoveryFailureReasons[code] : discoveryFailureReasons.unknown;
+}
+
 function assertNoSecrets(value) {
   if (!value || typeof value !== 'object') return;
   for (const [key, item] of Object.entries(value)) {
@@ -213,7 +236,7 @@ export function channelOnboardingTransaction(state, { operation, data = {} }) {
       const endpoint = state.endpoints.find(item => item.id === row?.endpointId && item.providerId === provider?.id && !item.deletedAt);
       if (!provider || !endpoint || row.signature !== directoryDiscoverySignature(provider, endpoint)) throw Error('连接或当前模型关联已经变化，请重新检测');
       const result = row.result ? directoryDiscoveryReceipt(row.result) : null;
-      if (!result && !['连接配置暂不支持检测', '上游模型列表检测失败'].includes(row.reason)) throw Error('未获取原因无效');
+      if (!result && !persistedDiscoveryFailureReasons.has(row.reason)) throw Error('未获取原因无效');
       const reason = result ? '' : row.reason;
       return update('endpoints', endpoint.id, { directoryDiscovery: { taskId, signature: row.signature, result, reason, discoveredAt: now } });
     });

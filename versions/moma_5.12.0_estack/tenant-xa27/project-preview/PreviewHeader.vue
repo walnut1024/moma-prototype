@@ -1,8 +1,8 @@
 <template>
   <header class="xa-preview-header">
     <div class="xa-preview-brand">
-      <span class="xa-preview-brand-mark"><img :src="logo" alt="" /></span>
-      <span>雄安国际TOKEN服务平台</span>
+      <span class="xa-preview-brand-mark"><img :src="brand?.logo || logo" alt="" @error="restoreLogo" /></span>
+      <span>{{ brand?.userConsoleName || '雄安国际TOKEN服务平台' }}</span>
     </div>
     <div class="xa-header-controls">
       <nav class="xa-edition-switch" aria-label="版本切换">
@@ -35,6 +35,12 @@ import { DEMO_BASE, PLANNING_BASE } from '../../src/prototype-ui.mjs'
 import { tenantXa27EditionBase } from '../../src/tenant-xa27-navigation.mjs'
 import { workspaceSession, workspaceState } from './workspaceNavigation'
 import { marketRequest } from '../tenant-preview/live.js'
+
+defineProps({ brand: Object })
+function restoreLogo(event) {
+  const image = event.currentTarget
+  if (image.getAttribute('src') !== logo) image.src = logo
+}
 
 const route = useRoute()
 const { proxy } = getCurrentInstance()

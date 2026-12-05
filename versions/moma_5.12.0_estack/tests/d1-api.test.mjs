@@ -218,6 +218,66 @@ test('reference edits persist through HTTP without requiring hidden tasks or dis
  assert.equal((await request('/model-operations/commands',{method:'POST',session:readonlyToken,key:crypto.randomUUID(),body:{...body,operationId:crypto.randomUUID(),expectedRevision:next.revision}})).status,403);
 });
 
+test('model material commands accept 5000 Chinese summary characters and reject 5001', async () => {
+  const { materialBase, metadata } = await import('../src/admin-v2/model-operations.js');
+  const summary = '模'.repeat(5000);
+  const initial = { modelId: 'qa-cn-summary-' + randomBytes(4).toString('hex'), name: '模型简介测试',
+    type: 'text', description: summary, profile: { descriptionEn: 'Test summary' } };
+  let state = (await request('/model-operations')).data;
+  const commit = (operation, data) => {
+    const operationId = crypto.randomUUID();
+    return request('/model-operations/commands', { method: 'POST', key: operationId, body: {
+      operationId, expectedRevision: state.revision, action: { type: 'modelOperations', operation, data },
+    } });
+  };
+  const create = await commit('templateSave', initial);
+  assert.equal(create.status, 200, create.data.error?.message);
+  state = (await request('/model-operations')).data;
+  const record = state.modelTemplates.find(row => row.modelId === initial.modelId);
+  assert.equal(record?.description, summary);
+
+  const tooLong = summary + '型';
+  const edit = await commit('templatePublish', {
+    id: record.id, confirmed: true, expectedBase: materialBase(state, record),
+    value: { ...metadata(record), description: tooLong },
+  });
+  const imported = await commit('templateImport', { models: [{
+    ...initial, modelId: initial.modelId + '-import', description: tooLong, profile: {},
+  }] });
+  for (const rejected of [edit, imported]) {
+    assert.equal(rejected.status, 422);
+    assert.equal(rejected.data.error.message, '模型中文简介最多 5000 字');
+  }
+  const next = (await request('/model-operations')).data;
+  assert.equal(next.revision, state.revision);
+  assert.equal(next.modelTemplates.find(row => row.id === record.id)?.description, summary);
+  assert(!next.modelTemplates.some(row => row.modelId === initial.modelId + '-import'));
+});
+
+test('model material import persists summaries, tags and context for a visual model', async () => {
+  const state = (await request('/model-operations')).data;
+  const modelId = 'qa-import-visual-' + randomBytes(4).toString('hex');
+  const material = { modelId, name: '视觉资料导入', type: 'image', description: '中文简介',
+    profile: { descriptionEn: 'Image model summary', tags: ['图像', '创作'] } };
+  const commit = context => {
+    const operationId = crypto.randomUUID();
+    return request('/model-operations/commands', { method: 'POST', key: operationId, body: {
+      operationId, expectedRevision: state.revision, action: { type: 'modelOperations', operation: 'templateImport',
+        data: { models: [{ ...material, capabilities: { context } }] } },
+    } });
+  };
+  const invalid = await commit(0);
+  assert.equal(invalid.status, 422);
+  assert.equal(invalid.data.error.message, '上下文上限必须为正整数');
+  const imported = await commit(1024);
+  assert.equal(imported.status, 200, imported.data.error?.message);
+  const record = (await request('/model-operations')).data.modelTemplates.find(row => row.modelId === modelId);
+  assert.equal(record.description, material.description);
+  assert.equal(record.profile.descriptionEn, material.profile.descriptionEn);
+  assert.deepEqual(record.profile.tags, material.profile.tags);
+  assert.equal(record.capabilities.context, 1024);
+});
+
 test('provider material commands preserve stable identities, validate display fields and register a model without a channel', async () => {
   let state = (await request('/model-operations')).data;
   const code = 'qa-material-' + randomBytes(4).toString('hex');

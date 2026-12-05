@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { EMessage } from '@cmss-bfs/haloe/dist/es/index.js';
 import TableFieldHelp from '../components/TableFieldHelp';
-import { XaButton as Button, XaInput as Input, XaModal as Modal, XaSelect as Select,
+import { XaButton as Button, XaModal as Modal, XaSelect as Select,
   XaTabs as Tabs, XaTag as Tag } from './xa24/HaloComponents.jsx';
 import { XaRadio as Radio, XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
 import { XaDatePicker as DatePicker } from './xa24/HaloDatePicker.jsx';
@@ -14,7 +14,7 @@ import ModelPerformanceChart from './ModelPerformanceChart';
 import ModelPerformanceScenes from './ModelPerformanceScenes.jsx';
 import Xa28ChartIcon from './Xa28ChartIcon';
 import { chartColor, formatMetric, histogramCard, lineCard, ringCard } from './model-performance-charts';
-import { defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance, performanceBucketCount, performanceGrain, performanceOptions } from './model-performance-data.mjs';
+import { defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance, performanceBucketCount, performanceOptions } from './model-performance-data.mjs';
 import { createModelPerformanceDemo } from './model-performance-demo.mjs';
 import './model-performance.css';
 
@@ -175,10 +175,6 @@ export default function ModelPerformancePage({ state }) {
     <AdminPageHeading title={t('模型性能')} className="xa24-entry-header" artwork={performanceArtwork}
       description={t('观察模型请求量、延迟和成功率等实时指标。', 'Monitor live model request volume, latency, and success rates.')}/>
     <form className="performance-filters xa24-page-card xa24-toolbar" aria-label="模型性能筛选" onSubmit={query}>
-      <div className="filter-field filter-granularity">
-        <label htmlFor={`${labelId}-grain`}>显示粒度</label>
-        <Input id={`${labelId}-grain`} value={performanceGrain(draft) === 'hour' ? '按小时' : '按天'} readOnly/>
-      </div>
       <div className="filter-field filter-range">
         <span id={`${labelId}-range`}>时间范围</span>
         <DatePicker className="performance-range-picker" aria-labelledby={`${labelId}-range`} type="dateTimeRange" format="yyyy-MM-dd HH:mm"

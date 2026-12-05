@@ -80,7 +80,7 @@ function AnnouncementEditor({ formId, onSubmit, draft, update, busy, errorField,
     </Field>
     <Field label="公告正文" required error={fieldError('body')}>
       <TextArea className="announcement-body-input" value={draft.body} disabled={busy} maxLength={1200} maxCount={1200} rows={8} resize="vertical"
-        placeholder={t('说明发生了什么、影响范围，以及租户需要做什么。')} onChange={body => update({ body })}/>
+        placeholder={t('说明发生了什么、影响范围，以及组织需要做什么。')} onChange={body => update({ body })}/>
     </Field>
     <AdminDescriptions className="announcement-audience" data={[{ key: '发布范围', value: t(scopes.all) }]}/>
     <div className="announcement-time">
@@ -283,7 +283,7 @@ export default function AnnouncementManagement({ accountId, dirtyRef }) {
       <Button theme="solid" type="danger" onClick={dismiss}>{t('放弃本次修改')}</Button></>,
   };
   const visibleRecord = mode === 'preview' ? { ...draft, title: draft.title.trim(), body: draft.body.trim() } : focusedRecord;
-  const confirmation = mode === 'withdraw' ? t('撤回后，租户控制台将停止展示这条公告。') : t('退出后，此次填写的内容将丢失。');
+  const confirmation = mode === 'withdraw' ? t('撤回后，用户控制台将停止展示这条公告。') : t('退出后，此次填写的内容将丢失。');
   const audience = visibleRecord
     ? { key: '发布范围', value: t(scopes[mode === 'preview' ? 'all' : visibleRecord.scope]) || '—' } : null;
   const metadata = visibleRecord ? [

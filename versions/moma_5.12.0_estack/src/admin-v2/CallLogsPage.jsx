@@ -37,7 +37,7 @@ const combinedFields = { modelName: 'callId', keyName: 'keyDisplayId' };
 const requestColumns = [
   ['Request ID', 'requestId'], ['开始时间', 'at', observationTime], ['模型名称/调用标识', 'modelName'],
   ['请求结果', 'outcome', value => outcomes[value]], ['总耗时（ms）', 'duration'], ['连接', 'channelName'],
-  ['所属租户', 'tenantName'], ['HTTP 状态码', 'status'], ['首包延迟（ms）', 'firstPacket'], ['首 Token 时延（ms）', 'ttft'],
+  ['所属组织', 'tenantName'], ['HTTP 状态码', 'status'], ['首包延迟（ms）', 'firstPacket'], ['首 Token 时延（ms）', 'ttft'],
   ['服务商', 'providerName'], ['服务商 ID', 'provider'], ['连接 ID', 'channel'],
   ['总 Token', 'total'], ['输入 Token', 'input'], ['输出 Token', 'output'],
   ['请求来源', 'source'], ['调用类型', 'purpose', value => purposeLabels[value]], ['项目', 'projectName'], ['项目 ID', 'project'],
@@ -46,13 +46,13 @@ const requestColumns = [
 const preflightNames = new Map(preflightTypes);
 const preflightCodeNames = {
   auth_rejected: 'API Key 无效', invalid_request: '请求参数不正确', rate_limit_exceeded: '请求超过限流阈值',
-  key_expired: 'API Key 已到期', ip_not_allowed: '来源 IP 不在白名单内', customer_unavailable: '租户空间不可用',
+  key_expired: 'API Key 已到期', ip_not_allowed: '来源 IP 不在白名单内', customer_unavailable: '组织空间不可用',
   INTERNAL_SPACE: '密钥类型不适用',
 };
 const preflightColumns = [
   ...requestColumns.slice(0, 3), ['前置错误类型', 'preflightType', value => preflightNames.get(value)],
   ['HTTP 状态码', 'status'], ['失败原因', 'errorReason', (value, row) => value ?? row.code ?? '未采集'],
-  ['错误码', 'code'], ['所属租户', 'tenantName'],
+  ['错误码', 'code'], ['所属组织', 'tenantName'],
 ];
 const upstreamColumns = [
   ['客户 Request ID', 'requestId'], ['Session ID', 'sessionId'], ['上游 Request ID', 'upstreamRequestId'],
@@ -60,7 +60,7 @@ const upstreamColumns = [
   ['上游模型', 'upstreamModelId'], ['上游状态', 'outcome', value => outcomes[value]],
   ['上游 HTTP 状态码', 'status'], ['耗时（ms）', 'duration'], ['错误码', 'code'],
   ['失败/成功原因', 'errorReason', (value, row) => row.outcome === 'success' ? row.successReason || '上游响应成功' : value],
-  ['所属租户', 'tenantName'], ['项目', 'projectName'],
+  ['所属组织', 'tenantName'], ['项目', 'projectName'],
 ];
 const logViews = {
   requests: { label: '客户请求', title: '请求记录', columns: requestColumns, icon: FileOutput },

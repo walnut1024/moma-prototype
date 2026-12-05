@@ -163,7 +163,7 @@ function checkedMarketScope(state, input) {
   const tenants = new Set(marketScopeOptions(state).map(row => row.value));
   const ids = input?.tenantIds;
   if (!Array.isArray(ids) || !ids.length || ids.length > 100 || new Set(ids).size !== ids.length ||
-    ids.some(id => !tenants.has(id))) throw Error('请选择有效的可见范围（最多 100 个租户）');
+    ids.some(id => !tenants.has(id))) throw Error('请选择有效的可见范围（最多 100 个组织）');
   return { ...emptyScope, type: 'selected', tenantIds: ids };
 }
 
@@ -205,7 +205,7 @@ export function marketCardIssues(card, services) {
     !card.content?.name?.trim() || !card.content?.description?.trim() ? '请补齐模型展示名称和简介' : '',
     !card.shown.length || card.shown.some(id => !card.linked.includes(id) || !available.has(id))
       ? '请至少选择一个已启动的关联服务' : '',
-    card.scope.type === 'selected' && !countScope(card.scope) ? '请至少选择一个租户' : '',
+    card.scope.type === 'selected' && !countScope(card.scope) ? '请至少选择一个组织' : '',
   ].filter(Boolean);
 }
 

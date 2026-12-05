@@ -15,6 +15,17 @@ const snapshots = {
 
 // Large browser seed catalogues must not allocate all their objects on a free Worker cold start.
 export const modelWorkerDataPlugin={name:'lazy-model-reference-data',setup(build){
+  build.onLoad({ filter: /\/server\/workbench-requirements-content\.js$/ }, async () => {
+    const source = process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML;
+    if (!source) return;
+    const html = await readFile(source, 'utf8');
+    if (!html.trim()) throw new Error('管理工作台需求文档为空');
+    return {
+      contents: 'export default ' + JSON.stringify(html) + ';',
+      loader: 'js',
+      watchFiles: [source],
+    };
+  });
   const snapshot = process.env.MOMA_WORKER_SNAPSHOT;
   if (snapshot && !Object.hasOwn(snapshots, snapshot)) throw new Error('Unknown Worker source snapshot: ' + snapshot);
   const input = path => {

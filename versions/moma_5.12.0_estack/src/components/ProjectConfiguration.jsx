@@ -66,8 +66,8 @@ export function ProjectFields({ value, setValue, tenant, xa26 = false, nameInput
 }
 
 export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
-  const { Button, Input, Modal, Select } = useProjectControls();
-  const xa26 = useContext(TenantXa26Context) && !tenant.systemAdministrator;
+  const { Button, Input, Modal } = useProjectControls();
+  const xa26 = useContext(TenantXa26Context);
   const modalRender = useProjectDialogAria(xa26);
   const [draft,setDraft] = useState({name:'',description:''});
   const [options] = useState(()=>saveOptions(tenant));
@@ -75,7 +75,6 @@ export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
   const [nameError, setNameError] = useState('');
   const [saving,setSaving] = useState(false);
   const nameInput = useRef(null);
-  const administrators = tenant.systemAdministrator ? tenant.organization.members.filter(row=>row.status==='已加入') : [];
 
   async function submit(event) {
     event.preventDefault();
@@ -89,8 +88,7 @@ export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
     setError('');
     let created;
     try {
-      created = await tenant.createProject({name:draft.name,description:draft.description,
-        ...(tenant.systemAdministrator && {administratorId:draft.administratorId})},options);
+      created = await tenant.createProject({name:draft.name,description:draft.description},options);
     } catch (issue) { setError(issue.message); }
     finally { setSaving(false); }
     if (created) onCreated(created);
@@ -100,12 +98,8 @@ export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
     closable={!saving} onCancel={onClose} width={xa26 ? 510 : undefined} modalRender={modalRender}
     maskStyle={xa26 ? { background:'rgba(31,31,33,.4)' } : undefined}
     className={xa26 ? 'project-modal xa26-project-overlay xa27-project-create' : 'project-modal'}>
-    {!xa26 && <p className="project-muted">{tenant.systemAdministrator ? '所属租户' : '所属空间'} · {tenant.identity.tenantName}</p>}
+    {!xa26 && <p className="project-muted">所属空间 · {tenant.identity.tenantName}</p>}
     <form className="project-form" noValidate={xa26} onSubmit={submit} onInvalid={event=>{setError('请填写项目名称');event.target.focus();}}>
-      {tenant.systemAdministrator && <label>项目管理员
-        <Select aria-label="项目管理员" value={draft.administratorId} onChange={administratorId=>setDraft({...draft,administratorId})}
-          optionList={administrators.map(row=>({value:row.id,label:row.name+' · '+row.account}))} />
-      </label>}
       <ProjectFields tenant={tenant} value={draft} setValue={value => { setDraft(value); if (value.name.trim()) setNameError(''); }}
         xa26={xa26} nameInput={xa26 ? nameInput : undefined} nameError={nameError} />
       {xa26 && <label><span><span className="xa27-project-required" aria-hidden="true">* </span>项目负责人</span>
@@ -120,9 +114,9 @@ export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
   </Modal>;
 }
 
-export function ProjectMembers({ tenant, project, adminMembers }) {
+export function ProjectMembers({ tenant, project }) {
   const { Button, Modal, Select, Table } = useProjectControls();
-  const xa26 = useContext(TenantXa26Context) && !adminMembers;
+  const xa26 = useContext(TenantXa26Context);
   const modalRender = useProjectDialogAria(xa26);
   const members = tenant.projectMembers[project.id] || [];
   const canManage = project.canManage && project.status !== '已删除';
@@ -153,7 +147,6 @@ export function ProjectMembers({ tenant, project, adminMembers }) {
   };
   const closeMemberEditor = () => { setEditor(null); setFeedback(null); };
   const owner = tenant.organization.members?.find(row => row.userId === project.ownerId);
-  const statuses = new Map(adminMembers?.map(row=>[row.id,row]));
   const memberOptions = eligible.map(row => ({ value:row.id, label:row.name + (row.departmentId ? ' · ' + departmentPath(tenant.organization.departments, row.departmentId === tenant.organization.rootId ? 'root' : row.departmentId) : '') }));
   const columns = [
     { title:'成员', render:(_, row) => <span id={'project-member-' + row.id}>{row.name}{row.self ? '（本人）' : ''}
@@ -166,10 +159,6 @@ export function ProjectMembers({ tenant, project, adminMembers }) {
         optionList={projectRoleOptions} disabled={saving} onChange={value => save(row.id, value)} />
       : projectRoleLabel(value) },
     ...(xa26 ? [{ title:'权限', render:(_, row) => roleScope(row.role) }] : []),
-    ...(adminMembers ? [
-      { title:'企业成员状态', render:(_,row)=>statuses.get(row.id)?.memberStatus ?? '已启用' },
-      { title:'登录身份状态', render:(_,row)=>statuses.get(row.id)?.loginStatus ?? '已启用' },
-    ] : []),
     ...(canManage ? [{ title:'操作', render:(_, row) => row.inactive ? '—' : <>
       {xa26 && <Button theme="borderless" disabled={saving} onClick={() => setMemberEditor(row)}>调整角色</Button>}
       <Button theme="borderless" disabled={saving} onClick={() => {
@@ -190,10 +179,7 @@ export function ProjectMembers({ tenant, project, adminMembers }) {
       <Button htmlType="submit" theme="solid" disabled={saving || !eligible.some(row => row.id === choice)}>添加成员</Button>
     </form>}
     {feedback && !removing && !editor && <p className={feedback.error ? 'project-error' : undefined} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
-    <Table columns={columns} dataSource={[
-      ...members.filter(row=>row.role),
-      ...(adminMembers || []).filter(row=>row.inactive && !members.some(member=>member.id===row.id)),
-    ]} rowKey="id" pagination={false} size="small"
+    <Table columns={columns} dataSource={members.filter(row=>row.role)} rowKey="id" pagination={false} size="small"
       scroll={{x:xa26 ? 'max(100%, 540px)' : 500}} empty="暂无项目成员" />
     {xa26 && <Modal visible={Boolean(editor)} title={editor?.member ? '保存角色' : '添加成员'} width={510} footer={null} modalRender={modalRender}
       className="xa26-project-overlay xa27-project-confirm" maskStyle={{ background:'rgba(31,31,33,.4)' }}

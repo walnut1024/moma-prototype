@@ -3,7 +3,7 @@ import { resourceId } from '../resource-id.mjs';
 import { offerKey } from '../service-access.mjs';
 import { servicePurpose } from './service-purpose.js';
 import {serviceModelSources} from './supply-models.js';
-import { normalizeModelProfile, requireModelBasics, normalizeServiceModel, serviceMetadataReady } from './model-profile.js';
+import { MODEL_SUMMARY_MAX_LENGTH, normalizeModelProfile, requireModelBasics, normalizeServiceModel, serviceMetadataReady } from './model-profile.js';
 import { activeModelSalePrice, activeProviderPrice, providerServices, providerServiceId, serviceSourceIds, serviceNameInUse, DUPLICATE_SERVICE_NAME } from './service-workspace.js';
 import { routingChannels, routingStatus } from './service-routing.js';
 import { addCatalogueExamples } from './model-catalogue-examples.js';
@@ -176,7 +176,8 @@ export function modelManagementSeed(models, endpoints, supplyPrices, providers) 
 
 function capabilities(value = {}, type, catalogue = false) {
   const supplied = key => value[key] != null && value[key] !== '';
-  if (['text', 'multimodal', 'embedding', 'rerank'].includes(type) && (!catalogue || supplied('context')) && (!Number.isSafeInteger(Number(value.context)) || Number(value.context) < 1)) throw new Error('上下文上限必须为正整数');
+  const validateContext = catalogue ? supplied('context') : ['text', 'multimodal', 'embedding', 'rerank'].includes(type);
+  if (validateContext && (!Number.isSafeInteger(Number(value.context)) || Number(value.context) < 1)) throw new Error('上下文上限必须为正整数');
   if (['text', 'multimodal'].includes(type) && (!catalogue || supplied('output')) && (!Number.isSafeInteger(Number(value.output)) || Number(value.output) < 1 || (value.context && Number(value.output) > Number(value.context)))) throw new Error('输出上限必须为正整数且不能超过上下文上限');
   for (const key of ['streaming', 'tools']) if (supplied(key) && typeof value[key] !== 'boolean') throw new Error('调用能力需选择支持、不支持或待确认');
   return { streaming: catalogue && value.streaming == null ? null : Boolean(value.streaming), tools: catalogue && value.tools == null ? null : Boolean(value.tools), context: supplied('context') ? Number(value.context) : null, output: supplied('output') ? Number(value.output) : null };
@@ -236,7 +237,11 @@ export function modelTransaction(state, action) {
     const identifierLabel = action.catalogue ? '模型编码' : '模型 ID';
     if (creating && action.catalogue) requireModelSlug(modelId);
     if (!modelId || !compact && !/^[a-z0-9][a-z0-9._:/-]{0,79}$/.test(modelId)) throw new Error(identifierLabel + '需使用小写字母、数字或 . _ : / -，最多 80 字符');
-    if (!data.name?.trim() || !draftId && !action.catalogue && !allowIncompleteProfile && !data.description?.trim()) throw new Error('模型展示名称和介绍必填');
+    const description = data.description?.trim() || '';
+    if (!data.name?.trim() || !draftId && !action.catalogue && !allowIncompleteProfile && !description) throw new Error('模型展示名称和介绍必填');
+    if (action.catalogue && description.length > MODEL_SUMMARY_MAX_LENGTH && description !== model?.description?.trim()) {
+      throw new Error(`模型中文简介最多 ${MODEL_SUMMARY_MAX_LENGTH} 字`);
+    }
     if (!draftId && (typeof data.type !== 'string' || (data.type !== 'other' && !Object.hasOwn(MODEL_TYPES, data.type)))) {
       throw new Error('请选择有效的模型类型');
     }
@@ -248,7 +253,7 @@ export function modelTransaction(state, action) {
     if (profile.maxInput && declaredCapabilities.context && profile.maxInput > declaredCapabilities.context) throw new Error('最大输入不能超过上下文上限');
     const fields = {
       modelId, name: initializingService && source ? source.name : data.name.trim(),
-      maker: data.profile?.authorId === '' && data.profile.author === '' ? '' : profile.author || data.maker || model?.maker || '', description: data.description?.trim() || '',
+      maker: data.profile?.authorId === '' && data.profile.author === '' ? '' : profile.author || data.maker || model?.maker || '', description,
       type: data.type, usageUnit: data.usageUnit, profile, capabilities: declaredCapabilities,
       ...(creatingService && { serviceManaged: true, purpose: data.purpose || 'commercial' }),
       ...(creatingService && source && { templateId: source.id }),

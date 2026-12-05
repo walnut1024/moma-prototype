@@ -96,7 +96,24 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.equal(beforeLogin.users.find(row=>row.id==='user-personal-demo-002').lastLoginAt,undefined);
     assert.equal(accountDataSourceLabel(beforeLogin.tenants.find(row=>row.id==='personal-demo-002')),'导入样例');
     assert.equal(accountDataSourceLabel(beforeLogin.tenants.find(row=>row.id==='tenant-gov')),'导入样例');
-    assert.deepEqual(managedEnterpriseTenants(beforeLogin).map(row=>row.id),['zqzh']);
+    const demoUnits = [
+      ['zqzh','中信银行'],
+      ['zqzh-citic-jiantou','中信建投'],
+      ['zqzh-citic-securities','中信证券'],
+      ['zqzh-citic-group','中信集团'],
+    ];
+    const managedUnits = managedEnterpriseTenants(beforeLogin);
+    assert.deepEqual(managedUnits.map(row=>[row.id,row.name]),demoUnits);
+    for (const [id,name] of demoUnits) {
+      assert.equal(accountDataSourceLabel(managedUnits.find(row=>row.id===id)), '内置演示');
+      assert.equal(beforeLogin.organizations.find(row=>row.tenantId===id && row.parentId===null)?.name, name);
+    }
+    for (const [id] of demoUnits.slice(1)) {
+      assert.equal(managedUnits.find(row=>row.id===id).ownerId,undefined);
+      assert(!beforeLogin.memberships.some(row=>row.tenantId===id));
+      assert(!beforeLogin.projects.some(row=>row.tenantId===id));
+      assert(!beforeLogin.grants.some(row=>row.subjectId===id));
+    }
     assert.equal(privateEnterprise(beforeLogin).id,'zqzh');
     assert.deepEqual(filterIndividualAccounts(beforeLogin).map(row=>row.tenant.id),['grzh']);
     assert.deepEqual(filterIndividualAccounts(beforeLogin,{source:'builtin'}).map(row=>row.tenant.id),['grzh']);
@@ -109,6 +126,7 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.match(business.cookie,/^moma5120_v2_market=/);
     assert.equal(admin.data.account.role,'平台管理员');
     assert.equal(business.data.tenant.type,'企业');
+    assert.equal(business.data.tenant.name,'中信银行');
     assert.equal(personal.data.tenant.type,'个人');
     assert.equal((await customerLogin('grzh','enterprise',passwords.grzh)).status,401);
     assert.equal((await customerLogin('yyg','enterprise',passwords.yyg)).status,401);
@@ -369,6 +387,9 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.equal(openedPersonal.data.tenant.id,newPerson.ids.tenant);
     assert.equal((await adminCommand({type:'individual',operation:'edit',tenantId:'grzh',data:{nickname:'个人演示改名'}})).status,200);
     assert.equal((await request('market/workspace',{cookie:personal.cookie})).data.profile.name,'个人演示改名');
+    const demoGroupId = 'zqzh-citic-group';
+    const savedDemoName = '中信集团演示改名';
+    assert.equal((await adminCommand({type:'enterprise',operation:'edit',tenantId:demoGroupId,data:{name:savedDemoName}})).status,200);
 
     const runtime=app.artifacts.find(row=>row.type==='运行时镜像' && row.validation==='通过' && row.status==='可运行');
     const cluster=app.clusters.find(row=>row.status==='运行中' && row.totalGpu>row.allocatedGpu);
@@ -407,6 +428,9 @@ test('the preset administrator and customers share D1 while their workspaces sta
     local=null;
     local=await startLocalBackend({ persistPath, loginHashes, presets:true });
     assert.deepEqual(await readGlobal(), values);
+    const restored = (await request('application',{cookie:admin.cookie})).data;
+    assert.equal(restored.tenants.find(row=>row.id===demoGroupId)?.name,savedDemoName);
+    assert.equal(restored.organizations.find(row=>row.tenantId===demoGroupId && row.parentId===null)?.name,savedDemoName);
     const registeredAgain=await customerLogin(phone,'personal',password);
     assert.equal(registeredAgain.status,200);
     assert.equal(registeredAgain.data.tenant.id,registered.data.tenant.id);

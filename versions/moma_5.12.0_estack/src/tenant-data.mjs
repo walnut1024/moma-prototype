@@ -88,7 +88,7 @@ export function addExistingOrganizationMembers({ state, identity, link }, { user
     throw Error('必须保留根部门和有效企业管理员');
   }
   const department = organization.departments.find(row => row.id === departmentId && row.status !== '停用');
-  if (departmentId !== 'unassigned' && !department) throw Error('部门不存在，请重新选择');
+  if (!department) throw Error('部门不存在，请重新选择');
   if (!Array.isArray(userIds) || !userIds.length || new Set(userIds).size !== userIds.length) throw Error('请选择有效的平台账号');
   if (organization.members.length + userIds.length > 1000) throw Error('企业成员不能超过 1000 人');
 
