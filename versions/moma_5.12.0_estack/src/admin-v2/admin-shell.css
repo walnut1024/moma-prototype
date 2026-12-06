@@ -217,7 +217,6 @@
 .v2-module-tabs { margin-inline: var(--v2-layout-gap); }
 .channel-workspace-tab-label { display: inline-flex; align-items: center; gap: 8px; }
 .channel-management-tabs > .haloe-tabs-line .haloe-tabs-tab { padding-block: 7px 6px; }
-.channel-health-heading { margin-block-end: 12px; }
 
 @media (max-width: 900px) {
   .admin-v2 { grid-template-columns: minmax(0, 1fr); }

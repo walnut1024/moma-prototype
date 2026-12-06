@@ -46,8 +46,8 @@ function MetricSparkline({ labels, values, label, format }) {
       grid: { top: 3, bottom: 3, left: 3, right: 3 }, tooltip: { trigger: 'axis', appendToBody: true, valueFormatter: format },
       xAxis: { type: 'category', show: false, data: labels.slice(first, end), boundaryGap: trendValues.length < 2 },
       yAxis: { type: 'value', show: false, scale: true },
-      series: [{ type: 'line', name: label, data: trendValues, showAllSymbol: true,
-        symbolSize: trendValues.length < 2 ? 4 : 2, lineStyle: { width: 1.5 } }] }}/>;
+      series: [{ type: 'line', name: label, data: trendValues, smooth: true, smoothMonotone: 'x',
+        showSymbol: false, symbol: 'none', lineStyle: { width: 1.5 } }] }}/>;
 }
 
 function MetricTrend({ row, field, label, format, labels, summaries, onTrend }) {
@@ -65,11 +65,11 @@ const missingMetric = <span className="channel-health-metric">
   <span className="channel-health-value channel-health-value-missing">—</span>
 </span>;
 
-function Availability({ uptime }) {
+function Availability({ uptime, sampleLabel }) {
   if (uptime?.available == null) return <Tooltip content="最近 3 天内暂无可统计的上游响应。">
     {missingMetric}
   </Tooltip>;
-  const details = <div>{uptime.periods.map(period => <div key={period.label}>
+  const details = <div>{sampleLabel && <div>{sampleLabel}</div>}{uptime.periods.map(period => <div key={period.label}>
     {period.label} · {period.count ? `${period.success} / ${period.count} 次成功` : '暂无可统计响应'}
   </div>)}</div>;
   return <div className="channel-health-metric">
@@ -77,12 +77,13 @@ function Availability({ uptime }) {
       labels={uptime.periods.map(period => period.label)}
       values={uptime.periods.map(period => period.rate)}/>
     <Tooltip content={details}>
-      <span className="channel-health-value" tabIndex={0}>{availabilityPercent(uptime.available)}</span>
+      <span className="channel-health-value" tabIndex={0}
+        aria-label={sampleLabel ? `${availabilityPercent(uptime.available)} ${sampleLabel}` : undefined}>{availabilityPercent(uptime.available)}</span>
     </Tooltip>
   </div>;
 }
 
-export default function ChannelHealthTable({ rows, labels, summaries, simulated, canManageChannels, onTrend, loading }) {
+export default function ChannelHealthTable({ rows, labels, summaries, sampleGroups, canManageChannels, onTrend, loading }) {
   const t = useChannelText();
   const trend = (field, label, format) => ({
     title: headers[field] ? metricHeader(label, headers[field]) : label, dataIndex: field, width: metricColumnWidth,
@@ -97,7 +98,7 @@ export default function ChannelHealthTable({ rows, labels, summaries, simulated,
       <Typography.Text size="small" type="secondary" ellipsis={{ showTooltip: true }}>{row.providerName || '服务商未采集'}</Typography.Text>
     </div> },
     { title: t('连接'), dataIndex: 'channelName', width: 90, render: (value, row) =>
-      <Typography.Text ellipsis={{ showTooltip: true }} link={!simulated && canManageChannels && row.enabledLabel ? {
+      <Typography.Text ellipsis={{ showTooltip: true }} link={!row.exampleConnection && canManageChannels && row.enabledLabel ? {
         href: '#/admin-2/providers-reference?' + new URLSearchParams({ connection: row.channel }), target: '_blank', rel: 'noopener',
       } : undefined}>{value || '—'}</Typography.Text> },
     { title: metricHeader(t('服务地址'), t('当前连接配置的服务地址。实际请求路径可能因接口端点而不同。')),
@@ -107,7 +108,8 @@ export default function ChannelHealthTable({ rows, labels, summaries, simulated,
     { title: metricHeader(t('健康度'), headers.health), width: 80,
       render: (_, row) => <AdminStatus value={row.health} label={t(row.health)} color={row.health === '健康' ? 'green' : undefined}/> },
     { title: metricHeader(t('可用率'), availabilityDefinition), dataIndex: 'uptime', width: metricColumnWidth,
-      sorter: byMetric(row => row.uptime?.available), render: uptime => <Availability uptime={uptime}/> },
+      sorter: byMetric(row => row.uptime?.available), render: (uptime, row) => <Availability uptime={uptime}
+        sampleLabel={sampleGroups.has(row.id) ? t('样例观测', 'Example observations') : undefined}/> },
     trend('ttft', 'TTFT (P50)', value => seconds.format(value / 1000) + 's'),
     trend('otps', t('吞吐量 (P50)'), value => tokensPerSecond.format(value) + 'tps'),
     trend('cacheRate', t('缓存命中率'), availabilityPercent),

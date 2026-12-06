@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { sections, pages, canAccessPage } from '../src/admin-v2/navigation.mjs';
 import { buildRequestTrace, readRequestBody } from '../src/admin-v2/call-log-detail.mjs';
 import { applyLogPolicy, createCallLogSimulation, simulateLogRequest, routingDemoRequestId } from '../src/admin-v2/call-log-simulation.mjs';
-import { channelHealthPerformance } from '../src/admin-v2/channel-health-observations.mjs';
+import { channelHealthPerformance, channelHealthRows, channelHealthSampleObservations } from '../src/admin-v2/channel-health-observations.mjs';
 import {
   attemptCapacity, attemptsForMetric, callObservations, changeObservationTenant, compareLogRows, filterObservations, logCsv, observationBuckets,
   observationFilters, observationGroups, observationHash, observationWindow,
@@ -179,6 +179,69 @@ test('channel health simulation compares upstream channels and covers all four h
     }
   }
   assert.equal(createCallLogSimulation(now).channelTrendCatalogue, undefined);
+});
+
+test('channel health samples use registered fixture identities and defer to recent or selected observations', () => {
+  const hour = 3_600_000;
+  const registered = (provider, channel, upstreamModelId) => ({
+    provider, providerName:provider, channel, channelName:channel, endpoint:channel, upstreamModelId,
+    channelModel:JSON.stringify([provider, channel, upstreamModelId]), enabled:true,
+  });
+  const ark = registered('provider-ark-official', 'supplier-review-CH-201', 'doubao-pro');
+  const moma = registered('provider-moma', 'showcase-channel-moma-self', 'glm-5.3');
+  const user = registered(ark.provider, ark.channel, 'custom-model');
+  const video = registered(ark.provider, 'supplier-review-CH-204', 'doubao-seedance-2-0-260128');
+  const catalogue = [ark, moma, user, video];
+  const recent = { ...ark, id:'actual-recent', at:now - 48 * hour, outcome:'success', status:200 };
+  const old = { ...moma, id:'actual-older', at:now - 100 * hour, outcome:'success', status:200 };
+  const window = { start:now - 24 * hour, end:now };
+  const recorded = [recent, old];
+  const result = channelHealthSampleObservations(catalogue, recorded, window, now);
+  assert.deepEqual(result, channelHealthSampleObservations(catalogue, recorded, window, now));
+  assert.deepEqual([...result.sampleGroups], [moma.channelModel]);
+  assert.deepEqual(result.attempts.slice(0, 2), recorded);
+  assert(result.attempts.slice(2).every(row => row.channel === moma.channel && row.upstreamModelId === moma.upstreamModelId && row.source === '模拟观测'));
+  const rows = filterObservations(result.attempts, {}, window);
+  const displayed = channelHealthRows(catalogue, observationGroups(rows, 'channelModel'), {}, result.attempts, now);
+  assert.equal(displayed.find(row => row.id === ark.channelModel).uptime.available, 100);
+  assert.equal(displayed.find(row => row.id === ark.channelModel).ttft, null);
+  const sample = displayed.find(row => row.id === moma.channelModel);
+  assert(sample.uptime.available > 90 && sample.uptime.available < 100);
+  assert(['健康', '异常'].includes(sample.health));
+  assert(sample.ttft > 100 && sample.otps > 40 && sample.cacheRate > 20 && sample.cacheRate < 80);
+  const trend = observationBuckets(rows, window, 'hour').filter(bucket => bucket.rows.length)
+    .map(bucket => channelHealthPerformance(bucket.rows));
+  assert(trend.length > 20 && new Set(trend.map(point => point.ttft)).size > 5);
+  assert.equal(channelHealthSampleObservations(catalogue, recorded, { ...window, start:now - 120 * hour }, now).attempts, recorded);
+  assert.equal(channelHealthSampleObservations(catalogue, recorded, { start:now - 120 * hour, end:now - 96 * hour }, now).attempts, recorded);
+  assert.equal(channelHealthSampleObservations(catalogue, recorded, null, now).attempts, recorded);
+});
+
+test('channel health appends presentation-only samples when a custom catalogue has no recent observations', () => {
+  const day = 86_400_000;
+  const window = { start:now - day, end:now };
+  const custom = { provider:'custom-supplier', providerName:'现有服务商', channel:'custom-channel', channelName:'实际连接',
+    endpoint:'custom-channel', upstreamModelId:'custom-model', channelModel:'["custom-supplier","custom-channel","custom-model"]' };
+  for (const attempts of [[], [{ ...custom, id:'aged', at:now - 5 * day, status:200, outcome:'success' }]]) {
+    const result = channelHealthSampleObservations([custom], attempts, window, now);
+    const [actual, ...examples] = result.catalogue;
+    assert.equal(actual, custom);
+    assert.equal(examples.length, 4);
+    assert(examples.every(row => row.exampleConnection && row.channelName.includes(' - ') && new URL(row.baseUrl).hostname.endsWith('.example.invalid')));
+    assert.deepEqual(examples.map(row => row.channelModel), [...result.sampleGroups]);
+    assert.deepEqual(result.attempts.slice(0, attempts.length), attempts);
+    assert.deepEqual(channelHealthSampleObservations(result.catalogue, attempts, window, now), result);
+    const groups = observationGroups(filterObservations(result.attempts, {}, window), 'channelModel');
+    const rows = channelHealthRows(result.catalogue, groups, {}, result.attempts, now);
+    assert.equal(rows[0].id, custom.channelModel);
+    assert.equal(rows[0].health, '暂无观测');
+    assert(rows.filter(row => row.exampleConnection).every(row => [row.ttft, row.otps, row.cacheRate, row.uptime.available].every(Number.isFinite)));
+  }
+  const recorded = [{ ...custom, id:'recent', at:now - 2 * day, status:200, outcome:'success' }];
+  const result = channelHealthSampleObservations([custom], recorded, window, now);
+  assert.deepEqual(result.catalogue, [custom]);
+  assert.equal(result.attempts, recorded);
+  assert.equal(result.sampleGroups.size, 0);
 });
 
 test('maintenance navigation keeps model routes and global routing settings', () => {
