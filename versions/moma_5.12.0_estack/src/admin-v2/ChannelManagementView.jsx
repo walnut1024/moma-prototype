@@ -15,8 +15,7 @@ import ReferenceProviderApiKeys from './ReferenceProviderApiKeys';
 import { workbenchProtocolLabel } from './workbench-protocol';
 import { channelRequestUrls, channelListPaths, channelListType, channelSourceTypeLabel } from './channel-connection-directory';
 import { demoConnectionDeploymentId } from './inference-demo-data.js';
-import { inferenceConnectionExample } from './inference-connection-example.mjs';
-import { appProfile } from '../prototype-ui.mjs';
+import { connectionExamplesFor } from './inference-connection-example.mjs';
 import { channelKeyMode, channelKeyStrategyLabel } from './ChannelCredentials';
 import { connectionKeys } from './connection-state';
 import { CHANNEL_PROCUREMENT_BATCH_LIMIT } from './channel-change-management';
@@ -224,13 +223,14 @@ export default function ChannelManagementView({ state, connections, ops, open, f
     return { actor: audit?.actorName || (audit?.actorId && state.admins.find(account => account.id === audit.actorId)?.name) || audit?.actor,
       time: Number.isFinite(Date.parse(row.endpoint.createdAt)) ? row.endpoint.createdAt : null };
   };
+  const examples = connectionExamplesFor(state.endpoints);
   if (connectionId) {
     const saved = connections.find(row => row.id === connectionId);
-    const example = appProfile.features.inferenceConnectionSample && !saved && connectionId === inferenceConnectionExample.id;
-    const channel = saved ?? (example ? inferenceConnectionExample : null);
+    const example = examples.find(row => row.id === connectionId);
+    const channel = saved ?? example;
     return <div className="admin-page-stack xa24-page xa24-channel-page" ref={focusTarget} tabIndex={-1} aria-label={channel?.name || '连接详情'}>
       {channel ? <ChannelDetails state={state} channel={channel} creation={saved && creationFor(saved)}
-        ops={ops} open={open} readOnly={example} modelCosts={!example}
+        ops={ops} open={open} readOnly={Boolean(example)} modelCosts={!example}
         keyPool={saved && <ReferenceProviderApiKeys key={saved.id} state={state} connection={saved}
           ops={ops}/>}/>
         : <Card><Empty description={t('该连接不存在或已删除')}><Button
@@ -248,7 +248,8 @@ export default function ChannelManagementView({ state, connections, ops, open, f
   const pageSize = allowedSizes.includes(requestedSize) ? requestedSize : 20;
   const keyword = query.trim().toLowerCase();
   const matchesQuery = row => row.name.toLowerCase().includes(keyword) || row.id.toLowerCase().includes(keyword);
-  const matches = connections.filter(row => matchesQuery(row) &&
+  const displayConnections = [...examples, ...connections];
+  const matches = displayConnections.filter(row => matchesQuery(row) &&
     (!providerId || row.provider.id === providerId) &&
     (!modelKey || row.models.some(model => model.modelKey === modelKey)));
   const demoIndex = matches.findIndex(row => row.endpoint.inferenceSource?.deploymentId === demoConnectionDeploymentId);
@@ -256,14 +257,9 @@ export default function ChannelManagementView({ state, connections, ops, open, f
     const [demoConnection] = matches.splice(demoIndex, 1);
     matches.unshift(demoConnection);
   }
-  const example = inferenceConnectionExample;
-  if (appProfile.features.inferenceConnectionSample && !filtered && matchesQuery(example) && !connections.some(row =>
-    row.id === example.id || row.endpoint.inferenceSource?.deploymentId === demoConnectionDeploymentId)) {
-    matches.unshift(example);
-  }
   const page = Math.min(Math.max(1, Number.parseInt(params.get('page'), 10) || 1), Math.ceil(matches.length / pageSize) || 1);
   const rows = matches.slice((page - 1) * pageSize, page * pageSize);
-  const providers = [...new Map(connections.map(({ provider }) => [provider.id, provider.name]))];
+  const providers = [...new Map(displayConnections.map(({ provider }) => [provider.id, provider.name]))];
   const connectionHelp = <Help label={t('连接定义')}>{t('模型连接是平台访问上游模型服务的一套配置，由')}<strong>{t('服务商、服务地址、接口格式、接口端点和上游 API 密钥')}</strong>{t('共同决定。一个连接只对应一种接口格式和一个接口端点，可接入多个上游模型；任一配置不同时，需创建独立的连接。')}</Help>;
   const createConnection = <Button theme="solid" icon={<Plus size={12} aria-hidden="true"/>} disabled={!ops.can}
     onClick={event => open(event, 'create')}>{t('新建连接')}</Button>;
@@ -328,7 +324,7 @@ export default function ChannelManagementView({ state, connections, ops, open, f
             <Button size="small" theme="borderless" data-channel-models-id={row.id}
               aria-label={row.name + '的' + row.modelCount + '款模型'} onClick={() => view(row.id, 'models')}>{row.modelCount}</Button> },
           { title: t('操作'), width: 197, className: 'channel-list-actions', render: (_, row) => {
-            if (row === example) return <Typography.Text type="tertiary">—</Typography.Text>;
+            if (examples.includes(row)) return <Typography.Text type="tertiary">—</Typography.Text>;
             const hasModels = row.modelCount > 0;
             const testButton = <Button size="small" theme="borderless" disabled={!ops.can || !hasModels}
               style={hasModels ? undefined : { pointerEvents: 'none' }} aria-label={t('测试连接') + ' ' + row.name}

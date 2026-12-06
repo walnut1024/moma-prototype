@@ -1,4 +1,5 @@
 import { workbenchProtocolLabel } from './workbench-protocol.js';
+import { connectionDisplayName } from './inference-connection-example.mjs';
 import { channelIdentity } from '../model-identities.mjs';
 import { CHANNEL_INTERFACES, connectionRequestUrl, modelTaskUrl, prepareChannelInterface } from './channel-interface.js';
 import { connectionKeys, connectionTestCurrent, connectionTestPending, connectionRecoveryRequired, connectionBlockReason } from './connection-state.js';
@@ -59,6 +60,10 @@ export function channelListType({ endpoint, models, interfaceLabel }) {
   }
 
   return channelTypeForUrl(endpoint.taskUrls?.video)?.label || interfaceLabel || '—';
+}
+
+export function connectionPickerLabel({ name, provider }) {
+  return name.startsWith(provider.name + ' - ') ? name : name + ' - ' + provider.name;
 }
 
 export function channelRequestUrls(row) {
@@ -140,7 +145,7 @@ export function connectionDirectoryRows(state, providers) {
       return {
         id: endpoint.id, endpoint, provider, models, credentials,
         modelCount: new Set(models.map(model => model.modelKey)).size,
-        name: endpoint.name || endpoint.id,
+        name: connectionDisplayName(endpoint),
         interfaceLabel: endpoint.adapterDraft ? endpoint.adapterDraft.label + ' · 待适配' :
           CHANNEL_INTERFACES.find(option => option.id === endpoint.interfaceType)?.label || endpoint.protocol,
         status,

@@ -8,6 +8,9 @@ import { supplierChannelResources, supplierChannelAssociations, supplierKeyChann
 import { connectionKeys, connectionCredentialsReady, connectionTestPassed } from '../src/admin-v2/connection-state.js';
 import { catalogueChannels, channelAddresses } from '../src/admin-v2/provider-channels.js';
 import { providerApiKeysDraft, providerApiKeyRows } from '../src/admin-v2/provider-management.js';
+import { channelListType, connectionDirectoryRows, connectionPickerLabel, channelRequestUrls } from '../src/admin-v2/channel-connection-directory.js';
+import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
+import { connectionDisplayName, connectionExamplesFor } from '../src/admin-v2/inference-connection-example.mjs';
 const owner = (s,id='provider-moma') => s.providers.find(row=>row.id===id);
 const endpoint = (s,code) => s.endpoints.find(row=>row.channelCode===code);
 const action = (operation,values,providerId='provider-moma') => ({type:'modelOperations',operation:'provider',data:{operation,objectId:providerId,values}});
@@ -17,7 +20,7 @@ const unchangedServices=(a,b)=>{for(const k of ['models','modelSupplies','modelS
 
 test('five cases express shared channels and missing credentials without adding extra supplier resources',()=>{
  const s=legacySupplierState();
- for(const [id,models,channels,links,keys]of [['provider-moma',5,2,4,3],['provider-deepseek-official',1,1,1,1],['provider-ark-official',2,3,4,3],['provider-kimi-official',1,1,1,0],['provider-zhipu-direct',2,0,0,0]]){
+ for(const [id,models,channels,links,keys]of [['provider-moma',5,2,4,3],['provider-deepseek-official',1,1,1,1],['provider-ark-official',3,4,5,3],['provider-kimi-official',1,1,1,0],['provider-zhipu-direct',2,0,0,0]]){
   const p=owner(s,id);assert.equal(displayedCatalogueIds(p,s).length,models);assert.equal(supplierChannelResources(s,p).length,channels);assert.equal(supplierChannelAssociations(s,p).length,links);assert.equal(p.apiKeys.length,keys);
  }
  assert.equal(supplierChannelAssociations(s,owner(s),endpoint(s,'CH-001').id).length,2);
@@ -26,6 +29,32 @@ test('five cases express shared channels and missing credentials without adding 
  assert.equal(connectionKeys(endpoint(s,'CH-202'),owner(s,'provider-ark-official'))[0].id,'KEY-202');
  const restored=parseAdminState(JSON.stringify(s));
  for(const p of s.providers.filter(row=>row.supplierReviewModelIds))assert.equal(supplierChannelResources(restored,owner(restored,p.id)).length,supplierChannelResources(s,p).length);
+});
+
+test('Ark sample names distinguish reusable chat connections and a selectable video connection',()=>{
+ const state=legacySupplierState(), ark=owner(state,'provider-ark-official');
+ const rows=connectionDirectoryRows(state,[ark]);
+ const chat=rows.find(row=>row.id==='supplier-review-CH-201');
+ const video=rows.find(row=>row.id==='supplier-review-CH-204');
+ assert.equal(chat.name,'火山方舟 - 文本对话 - 北京');
+ assert.equal(channelListType(chat),'OpenAI Chat Completions');
+ assert.equal(chat.models.length,2);
+ assert.equal(video.name,'火山方舟 - 视频生成 - 北京');
+ assert.equal(channelListType(video),'火山方舟 Video Generation');
+ assert.ok(channelRequestUrls(video)[0].endsWith('/contents/generations/tasks'));
+ const sources=registeredServiceUpstreams(state).filter(row=>row.endpointId===video.id);
+ assert.deepEqual(sources.map(row=>[row.upstreamModelId,row.type,row.reason]),[['doubao-seedance-2-0-260128','video','']]);
+});
+
+test('connection examples defer to saved IDs and preserve manually edited names', () => {
+ const legacy = { id:'supplier-review-CH-201', name:'北京连接' };
+ const saved = { ...legacy, name:'北京专线' };
+ assert.equal(connectionDisplayName(legacy), '火山方舟 - 文本对话 - 北京');
+ assert.equal(connectionDisplayName(saved), saved.name);
+ assert.equal(connectionDisplayName({ ...legacy, id:'operator-connection' }), legacy.name);
+ const examples = connectionExamplesFor([saved]);
+ assert.deepEqual(examples.map(row=>row.id), ['connection-demo-bge-m3','supplier-review-CH-204']);
+ assert.equal(connectionPickerLabel(examples[1]), '火山方舟 - 视频生成 - 北京');
 });
 
 test('one endpoint can serve several models while each model-channel association has its own quote',()=>{

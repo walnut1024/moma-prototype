@@ -1,5 +1,6 @@
 import { resourceId } from '../src/resource-id.mjs';
 import { createInferenceDemoFixtures, demoConnectionDeploymentId, demoProviderId } from '../src/admin-v2/inference-demo-data.js';
+import { inferenceConnectionExample } from '../src/admin-v2/inference-connection-example.mjs';
 import { commitAdminState } from '../src/admin-v2/state-transaction.js';
 import { loadModelWorkspace, modelChanges } from '../server/model-repository.js';
 
@@ -28,7 +29,7 @@ export async function initializeInferenceDemo(db, now = Date.now()) {
     operation: 'channelDirectoryCreateInference',
     data: {
       instanceId: `${bge.id}:1`,
-      name: 'BGE-M3 内置推理',
+      name: inferenceConnectionExample.name,
       note: '南京推理集群的 BGE-M3 向量检索服务。',
       creationId: crypto.randomUUID(),
     },

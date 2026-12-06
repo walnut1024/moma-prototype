@@ -59,15 +59,18 @@ export async function initializePrototypeCatalogue(db, actor) {
     for (const [origin, slug] of sources) {
       const match=modelLibrary(after).find(row=>row.modelId===slug), material=match && libraryRecord(after,match.id);
       if (!material) throw Error('演示连接缺少模型资料：'+slug);
-      const endpointId='preset-connection-'+code+'-'+origin, sourceName=origin==='direct'?'自营':'原厂转售';
+      const endpointId='preset-connection-'+code+'-'+origin;
       const video=slug==='seedance-2.5';
-      after.endpoints.push({ ...stamp,id:endpointId,providerId:id,channelCode:endpointId,name:sourceName,
+      const purpose=video?'视频生成':'文本对话';
+      const path=origin==='resale'?'转售':code==='mobile'?'自营':'直连';
+      const connectionName=`${name} - ${purpose} - ${path}`;
+      after.endpoints.push({ ...stamp,id:endpointId,providerId:id,channelCode:endpointId,name:connectionName,
         baseUrl:'https://'+code+'-'+origin+'.example.invalid/v1'+(video?'/videos/generations':''),
         protocol:video?'其他':'OpenAI',interfaceType:video?'custom':'openai',addressMode:video?'task':'base',taskUrls:{},
         authMode:'none',timeoutSeconds:60,configurationRevision:0,supplierChannel:true,status:'草稿',apiKeys:[] });
       provider.catalogModels.push({ ...stamp,modelId:slug,name:material.name,type:material.type,libraryId:material.id });
       provider.catalogConnections.push({ ...stamp,id:'preset-source-'+code+'-'+origin,modelId:slug,
-        endpointId,name:sourceName,sourceName,origin,upstreamModelId:slug,enabled:false,health:null });
+        endpointId,name:connectionName,sourceName:connectionName,origin,upstreamModelId:slug,enabled:false,health:null });
     }
     after.providers.push(provider);
   }

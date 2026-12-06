@@ -60,7 +60,7 @@ test('the isolated inference demo links deployments, physical placement, reposit
   const connections = connectionDirectoryRows(state, supplierDirectory(state));
   const [inferenceConnection, ...extraInferenceConnections] = connections.filter(row => row.endpoint.inferenceSource);
   assert.equal(extraInferenceConnections.length, 0);
-  assert.equal(inferenceConnection.name, 'BGE-M3 内置推理');
+  assert.equal(inferenceConnection.name, '内置模型推理 - 文本向量化 - 南京 BGE-M3');
   assert.equal(inferenceConnection.provider.name, '内置模型推理');
   assert.equal(channelSourceTypeLabel(inferenceConnection.endpoint.channelSourceType), '内置模型推理服务');
   assert.equal(inferenceConnection.status, '待验证');

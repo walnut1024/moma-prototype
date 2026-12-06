@@ -16,7 +16,7 @@ import { XaBanner as Banner, XaButton as Button, XaModal as Modal, XaSelect as S
 import { XaToastRegion } from './admin-v2/xa24/HaloFeedback.jsx';
 import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from './admin-v2/breadcrumbs.mjs';
-import { inferenceConnectionExample } from './admin-v2/inference-connection-example.mjs';
+import { connectionDisplayName, connectionExamplesFor } from './admin-v2/inference-connection-example.mjs';
 import { appProfile, PLANNING_BASE, profileAllowsAdminPage } from './prototype-ui.mjs';
 import AdminNavigationIcon from './admin-v2/AdminNavigationIcon.jsx';
 import { modelMaterial } from './admin-v2/model-library';
@@ -267,7 +267,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const detailConnectionId = detailParams.get('connection');
   const detailConnection = active === 'providers-reference'
     ? state.endpoints.find(item => item.id === detailConnectionId && !item.deletedAt)
-      ?? (appProfile.features.inferenceConnectionSample && detailConnectionId === inferenceConnectionExample.id ? inferenceConnectionExample : null)
+      ?? connectionExamplesFor(state.endpoints).find(item => item.id === detailConnectionId)
     : null;
   const activeGroup = page.groupId;
   useEffect(() => {
@@ -286,7 +286,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     && isManagedCustomerAccount(item) && (item.type !== '个人' || item.ownerId)) : null;
   const detailProject = projectTenant && state.projects.find(row=>row.id===detailParams.get('project') && row.tenantId===projectTenant.id);
   const projectName = detailProject && (projectTenant.type==='个人' ? '默认项目' : detailProject.name);
-  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && (detailConnection.name || detailConnection.id), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant });
+  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && connectionDisplayName(detailConnection), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant });
   const resourceNames = new Set([detailProvider?.name, detailConnection?.name, detailEnterprise?.name,
     personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectTenant?.name, projectName,
     state.deployments.find(item => item.id === detailParams.get('deployment'))?.name]);

@@ -169,7 +169,11 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.ok(state.tenants.some(row=>row.id==='zqzh'));
     assert.ok(state.tenants.some(row=>row.id==='grzh'));
     const rows=state.providers.flatMap(provider=>provider.catalogConnections.map(channel=>[provider.name,channel.sourceName]));
-    assert.deepEqual(rows, [['移动云','自营'],['移动云','原厂转售'],['阿里云','自营'],['阿里云','原厂转售'],['深度求索','自营'],['智谱','自营']]);
+    assert.deepEqual(rows, [
+      ['移动云','移动云 - 文本对话 - 自营'],['移动云','移动云 - 文本对话 - 转售'],
+      ['阿里云','阿里云 - 文本对话 - 直连'],['阿里云','阿里云 - 视频生成 - 转售'],
+      ['深度求索','深度求索 - 文本对话 - 直连'],['智谱','智谱 - 文本对话 - 直连'],
+    ]);
     const visible=supplierDirectory(state);
     assert.deepEqual(new Set(visible.filter(row=>row.catalogConnections?.length).map(row=>row.name)),new Set(['移动云','阿里云','深度求索','智谱']));
     assert.ok(visible.every(row=>row.catalogConnections?.length || row.builtinCatalogue));

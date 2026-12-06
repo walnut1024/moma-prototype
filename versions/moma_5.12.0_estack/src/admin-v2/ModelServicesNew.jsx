@@ -20,7 +20,8 @@ import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { Choice, CopyId, Field, FieldLabel, Modal, Notice } from './ServiceUI';
 import { displayTime } from './model-management';
-import { CHANNEL_LIST_TYPES, channelListType, connectionDirectoryRows } from './channel-connection-directory';
+import { CHANNEL_LIST_TYPES, channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
+import { connectionDisplayName, connectionExamplesFor } from './inference-connection-example.mjs';
 import { supplierDirectory } from './moma-provider';
 import { workbenchProtocolLabel } from './workbench-protocol';
 import { channelFingerprint } from './provider-channels';
@@ -72,12 +73,15 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
     const providers = supplierDirectory(state).filter(row => !row.deletedAt);
     return connectionDirectoryRows(state, providers).map(row => ({
       value: channelKey(row),
-      label: row.name + ' · ' + row.provider.name,
+      label: connectionPickerLabel(row),
       format: workbenchProtocolLabel(channelListType(row)),
     }));
   }, [state]);
-  const options = [...connections, ...candidates.filter(row => row.simulated).map(row => ({
-    value: channelKey(row), label: t(row.name) + ' · ' + t('模拟连接'), format: '未配置接口格式',
+  const examples = connectionExamplesFor(state.endpoints).map(row => ({
+    value: row.id, label: connectionPickerLabel(row), format: workbenchProtocolLabel(channelListType(row)), disabled: true,
+  }));
+  const options = [...connections, ...examples, ...candidates.filter(row => row.simulated).map(row => ({
+    value: channelKey(row), label: t(row.name) + ' - ' + t('模拟连接'), format: '未配置接口格式',
   }))];
   const formats = [...new Set([
     ...CHANNEL_LIST_TYPES.map(type => workbenchProtocolLabel(type.label)),
@@ -103,14 +107,14 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
       optionList={formats.map(format => ({ value: format, label: t(format) }))} value={selectedFormats} onChange={changeFormats}/></Field>
     <Field label={t('连接')} required><Select multiple filter aria-label={t('选择连接')} disabled={!availableConnections.length}
       placeholder={t(connectionPrompt)} emptyContent={t('没有匹配的连接')}
-      optionList={availableConnections.map(row => ({ value: row.value, label: row.label + ' · ' + t(row.format) }))}
+      optionList={availableConnections.map(row => ({ value: row.value, label: row.label + ' - ' + t(row.format), disabled: row.disabled }))}
       value={values.connections} style={{ width: '100%' }}
       onChange={connections => change(selectionFor(connections))}/></Field>
     <Table rowKey="id" dataSource={models} pagination={false} empty={t(!availableConnections.length ? connectionPrompt : values.connections.length ? '所选连接下没有匹配的上游模型' : '请先选择连接')}
       rowSelection={{ selectedRowKeys: values.ids, getCheckboxProps: row => ({ disabled: Boolean(reason(row)) }),
         onChange: ids => change({ ids: ids.filter(id => models.some(row => row.id === id && !reason(row))) }) }}
       columns={[
-        { title: '连接', render: (_, row) => row.simulated ? row.name : row.endpoint.name },
+        { title: '连接', render: (_, row) => row.simulated ? row.name : connectionDisplayName(row.endpoint) },
         { title: '上游模型 ID', dataIndex: 'upstreamModelId' },
         { title: '状态', render: (_, row) => reason(row) || '可添加' },
       ]}/>
