@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
-import { defaultTenantHref, tenantHref, tenantListHref } from '../src/admin-v2/access-control.mjs';
+import { tenantHref, tenantListHref } from '../src/admin-v2/access-control.mjs';
 import { classificationHref } from '../src/admin-v2/model-classification.js';
 import { adminSections, canAccessPage, commercialPage, isInfrastructurePage, pageFromHash, pageWorkspace, sections } from '../src/admin-v2/navigation.mjs';
 const build = (page, query = '', names = {}) => adminBreadcrumbs(page, new URLSearchParams(query), names);
@@ -153,7 +153,7 @@ test('user and analytics detail breadcrumbs preserve their original list scope',
   assert.equal(params(enterprise[1]).get('scenario'), 'private');
   assert.equal(params(enterprise[1]).has('enterprise'), false);
   assert.equal(params(enterprise[1]).get('view'), 'list');
-  assert.deepEqual(labels(enterprise), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(enterprise), ['企业运营', '组织管理', '某企业']);
   const individual = build('tenants', 'personal=u1&status=active', { personal: '某用户' });
   assert.equal(params(individual[1]).get('status'), 'active');
   assert.equal(individual.at(-1).label, '某用户');
@@ -181,10 +181,10 @@ test('section breadcrumbs open a real landing page and current pages remain plai
   assert.deepEqual(labels(build('tenants', 'scope=organization', { internal: true })), ['企业运营', '组织管理']);
   const organization = build('tenants','enterprise=test&tab=projects&q=bank&projectPage=2&projectQuery=help',{enterprise:'测试组织'});
   assert.equal(organization[1].href, '#/admin-2/tenants?q=bank&view=list');
-  assert.deepEqual(labels(organization), ['企业运营', '组织管理']);
+  assert.deepEqual(labels(organization), ['企业运营', '组织管理', '测试组织']);
   assert.deepEqual(labels(build('tenants', 'enterprise=test&create=enterprise', { enterprise: '测试组织' })),
-    ['企业运营', '组织管理', '测试组织', '新建组织']);
-  assert.deepEqual(labels(build('tenants', 'enterprise=missing')), ['企业运营', '组织管理', '组织不存在']);
+    ['企业运营', '组织管理', '测试组织', '新增单位']);
+  assert.deepEqual(labels(build('tenants', 'enterprise=missing')), ['企业运营', '组织管理', '单位不存在']);
   assert.equal(build('deployments')[0].href, '#/admin-2/clusters');
   assert.deepEqual(labels(build('providers-health')), ['模型运营', '模型接入', '连接健康']);
   assert.deepEqual(labels(build('routes')), ['网关管理', '模型路由']);
@@ -226,23 +226,14 @@ test('personal default and missing projects link only to available organization 
   ]);
 });
 
-test('organization management opens a default detail and honors explicit list and detail routes', () => {
-  const enterprise = { id:'citic', type:'企业' };
-  const other = { id:'broker', type:'企业' };
+test('unit details keep the organization list, filter and page on return', () => {
   const personal = { id:'person', ownerId:'account', type:'个人' };
-  const entry = (organizations, query = '', preferredId) =>
-    defaultTenantHref(organizations, new URLSearchParams(query), preferredId);
-  assert.equal(entry([]), null);
-  assert.equal(entry([enterprise]), '#/admin-2/tenants?enterprise=citic');
-  assert.equal(entry([personal]), '#/admin-2/tenants?personal=account');
-  assert.equal(entry([personal, enterprise, other]), '#/admin-2/tenants?enterprise=citic');
-  assert.equal(entry([personal, enterprise, other], '', other.id), '#/admin-2/tenants?enterprise=broker');
-  for (const query of ['view=list', 'q=bank', 'enterprise=broker&tab=projects', 'personal=account', 'create=enterprise']) {
-    assert.equal(entry([enterprise], query), null);
-  }
+  assert.deepEqual(labels(build('tenants')), ['企业运营', '组织管理']);
   const list = tenantListHref(new URLSearchParams('enterprise=citic&organizationView=audit&q=bank&page=2&projectQuery=project'));
   assert.equal(list, '#/admin-2/tenants?q=bank&page=2&view=list');
   assert.equal(tenantHref(personal, {}, new URLSearchParams(list.split('?')[1])), '#/admin-2/tenants?q=bank&page=2&personal=account');
+  const internal = build('tenants', 'enterprise=citic&tab=models&q=bank&page=2', { internal:true, enterprise:'中信' });
+  assert.deepEqual(internal.slice(1), [{ label:'组织管理', href:list }, { label:'中信' }]);
 });
 
 test('retired model operations addresses resolve to the role workspace home', () => {

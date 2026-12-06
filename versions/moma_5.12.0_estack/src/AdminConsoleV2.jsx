@@ -277,9 +277,10 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const activeModule = sections.find(group => group.id === page.groupId)?.items.find(item => item.id === page.area);
   const detailTenant = active === 'customer-usage-detail' ? pageState.tenants.find(item => item.id === detailParams.get('customer')) : null;
   const detailModel = !canVisit ? null : detailParams.get('view') === 'template' && active === 'model-templates' ? modelMaterial(state, detailParams.get('template')) : null;
-  const enterpriseDetailId = canVisit && active === 'tenants' ? (organizationView ? organizationTenant?.id : detailParams.get('enterprise')) : null;
+  const enterpriseDetailId = canVisit && active === 'tenants' ? detailParams.get('enterprise') : null;
   const detailEnterprise = enterpriseDetailId ? managedEnterpriseTenants(pageState).find(item => item.id === enterpriseDetailId) : null;
-  const personalTenant = canVisit && active === 'tenants' ? managedIndividualAccounts(state).find(row => row.tenant.ownerId === detailParams.get('personal'))?.tenant : null;
+  const personalTenant = canVisit && active === 'tenants' ? managedIndividualAccounts(pageState).find(row => !row.tenant.archivedAt
+    && row.tenant.ownerId === detailParams.get('personal'))?.tenant : null;
   const projectTenantId = detailParams.get('tenant') || (organizationView ? organizationTenant?.id : null);
   const projectTenant = active === 'projects' ? pageState.tenants?.find(item => item.id === projectTenantId
     && isManagedCustomerAccount(item) && (item.type !== '个人' || item.ownerId)) : null;
@@ -448,7 +449,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             <Banner type="warning" title="无访问权限" description={<Button onClick={() => navigate(WORKSPACE_HOME[allowedWorkspaces[0]] || 'dashboard')}>返回首页</Button>} closeIcon={null}/>
           ) : interactiveDemo && !inferenceDemo ? <Banner type="info" title="此页面不在可操作演示范围内" closeIcon={null}
             description={<Button onClick={() => navigate('deployments')}>返回可操作演示</Button>}/>
-          : organizationView && !organizationTenant ? <Banner type="warning" title="尚未配置默认政企组织" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
+          : organizationView && !organizationTenant && active !== 'tenants' ? <Banner type="warning" title="尚未配置默认政企组织" closeIcon={null}/> : <Suspense fallback={<AdminPageLoading label={pages[active].label}/>}>
             {active === "model-operations-guide" ? <ModelOperationsGuide english={english}/>
             : active === "dashboard" ? <OperationsOverview state={factState} workbenchName={workbenchName} onNavigate={navigate}
               shortcuts={overviewShortcuts.filter(({ id }) => profileAllowsAdminPage(appProfile, id) && canAccessPage(state.currentRole, id, license))}/>

@@ -307,9 +307,14 @@ test('a new internal service needs tenant and project authorization but no sale 
   assert.equal((await tenantSettings('open-models',{modelIds:[service.id,resourceId('model-service')]})).status,422);
   assert.equal(await hasProjectService(),false,'failed bulk authorization must not open the valid service');
 
-  ok(await tenantSettings('open-models',{modelIds:[service.id]}));
-  const grant = (await application()).tenants.find(row=>row.id===tenantId).modelRules.find(row=>row.modelId===service.id);
+  const beforeAuthorization = Date.now();
+  ok(await tenantSettings('open-models',{modelIds:[service.id],grantedBy:'客户端代填'}));
+  const authorizedTenant = (await application()).tenants.find(row=>row.id===tenantId);
+  const grant = authorizedTenant.modelRules.find(row=>row.modelId===service.id);
   assert.deepEqual(grant,{modelId:service.id,rpm:null,tpm:null});
+  const actorName = await db.prepare("SELECT name FROM admin_accounts WHERE id='admin-001'").first('name');
+  assert.equal(authorizedTenant.modelAuthorizationAudit[service.id].grantedBy,actorName);
+  assert.ok(Date.parse(authorizedTenant.modelAuthorizationAudit[service.id].grantedAt)>=beforeAuthorization);
   const eligible = (await workspace()).projectServices.find(row=>row.id===service.id);
   assert.ok(eligible);
   const {callable,canOrder,ordered,salePrices} = eligible;
@@ -383,7 +388,15 @@ test('a new internal service needs tenant and project authorization but no sale 
   ok(await serviceCommand({...stopped,listed:true},stopped.revision));
   assert.equal(await hasProjectService(),true);
 
-  ok(await tenantSettings('remove-model',{modelId:service.id}));
+  const second = await makeService('internal-batch');
+  ok(await tenantSettings('open-models',{modelIds:[second.id]}));
+  assert.equal((await tenantSettings('remove-models',{modelIds:[service.id,resourceId('model-service')]})).status,422);
+  assert.equal(await hasProjectService(),true,'failed bulk revocation must keep the previous authorization');
+  ok(await tenantSettings('remove-models',{modelIds:[service.id,second.id]}));
+  const revokedTenant = (await application()).tenants.find(row=>row.id===tenantId);
+  assert(!revokedTenant.modelRules.some(row=>[service.id,second.id].includes(row.modelId)));
+  assert.equal(revokedTenant.modelAuthorizationAudit[service.id],undefined);
+  assert.ok(await readProjectFact(db,tenantId,webRequest),'revocation keeps recorded usage');
   assert.equal(await hasProjectService(),false);
   assert.equal((await invokeWeb(projectA)).status,403);
   assert.equal((await invokeAPI(projectAKey)).status,403);

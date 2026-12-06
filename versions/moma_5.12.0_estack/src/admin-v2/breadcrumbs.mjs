@@ -86,10 +86,9 @@ export function adminBreadcrumbs(active, params, names = {}) {
   } else if (active === 'tenants') {
     const key = params.has('personal') ? 'personal' : 'enterprise';
     const creating = params.has('create');
-    const showOrganizationTitle = key === 'enterprise' && names.enterprise && !names.internal && !creating;
-    add(page.label, !names.internal && (params.has(key) || creating) ? tenantListHref(params) : null);
-    if (params.has(key) && !showOrganizationTitle) add(names[key] || '组织不存在');
-    if (creating) add(params.get('create') === 'enterprise' ? '新建组织' : '开通组织');
+    add(page.label, params.has(key) ? tenantListHref(params) : null);
+    if (params.has(key)) add(names[key] || '单位不存在');
+    if (creating && params.has(key)) add('新增单位');
   } else {
     if (page.areaLabel !== page.label) {
       const module = sections.flatMap(group => group.items).find(item => item.id === page.area);

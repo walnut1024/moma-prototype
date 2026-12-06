@@ -10,9 +10,11 @@ export function tenantModelCatalogue(state, tenantId) {
   const catalogue = new Map();
   for (const service of serviceReferences(state)) {
     const { model, modelId, callId } = service;
-    const row = catalogue.get(modelId) || { calls:new Set(), availability:'' };
+    const row = catalogue.get(modelId) || { calls:new Set(), serviceIds:new Set(), listed:false, availability:'' };
     if (callId) row.calls.add(callId);
     const entry = service.providerId ? providerOffer(model,offerKey(service)) : null;
+    if (service.model_service_id) row.serviceIds.add(service.model_service_id);
+    if (serviceCallsEnabled(model,entry)) row.listed = true;
     const stage = offerStage(model,entry);
     if (callId && !model.deletedAt && model.visibility==='公开' && serviceCallsEnabled(model,entry) && (!model.salesScope || salesCustomer(model,tenantId))) {
       if (stage==='formal') row.availability='已上架';
@@ -22,7 +24,8 @@ export function tenantModelCatalogue(state, tenantId) {
   }
   if (internalSpace(state.spacePolicy, state.tenants?.find(tenant => tenant.id === tenantId))) {
     for (const service of state.marketModelServices || []) {
-      catalogue.set(service.id, { service, calls:new Set([service.callId]), availability:service.listed && service.independentService ? '服务中' : '' });
+      catalogue.set(service.id, { service, calls:new Set([service.callId]), serviceIds:new Set([service.id]),
+        listed:service.listed, availability:service.listed && service.independentService ? '服务中' : '' });
     }
   }
   return catalogue;
@@ -37,7 +40,7 @@ export function tenantModelRules(state, tenant, catalogue) {
   return [...new Set(ids)].map(modelId=>({modelId,rpm:null,tpm:null}));
 }
 
-export function tenantServiceTransaction(state, action, at = Date.now()) {
+export function tenantServiceTransaction(state, action, at = Date.now(), grantor) {
   const { tenantId, operation, data } = action;
   const tenant = state.tenants.find(row => row.id === tenantId);
   if (!activeCustomer(tenant)) throw Error('请先启用组织');
@@ -47,21 +50,35 @@ export function tenantServiceTransaction(state, action, at = Date.now()) {
     if (!TENANT_SERVICE_LEVELS.includes(data.level)) throw Error('请选择 L0 至 L5 的服务等级');
     return { label:'设置服务等级', changes:updateTenant({serviceLevel:data.level}) };
   }
-  if (['open-models','model-limits','remove-model'].includes(operation)) {
+  if (['open-models','model-limits','remove-model','remove-models'].includes(operation)) {
     const catalogue = tenantModelCatalogue(state,tenantId);
     const rules = tenantModelRules(state,tenant,catalogue);
     const opened = new Set(rules.map(row=>row.modelId));
-    const save = (label,modelRules)=>({label,changes:updateTenant({modelRules})});
+    const save = (label,modelRules,modelAuthorizationAudit)=>({label,changes:updateTenant({modelRules,
+      ...(modelAuthorizationAudit && {modelAuthorizationAudit})})});
     if (operation==='open-models') {
       const { modelIds } = data;
       if (!Array.isArray(modelIds) || !modelIds.length || new Set(modelIds).size!==modelIds.length) throw Error('请选择要授权的模型服务');
       if (modelIds.some(id=>opened.has(id))) throw Error('已授权，请刷新后重试');
       if (modelIds.some(id=>!catalogue.get(id)?.availability)) throw Error('存在当前组织无法授权的模型服务');
-      return save('授权模型服务',[...modelIds.map(modelId=>({modelId,rpm:null,tpm:null})),...rules]);
+      const modelAuthorizationAudit = tenant.type !== '个人' && grantor ? {
+        ...tenant.modelAuthorizationAudit,
+        ...Object.fromEntries(modelIds.map(id=>[id,{ grantedAt:new Date(at).toISOString(), grantedBy:grantor }]))
+      } : undefined;
+      return save('授权模型服务',[...modelIds.map(modelId=>({modelId,rpm:null,tpm:null})),...rules],modelAuthorizationAudit);
+    }
+    if (operation==='remove-model' || operation==='remove-models') {
+      if (operation==='remove-models' && tenant.type==='个人') throw Error('仅单位支持批量移除授权');
+      const modelIds = operation==='remove-model' ? [data.modelId] : data.modelIds;
+      if (!Array.isArray(modelIds) || !modelIds.length || new Set(modelIds).size!==modelIds.length) throw Error('请选择要移除授权的模型服务');
+      if (modelIds.some(id=>!opened.has(id))) throw Error(operation==='remove-model' ? '该模型服务尚未授权' : '存在尚未授权的模型服务');
+      const removed = new Set(modelIds);
+      const modelAuthorizationAudit = tenant.modelAuthorizationAudit && Object.fromEntries(
+        Object.entries(tenant.modelAuthorizationAudit).filter(([id])=>!removed.has(id)));
+      return save(operation==='remove-model' ? '移除授权' : '批量移除授权',rules.filter(row=>!removed.has(row.modelId)),modelAuthorizationAudit);
     }
     const { modelId, rpm, tpm } = data;
     if (!opened.has(modelId)) throw Error('该模型服务尚未授权');
-    if (operation==='remove-model') return save('移除授权',rules.filter(row=>row.modelId!==modelId));
     if ([rpm,tpm].some(value=>value!==null && (!Number.isSafeInteger(value) || value<1))) throw Error('RPM 和 TPM 须为正整数');
     if (tpm!==null && !tenantModelHasTpm(state.models.find(row=>row.id===modelId))) throw Error('该模型不支持 TPM 限流');
     return save('设置组织模型限流',rules.map(row=>row.modelId===modelId ? {...row,rpm,tpm} : row));

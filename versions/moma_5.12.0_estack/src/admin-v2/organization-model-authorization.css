@@ -1,0 +1,30 @@
+.xa24-admin .organization-model-authorization,
+.xa24-admin .organization-model-picker-form {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.xa24-admin .organization-model-toolbar,
+.xa24-admin .organization-model-picker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.xa24-admin .organization-model-toolbar { justify-content: space-between; }
+.xa24-admin .organization-model-search { inline-size: min(255px, 100%); }
+.xa24-admin .organization-model-service-name { display: grid; gap: 2px; min-inline-size: 0; }
+.xa24-admin .organization-model-picker-form { gap: 12px; }
+.xa24-admin .organization-model-picker .haloe-table col:first-child { width: 64px !important; }
+.xa24-admin .organization-model-picker .haloe-table col:nth-child(2) { width: 50% !important; }
+.xa24-admin .organization-model-picker .haloe-table col:nth-child(3) { width: auto !important; }
+.xa24-admin .organization-model-picker .organization-model-service-name > :first-child { font-weight: 600; }
+.xa24-admin .organization-model-picker-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: var(--xa24-surface-muted, #f4f5f9);
+}
+.xa24-admin .organization-model-selection-count { margin-inline-end: auto; }

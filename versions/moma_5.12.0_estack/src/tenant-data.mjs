@@ -2,7 +2,7 @@ import { resourceId } from './resource-id.mjs';
 import { changeTenantRoute, visibleProjectRoutes } from './tenant-routing.mjs';
 import { assertProjectAdministratorsPreserved, assertProjectDepartmentsPreserved } from './project-access.mjs';
 import { changeProjectKeys, maskedProjectKeys } from './project-keys.mjs';
-import {descendantIds,roles,statuses,memberPhoneError,normalizeMemberPhone} from './organization-data.mjs';
+import {descendantIds,existingMemberRoles,roles,statuses,memberPhoneError,normalizeMemberPhone} from './organization-data.mjs';
 import { AUTH_DATA_KEY, ADMIN_DATA_KEY, resolveUserIdentity, notifyLinkedState, serviceReferences, lifecycleAccess } from './service-access.mjs';
 import { loadAdminState, serializeAdminState } from './admin-v2/store.js';
 import { trackUserConfiguration } from './mock/application-data.js';
@@ -81,7 +81,7 @@ export function organizationAccountChoices(state, members) {
   return availableOrganizationAccounts(state, members).map(({ id, name, login }) => ({ id, name, login }));
 }
 
-export function addExistingOrganizationMembers({ state, identity, link }, { userIds, departmentId }) {
+export function addExistingOrganizationMembers({ state, identity, link }, { userIds, departmentId, role = '普通成员' }) {
   if (!link.systemAdministrator || identity.spaceId === 'personal') throw Error('只有平台管理员可以批量添加已有账号');
   const organization = organizationProjection(state, identity.tenantId);
   if (!organization.rootId || !organization.members.some(member => member.role === '企业管理员' && member.status === '已加入')) {
@@ -89,6 +89,7 @@ export function addExistingOrganizationMembers({ state, identity, link }, { user
   }
   const department = organization.departments.find(row => row.id === departmentId && row.status !== '停用');
   if (!department) throw Error('部门不存在，请重新选择');
+  if (!existingMemberRoles(department.id).includes(role)) throw Error('所选部门不支持该管理角色');
   if (!Array.isArray(userIds) || !userIds.length || new Set(userIds).size !== userIds.length) throw Error('请选择有效的平台账号');
   if (organization.members.length + userIds.length > 1000) throw Error('企业成员不能超过 1000 人');
 
@@ -102,8 +103,9 @@ export function addExistingOrganizationMembers({ state, identity, link }, { user
     accounts.add(login);
     if (phone) phones.add(phone);
     return { id:resourceId('membership'), userId, tenantId:identity.tenantId,
-      organizationId:departmentId === 'root' ? organization.rootId : departmentId, scopeId:null,
-      includeChildren:false, role:'普通成员', status:'正常', source:'平台账号' };
+      organizationId:departmentId === 'root' ? organization.rootId : departmentId,
+      scopeId:role === '部门管理员' ? departmentId : null, includeChildren:false,
+      role:role === '企业管理员' ? '租户管理员' : role, status:'正常', source:'平台账号' };
   });
   return { ...state, memberships:[...state.memberships, ...added], identityGeneration:(state.identityGeneration || 0) + 1 };
 }

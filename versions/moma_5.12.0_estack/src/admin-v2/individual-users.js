@@ -5,7 +5,7 @@ import { accountDataSource, isManagedCustomerAccount } from './account-data-sour
 
 export const individualTabs = { info: '基本资料', models:'模型授权' };
 export const individualAccounts = state => state.tenants.filter(tenant => tenant.type === '个人').map(tenant => ({ tenant, user: state.users.find(user => user.id === tenant.ownerId) }));
-export const managedIndividualAccounts = state => individualAccounts(state).filter(({ tenant }) => isManagedCustomerAccount(tenant));
+export const managedIndividualAccounts = state => individualAccounts(state).filter(({ tenant }) => !tenant.archivedAt && isManagedCustomerAccount(tenant));
 export const individualName = ({ tenant, user }) => user?.nickname || tenant.name || '未设置昵称';
 export const individualStatus = tenant => tenant.status === '停用' ? '已冻结' : tenant.status === '正常' ? '正常' : tenant.status;
 export const maskIndividualValue = (field, value) => enterpriseDisplayValue(field, value) || '未填写';
@@ -57,7 +57,7 @@ export function individualTransaction(state, command, actor = state.currentRole)
     validateDemoAdminCode(data.challenge, { code: data.code, scope: individualFreezeScope(ids), actor });
     return { type: 'batch', objectId: ids.slice().sort().join(','), label: '批量冻结个人组织', changes: targets.map(({ tenant }) => ({ type: 'update', collection: 'tenants', id: tenant.id, changes: { status: '停用', freezeReason: reason, statusReason: reason } })) };
   }
-  const account = individualAccounts(state).find(item => item.tenant.id === tenantId);
+  const account = individualAccounts(state).find(item => item.tenant.id === tenantId && !item.tenant.archivedAt);
   if (!account) throw new Error('个人组织不存在，请返回列表');
   const { tenant, user } = account;
   const changes = [];

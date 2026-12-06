@@ -5,6 +5,7 @@ import { activeTenantVersion, changeTenantRoute, isTenantRouteCall, keyTenantRou
 import { initialApplicationData } from '../src/mock/application-data.js';
 import { billingPeriod } from '../src/admin-v2/mock-billing.js';
 import { tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
+import { unitArchiveIssue } from '../src/admin-v2/enterprise.js';
 import { canMutate, commitAdminState, isGatewayRouteRemoval } from '../src/admin-v2/state-transaction.js';
 import { gatewayRouteHeaderIssue } from '../src/admin-v2/gateway-route-headers.mjs';
 import { orderActivationCommand, simulateRequest, applyAdjustment } from '../src/admin-v2/domain.js';
@@ -536,14 +537,32 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
         if (action.operation==='quota' && (!license?.commerceWritable || internalSpace(policy,tenant))) {
           issue(403,'LICENSE_REQUIRED','预付费配额仅开放给商业组织');
         }
-        const result=tenantServiceTransaction({...state,spacePolicy:policy},action);
+        const result=tenantServiceTransaction({...state,spacePolicy:policy},action,Date.now(),actor.name);
         command={type:'batch',objectId:action.tenantId,...result};
       } else {
         command = adminAction(state, actor, action);
       }
       if (policy.operatingMode==='internal' && (action.type==='individual' || action.type==='enterprise' &&
-          (action.operation==='create' || action.tenantId!==policy.internalTenantId))) {
+          (['create','create-unit'].includes(action.operation) || action.tenantId!==policy.internalTenantId))) {
         issue(403,'INTERNAL_SPACE','企业内用站点仅管理本企业');
+      }
+      const enterpriseUnitAction = action.type === 'enterprise' && ['create-unit','edit-unit','delete-unit'].includes(action.operation);
+      const unit = enterpriseUnitAction && action.operation !== 'create-unit' && state.tenants.find(item => item.id === action.tenantId);
+      if (unit && !allowsSpace(policy,unit)) issue(403,'FORBIDDEN','目标组织不在当前使用范围内');
+      if (enterpriseUnitAction && action.operation === 'delete-unit') {
+        if (!validId(action.tenantId)) issue(400,'INVALID_INPUT','组织标识无效');
+        const blocker = unitArchiveIssue({ ...state, spacePolicy:policy }, unit);
+        if (blocker) issue(422,'BUSINESS_BLOCKED',blocker);
+        if (unit.id === dualDemoTenantId && unit.demo === true) issue(422,'BUSINESS_BLOCKED','内置演示的默认组织不可删除');
+        const [orders, charges] = await db.batch([
+          db.prepare(`SELECT 1 FROM market_orders WHERE tenant_id=? AND cancelled_at IS NULL
+            UNION ALL SELECT 1 FROM model_service_orders WHERE tenant_id=? AND cancelled_at IS NULL LIMIT 1`).bind(unit.id,unit.id),
+          db.prepare('SELECT period,amount_micros FROM market_monthly_charges WHERE tenant_id=? AND amount_micros>0').bind(unit.id),
+        ]);
+        if (orders.results.length) issue(422,'BUSINESS_BLOCKED','请先处理该组织的生效订单');
+        if (charges.results.some(({ period, amount_micros }) => !state.bills.some(bill => bill.tenantId === unit.id
+          && bill.period === period && (bill.amountMicros ?? Math.round(bill.amount * 1e6)) >= amount_micros
+          && (bill.paid ?? 0) >= bill.amount - (bill.discount ?? 0)))) issue(422,'BUSINESS_BLOCKED','请先结清该组织的账单');
       }
       const openingPersonal=action.type==='individual' && action.operation==='create';
       const openingEnterprise=action.type==='enterprise' && ['create','add-admin'].includes(action.operation);
@@ -562,7 +581,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
           .bind(action.ids.user,salt,proof);
       }
       if (openingPersonal) command = {...command,createdBy:actor.name};
-      next = command ? commitAdminState(state, command, actor.role) : state;
+      next = command ? commitAdminState(enterpriseUnitAction ? { ...state, spacePolicy:policy } : state, command, actor.role) : state;
       if (initialCredential) {
         const user=next.users.find(item=>item.id===action.ids.user);
         const loginValues=account=>[account.login?.trim().toLowerCase(),account.email?.trim().toLowerCase(),normalizeMemberPhone(account.phone || '')].filter(Boolean);

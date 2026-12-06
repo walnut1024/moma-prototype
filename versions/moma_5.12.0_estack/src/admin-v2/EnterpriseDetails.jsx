@@ -1,88 +1,90 @@
+import { useState } from 'react';
+import { UserRound } from 'lucide-react';
 import { useChannelText } from './channel-language';
-import { Button, Card, Tabs, Typography } from './xa24/HaloUI.jsx';
-import { EnterpriseFacts, EnterpriseTable } from './EnterpriseUI';
-import { enterpriseAdmins, enterpriseDisplayValue, enterpriseMetadataFields } from './enterprise';
+import { Banner, Button, Card, Tabs, Typography } from './xa24/HaloUI.jsx';
+import { IconLayers, IconPlus, IconShield } from './xa24/HaloIcons.jsx';
+import { PAGE_SIZES } from '../components/FilterControls';
+import { EnterpriseTable } from './EnterpriseUI';
+import { enterpriseAdmins, enterpriseDisplayValue } from './enterprise';
 import { TenantServiceSettings } from './TenantServiceSettings';
 import TenantResources from './TenantResources';
 
-const enterpriseTabs = {
-  organization: '部门及成员',
-  models: '模型授权',
-  projects: '项目',
-  admins: '管理员',
-  info: '组织信息',
-  audit: '操作记录',
-};
-const { Title } = Typography;
-const time = value => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—';
+const tabs = [
+  ['admins', '单位管理员', UserRound],
+  ['organization', '组织及成员', IconLayers],
+  ['models', '模型授权', IconShield],
+];
+const time = value => value ? new Date(value).toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour12:false }) : '—';
 
-function MetadataFacts({ title,tenant,fields }) {
-  const rows = fields.filter(field=>tenant[field.key]).map(field=>[field.label,enterpriseDisplayValue(field.key,tenant[field.key])]);
-  return rows.length>0 && <>
-    <Title heading={5} component="h2">{title}</Title>
-    <EnterpriseFacts rows={rows}/>
-  </>;
-}
-
-function TenantAdministrators({ state, tenant, canWrite, onAddAdmin }) {
-  const translateLabel = useChannelText();
+function UnitAdministrators({ state, tenant, canWrite, onAddAdmin, onRemoveAdmin }) {
+  const t = useChannelText();
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
+  const personal = tenant.type === '个人';
+  const members = enterpriseAdmins(state, tenant).filter(member => member.status === '正常');
+  if (personal && tenant.ownerId && !members.some(member => member.userId === tenant.ownerId)) {
+    members.push({ id:tenant.ownerId, userId:tenant.ownerId });
+  }
+  const current = Math.min(page, Math.ceil(members.length / size) || 1);
+  const rows = members.slice((current - 1) * size, current * size).map(member => {
+    const user = state.users.find(row => row.id === member.userId);
+    return { id:member.id, cells:[
+      enterpriseDisplayValue('adminName', user?.name || member.name) || t('未填写'),
+      user?.login || t('未填写'),
+      enterpriseDisplayValue('phone',user?.phone) || t('未填写'),
+      enterpriseDisplayValue('email',user?.email) || t('未填写'),
+      <Button size="small" theme="borderless" type="danger" disabled={!canWrite || personal}
+        onClick={() => onRemoveAdmin(member)}>{t('移除')}</Button>,
+    ] };
+  });
   return <>
-    <div className="admin-page-heading">
-      <Title heading={5} component="h2">{translateLabel('管理员')}</Title>
-      <Button theme="solid" disabled={!canWrite || tenant.status === '停用'} onClick={onAddAdmin}>
-        {translateLabel('添加组织管理员')}
+    <div className="unit-admin-toolbar">
+      <Button theme="solid" icon={<IconPlus size={14} aria-hidden="true"/>} disabled={!canWrite || personal} onClick={onAddAdmin}>
+        {t('添加单位管理员', 'Add Unit Administrators')}
       </Button>
     </div>
-    <EnterpriseTable columns={['姓名','登录账号','手机号','邮箱']} empty="暂无组织管理员"
-      rows={enterpriseAdmins(state,tenant).map(member=>{
-        const user = state.users.find(item=>item.id===member.userId);
-        return {id:member.id,cells:[
-          enterpriseDisplayValue('adminName',user?.name || member.name) || '未填写', user?.login || '未填写',
-          enterpriseDisplayValue('phone',user?.phone) || '未填写', enterpriseDisplayValue('email',user?.email) || '未填写',
-        ]};
-      })}/>
+    <EnterpriseTable minWidth={760} columns={['姓名','登录账号','手机号','邮箱','操作']} rows={rows}
+      empty={t('暂无单位管理员', 'No unit administrators')} pagination={members.length > 0 && { currentPage:current, pageSize:size,
+        total:members.length, pageSizeOpts:PAGE_SIZES, showTotal:true, showSizeChanger:true,
+        onPageChange:setPage, onPageSizeChange:value => { setPage(1); setSize(value); } }}/>
   </>;
 }
 
-export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, projects, editing, editForm, onEdit, onAddAdmin }) {
-  const translateLabel = useChannelText();
-  const canManageResources = state.currentRole==='平台管理员' && ['正常','需关注'].includes(tenant.status);
-  const tabs = Object.entries(enterpriseTabs).filter(([id])=>{
-    if (id === 'projects') return Boolean(projects);
-    return canManageResources || !['organization', 'audit'].includes(id);
-  });
-  const detailTab = params.get('tab');
-  const isAuditView = params.get('organizationView') === 'audit' && (!detailTab || detailTab === 'organization');
-  const requestedTab = isAuditView ? 'audit' : detailTab;
-  const tab = tabs.some(([id])=>id===requestedTab) ? requestedTab : tabs[0][0];
-  const content = (
-    <div className="admin-analytics-fields">
-      {tab==='info' && (editing ? editForm : <>
-        <div className="admin-page-heading">
-          <Title heading={5} component="h2">{translateLabel('组织信息')}</Title>
-          <Button disabled={!canWrite} onClick={onEdit}>{translateLabel('编辑信息')}</Button>
-        </div>
-        <EnterpriseFacts rows={[
-          ['组织名称', tenant.name], ['组织 ID', tenant.id], ['组织类型', tenant.type],
-          ['创建时间', time(tenant.createdAt)], ['最近更新', time(tenant.updatedAt)], ['备注', tenant.notes || '—'],
-        ]}/>
-        <MetadataFacts title="企业信息" tenant={tenant} fields={enterpriseMetadataFields.slice(0,2)}/>
-        <MetadataFacts title="地域与行业" tenant={tenant} fields={enterpriseMetadataFields.slice(2,7)}/>
-        <MetadataFacts title="业务联系" tenant={tenant} fields={enterpriseMetadataFields.slice(7)}/>
-      </>)}
-      {tab==='admins' && <TenantAdministrators state={state} tenant={tenant} canWrite={canWrite} onAddAdmin={onAddAdmin}/>}
-      {['organization','audit'].includes(tab) && <TenantResources tenantId={tenant.id} embedded
-        tab={tab === 'audit' ? 'audit' : 'members'}/>}
-      {tab==='models' && <TenantServiceSettings state={state} tenant={tenant} section="models" canWrite={canWrite} transact={transact}/>}
-      {tab==='projects' && projects}
-    </div>
-  );
-  return <Card>
-    <Tabs activeKey={tab} onChange={value=>navigate(value === 'audit'
-      ? {tab:'',organizationView:'audit'} : {tab:value,organizationView:''})}>
-      {tabs.map(([id, label]) => <Tabs.TabPane key={id} itemKey={id} tab={translateLabel(label)} disabled={editing}>
-        {id===tab && content}
-      </Tabs.TabPane>)}
-    </Tabs>
-  </Card>;
+export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, projects, onEdit, onAddAdmin, onRemoveAdmin }) {
+  const t = useChannelText();
+  const canManageResources = state.currentRole === '平台管理员' && tenant.status !== '停用';
+  const requested = params.get('tab');
+  const audit = params.get('organizationView') === 'audit';
+  const tab = tabs.some(([key]) => key === requested) ? requested : 'admins';
+  const facts = [
+    ['单位名称', tenant.name], ['单位 ID', tenant.id], ['创建时间',time(tenant.createdAt)],
+    ['最近更新',time(tenant.updatedAt)], ['备注',tenant.notes?.trim() || '—'],
+  ];
+  return <>
+    <Card padding={20} className="unit-basic-card">
+      <div className="unit-basic-heading">
+        <Typography.Title heading={5} component="h1">{t('基本资料')}</Typography.Title>
+        <Button disabled={!canWrite} onClick={onEdit}>{t('编辑')}</Button>
+      </div>
+      <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt>
+        <dd className={label === '单位 ID' ? 'unit-detail-id' : undefined} title={label === '单位 ID' ? value : undefined}>{value}</dd>
+      </div>)}</dl>
+    </Card>
+    <Card padding={0} bodyStyle={{ padding:'6px 20px 20px' }} className="unit-tabs-card">
+      {projects || (audit && canManageResources ? <TenantResources tenantId={tenant.id} tab="audit" embedded/> :
+      <Tabs className="unit-detail-tabs" activeKey={tab} keepDOM={false} aria-label={t('组织管理')}
+        onChange={value => navigate({tab:value === 'admins' ? '' : value, organizationView:''})}>
+        {tabs.map(([key, label, Icon]) => <Tabs.TabPane key={key} itemKey={key}
+          tab={<span className="unit-tab-label"><Icon size={14} aria-hidden="true"/>{t(label)}</span>}>
+          {key === 'admins' && <UnitAdministrators state={state} tenant={tenant} canWrite={canWrite}
+            onAddAdmin={onAddAdmin} onRemoveAdmin={onRemoveAdmin}/>}
+          {key === 'organization' && (canManageResources && tenant.type !== '个人'
+            ? <TenantResources tenantId={tenant.id} tab="members" embedded organizationView/>
+            : <Banner type="info" closeIcon={null} description={t('当前单位无可管理的组织成员。', 'There are no organization members to manage for this unit.')}/>)}
+          {key === 'models' && <TenantServiceSettings state={state} tenant={tenant} section="models"
+            canWrite={canWrite && canManageResources} transact={transact} organizationView/>}
+        </Tabs.TabPane>)}
+      </Tabs>)}
+    </Card>
+  </>;
 }

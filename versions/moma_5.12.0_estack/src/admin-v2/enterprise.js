@@ -1,8 +1,10 @@
 import { isManagedCustomerAccount } from './account-data-source.js';
 import { assertProjectAdministratorsPreserved } from '../project-access.mjs';
 import { isResourceId } from '../resource-id.mjs';
+import { tenantQuotaEnabled } from '../tenant-service-policy.mjs';
+import { allowsSpace } from '../operating-space.mjs';
 
-export const enterpriseTenants = state => state.tenants.filter(item => ['企业', '政府'].includes(item.type));
+export const enterpriseTenants = state => state.tenants.filter(item => !item.archivedAt && ['企业', '政府'].includes(item.type));
 export const managedEnterpriseTenants = state => enterpriseTenants(state).filter(isManagedCustomerAccount);
 export const isEnterpriseAdmin = (member, tenant) => member.tenantId === tenant.id && ['租户管理员', '企业管理员'].includes(member.role);
 export const enterpriseAdmins = (state, tenant) => state.memberships.filter(member => isEnterpriseAdmin(member, tenant));
@@ -95,14 +97,58 @@ export function validateDemoAdminCode(challenge, { code, scope, actor, now = Dat
   return true;
 }
 
+function administratorAccounts(accounts) {
+  if (!Array.isArray(accounts) || accounts.length > 1000 || accounts.some(account => typeof account?.userId !== 'string')
+    || new Set(accounts.map(account => account.userId)).size !== accounts.length) throw new Error('请选择可添加的已有登录账号');
+  if (accounts.some(account => !isResourceId(account.memberId, 'member'))
+    || new Set(accounts.map(account => account.memberId)).size !== accounts.length) throw new Error('管理员关系编号无效');
+  return accounts;
+}
+
+const managedUnit = tenant => Boolean(tenant && !tenant.archivedAt
+  && ['企业', '政府', '个人'].includes(tenant.type) && isManagedCustomerAccount(tenant));
+
+export function unitArchiveIssue(state, tenant) {
+  if (!managedUnit(tenant)) return '组织不存在或不可删除';
+  if (tenant.id === state.spacePolicy?.internalTenantId) return '当前站点的默认组织不可删除';
+  if (!allowsSpace(state.spacePolicy, tenant)) return '目标组织不在当前使用范围内';
+  const grant = enterpriseGrant(state, tenant.id);
+  const modelIds = Array.isArray(tenant.modelRules) ? tenant.modelRules : grant?.status === '生效中' ? grant.modelIds : [];
+  if (modelIds?.length) return `请先移除该组织的 ${modelIds.length} 项模型授权`;
+  if (tenantQuotaEnabled(grant)) return '请先关闭该组织的预付费配额';
+  if (state.orders?.some(row => row.tenantId === tenant.id && ['待生效', '生效中', '待开通', '已开通'].includes(row.status))) return '请先处理该组织的生效订单';
+  if (state.bills?.some(row => row.tenantId === tenant.id && (row.paid ?? 0) < (row.amount ?? 0) - (row.discount ?? 0))) return '请先结清该组织的账单';
+  return '';
+}
+
 // All enterprise commands resolve to one audited transaction in the shared demo store.
 export function enterpriseTransaction(state, command) {
   const { operation, ids = {}, tenantId, data = {}, deploymentMode, loginProof } = command;
   const tenant = state.tenants.find(item => item.id === tenantId);
+  const creating = ['create', 'create-unit'].includes(operation);
+  const unitLifecycle = ['edit-unit', 'delete-unit'].includes(operation);
   const changes = [];
-  if (operation !== 'create' && (!tenant || !enterpriseTenants(state).some(item => item.id === tenantId))) throw new Error('企业不存在，请返回列表');
+  if (!creating && !unitLifecycle && !enterpriseTenants(state).some(item => item.id === tenantId)) throw new Error('企业不存在，请返回列表');
+  if (operation === 'edit-unit' && (!managedUnit(tenant) || !allowsSpace(state.spacePolicy, tenant))) throw new Error('组织不存在或不可编辑');
   const requireId = key => required(ids[key], '事务编号');
-  if (operation === 'create') {
+  if (operation === 'create-unit') {
+    if (state.spacePolicy?.operatingMode === 'internal') throw new Error('企业内用站点仅管理本企业');
+    if (!isResourceId(ids.tenant, 'tenant') || !isResourceId(ids.organization, 'organization')) throw new Error('组织或根部门编号无效');
+    if (typeof data?.name !== 'string') throw new Error('请填写组织名称');
+    const name = required(data.name, '组织名称', 120);
+    const accounts = administratorAccounts(data.accounts === undefined ? [] : data.accounts);
+    const users = new Map(state.users.filter(user => user.status === '正常').map(user => [user.id, user]));
+    if (accounts.some(({ userId }) => !users.has(userId))) throw new Error('请选择可添加的已有登录账号');
+    const ownerId = accounts[0]?.userId;
+    changes.push({ type: 'add', collection: 'tenants', record: { id: ids.tenant, name, type: '企业',
+      notes: '', status: '正常', source: '后台创建', modelRules: [], ...(ownerId && { ownerId }) } });
+    changes.push({ type: 'add', collection: 'organizations', record: { id: ids.organization, tenantId: ids.tenant,
+      parentId: null, name, status: '正常' } });
+    for (const { userId, memberId } of accounts) changes.push({ type: 'add', collection: 'memberships', record: {
+      id: memberId, userId, tenantId: ids.tenant, organizationId: ids.organization, name: users.get(userId).name,
+      role: '租户管理员', status: '正常', projectIds: [],
+    } });
+  } else if (operation === 'create') {
     if (!['new', 'existing'].includes(data.accountMode)) throw new Error('请选择账号开通方式');
     let account;
     if (data.accountMode === 'existing') {
@@ -135,22 +181,30 @@ export function enterpriseTransaction(state, command) {
     } });
   } else {
     if (!tenant) throw new Error('企业不存在，请返回列表');
-    if (operation === 'edit') {
+    if (operation === 'edit' || operation === 'edit-unit') {
+      if (operation === 'edit-unit' && (typeof data?.name !== 'string' || data.notes !== undefined && typeof data.notes !== 'string')) {
+        throw new Error('组织名称或备注格式无效');
+      }
       const name = required(data.name, '组织名称', 120);
       if (String(data.notes || '').length > 500) throw new Error('备注不能超过 500 个字符');
       changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { name, notes: String(data.notes || '').trim() } });
       const root = name !== tenant.name && state.organizations.find(org => org.tenantId === tenantId && org.parentId === null);
       if (root) changes.push({ type: 'update', collection: 'organizations', id: root.id, changes: { name } });
+    } else if (operation === 'delete-unit') {
+      const issue = unitArchiveIssue(state, tenant);
+      if (issue) throw new Error(issue);
+      changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: {
+        status: '停用', archivedAt: new Date().toISOString(),
+      } });
     } else if (operation === 'add-admin' || operation === 'add-admins') {
       if (tenant.status === '停用') throw new Error('请先解冻企业账号，再添加管理员');
       const batch = operation === 'add-admins';
-      const accounts = batch ? data.accounts : data.accountMode === 'existing' ? [{ userId: data.userId, memberId: ids.member }] : [];
-      if (!Array.isArray(accounts) || !accounts.length || accounts.some(account => typeof account?.userId !== 'string')
-        || new Set(accounts.map(account => account.userId)).size !== accounts.length) throw new Error('请选择可添加的已有登录账号');
-      if (batch && (accounts.some(account => !isResourceId(account.memberId, 'member'))
-        || new Set(accounts.map(account => account.memberId)).size !== accounts.length)) throw new Error('管理员关系编号无效');
+      const accounts = batch ? administratorAccounts(data.accounts)
+        : data.accountMode === 'existing' && typeof data.userId === 'string' ? [{ userId: data.userId, memberId: ids.member }] : [];
+      if (!accounts.length) throw new Error('请选择可添加的已有登录账号');
       const candidates = new Map(enterpriseAdminCandidates(state, tenant).map(account => [account.id, account]));
       const currentMembers = new Map(state.memberships.filter(member => member.tenantId === tenantId).map(member => [member.userId, member]));
+      const root = batch && state.organizations.find(row => row.tenantId === tenantId && row.parentId === null);
       for (const { userId, memberId } of accounts) {
         const account = candidates.get(userId);
         if (!account) throw new Error('请选择可添加的已有登录账号');
@@ -159,8 +213,23 @@ export function enterpriseTransaction(state, command) {
           ? { type: 'update', collection: 'memberships', id: existing.id, changes: { role: '租户管理员' } }
           : { type: 'add', collection: 'memberships', record: {
             id: required(memberId, '事务编号'), userId, tenantId, name: account.name, role: '租户管理员', status: '正常', projectIds: [],
+            ...(root && { organizationId: root.id }),
           } });
       }
+      if (batch && !tenant.ownerId) changes.push({ type: 'update', collection: 'tenants', id: tenantId,
+        changes: { ownerId: accounts[0].userId } });
+    } else if (operation === 'remove-admin') {
+      const member = enterpriseAdmins(state, tenant).find(item => item.id === command.memberId);
+      if (!member) throw new Error('管理员关系不存在');
+      const effective = effectiveEnterpriseAdmins(state, tenant);
+      const remaining = effective.filter(item => item.id !== member.id);
+      if (effective.length && !remaining.length) throw new Error('至少保留一位有效企业管理员，请先添加其他管理员');
+      const role = '普通成员';
+      const memberships = state.memberships.map(row => row.id === member.id ? { ...row, role } : row);
+      assertProjectAdministratorsPreserved(state, { ...state, memberships }, tenantId);
+      changes.push({ type: 'update', collection: 'memberships', id: member.id, changes: { role } });
+      if (tenant.ownerId === member.userId) changes.push({ type: 'update', collection: 'tenants', id: tenantId,
+        changes: { ownerId: remaining[0]?.userId ?? null } });
     } else if (operation === 'toggle-tenant') {
       changes.push({ type: 'update', collection: 'tenants', id: tenantId, changes: { status: tenant.status === '停用' ? '正常' : '停用' } });
     } else if (operation === 'toggle-admin') {
@@ -189,5 +258,8 @@ export function enterpriseTransaction(state, command) {
       changes.push({ type: 'add', collection: 'ledger', record: { id: requireId('ledger'), accountId: tenantId, sourceId: requireId('ledger'), type: '企业授权额度调整', delta: limit - (grant?.limit || 0), balance: limit - used, reason, status: '已完成' } });
     } else throw new Error('未知企业操作');
   }
-  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'add-admin': '添加企业管理员', 'add-admins': '批量添加企业管理员', edit: '编辑企业信息', 'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
+  return { type: 'batch', objectId: tenantId || ids.tenant, label: ({ create: '创建企业并开通管理员', 'create-unit': '新建组织',
+    'add-admin': '添加企业管理员', 'add-admins': '批量添加企业管理员', 'remove-admin': '移除组织管理员',
+    edit: '编辑企业信息', 'edit-unit': '编辑组织信息', 'delete-unit': '归档组织',
+    'toggle-tenant': tenant?.status === '停用' ? '解冻企业账号' : '冻结企业账号', 'toggle-admin': '变更管理员状态', 'configure-grant': '配置企业授权与额度' })[operation], changes };
 }

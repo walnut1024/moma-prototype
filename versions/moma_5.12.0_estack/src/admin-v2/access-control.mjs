@@ -47,12 +47,6 @@ export function tenantListHref(filters) {
   return '#/admin-2/tenants?' + params;
 }
 
-export function defaultTenantHref(tenants, params, preferredId) {
-  if (['view', 'enterprise', 'personal', 'create', 'q', 'type', 'status', 'source', 'page', 'size'].some(key => params.has(key))) return null;
-  const tenant = tenants.find(item => item.id === preferredId) || tenants.find(item => item.type !== '个人') || tenants[0];
-  return tenant ? tenantHref(tenant, {}, params) : null;
-}
-
 export function tenantHref(tenant, patch = {}, filters) {
   const params = organizationParams(filters);
   params.set(tenant.type === '个人' ? 'personal' : 'enterprise', tenant.type === '个人' ? tenant.ownerId : tenant.id);
