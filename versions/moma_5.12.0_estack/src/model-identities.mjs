@@ -14,6 +14,10 @@ export function modelServiceIdentity(state, model, key = '') {
   return state.modelData?.resourceIds?.[legacy] || legacy;
 }
 
+export function modelServiceDisplayId(id) {
+  return isResourceId(id, 'model-service') || isResourceId(id, 'model_service') ? id.slice(-36) : id;
+}
+
 export function channelIdentity(state, id) {
   return state.modelData?.mappingIds?.[id] || (isResourceId(id,'channel') ? id : state.modelSupplies?.find(row=>row.channelId===id)?.id || id);
 }

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 import { API_PREFIX, isApiPath } from '../api-path.js';
 import { startLocalBackend } from './local-runtime.js';
+import { initializeModelServicesDemo } from './model-services-demo.js';
 
 const { values } = parseArgs({ options: { port: { type:'string', default:'5173' }, mode: { type:'string', default:'planning' } } });
 const port = Number(values.port);
@@ -58,6 +59,7 @@ const previewSession = {
 
 let server;
 try {
+  await initializeModelServicesDemo(local.db);
   server = await createServer({ configFile:fileURLToPath(new URL('../vite.config.mjs', import.meta.url)), mode:values.mode,
     plugins:[previewSession], server:{ host, port, strictPort:true, proxy:{ [API_PREFIX]:{
       target:local.url.origin, changeOrigin:false, configure:proxy => proxy.on('proxyRes', response => {

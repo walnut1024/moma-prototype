@@ -1,3 +1,5 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
+import { modelServiceExamples } from './model-service-samples.mjs';
 import { useChannelText } from './channel-language';
 import { API_PREFIX } from '../../api-path';
 import { callLogFieldHelp } from '../components/call-log-field-help';
@@ -191,6 +193,7 @@ function NumberField({ label, value, onChange, min = 0, disabled = false }) {
 }
 
 function serviceEndpoints(service, sources) {
+  if (service.example) return { supported: new Set(service.endpoints), endpoints: service.endpoints };
   const supported = new Set();
   for (const source of sources) {
     const descriptor = { type: source.type || service.type, profile: source.profile };
@@ -210,9 +213,9 @@ function BasicInformation({ service, sources }) {
   </Space> : null;
   const details = [
     ['模型服务名称', service.name],
-    ['模型服务 ID', <CopyId label="模型服务 ID" value={service.id}/>],
+    ['模型服务 ID', <CopyId label="模型服务 ID" value={modelServiceDisplayId(service.id)}/>],
     [MODEL_ID_LABEL, <CopyId label={MODEL_ID_LABEL} value={service.callId}/>],
-    ['服务地址', window.location.origin + API_PREFIX],
+    ['服务地址', service.example ? 'https://model-gateway.example.invalid' + API_PREFIX : window.location.origin + API_PREFIX],
     [endpointLabel, endpointList],
     ['服务状态', <AdminStatus value={serviceStatus(service)} label={t(serviceStatus(service))}/>],
     ['标签', service.tags],
@@ -338,6 +341,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const serviceId = params.get('service');
   if (editState && (editState.serviceId !== serviceId || (editState.kind === 'failover' && params.get('tab') !== 'failover'))) setEditState(null);
   const service = data.rows.find(row => row.id === serviceId);
+  const examples = modelServiceExamples(data, importable);
+  const example = serviceId && !service ? examples.find(row => row.id === serviceId) : null;
+  const listRows = [...data.rows, ...examples];
   const defaults = data.defaults ?? globalPolicyDefaults;
   const routingStrategy = defaults.strategy;
   const failover = service?.failoverCustom ? service.failover : failoverValues(defaults);
@@ -552,7 +558,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     }
   };
 
-  const endpointValues = row => [...serviceEndpoints(row, usableRegisteredSources(row)).supported];
+  const endpointValues = row => [...serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row)).supported];
   const endpointColumn = { title: endpointLabel, width: 158, render: (_, row) => {
     const paths = endpointValues(row);
     return paths.length ? <div className="new-service-cell">{paths.map(path => <CopyId key={path} label={endpointLabel}
@@ -566,7 +572,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const columns = [
     { title: '模型服务名称 / 模型服务 ID', width: 207, fixed: 'left', render: (_, row) => <div className="new-service-cell">
       <Space spacing={4} className="new-service-name"><Text strong={false} link={{ href: detailHref(row.id, 'basic') }}>{row.name}</Text><CopyId label="模型服务名称" value={row.name} displayValue="" copyAtStart/></Space>
-      <CopyId label="模型服务 ID" value={row.id} ellipsis copyAtStart={false}/>
+      <CopyId label="模型服务 ID" value={modelServiceDisplayId(row.id)} ellipsis copyAtStart={false}/>
     </div> },
     {
       title: <TableFieldHelp name={MODEL_ID_LABEL} description={callLogFieldHelp.callId}/>,
@@ -576,11 +582,12 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     { title: <TableFieldHelp name="服务状态" description="服务状态用于控制模型服务是否可在模型广场、项目授权和调用链路中使用。"/>,
       width: 113, render: (_, row) => <div className="new-service-cell">
         <AdminStatus value={serviceStatus(row)} label={t(serviceStatus(row))}/>
-        {!usableRegisteredSources(row).length && <Text type={'tertiary'}>{t('无可用上游模型', 'No Available Provider Models')}</Text>}
+        {!row.example && !usableRegisteredSources(row).length && <Text type={'tertiary'}>{t('无可用上游模型', 'No Available Provider Models')}</Text>}
       </div> },
     { title: '创建人/时间', width: 178, render: (_, row) => <div className="new-service-cell"><Text>{row.createdBy}</Text><Text type="tertiary">{displayTime(row.createdAt)}</Text></div> },
     { title: '备注', dataIndex: 'note', width: 93, ellipsis: true, render: value => value || '—' },
     { title: '操作', width: 184, fixed: 'right', className: 'new-service-list-actions', render: (_, row) => {
+      if (row.example) return '—';
       const toggle = <Button theme="borderless" disabled={!canEdit}
         onClick={() => open(row.listed ? 'unlist' : 'list', { target: row.id })}>{t(row.listed ? '停止服务' : '启动服务')}</Button>;
       const edit = <Button theme="borderless" disabled={!canEdit}
@@ -644,7 +651,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           options={[[ '', '全部服务状态' ], [ '服务中', '服务中' ], [ '已停服', '已停服' ]]} onChange={setStatusFilter}/>
       </div>
     </div>
-    <Table className="new-service-list" columns={columns} dataSource={data.rows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
+    <Table className="new-service-list" columns={columns} dataSource={listRows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
       (!statusFilter || serviceStatus(row) === statusFilter))}
       rowKey="id" scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination} empty={t("暂无匹配的模型服务")}/>
   </>;
@@ -672,6 +679,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           </Tabs.TabPane>
         </Tabs> : serviceList}
       </Card>
+    </> : example ? <>
+      <AdminPageHeading title={example.name + ' · ' + t('样例', 'Example')}/>
+      <Card><BasicInformation service={example} sources={[]}/></Card>
     </> : service ? <>
       <AdminPageHeading title={service.name}>
         {activeTab === 'basic' && <Button disabled={!canEdit} onClick={() => open('editDetails', service)}>{t("编辑信息")}</Button>}
