@@ -34,6 +34,8 @@ test('expired latest sale never revives an older price for either service mode',
 
 test('cross-page return accepts only supported local management destinations',()=>{
   for(const path of ['#/admin-2/providers-reference?connection=c1&tab=model-costs','#/admin-2/model-prices?service=provider%3Am%3Ap','#/admin-2/listing-new?service=s1','#/admin-2/model-market?model=m&listing=gray'])assert.equal(operationsReturn(path),path);
+  const enterprisePrice = '#/admin-2/enterprise-model-prices?service=ms_1&tab=pricing';
+  assert.equal(operationsReturn(enterprisePrice), enterprisePrice);
   for(const path of ['#/admin-2/listing','#/admin-2/providers','#/admin-2/providers-new','https://example.com','#/admin-2/admins','#/admin-2/listing\nhttps://example.com',null])assert.equal(operationsReturn(path),null);
 });
 
@@ -51,6 +53,8 @@ test('combined pricing filters use stable model and supplier IDs, preserve zero-
   params.set('filterStatus','已失效');assert.deepEqual(filterPricingRecords(rows,params),[]);
   assert.equal(filterPricingRecords(rows,new URLSearchParams()).length,4);
   for(const key of ['filterModel','filterSupplier','filterStatus'])assert.deepEqual(filterPricingRecords(rows,new URLSearchParams({[key]:'deleted-or-unknown'})),[]);
+  params.set('filterStatus', '在售');
+  assert.deepEqual(filterPricingRecords(rows, params, { supplier: false, status: false }).map(row => row.key), ['a', 'c', 'd']);
 });
 
 test('unified sale filters belong to the current platform supplier, while provider services keep their real supplier',async()=>{

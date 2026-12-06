@@ -24,6 +24,24 @@ test('both editions share model sales and retain separate browser storage', () =
   assert(!profileAllowsTenantPage(demo, 'unreleased-tenant-page'));
 });
 
+test('both editions offer enterprise model prices in the internal menu with operations access', () => {
+  const route = 'enterprise-model-prices';
+  const hash = '#/admin-2/' + route + '?service=example';
+  const license = { commercial: false };
+  for (const profile of [demo, planning]) {
+    const internal = adminMenuSections('operations', 'internal', profile);
+    const enterprise = internal.find(group => group.id === 'customers');
+    assert.deepEqual(enterprise.items.find(item => item.id === route)?.children, [[route, '模型价格']]);
+    const commercial = adminMenuSections('operations', 'commercial', profile);
+    assert(!commercial.some(group => group.items.some(item => item.id === route)));
+    assert.equal(pageFromHash(hash, '运营人员', profile), route);
+  }
+  assert(canAccessPage(admin, route, license));
+  assert(canAccessPage('运营人员', route, license));
+  assert(!canAccessPage('运维人员', route, license));
+  assert(!canAccessPage('运营人员', 'model-prices', license));
+});
+
 test('demo retires enterprise project routes and planning and personal projects stay available', () => {
   const enterprise = { id: 'zqzh', type: '企业' };
   const personal = { id: 'personal-space', type: '个人', ownerId: 'user-1' };

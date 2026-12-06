@@ -94,6 +94,7 @@ const NAVIGATION_ICONS = {
   'site-agreements': IconArticle,
   'traffic-limits': IconActivity,
   enterprise: IconApartment,
+  'enterprise-model-prices': IconPriceTag,
   projects: IconLayers,
   'model-performance': IconBarChartVStroked,
   gateway: IconFlowChartStroked,
@@ -127,7 +128,7 @@ export default function AdminConsoleV2(props) {
   const [menuPreview, setMenuPreview] = useState(null);
   const { english, changeLanguage } = props;
   useEffect(()=>{const sync=()=>setHash(location.hash);addEventListener('hashchange',sync);return()=>removeEventListener('hashchange',sync);},[]);
-  const cloud=/^#\/admin-2\/(listing-new|providers-reference|model-market|model-prices|model-templates|provider-materials|tariff-dictionary)(?:[/?]|$)/.test(hash);
+  const cloud=/^#\/admin-2\/(listing-new|providers-reference|model-market|model-prices|enterprise-model-prices|model-templates|provider-materials|tariff-dictionary)(?:[/?]|$)/.test(hash);
   // Fetch the requested module while its workspace data is loading.
   const routeId = pageFromHash(hash);
   useEffect(() => {
@@ -468,7 +469,9 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}
               activeTab={detailParams.get('tab')} onNavigate={navigate} examples={appProfile.base === PLANNING_BASE
                 ? <ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/> : null}/>
-            : active === "model-prices" ? <ModelPrices state={state} transact={transactModel} conflict={conflict} reload={reload} readOnly={commerceReadOnly}/>
+            : ['model-prices', 'enterprise-model-prices'].includes(active) ? <ModelPrices key={active} state={state}
+              transact={transactModel} conflict={conflict} reload={reload} readOnly={active === 'model-prices' && commerceReadOnly}
+              pricingOnly={active === 'enterprise-model-prices'}/>
             : active === 'billing-test' ? <BillingTestPage/>
             : active === "tariff-dictionary" ? <MaterialDictionaryPage state={state} transact={transactModel} conflict={conflict}/>
             : active === 'providers-reference' ? <ChannelManagementNew state={state} transact={transactModel} conflict={conflict} reload={reload}

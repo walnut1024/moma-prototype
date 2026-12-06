@@ -48,9 +48,9 @@ export function adminBreadcrumbs(active, params, names = {}) {
     add(label, view && !['templates', 'classification'].includes(view) ? listHref : null);
     if (view === 'template') add(params.has('template') ? names.model || '模型资料不存在' : '新建模型资料');
     else if (view === 'templateImport') add('批量导入模型资料');
-  } else if (active === 'model-prices' && params.has('service')) {
+  } else if (['model-prices', 'enterprise-model-prices'].includes(active) && params.has('service')) {
     add(page.label,href(active,{},['association','provider','service','edit','tab','add']));
-    add('售卖详情');
+    add(active === 'enterprise-model-prices' ? '价格详情' : '售卖详情');
   } else if (active === 'tariff-dictionary') {
     const tab = params.get('tab');
     add('基础资料', '#/admin-2/model-templates');

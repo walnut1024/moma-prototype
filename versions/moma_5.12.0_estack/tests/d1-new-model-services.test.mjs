@@ -120,7 +120,7 @@ test('new model services share D1, protect imported records, and inherit the per
     defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [model.id],
   });
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE entity_type='new-model-service'").first('n'), 5);
-  assert.equal((await request('/health')).data.schemaVersion, 19);
+  assert.equal((await request('/health')).data.schemaVersion, 20);
 
   const materialId = 'template-glm-5.3';
   const workspace = await request('/model-operations', { cookie: chrome });

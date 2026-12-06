@@ -1,6 +1,6 @@
 import { changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
 import { changeModelVersionAlias, modelVersionAliases } from './model-version-aliases.js';
-import { changeModelServiceSale, readModelServiceSales } from './model-service-sales.js';
+import { changeModelServicePrice, changeModelServiceSale, readModelServicePrices, readModelServiceSales } from './model-service-sales.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { serviceCallsEnabled, serviceReferences, offerKey, providerOffer } from '../src/service-access.mjs';
 import { resourceId } from '../src/resource-id.mjs';
@@ -292,10 +292,11 @@ async function route(request, env, requestId) {
   const newServices = path === '/model-services-new';
   const versionAliases = path === '/model-version-aliases';
   const serviceSalesPath = path === '/model-service-sales';
+  const servicePricesPath = path === '/model-service-prices';
   const callTemplatesPath = path === '/call-example-templates';
   const tenantCallTemplatesPath = path === '/market/call-example-templates';
   const requirementsPath = path === WORKBENCH_REQUIREMENTS_ROUTE && Boolean(workbenchRequirementsHtml);
-  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || servicePricesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -770,6 +771,15 @@ async function route(request, env, requestId) {
   const pageId = path === '/channel-health' ? 'providers-health' : auditPath ? 'audit-logs' : trafficPath || trafficHistoryPath ? 'traffic-limits' : packagePath ? 'package-production' : dictionary ? 'tariff-dictionary' : path.startsWith('/materials') ? 'model-templates'
     : path.startsWith('/suppliers') || path.startsWith('/channels') ? 'providers-reference' : 'listing-new';
   if (!canAccessPage(actor.role, pageId)) fail(403, 'FORBIDDEN', '当前账号无此页面访问权限');
+  if (servicePricesPath) {
+    if (!canAccessPage(actor.role, 'enterprise-model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型价格访问权限');
+    if (method === 'GET') return json(await readModelServicePrices(db));
+    if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
+    if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型价格写入权限');
+    const body = await bodyJson(request);
+    fields(body, ['action','serviceId','revision','operationId','items']);
+    return json(await changeModelServicePrice(db, actor, body, request.headers.get('idempotency-key')));
+  }
   if (path === '/channel-health') {
     if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const state = await loadModelWorkspace(db, actor, { simulation: false });

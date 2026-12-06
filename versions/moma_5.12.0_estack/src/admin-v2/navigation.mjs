@@ -31,6 +31,7 @@ export const sections = [
   ]},
   { id: "customers", workspace: "operations", menuMode: "internal", title: "企业运营", items: [
     { id: "enterprise", label: "组织管理", children: [["tenants", "组织管理"]] },
+    { id: "enterprise-model-prices", label: "模型价格", children: [["enterprise-model-prices", "模型价格"]] },
   ]},
   { id: "platform", workspace: "operations", title: "平台管理", home: "license", items: [
     { id: "site-configuration", label: "站点配置", children: [["site-configuration", "站点配置"]] },

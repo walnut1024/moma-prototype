@@ -554,6 +554,8 @@ const englishText = new Map(Object.entries({
   '路由策略': 'Routing Strategy',
   '服务商成本价': 'Provider Cost Price',
   '模型刊例价': 'Model List Price',
+  '模型价格': 'Model Prices',
+  '价格详情': 'Price Details',
   '模型售卖': 'Model Sale',
   '返回模型售卖': 'Back to Model Sales',
   '售卖详情': 'Sale Details',

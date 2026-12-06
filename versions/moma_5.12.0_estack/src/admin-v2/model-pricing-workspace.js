@@ -29,8 +29,10 @@ export const priceRecords = state => routingServices(state).filter(row =>
   return {...service,modelKey:JSON.stringify(['master',service.model.templateId || service.modelId]),modelName:modelPresentation(state,service.model).name,canonical_slug:modelIdentity(state,service.model).canonical_slug,model_service_id:modelServiceIdentity(state,service.model,offerKey(service)),supplierId,supplierName:state.providers.find(row=>row.id===supplierId)?.name || (service.providerId ? service.name : MOMA_PROVIDER.name),offerName:service.providerId?service.name:(state.providers.find(row=>row.id===supplierId)?.name || MOMA_PROVIDER.name),status:salesStatus(service.model,offerKey(service)),price:service.providerId ? activeProviderPrice(state,service.modelId,offerKey(service)) : activeModelSalePrice(state,service.modelId)};
 });
 
-export function filterPricingRecords(records,params, filterBySupplier = true) {
-  return records.filter(row=>(!params.has('filterModel') || row.modelKey===params.get('filterModel')) && (!filterBySupplier || !params.has('filterSupplier') || row.supplierId===params.get('filterSupplier')) && (!params.has('filterStatus') || row.status===params.get('filterStatus')));
+export function filterPricingRecords(records, params, { supplier = true, status = true } = {}) {
+  return records.filter(row => (!params.has('filterModel') || row.modelKey === params.get('filterModel'))
+    && (!supplier || !params.has('filterSupplier') || row.supplierId === params.get('filterSupplier'))
+    && (!status || !params.has('filterStatus') || row.status === params.get('filterStatus')));
 }
 
 export function pricingFilterOptions(records) {
@@ -41,7 +43,7 @@ export function pricingFilterOptions(records) {
 }
 
 export function operationsReturn(value) {
-  return typeof value === 'string' && value.length <= 5000 && /^#\/admin-2\/(providers-reference|listing-new|model-market|model-prices|model-templates|provider-materials|tariff-dictionary)(?:\?[^\s#]*)?$/.test(value) ? value : null;
+  return typeof value === 'string' && value.length <= 5000 && /^#\/admin-2\/(providers-reference|listing-new|model-market|model-prices|enterprise-model-prices|model-templates|provider-materials|tariff-dictionary)(?:\?[^\s#]*)?$/.test(value) ? value : null;
 }
 
 export function supplyCostTableRows(models, records) {

@@ -308,7 +308,7 @@ const LimitedSelect = { ...ESelect, components: { ...ESelect.components, SelectH
 export function XaSelect(allProps) {
   const { value, defaultValue, onChange, optionList = [], children, className, size, filter, showClear, onSearch,
     onSelect, onClear, onDropdownVisibleChange, emptyContent, maxTagCount, ref, renderItem,
-    innerBottomSlot, outerBottomSlot, prefix, remote, inputProps, showRestTagsPopover, ...props } = allProps;
+    innerBottomSlot, outerBottomSlot, prefix, remote, inputProps, showRestTagsPopover, transfer = false, ...props } = allProps;
   const controlled = Object.hasOwn(allProps, 'value');
   const limit = props.multiple && Number.isInteger(maxTagCount) && maxTagCount >= 0 ? maxTagCount : undefined;
   const [draft, setDraft] = useState(defaultValue ?? '');
@@ -326,12 +326,14 @@ export function XaSelect(allProps) {
   const host = useRef(null);
   const select = useRef(null);
   const listId = useId();
+  const transferClassName = transfer ? 'xa24-select-dropdown-' + listId : undefined;
   useLayoutEffect(() => {
     const search = host.current?.querySelector('.haloe-select-selection input[type="text"]');
     if (search && inputProps) for (const [name, label] of Object.entries(inputProps)) {
       if (name.startsWith('aria-') && label != null) search.setAttribute(name, label);
     }
-    const list = host.current?.querySelector('.haloe-select-dropdown-list');
+    const dropdownRoot = transfer ? document.getElementsByClassName(transferClassName)[0] : host.current;
+    const list = dropdownRoot?.querySelector('.haloe-select-dropdown-list');
     if (!list) return;
     list.id = listId;
     list.setAttribute('role', 'listbox');
@@ -353,7 +355,7 @@ export function XaSelect(allProps) {
     renderVue={target => h(limit === undefined ? ESelect : LimitedSelect, {
       ref: instance => { select.current = instance; },
       ...props, class: [className, limit !== undefined && 'xa24-select-tag-limit'],
-      size: size === 'middle' ? size : controlSize(size), modelValue: selected, placeholder, transfer: false,
+      size: size === 'middle' ? size : controlSize(size), modelValue: selected, placeholder, transfer, transferClassName,
       role: 'combobox', 'aria-expanded': open, 'aria-haspopup': 'listbox', 'aria-controls': listId,
       'data-xa24-overflow-labels': showRestTagsPopover || undefined,
       onOnOpenChange: next => {

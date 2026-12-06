@@ -17,7 +17,7 @@ test('sidebar follows the operations and maintenance groups in order', () => {
     ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
     ['商业运营', '模型售卖', '计费测试', '套餐管理', '套餐数据', '客户数据', '协议管理'],
     ['流量运营', '限流配置'],
-    ['企业运营', '组织管理'],
+    ['企业运营', '组织管理', '模型价格'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
     ['研发须知', '平台术语'],
   ]);
@@ -48,6 +48,16 @@ test('platform announcement, account and audit pages keep their administrator-on
       assert.equal(canAccessPage('运维人员', route, { commercial }), false);
     }
   }
+});
+
+test('enterprise model price details return to the same list with filters and paging', () => {
+  const route = 'enterprise-model-prices';
+  assert.deepEqual(labels(build(route)), ['企业运营', '模型价格']);
+  assert.deepEqual(build(route, 'q=GLM&page=3&size=50&service=example&tab=history'), [
+    { label: '企业运营' },
+    { label: '模型价格', href: '#/admin-2/enterprise-model-prices?q=GLM&page=3&size=50' },
+    { label: '价格详情' },
+  ]);
 });
 
 test('site agreements have a standalone commercial route unavailable in the public build', () => {

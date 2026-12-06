@@ -17,6 +17,8 @@ const conflict = () => fail(409, 'REVISION_CONFLICT', '售卖配置已更新，�
 const canonical = value => value && typeof value === 'object' && !Array.isArray(value)
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
   : Array.isArray(value) ? value.map(canonical) : value;
+const requestDigest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+  new TextEncoder().encode(JSON.stringify(canonical(value))))), byte => byte.toString(16).padStart(2, '0')).join('');
 
 export const legacyModelServiceOfferId = `COALESCE(NULLIF(json_extract(s.record_json,'$.controlledOfferId'),''),
     (SELECT record_id FROM offers WHERE record_id=s.id),
@@ -26,6 +28,15 @@ const serviceSaleColumns = `s.record_json AS service_json, s.id AS service_id,
 const serviceProjection = ({ id, name, callId, type, listed }) => ({ id, name, callId, type, listed });
 const savedSale = row => row?.record_json ? { ...JSON.parse(row.record_json), revision: row.revision } : null;
 const unlistedSale = serviceId => ({ id: serviceId, serviceId, stage: 'unlisted', grayTenantIds: [], prices: [] });
+
+function nextModelServicePrice(workspace, prices, rows, at, idType) {
+  const current = activeModelServiceSalePrice({ prices }, at);
+  const items = retailItems(workspace, rows, current?.items);
+  return {
+    id: resourceId(idType), version: (prices.at(-1)?.version || 0) + 1,
+    effectiveAt: new Date(at).toISOString(), items,
+  };
+}
 
 function usablePrices(price, service, label, at) {
   try { return platformPriceVersions(price, service, label, at); } catch { return null; }
@@ -114,6 +125,59 @@ export async function readModelServiceSales(db, actor) {
   return { rows };
 }
 
+export async function readModelServicePrices(db) {
+  const { results } = await db.prepare(`SELECT s.id, s.record_json AS service_json, p.revision, p.prices_json
+    FROM new_model_services s LEFT JOIN model_service_prices p ON p.service_id=s.id
+    WHERE s.deleted_at IS NULL ORDER BY s.created_at DESC,s.id`).all();
+  return { rows: results.map(row => ({
+    id: row.id, service: serviceProjection(JSON.parse(row.service_json)), revision: row.revision ?? 0,
+    prices: row.prices_json ? JSON.parse(row.prices_json) : [],
+  })) };
+}
+
+export async function changeModelServicePrice(db, actor, body, key) {
+  const { action, serviceId, revision, operationId, items } = body;
+  if (action !== 'price' || !isResourceId(serviceId, 'model-service')
+    || !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER
+    || !isResourceId(operationId, 'operation') || key !== operationId) invalid('模型价格操作内容无效');
+
+  const command = 'modelServicePrice.price';
+  const hash = await requestDigest([command, body]);
+  const committed = () => receipt(db, actor, key, hash, operationId);
+  const conflictOrReplay = async () => (await committed())
+    || fail(409, 'REVISION_CONFLICT', '模型价格已更新，请核对最新配置');
+  const replay = await committed();
+  if (replay) return replay;
+
+  const row = await db.prepare(`SELECT s.record_json AS service_json, p.revision, p.prices_json, d.commit_seq
+    FROM new_model_services s LEFT JOIN model_service_prices p ON p.service_id=s.id
+    JOIN db_state d ON d.id=1 WHERE s.id=? AND s.deleted_at IS NULL`).bind(serviceId).first();
+  if (!row) fail(404, 'NOT_FOUND', '未找到模型服务');
+  if ((row.revision ?? 0) !== revision) return conflictOrReplay();
+
+  const workspace = await loadModelWorkspace(db, actor, { command: true, simulation: false });
+  if (workspace.commitSeq !== row.commit_seq) return conflictOrReplay();
+  const prices = row.prices_json ? JSON.parse(row.prices_json) : [];
+  let price;
+  try { price = nextModelServicePrice(workspace, prices, items, Date.now(), 'model-service-price'); }
+  catch (error) { invalid(error.message); }
+
+  const nextRevision = revision + 1;
+  const serialized = JSON.stringify([...prices, price]);
+  const write = row.revision === null
+    ? db.prepare('INSERT INTO model_service_prices(service_id,revision,prices_json) VALUES(?,?,?)')
+      .bind(serviceId, nextRevision, serialized)
+    : db.prepare('UPDATE model_service_prices SET revision=?,prices_json=? WHERE service_id=? AND revision=?')
+      .bind(nextRevision, serialized, serviceId, revision);
+  const audit = {
+    id: resourceId('audit-event'), action: '发布模型价格', objectId: serviceId, objectName: JSON.parse(row.service_json).name,
+    actorId: actor.id, actorName: actor.name, actor: actor.role, result: '成功', createdAt: price.effectiveAt,
+    before: { priceId: prices.at(-1)?.id ?? null }, after: { priceId: price.id },
+  };
+  return save(db, actor, workspace, key, operationId, hash, command,
+    { id: serviceId, revision: nextRevision }, [write], audit, 'model-service-price');
+}
+
 const labels = { price: '发布模型刊例价', start: '开售', pause: '停售', scope: '修改灰度租户' };
 const actionFields = { price: ['items'], start: ['stage', 'grayTenantIds'], pause: [], scope: ['grayTenantIds'] };
 const saleCommandFields = ['action', 'serviceId', 'revision', 'operationId'];
@@ -131,8 +195,7 @@ export async function changeModelServiceSale(db, actor, body, key) {
     || !isResourceId(operationId, 'operation') || key !== operationId
     || Object.keys(body).some(field => !saleCommandFields.includes(field) && !actionFields[action].includes(field))) invalid('模型售卖操作内容无效');
 
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
-    new TextEncoder().encode(JSON.stringify(canonical(body))))), byte => byte.toString(16).padStart(2, '0')).join('');
+  const hash = await requestDigest(body);
   const committed = () => receipt(db, actor, key, hash, operationId);
   const conflictOrReplay = async () => (await committed()) || conflict();
   const replay = await committed();
@@ -161,9 +224,7 @@ export async function changeModelServiceSale(db, actor, body, key) {
   if (workspace.commitSeq !== commitSeq) return conflictOrReplay();
   if (action === 'price') {
     try {
-      const current = activeModelServiceSalePrice(before, at);
-      const items = retailItems(workspace, body.items, current?.items);
-      const price = { id: resourceId('sale-price'), version: (next.prices.at(-1)?.version || 0) + 1, effectiveAt: time, items };
+      const price = nextModelServicePrice(workspace, next.prices, body.items, at, 'sale-price');
       if (modelServiceSaleActive(before)) {
         const sold = platformPriceVersions(price, service, '模型刊例价', at);
         const supply = modelServiceSupply(workspace, service, at);

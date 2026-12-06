@@ -70,8 +70,8 @@ test('access control in the operations sidebar follows existing tenant and proje
   const customers=adminSections.find(group=>group.id==='customers');
   assert.equal(customers.workspace,'operations');
   const visible=role=>customers.items.map(item=>item.children[0][0]).filter(page=>canAccessPage(role,page));
-  assert.deepEqual(visible('平台管理员'),['tenants']);
-  assert.deepEqual(visible('运营人员'),['tenants']);
+  assert.deepEqual(visible('平台管理员'),['tenants','enterprise-model-prices']);
+  assert.deepEqual(visible('运营人员'),['tenants','enterprise-model-prices']);
   assert.deepEqual(visible('运维人员'),[]);
   assert(canAccessPage('运营人员','projects',undefined,new URLSearchParams({tenant:'customer-a'})));
   assert(canAccessPage('平台管理员','organization-members'));

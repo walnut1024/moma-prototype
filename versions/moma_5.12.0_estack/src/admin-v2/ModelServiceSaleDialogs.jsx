@@ -33,7 +33,8 @@ function TenantPicker({ choices, tenantIds, change, disabled }) {
 const tenantsForSale = state => scopeTenants(state).map(row => ({ value: row.id, label: row.name + ' · ' + row.id }));
 const hasValidTenants = (ids, choices) => ids.length > 0 && ids.every(id => choices.some(row => row.value === id));
 
-function SaleQuote({ state, row, ops, change, busy }) {
+function SaleQuote({ state, row, ops, change, busy, pricingOnly }) {
+  const t = useChannelText();
   const [draft, setDraft] = useState(() => modelPriceRows(row.price));
   const [revision, setRevision] = useState(row.revision);
   const [preview, setPreview] = useState(null);
@@ -53,11 +54,13 @@ function SaleQuote({ state, row, ops, change, busy }) {
     }
   };
   return <div className="ss-body">
-    {editing && stale && <Notice error>售卖配置已更新，当前输入保留。
+    {editing && stale && <Notice error>{pricingOnly
+      ? t('价格配置已更新，当前输入保留。', 'The price configuration was updated. Your edits are retained.')
+      : '售卖配置已更新，当前输入保留。'}
       <Button theme="borderless" disabled={busy} onClick={() => { setRevision(row.revision); setPreview(null); }}>按最新版本重新核对</Button>
     </Notice>}
     <RetailPriceFields state={state} rows={editing ? draft : modelPriceRows(row.price)} readOnly={!editing}
-      onEdit={() => ops.go({ edit:'1' }, { preserveScroll: true })} ops={{ ...ops, can: ops.can && !busy }} prefix="模型刊例价"
+      onEdit={() => ops.go({ edit:'1' }, { preserveScroll: true })} ops={{ ...ops, can: ops.can && !busy }} prefix="模型刊例价" pricingOnly={pricingOnly}
       setRows={update => { setDraft(update); setPreview(null); ops.dirty(true); ops.setError(''); }}/>
     {editing && preview && <Notice>
       <Typography.Title heading={5}>模型刊例价变更预览</Typography.Title>
@@ -65,7 +68,7 @@ function SaleQuote({ state, row, ops, change, busy }) {
       <QuoteItems items={row.price?.items || []}/>
       <Typography.Paragraph>发布后模型刊例价</Typography.Paragraph>
       <QuoteItems items={preview}/>
-      <Typography.Paragraph>发布后，已有订购组织的后续新请求也按新价格计费。</Typography.Paragraph>
+      {!pricingOnly && <Typography.Paragraph>发布后，已有订购组织的后续新请求也按新价格计费。</Typography.Paragraph>}
     </Notice>}
     {editing && <div className="ss-footer">
       <Button type="tertiary" disabled={busy} onClick={() => preview ? setPreview(null) : close(false)}>{preview ? '取消预览' : '取消'}</Button>
@@ -113,7 +116,7 @@ function SaleAudience({ state, row, ops, change, busy }) {
   </div>;
 }
 
-export function ModelServiceSaleDetail({ state, row, ops, actions, change, busy, tab }) {
+export function ModelServiceSaleDetail({ state, row, ops, actions, change, busy, tab, pricingOnly }) {
   const t = useChannelText();
   const tabLabel = (Icon, label) => <span className="channel-workspace-tab-label"><Icon size={16} aria-hidden="true"/>{t(label)}</span>;
   return <div className="ss-body">
@@ -122,16 +125,16 @@ export function ModelServiceSaleDetail({ state, row, ops, actions, change, busy,
       { key: '模型服务 ID', value: <CopyId value={row.id} label="模型服务 ID"/> },
       { key: '模型 ID', value: <CopyId value={row.callId} label="模型 ID"/> },
       { key: '服务状态', value: <AdminStatus value={serviceStatus(row.service)}/> },
-      { key: '售卖状态', value: <Space><AdminStatus value={row.status}/>{!row.price && <AdminStatus value="不可售"/>}</Space> },
+      ...(!pricingOnly ? [{ key: '售卖状态', value: <Space><AdminStatus value={row.status}/>{!row.price && <AdminStatus value="不可售"/>}</Space> }] : []),
       { key: '模型刊例价版本', value: row.price ? `v${row.price.version}` : '待配置' },
     ].map(entry => ({ ...entry, style: { gridTemplateColumns: 'minmax(0, 1fr)' } }))}/>
     <Tabs activeKey={tab} keepDOM={false} onChange={item => ops.go({ tab: item, edit: null }, { preserveScroll: true })}>
       <Tabs.TabPane itemKey="pricing" tab={tabLabel(Tag, '模型刊例价配置')}>
-        <SaleQuote key={row.id + ':' + ops.params.get('edit')} state={state} row={row} ops={ops} change={change} busy={busy}/>
+        <SaleQuote key={row.id + ':' + ops.params.get('edit')} state={state} row={row} ops={ops} change={change} busy={busy} pricingOnly={pricingOnly}/>
       </Tabs.TabPane>
-      <Tabs.TabPane itemKey="scope" tab={tabLabel(UserRound, '销售对象')}>
+      {!pricingOnly && <Tabs.TabPane itemKey="scope" tab={tabLabel(UserRound, '销售对象')}>
         <SaleAudience key={row.id} state={state} row={row} ops={ops} change={change} busy={busy}/>
-      </Tabs.TabPane>
+      </Tabs.TabPane>}
       <Tabs.TabPane itemKey="history" tab={tabLabel(History, '变更记录')}>
         <div className="ss-tab-content ss-body">
           <Typography.Title heading={5}>模型刊例价版本</Typography.Title>
