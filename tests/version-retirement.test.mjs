@@ -40,9 +40,15 @@ test('the static root serves the portal and links to the planning sign-in', () =
   assert.deepEqual(packagedDirectories, ['planning', 'portal']);
 });
 
-test('Pages keeps the issued redirects from retired paths', () => {
+test('Pages redirects shortcuts and retired version paths to planning', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
+    "/login /planning/#/auth/login 302",
+    "/login/ /planning/#/auth/login 302",
+    "/console /planning/tenant/ 302",
+    "/console/ /planning/tenant/ 302",
+    "/admin /planning/#/admin-2/ 302",
+    "/admin/ /planning/#/admin-2/ 302",
     '/moma_5.12.0_estack /planning/ 301',
     '/moma_5.12.0_estack/ /planning/ 301',
     '/moma_5.12.0_estack/* /planning/:splat 301',

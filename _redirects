@@ -1,3 +1,9 @@
+/login /planning/#/auth/login 302
+/login/ /planning/#/auth/login 302
+/console /planning/tenant/ 302
+/console/ /planning/tenant/ 302
+/admin /planning/#/admin-2/ 302
+/admin/ /planning/#/admin-2/ 302
 /moma_5.12.0_estack /planning/ 301
 /moma_5.12.0_estack/ /planning/ 301
 /moma_5.10.2_estack /planning/ 301
