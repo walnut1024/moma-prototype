@@ -9,6 +9,34 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { validateModelDataset, validateSystemModelData } from './src/mock/model-data.js';
 import { copyFileSync, mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+
+const portalAssetTypes = { '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.txt': 'text/plain', '.webp': 'image/webp' };
+
+function servePublicPortal() {
+  const root = path.resolve(import.meta.dirname, '../..');
+  return {
+    name: 'serve-public-portal',
+    apply: 'serve',
+    configureServer({ middlewares }) {
+      middlewares.use(async (request, response, next) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+        const pathname = request.url?.split('?')[0];
+        const isHome = pathname === '/';
+        const isAsset = /^\/portal\/(?:[\w-]+\/)*[\w.-]+\.[a-z]+$/.test(pathname);
+        const type = isHome ? 'text/html; charset=utf-8' : isAsset && portalAssetTypes[path.extname(pathname)];
+        if (!type) return next();
+        try {
+          const body = await readFile(path.resolve(root, isHome ? 'index.html' : pathname.slice(1)));
+          response.setHeader('Content-Type', type);
+          response.end(request.method === 'GET' ? body : undefined);
+        } catch (error) {
+          next(error.code === 'ENOENT' ? undefined : error);
+        }
+      });
+    },
+  };
+}
 
 function portalStartup() {
   let config;
@@ -32,26 +60,57 @@ function portalStartup() {
 }
 
 function serveTenant() {
+  let tenant;
   return {
     name: 'serve-xa27-tenant',
     apply: 'serve',
     async configureServer(server) {
       const tenantBase = server.config.base + 'tenant/';
-      const tenant = await createServer({
+      const httpServer = server.httpServer || server.config.server.hmr?.server;
+      tenant = await createServer({
         configFile: path.join(import.meta.dirname, 'tenant-xa27/vite.config.mjs'),
         mode: server.config.mode,
         server: {
           middlewareMode: true,
-          hmr: server.httpServer ? { server: server.httpServer } : false,
-          ws: Boolean(server.httpServer),
+          hmr: httpServer ? { server: httpServer } : false,
+          ws: Boolean(httpServer),
         },
       });
       server.middlewares.use((request, response, next) => {
         if (request.url?.startsWith(tenantBase)) return tenant.middlewares(request, response, next);
         next();
       });
-      server.httpServer?.once('close', () => void tenant.close());
     },
+    closeBundle() { return tenant?.close(); },
+  };
+}
+
+function serveOtherEdition() {
+  let alternate;
+  return {
+    name: 'serve-other-prototype-edition',
+    apply: 'serve',
+    async configureServer(server) {
+      const { httpServer } = server;
+      // Only the listening server mounts the other edition.
+      if (!httpServer) return;
+      const mode = server.config.mode === 'planning' ? 'demo' : 'planning';
+      alternate = await createServer({
+        configFile: path.join(import.meta.dirname, 'vite.config.mjs'),
+        mode,
+        server: { middlewareMode: true, hmr: { server: httpServer } },
+      });
+      const base = alternate.config.base;
+      const editionRoots = [server.config.base, base].map(path => path.slice(0, -1));
+      server.middlewares.use((request, response, next) => {
+        const url = request.url || '';
+        if (url.startsWith(base)) return alternate.middlewares(request, response, next);
+        const pathname = url.split('?')[0];
+        if (!editionRoots.includes(pathname)) return next();
+        response.writeHead(302, { Location: pathname + '/' + url.slice(pathname.length) }).end();
+      });
+    },
+    closeBundle() { return alternate?.close(); },
   };
 }
 const semiPackage = createRequire(import.meta.url).resolve('@douyinfe/semi-ui');
@@ -120,7 +179,7 @@ export default defineConfig(({ mode }) => {
       resolveId(source, importer) {
         return semiDate(source, importer);
       },
-    }, react(), tailwindcss(), portalStartup(), serveTenant(), {
+    }, react(), tailwindcss(), portalStartup(), servePublicPortal(), serveTenant(), serveOtherEdition(), {
       name: 'standalone-order-entry',
       buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
       writeBundle() {

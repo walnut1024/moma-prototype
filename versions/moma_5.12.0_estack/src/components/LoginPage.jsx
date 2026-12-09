@@ -1,8 +1,27 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Input } from '@douyinfe/semi-ui';
-import { DEFAULT_LOGIN_IMAGE, DEFAULT_USER_CONSOLE_NAME } from '../site-config.mjs';
+import { PLATFORM_EN_NAME, PLATFORM_LOGO, PLATFORM_NAME } from '../platform-navigation.mjs';
+import { DEFAULT_LOGIN_IMAGE } from '../site-config.mjs';
 import { restoreSiteImage, useSiteConfig } from '../useSiteConfig';
 import '../auth.css';
+
+export function PortalLoginHeader({ children }) {
+  const { logo, userConsoleName } = useSiteConfig();
+  return <header className="auth-portal-header">
+    <div className="auth-portal-brand">
+      <img src={logo || PLATFORM_LOGO} width="40" height="28" alt=""
+        onError={event => restoreSiteImage(event, PLATFORM_LOGO)} />
+      <span>
+        <strong>{userConsoleName || PLATFORM_NAME}</strong>
+        {!userConsoleName && <small lang="en">{PLATFORM_EN_NAME}</small>}
+      </span>
+    </div>
+    <div className="auth-portal-actions">
+      {children}
+      <a href="/">返回门户</a>
+    </div>
+  </header>;
+}
 
 export function AuthBrand({ title, description }) {
   const { loginImage } = useSiteConfig();
@@ -14,16 +33,20 @@ export function AuthBrand({ title, description }) {
 }
 
 export function LoginPage({ title = '登录', description, onBack, children }) {
-  const { userConsoleName } = useSiteConfig();
+  const { userConsoleName, loginImage } = useSiteConfig();
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [title]);
   return <div className="auth-experience auth-application-page auth-identity-page auth-login-page">
     {onBack && <div className="auth-page-top"><Button theme="borderless" type="tertiary" onClick={onBack}>返回</Button></div>}
     <div className="auth-layout">
-      <AuthBrand title={userConsoleName || DEFAULT_USER_CONSOLE_NAME} />
+      <div className="auth-enterprise-brand" aria-hidden="true">
+        <p>{userConsoleName || PLATFORM_NAME}</p>
+        {loginImage && <img src={loginImage} alt="" decoding="async"
+          onError={event => restoreSiteImage(event, DEFAULT_LOGIN_IMAGE)} />}
+      </div>
       <section className="auth-form-panel" aria-label={title}>
         <div className="auth-panel-heading">
-          <h2 ref={heading} tabIndex={-1}>{title}</h2>
+          <h1 ref={heading} tabIndex={-1}>{title}</h1>
           {description && <p>{description}</p>}
         </div>
         {children}

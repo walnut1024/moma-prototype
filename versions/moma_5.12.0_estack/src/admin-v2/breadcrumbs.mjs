@@ -67,7 +67,7 @@ export function adminBreadcrumbs(active, params, names = {}) {
     add(page.label);
   } else if (active === 'customer-usage-detail') {
     if (names.internal) {
-      add('组织管理', '#/admin-2/tenants');
+      add('组织管理', tenantListHref());
     } else {
       add('用户数据', href('user-analysis', {}, ['customer']));
     }
@@ -81,7 +81,7 @@ export function adminBreadcrumbs(active, params, names = {}) {
     }
     add(names.project || '项目不存在');
   } else if (active === 'organization-members') {
-    add('组织管理', '#/admin-2/tenants');
+    add('组织管理', tenantListHref());
     add(page.label);
   } else if (active === 'tenants') {
     const key = params.has('personal') ? 'personal' : 'enterprise';

@@ -18,6 +18,7 @@
         <e-button
           style="background: none"
           type="text"
+          :disabled="!row.apiKey"
           @click="onCopyApiKey(row.apiKey)"
           >{{ $t('explore.newExperienceCenter.copyUse') }}</e-button
         >

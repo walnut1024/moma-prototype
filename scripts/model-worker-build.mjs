@@ -1,6 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import {dirname, join, relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {renderWorkbenchRequirements} from './workbench-requirements-layout.mjs';
+import {WORKBENCH_REQUIREMENTS_2026_12_06, WORKBENCH_REQUIREMENTS_ROUTE} from '../versions/moma_5.12.0_estack/src/workbench-requirements.mjs';
 
 const version = fileURLToPath(new URL('../versions/moma_5.12.0_estack/', import.meta.url));
 const snapshots = {
@@ -17,13 +19,16 @@ const snapshots = {
 export const modelWorkerDataPlugin={name:'lazy-model-reference-data',setup(build){
   build.onLoad({ filter: /\/server\/workbench-requirements-content\.js$/ }, async () => {
     const source = process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML;
-    if (!source) return;
-    const html = await readFile(source, 'utf8');
-    if (!html.trim()) throw new Error('管理工作台需求文档为空');
+    const { title, route } = WORKBENCH_REQUIREMENTS_2026_12_06;
+    const supplement = join(version, title + '.md');
+    const [markdown, archivedHtml] = await Promise.all([readFile(supplement, 'utf8'), source && readFile(source, 'utf8')]);
+    if (!markdown.trim() || (source && !archivedHtml.trim())) throw new Error('管理工作台需求文档为空');
+    const html = { [route]: renderWorkbenchRequirements(markdown) };
+    if (source) html[WORKBENCH_REQUIREMENTS_ROUTE] = archivedHtml;
     return {
       contents: 'export default ' + JSON.stringify(html) + ';',
       loader: 'js',
-      watchFiles: [source],
+      watchFiles: source ? [source, supplement] : [supplement],
     };
   });
   const snapshot = process.env.MOMA_WORKER_SNAPSHOT;

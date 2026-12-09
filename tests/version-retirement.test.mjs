@@ -23,20 +23,25 @@ test('retired 5.13.0, 5.11.0 and 5.10.2 have no source, public output, deployed 
   assert.ok(!Object.hasOwn(scripts, 'build:ui-modified'));
 });
 
-test('the static root opens the published demo and both variants are packaged', () => {
+test('the static root serves the portal and links to the demo sign-in', () => {
   const index = read('index.html');
   assert.equal(read('dist/client/index.html'), index);
-  assert.match(index, /http-equiv="refresh" content="0; url=\/ui-modified\/"/);
-  assert.ok(index.includes('href="/ui-modified/"'));
+  assert.ok(index.includes('<title>雄安国际 Token 服务平台</title>'));
+  assert.ok(index.includes('href="/ui-modified/#/auth/login">立即使用</a>'));
+  assert.doesNotMatch(index, /http-equiv="refresh"|moma-preview-login/);
+  const assets = [...index.matchAll(/(?:src|href)="(\/portal\/[^"]+)"/g)];
+  assert.ok(assets.length > 0);
+  for (const [, asset] of assets) {
+    assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
+  }
   const packagedDirectories = fs.readdirSync(path.join(root, 'dist/client'), { withFileTypes: true })
     .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  assert.deepEqual(packagedDirectories, ['planning', 'ui-modified']);
+  assert.deepEqual(packagedDirectories, ['planning', 'portal', 'ui-modified']);
 });
 
-test('Pages opens the demo and keeps the issued redirects from retired paths', () => {
+test('Pages keeps the issued redirects from retired paths', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
-    '/ /ui-modified/ 302',
     '/moma_5.12.0_estack /ui-modified/ 301',
     '/moma_5.12.0_estack/ /ui-modified/ 301',
     '/moma_5.12.0_estack/* /ui-modified/:splat 301',

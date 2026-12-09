@@ -14,17 +14,47 @@
 .workspace-content .new-header .img img { border-radius: 18px; }
 .workspace-ui .inline-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 
+.xa-tenant-shell { height: 100%; }
+.xa-tenant-shell:has(> .console-home) { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.xa-tenant-shell > .console-home > div:first-child,
+.xa-tenant-shell > .console-home .console-content-container { height: 100%; }
+
 .xa-preview-header {
   height: 50px; display: flex; align-items: center; justify-content: space-between;
   padding: 0 20px; gap: 16px; background: #fff; border-bottom: 1px solid #e7e9ef; color: #031129;
 }
-.xa-preview-brand { min-width: 0; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; }
+.xa-preview-brand {
+  min-width: 0; display: flex; align-items: center; gap: 12px;
+  color: inherit; font-size: 16px; font-weight: 600; text-decoration: none;
+}
+.xa-preview-brand > span:last-child {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .xa-preview-brand-mark {
   flex: 0 0 32px; height: 28px; padding: 4px; display: grid; place-items: center;
   border: 1px solid #e7e9ef; border-radius: 4px; background: #fff;
 }
 .xa-preview-brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.xa-platform-nav { display: flex; flex: none; align-items: center; gap: 20px; }
+.xa-platform-nav a {
+  display: inline-flex; align-items: center; min-height: 36px; color: #646673;
+  font-size: 14px; border-bottom: 2px solid transparent; text-decoration: none; white-space: nowrap;
+}
+.xa-platform-nav a:is(:hover, [aria-current="page"]) { color: #1a6aff; }
+.xa-platform-nav a[aria-current="page"] { border-bottom-color: currentColor; font-weight: 600; }
+.xa-preview-header a:focus-visible { outline: 2px solid #1a6aff; outline-offset: 2px; }
 .xa-header-controls { display: flex; flex: none; align-items: center; gap: 16px; }
+.xa-edition-switch {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid #e7e9ef;
+  border-radius: 4px; font-size: 12px; white-space: nowrap;
+}
+.xa-edition-switch > * {
+  display: inline-flex; align-items: center; min-height: 22px; padding-inline: 8px; border-radius: 3px;
+  color: #646673; text-decoration: none;
+}
+.xa-edition-switch [aria-current] { color: #1a6aff; font-weight: 600; background: #eef3ff; }
+.xa-account-link { color: #646673; font-size: 12px; text-decoration: none; white-space: nowrap; }
+.xa-account-link:hover { color: #1a6aff; }
 .xa-customer-switch { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #646673; }
 .xa-customer-switch > span { white-space: nowrap; }
 .xa-customer-switch .haloe-select { width: 112px; }
@@ -392,11 +422,18 @@ html:has(.xa-global-home), body:has(.xa-global-home), #app:has(.xa-global-home) 
 .xa-card-dialog .management-rail-label { margin-top: 4px; }
 .xa-card-dialog .management-rail button[aria-current] { background: #e7edf5; color: #20334c; }
 .xa-card-dialog .management-view-header { border-bottom: 1px solid #eef0f5; margin-bottom: 18px; }
+@media (max-width: 1020px) {
+  .xa-preview-header {
+    height: auto; min-height: 50px; flex-wrap: wrap; gap: 7px; padding: 8px 15px;
+  }
+  .xa-platform-nav { order: 1; flex-basis: 100%; }
+  .xa-header-controls { flex-wrap: wrap; gap: 8px 10px; }
+}
 @media (max-width: 680px) {
-  #app:has(.xa-global-home) .xa-preview-header { height: auto; min-height: 50px; flex-wrap: wrap; gap: 7px; padding: 8px 15px; }
-  #app:has(.xa-global-home) .xa-header-controls { gap: 10px; }
-  #app:has(.xa-global-home) .xa-customer-switch { gap: 4px; }
-  #app:has(.xa-global-home) .xa-customer-switch .haloe-select { width: 88px; }
-  #app:has(.xa-global-home) .xa-identity-switch .haloe-select { width: 130px; }
-  .console-home:has(.xa-global-home) .console-content-container { height: calc(100dvh - 82px); }
+  .xa-preview-brand { flex-basis: 100%; }
+  .xa-platform-nav { order: 0; flex-wrap: wrap; gap: 0 16px; }
+  .xa-header-controls { flex: 1 0 100%; }
+  .xa-customer-switch { gap: 4px; }
+  .xa-customer-switch .haloe-select { width: 88px; }
+  .xa-identity-switch .haloe-select { width: 130px; }
 }

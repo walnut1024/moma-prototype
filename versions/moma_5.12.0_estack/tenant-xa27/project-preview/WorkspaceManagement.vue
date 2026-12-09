@@ -2,7 +2,7 @@
   <section v-if="mode === 'projects'" class="xa-list project-management">
     <div class="list-toolbar">
       <div class="management-controls">
-        <e-button v-if="accountAdmin" type="primary" icon="add" @click="openProjectForm()">新建项目</e-button>
+        <e-button v-if="state.canCreateProject" type="primary" icon="add" @click="openProjectForm()">新建项目</e-button>
       </div>
       <div class="management-controls">
         <e-input v-model="search" class="list-search" clearable suffix="search" placeholder="搜索项目空间名称" />
@@ -49,7 +49,7 @@
         <div><dt>项目描述</dt><dd>{{ project.description || '—' }}</dd></div>
         <div><dt>项目负责人</dt><dd>{{ personName(project.ownerMemberId) }}</dd></div>
         <div><dt>当前角色</dt><dd>{{ roleLabels[projectRole(state, project)] }}</dd></div>
-        <div><dt>所属部门</dt><dd>{{ departmentName(project.organizationId) }}</dd></div>
+        <div><dt>所属资源池</dt><dd>—</dd></div>
       </dl>
       <div v-if="accountAdmin" class="project-actions">
         <e-button v-if="!project.isDefault" type="error" ghost @click="askDelete(project.id)">删除项目</e-button>
@@ -103,9 +103,9 @@
       <e-form-item label="项目描述">
         <e-input v-model="projectDescription" element-id="workspace-project-description" type="textarea" :rows="3" :maxlength="120" placeholder="可填写项目用途" />
       </e-form-item>
-      <e-form-item v-if="!editingId && state.systemAdministrator" label="项目负责人" prop="projectOwner" required :rules="{ required: true, message: '请选择项目负责人。' }">
-        <e-select v-model="projectOwner" element-id="workspace-project-owner" transfer transfer-class-name="workspace-modal-select">
-          <e-option v-for="person in accountUsers" :key="person.id" :value="person.id" :label="person.name" />
+      <e-form-item v-if="!editingId" label="项目负责人" prop="projectOwner" required>
+        <e-select v-model="projectOwner" element-id="workspace-project-owner" disabled>
+          <e-option :value="projectOwner" :label="currentActorName" />
         </e-select>
       </e-form-item>
       <p v-if="projectError" class="form-error" role="alert">{{ projectError }}</p>
@@ -176,6 +176,7 @@ const accountAdmin = computed(() => props.state.isTenantAdmin === true)
 const manager = computed(() => !!props.project && canManage(props.state, props.project))
 const logsEditable = computed(() => (props.canEditLogs ?? true) && manager.value)
 const accountUsers = computed(() => (props.state.organization?.members || []).filter(person => person.status === '已加入'))
+const currentActorName = computed(() => props.state.profile?.name || props.state.identity?.name || '—')
 const search = ref('')
 const visibleProjects = computed(() => {
   const keyword = search.value.trim().toLowerCase()
@@ -187,7 +188,10 @@ const projectColumns = computed(() => visibleProjects.value.length
 const projectMembers = computed(() => {
   if (!props.project) return []
   const { ownerMemberId, members } = props.project
-  return members.map(member => ({ ...member, owner: member.id === ownerMemberId }))
+  const owner = members.find(member => member.id === ownerMemberId)
+  return owner
+    ? [{ ...owner, owner: true }, ...members.filter(member => member.id !== ownerMemberId)]
+    : members
 })
 const availableNewMembers = computed(() => (props.project?.candidateMembers || []).filter(person => !person.role))
 
@@ -233,10 +237,6 @@ function personName(id) {
     accountUsers.value.find(person => person.id === id)?.name ||
     props.state.projects.flatMap(person => person.members).find(person => person.id === id)?.name || '—'
 }
-function departmentName(id) {
-  const organization = props.state.organization
-  return organization?.departments?.find(item => item.id === id || item.id === 'root' && id === organization.rootId)?.name || '—'
-}
 function navigate(view, query = {}, projectId) {
   emit('navigate', view, query, projectId)
 }
@@ -256,7 +256,7 @@ async function commit(operation, errorField, success) {
   }
 }
 function openProjectForm(project) {
-  if (project ? !canManage(props.state, project) : !accountAdmin.value) return
+  if (project ? !canManage(props.state, project) : !props.state.canCreateProject) return
   editingId.value = project?.id || ''
   projectName.value = project?.name || ''
   projectDescription.value = project?.description || ''
@@ -282,9 +282,7 @@ async function saveProject() {
     if (!await commit(() => updateWorkspaceProject(existing.id, 'settings', input, projectVersion), projectError, '项目已保存')) return
   } else {
     if (!props.state.canCreateProject) return
-    const result = await commit(() => workspaceCommand('projectCreate', {
-      name, description, ...(props.state.systemAdministrator && { administratorId: projectOwner.value })
-    }, projectVersion), projectError, '项目已创建')
+    const result = await commit(() => workspaceCommand('projectCreate', { name, description }, projectVersion), projectError, '项目已创建')
     if (!result) return
     projectFormOpen.value = false
     navigate('settings', { tab: 'general' }, 'project-' + result.operationId)

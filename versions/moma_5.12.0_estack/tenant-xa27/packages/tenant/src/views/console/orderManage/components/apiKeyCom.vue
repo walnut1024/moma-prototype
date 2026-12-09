@@ -44,7 +44,7 @@
     class="value"
     v-else
   >
-    {{ apiObj.secretPreview || '—' }}
+    --
   </div>
 </template>
 <script setup>

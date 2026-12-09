@@ -1,3 +1,4 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -74,7 +75,7 @@ function AffectedModels({ connection, impact, checks }) {
       const services = impact.services.filter(service => service.associationIds.includes(mapping.id));
       return <Row key={mapping.id}>
         <Cell>{byId.get(mapping.id)?.modelName || mapping.modelId}</Cell><Cell>{mapping.upstreamModelId}</Cell>
-        <Cell>{services.map(service => <div key={service.id}><CopyId value={service.id} label="模型服务 ID"/></div>)}{!services.length && '—'}</Cell>
+        <Cell>{services.map(service => <div key={service.id}><CopyId value={modelServiceDisplayId(service.id)} label="模型服务 ID"/></div>)}{!services.length && '—'}</Cell>
         <Cell><AdminStatus value={check?.testResult || '未测试'}/>
           {check?.reason && <div>{check.reason}</div>}</Cell>
       </Row>;

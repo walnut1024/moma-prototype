@@ -212,7 +212,7 @@ import { modelExperienceHref } from '@preview/market.js'
 import { computed, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EMessage } from '@cmss-bfs/haloe'
-import store from '@/store'
+import useConfigStore from '@/store/modules/config'
 import { useRoute, useRouter } from 'vue-router'
 import { useProxy } from '@/utils/vueApis'
 import { getCurrentLocale } from '@/i18n'
@@ -237,9 +237,9 @@ import { toggleProjectModel } from './modelEnable.js'
 
 const { t } = useI18n()
 const emit = defineEmits(['openForbiddenModal', 'openMarketModal', 'apiCall', 'model-enabled'])
-const { config } = store.configStore
-const { userInfo } = store.userStore
+const { config } = useConfigStore()
 const useUser = useUserStore()
+const { userInfo } = useUser
 const router = useRouter()
 const route = useRoute()
 const proxy = useProxy()

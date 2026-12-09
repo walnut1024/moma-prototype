@@ -37,7 +37,7 @@
         </div>
         <div class="go-space-tools">
           <e-input v-model="projectSearch" suffix="search" clearable placeholder="搜索项目空间名称" aria-label="搜索项目空间名称" />
-          <e-button v-if="isTenantAdmin" type="primary" icon="add" aria-label="新建项目" @click="cardActions.openProjectForm()">新建项目</e-button>
+          <e-button v-if="state.canCreateProject" type="primary" icon="add" aria-label="新建项目" @click="cardActions.openProjectForm()">新建项目</e-button>
         </div>
       </div>
       <div v-if="visibleProjects.length" id="go-project-grid" class="go-project-grid">

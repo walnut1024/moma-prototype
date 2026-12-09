@@ -1,0 +1,15 @@
+html { scroll-padding-top: var(--reading-inset, 0px); }
+.site-header.topbar { position: sticky; top: 0; z-index: 30; }
+.topbar nav a:not(.nav-action) { position: relative; }
+.topbar nav [aria-current="location"] { color: var(--link); }
+.topbar nav [aria-current="location"]::before,
+.topbar nav [aria-current="location"]::after {
+  content: ""; position: absolute; inset: auto 0 1px; height: 2px; border-radius: 2px;
+  background: #dbe8ff; pointer-events: none;
+}
+.topbar nav [aria-current="location"]::after {
+  background: var(--link); transform: scaleX(var(--read, 0)); transform-origin: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html:not([data-motion-override])) .topbar nav [aria-current="location"]::after { transform: none; }
+}

@@ -77,6 +77,10 @@ export function observationWindow(filters, now = Date.now()) {
     ? { start, end } : null;
 }
 
+export function hasObservationsInWindow(rows, window) {
+  return Boolean(window && rows.some(row => row.at >= window.start && row.at < window.end));
+}
+
 export const observationGrains = window => grains.filter(([, , , limit]) => !window || window.end - window.start <= limit)
   .map(([id, label]) => [id, label]);
 export const defaultObservationGrain = (filters, window) => filters.period === '1h' ? 'minute'

@@ -63,6 +63,7 @@ mkdirSync(client, { recursive: true });
 mkdirSync(path.join(dist, "server"), { recursive: true });
 mkdirSync(path.join(dist, ".openai"), { recursive: true });
 copyFileSync(index, path.join(client, "index.html"));
+cpSync(path.join(root, "portal"), path.join(client, "portal"), { recursive: true });
 for (const { id, directory } of variants) cpSync(realpathSync(directory), path.join(client, id), { recursive: true });
 for (const config of ["_redirects", "_headers"]) copyFileSync(path.join(root, config), path.join(client, config));
 await build({ entryPoints: [worker], outfile: path.join(dist, 'server', 'index.js'), plugins:[modelWorkerDataPlugin],

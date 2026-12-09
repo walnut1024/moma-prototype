@@ -194,6 +194,18 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     const services=await catalogue(customer);
 
     assert.deepEqual(marketModels(services).map(row=>[row.name,row.services.length,[...row.providers.values()]]),[['GLM-5.3',3,['甲云','乙云']]]);
+    const cardId = services[0].model_id;
+    const derivedCard = marketCardIndex(state, orderedMarketModels(state)).find(card => card.cardId === cardId);
+    assert.equal(derivedCard?.legacy, true);
+    await command('marketCardLinkExample', { card_id: cardId, templateId: 'anthropic-messages', expectedRevision: state.revision });
+    assert.deepEqual(await catalogue(customer), services);
+    const planningCatalogue = await request('/market/catalogue?includeCallExamples=1', { cookie: customer });
+    assert.deepEqual(planningCatalogue.data.callExampleCardIds, [cardId]);
+    const linkedExample = await request('/market/call-example-templates?card=' + encodeURIComponent(cardId), { cookie: customer });
+    assert.equal(linkedExample.status, 200);
+    assert.equal(linkedExample.data.scenario.protocol, 'Anthropic Messages');
+    const blockedExample = await request('/market/call-example-templates?card=' + encodeURIComponent(cardId), { cookie: other });
+    assert.equal(blockedExample.status, 404);
     assert.ok(services.every(row => row.classification.authorId === author.id && row.classification.author === savedAuthor.name && row.classification.seriesId === series?.id));
     assert.deepEqual(services.map(row=>row.provider).sort(),['乙云（自营）','甲云（自营）','甲云（转售）'].sort());
     for (const source of sources) {

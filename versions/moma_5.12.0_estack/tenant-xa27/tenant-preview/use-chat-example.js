@@ -4,9 +4,16 @@ import { marketRequest } from './live.js'
 
 const messages = 'explore.newExperienceCenter.'
 
-export function useChatExample(enabled, modelId) {
+export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
   const library = shallowRef()
   let request
+
+  const path = computed(() => {
+    if (!cardId?.value) return 'call-example-templates'
+    const query = new URLSearchParams({ card: cardId.value })
+    if (projectId?.value) query.set('project', projectId.value)
+    return 'call-example-templates?' + query
+  })
 
   async function refresh() {
     if (!enabled.value) return
@@ -16,24 +23,24 @@ export function useChatExample(enabled, modelId) {
     request = controller
     if (library.value === null) library.value = undefined
     try {
-      const payload = await marketRequest('call-example-templates', undefined, {
+      const payload = await marketRequest(path.value, undefined, {
         signal: controller.signal,
         cache: 'no-store'
       })
       if (!controller.signal.aborted) {
-        library.value = Array.isArray(payload.templates) && payload.templates.length ? payload : null
+        library.value = Array.isArray(payload.templates) ? payload : null
       }
     } catch {
       if (!controller.signal.aborted) library.value = null
     }
   }
 
-  watch(enabled, active => {
+  watch([enabled, path], ([active]) => {
+    library.value = undefined
     if (active) {
       void refresh()
     } else {
       request?.abort()
-      library.value = undefined
     }
   }, { immediate: true })
 
@@ -49,10 +56,11 @@ export function useChatExample(enabled, modelId) {
   const tipKey = computed(() => {
     if (library.value === undefined) return 'common.loading'
     if (library.value === null) return messages + 'chatExampleLoadFailed'
+    if (!library.value.templates.length) return messages + 'chatExampleEmpty'
     if (!library.value.baseUrl) return messages + 'chatExampleMissingBase'
     if (!snippets.value.length) return messages + 'chatExampleInvalidModel'
     return messages + 'chatExampleSetKey'
   })
 
-  return { snippets, tipKey }
+  return { snippets, tipKey, scenario: computed(() => library.value?.scenario) }
 }

@@ -14,7 +14,7 @@ import { Field } from './ServiceUI';
 
 import { modelListRequestUrl } from './channel-interface';
 
-const sampleModels = ['demo-chat', 'demo-vision', 'demo-embedding'].map(upstreamModelId => ({ upstreamModelId }));
+const sampleModels = ['deepseek-v4-pro', 'glm-5.3', 'qwen3-embedding-8b'].map(upstreamModelId => ({ upstreamModelId }));
 
 function modelListRequest(endpoint) {
   const baseUrl = endpoint?.baseUrl;
@@ -44,35 +44,35 @@ function discoveryConfigurationIssue({ provider, endpoint }) {
 function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onRefresh, onConfigure, configureDisabled, close, error }) {
   const translateLabel = useChannelText();
   const [search, setSearch] = useState('');
-  const [demo, setDemo] = useState(null);
+  const [sampleSelection, setSampleSelection] = useState([]);
   const selectionSummaryId = useId();
   const { baseUrl, protocol, url, method } = modelListRequest(active?.endpoint);
   const result = active?.result;
-  const models = demo ? sampleModels : result?.rows ?? [];
-  const query = demo ? demo.search : search;
-  const visible = models.filter(row => row.upstreamModelId.toLowerCase().includes(query.trim().toLowerCase()));
-  const displayedSelection = demo ? demo.selected : selected;
-  const candidateIds = new Set((demo ? sampleModels : active?.additions ?? []).map(row => row.upstreamModelId));
+  const showSamples = Boolean(active && !active.receipt && !active.outdated && !checking && !error);
+  const models = showSamples ? sampleModels : result?.rows ?? [];
+  const visible = models.filter(row => row.upstreamModelId.toLowerCase().includes(search.trim().toLowerCase()));
+  const displayedSelection = showSamples ? sampleSelection : selected;
+  const candidateIds = new Set((showSamples ? sampleModels : active?.additions ?? []).map(row => row.upstreamModelId));
   const visibleIds = visible.filter(row => candidateIds.has(row.upstreamModelId)).map(row => row.upstreamModelId);
   const visibleSelectedCount = visibleIds.filter(id => displayedSelection.includes(id)).length;
   const allSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
-  const canSelect = !checking && (demo || canEdit);
+  const canSelect = !checking && canEdit;
   const changeSelection = (ids, checked) => {
     const next = checked ? [...new Set([...displayedSelection, ...ids])] : displayedSelection.filter(id => !ids.includes(id));
-    if (demo) setDemo({ ...demo, selected: next });
+    if (showSamples) setSampleSelection(next);
     else onSelect(next);
   };
   const discoveredAt = result && active.receipt.discoveredAt;
-  const listSummary = demo ? `共 ${models.length} 个模型` : result ? [
+  const listSummary = showSamples ? `共 ${models.length} 个模型` : result ? [
     `共 ${models.length} 个模型`,
     result.complete ? '完整列表' : '部分列表',
     discoveredAt && '最近获取 ' + new Date(discoveredAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }),
   ].filter(Boolean).join(' · ') : '';
-  const empty = checking ? '正在获取模型列表…' : query ? '没有匹配的模型' : result ? '未获取到模型' : '尚未获取模型列表';
+  const empty = checking ? '正在获取模型列表…' : search ? '没有匹配的模型' : result ? '未获取到模型' : '尚未获取模型列表';
   return <Modal drawer wide title={translateLabel("获取模型列表")} description={active?.name} onClose={() => !checking && close()}
     footer={<Space wrap>
       <Button disabled={checking} onClick={close}>{translateLabel("关闭")}</Button>
-      <Button theme="solid" disabled={Boolean(demo) || configureDisabled} onClick={onConfigure}>配置所选模型</Button>
+      <Button theme="solid" disabled={showSamples || configureDisabled} onClick={onConfigure}>配置所选模型</Button>
     </Space>}>
     <Notice>{protocol === '自定义 API'
       ? '自动获取模型列表需要上游服务商提供当前连接配置的模型列表接口。如果上游未提供该接口，可通过「手动添加」从基础资料选择模型。'
@@ -88,23 +88,16 @@ function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onR
           <Typography.Title heading={5}>{translateLabel("上游模型")}</Typography.Title>
           {listSummary && <Typography.Text type="tertiary" aria-live="polite">{listSummary}</Typography.Text>}
         </div>
-        <Space wrap>
-          <Button theme="light" disabled={checking} onClick={() => setDemo(demo ? null : { search: '', selected: [] })}>
-            {demo ? '退出模拟' : '模拟数据'}
-          </Button>
-          <Button theme="solid" loading={checking} disabled={Boolean(demo) || !canEdit || !active}
-            onClick={onRefresh}>{result ? '更新模型列表' : '获取模型列表'}</Button>
-        </Space>
+        <Button theme="solid" loading={checking} disabled={!canEdit || !active}
+          onClick={onRefresh}>{result ? '更新模型列表' : '获取模型列表'}</Button>
       </Space>
-      {demo ? <Notice>当前显示模拟数据，仅供预览。</Notice> : <>
-        {active?.outdated && <Notice>连接配置或模型关联已变化，请重新获取模型列表。</Notice>}
-        {active?.receipt?.reason && <Notice error>获取模型列表失败：{active.receipt.reason}</Notice>}
-        {result?.source === 'mock' && <Notice>上游模型列表为模拟结果。</Notice>}
-        {error && <Notice error>{error}</Notice>}
-      </>}
+      {active?.outdated && <Notice>连接配置或模型关联已变化，请重新获取模型列表。</Notice>}
+      {active?.receipt?.reason && <Notice error>获取模型列表失败：{active.receipt.reason}</Notice>}
+      {result?.source === 'mock' && <Notice>上游模型列表为模拟结果。</Notice>}
+      {error && <Notice error>{error}</Notice>}
       {models.length > 0 && <Input aria-label="搜索上游模型 ID" placeholder="搜索上游模型 ID"
-        prefix={<IconSearch aria-hidden="true"/>} style={{ width: 280, maxWidth: '100%' }} showClear value={query}
-        onChange={value => demo ? setDemo({ ...demo, search: value }) : setSearch(value)}/>}
+        prefix={<IconSearch aria-hidden="true"/>} style={{ width: 280, maxWidth: '100%' }} showClear value={search}
+        onChange={setSearch}/>}
       <Table size="small" rowKey="upstreamModelId" dataSource={visible} empty={<Empty description={empty}/>}
         pagination={visible.length > 10 && { pageSize: 10, hideOnSinglePage: true }}
         renderPagination={pagination => <Pagination {...pagination} showTotal={false} style={{ marginInlineStart: 'auto' }}/>}
@@ -119,7 +112,7 @@ function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onR
           { title: '上游模型 ID', render: (_, row) => <CopyId value={row.upstreamModelId} label="上游模型 ID"/> },
         ]}/>
       <span className="sr-only" id={selectionSummaryId}>已选 {displayedSelection.length} 款，可选 {visibleIds.length} 款</span>
-      {!demo && selected.length > 50 && <Typography.Text type="secondary" role="status">每批最多接入 50 款模型，请减少所选模型。</Typography.Text>}
+      {selected.length > 50 && <Typography.Text type="secondary" role="status">每批最多接入 50 款模型，请减少所选模型。</Typography.Text>}
     </section>
   </Modal>;
 }

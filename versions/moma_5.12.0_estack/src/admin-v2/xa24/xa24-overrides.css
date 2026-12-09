@@ -444,10 +444,19 @@
   min-block-size: 0;
 }
 .xa24-admin .xa24-drawer-main { min-block-size: 0; overflow: auto; padding: 16px; }
-.xa24-admin ::-webkit-scrollbar { width: 6px; height: 6px; }
-.xa24-admin ::-webkit-scrollbar-track { background: transparent; }
-.xa24-admin ::-webkit-scrollbar-thumb { border-radius: 2px; background: #cdd3e3; }
-.xa24-admin ::-webkit-scrollbar-thumb:hover { background: #b0bbd3; }
+
+/* Override component scrollbar styling, including portals, while the workbench is mounted. */
+:root:has(.app-shell.xa24-admin .admin-v2.xa24-shell),
+:root:has(.app-shell.xa24-admin .admin-v2.xa24-shell) * {
+  scrollbar-width: none !important;
+}
+
+@supports not (scrollbar-width: none) {
+  :root:has(.app-shell.xa24-admin .admin-v2.xa24-shell)::-webkit-scrollbar,
+  :root:has(.app-shell.xa24-admin .admin-v2.xa24-shell) *::-webkit-scrollbar {
+    display: none !important;
+  }
+}
 
 @media (min-width: 901px) {
   .xa24-admin :is(.haloe-drawer-wrap:not(.haloe-drawer-wrap-inner), .haloe-drawer-mask:not(.haloe-drawer-mask-inner)) {
@@ -468,8 +477,21 @@
 .xa24-admin .xa24-button-content { display: inline-flex; align-items: center; gap: 8px; }
 .xa24-admin .xa24-button-content > svg { flex: none; }
 .xa24-admin .xa24-button-selected:not(:disabled) { background: var(--xa24-nav-selected); color: var(--xa24-primary); }
-.xa24-admin .xa24-button-danger { color: var(--xa24-danger); }
-.xa24-admin .haloe-btn-error.xa24-button-danger { color: #fff; }
+.xa24-admin .xa24-button-danger:not(:disabled, .disabled) { color: #bf2d24; }
+.xa24-admin .haloe-btn-error.xa24-button-danger:not(:disabled, .disabled) {
+  background-color: var(--xa24-surface);
+  border-color: currentColor;
+}
+.xa24-admin .haloe-btn-error.xa24-button-danger:not(:disabled, .disabled):hover {
+  background-color: color-mix(in srgb, var(--xa24-surface), currentColor 6%);
+}
+.xa24-admin .haloe-btn-error.xa24-button-danger:not(:disabled, .disabled):active {
+  background-color: color-mix(in srgb, var(--xa24-surface), currentColor 12%);
+}
+.xa24-admin .xa24-button-danger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .xa24-admin .xa24-card-host { min-inline-size: 0; }
 .xa24-admin .xa24-space { display: flex; min-inline-size: 0; }
 .xa24-admin .xa24-counted-input { display: grid; min-inline-size: 0; gap: 4px; }
@@ -589,7 +611,6 @@
 
 @media (max-width: 900px) {
   .app-shell.xa24-admin > .xa24-topbar { block-size: auto; min-block-size: var(--xa24-top-height); gap: 8px; }
-  .app-shell.xa24-admin > .xa24-topbar > .xa24-control:has(.admin-banner-return) { grid-row: 1; grid-column: 2; }
   .app-shell.xa24-admin > .xa24-topbar + .admin-main { padding-block-start: 0; }
   .xa24-admin .xa24-mobile-nav { display: inline-flex; }
 }

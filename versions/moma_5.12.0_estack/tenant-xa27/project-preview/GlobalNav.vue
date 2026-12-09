@@ -173,27 +173,27 @@ function isActive(key) {
   if (key === 'logs') return route.name === 'callLog' && !projectScope
   if (key === 'route') return (route.name === 'smartRouteList' || route.name === 'smartRouteDetail') && !projectScope
   if (key === 'ranking') return route.name === 'modelRanking' && !projectScope
-  if (key === 'projects') return route.name === 'workspace' && (view === 'projects' || view === 'settings') && route.query.scope === 'space'
+  if (key === 'projects') return route.name === 'workspace' && (view === 'projects' || view === 'settings') && route.query.scope === 'global'
   return false
 }
 
 function navigate(key) {
   if (key === 'home') return router.push({ name: 'welcome' })
-  if (key === 'square') return router.push({ name: 'modelSquareList', query: { scope: 'space' } })
-  if (key === 'order') return router.push({ name: 'orderManageList', query: { scope: 'space' } })
+  if (key === 'square') return router.push({ name: 'modelSquareList' })
+  if (key === 'order') return router.push({ name: 'orderManageList' })
   if (key === 'keys') return router.push({
     name: 'workspace',
-    params: { workspaceId: workspaceState.value.lastProject || 'no-project', view: 'keys' },
-    query: { scope: 'space' }
+    params: { workspaceId: workspaceState.value.lastProject, view: 'keys' },
+    query: { scope: 'global' }
   })
-  if (key === 'usage') return router.push({ name: 'statisticsList', query: { scope: 'space' } })
-  if (key === 'logs') return router.push({ name: 'callLog', query: { scope: 'space' } })
-  if (key === 'route') return router.push({ name: 'smartRouteList', query: { scope: 'space' } })
-  if (key === 'ranking') return router.push({ name: 'modelRanking', query: { scope: 'space' } })
+  if (key === 'usage') return router.push({ name: 'statisticsList' })
+  if (key === 'logs') return router.push({ name: 'callLog' })
+  if (key === 'route') return router.push({ name: 'smartRouteList' })
+  if (key === 'ranking') return router.push({ name: 'modelRanking' })
   if (key === 'projects') return router.push({
     name: 'workspace',
-    params: { workspaceId: workspaceState.value.lastProject || 'no-project', view: 'projects' },
-    query: { scope: 'space' }
+    params: { workspaceId: workspaceState.value.lastProject, view: 'projects' },
+    query: { scope: 'global' }
   })
 }
 </script>

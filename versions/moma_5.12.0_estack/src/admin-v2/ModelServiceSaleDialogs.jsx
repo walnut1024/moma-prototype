@@ -1,3 +1,4 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useState } from 'react';
 import { appProfile } from '../prototype-ui.mjs';
 import { History, Tag, UserRound } from 'lucide-react';
@@ -122,7 +123,7 @@ export function ModelServiceSaleDetail({ state, row, ops, actions, change, busy,
   return <div className="ss-body">
     <div className="ss-section-bar sp-detail-header"><div className="sp-actions">{actions}</div><h1>{row.modelName}</h1></div>
     <Descriptions className="sp-detail-facts" style={{gridTemplateColumns:undefined}} data={[
-      { key: '模型服务 ID', value: <CopyId value={row.id} label="模型服务 ID"/> },
+      { key: '模型服务 ID', value: <CopyId value={modelServiceDisplayId(row.id)} label="模型服务 ID"/> },
       { key: '模型 ID', value: <CopyId value={row.callId} label="模型 ID"/> },
       { key: '服务状态', value: <AdminStatus value={serviceStatus(row.service)}/> },
       ...(!pricingOnly ? [{ key: '售卖状态', value: <Space><AdminStatus value={row.status}/>{!row.price && <AdminStatus value="不可售"/>}</Space> }] : []),

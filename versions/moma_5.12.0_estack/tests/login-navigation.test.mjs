@@ -20,17 +20,18 @@ test('both edition links preserve console views and rebase a validated login ret
 });
 
 test('only authorized workbench roles can return to the exact document URL', () => {
-  const path = WORKBENCH_REQUIREMENTS_PATH;
-  const hash = '#/auth/login?returnTo=' + encodeURIComponent(path);
-  assert.equal(loginReturn(path), path);
-  assert.equal(loginLocation(path), LOGIN_BASE + hash);
-  assert.equal(editionSwitchLocation({ search: '', hash }, DEMO_BASE), PLANNING_BASE + hash);
-  assert.equal(editionSwitchLocation({ search: '', hash }, PLANNING_BASE), DEMO_BASE + hash);
-  for (const role of ['平台管理员', '运营人员']) assert.equal(loginDestination(path, { role }), path);
-  assert.equal(loginDestination(path, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
-  assert.equal(loginDestination(path), LOGIN_BASE + '?page=home');
-  for (const invalid of [path + '/extra', path + '?returnTo=/admin', path + '#模型接入', '//example.test' + path, '/api/v1/docs/model-operations']) {
-    assert.equal(loginReturn(invalid), '');
+  for (const path of [WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_PATH + '/2026-12-06']) {
+    const hash = '#/auth/login?returnTo=' + encodeURIComponent(path);
+    assert.equal(loginReturn(path), path);
+    assert.equal(loginLocation(path), LOGIN_BASE + hash);
+    assert.equal(editionSwitchLocation({ search: '', hash }, DEMO_BASE), PLANNING_BASE + hash);
+    assert.equal(editionSwitchLocation({ search: '', hash }, PLANNING_BASE), DEMO_BASE + hash);
+    for (const role of ['平台管理员', '运营人员']) assert.equal(loginDestination(path, { role }), path);
+    assert.equal(loginDestination(path, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
+    assert.equal(loginDestination(path), LOGIN_BASE + '?page=home');
+    for (const invalid of [path + '/extra', path + '?returnTo=/admin', path + '#模型接入', '//example.test' + path, '/api/v1/docs/model-operations']) {
+      assert.equal(loginReturn(invalid), '');
+    }
   }
 });
 

@@ -1,3 +1,4 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Typography } from './xa24/HaloUI.jsx';
@@ -223,7 +224,7 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
   const serviceColumns = [
     { title: '模型服务名称 / ID', render: (_, service) => <div className="market-link-service-identity">
       {service.serviceName && <Typography.Text ellipsis={{ showTooltip: true }}>{service.serviceName}</Typography.Text>}
-      <CopyId value={service.id} label="模型服务 ID" copyAtStart ellipsis/>
+      <CopyId value={modelServiceDisplayId(service.id)} label="模型服务 ID" copyAtStart ellipsis/>
     </div> },
     callIdColumn, stateColumn,
   ];

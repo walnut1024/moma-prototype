@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="对照 MoMA 商业运营模式与企业标准模式的用户体系、模型权限、费用和后台功能。">
+  <title>运营模式 · MoMA 平台术语</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #152335;
+      --muted: #4c5d71;
+      --paper: #fff;
+      --wash: #f2f6fb;
+      --line: #dbe5ef;
+      --branch: #a6b9d1;
+      --blue: #1452a1;
+      --deep: #102740;
+      font: 1rem / 1.7 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, h3, p, dl, dd { margin: 0; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid #2574c9; outline-offset: 3px; border-radius: 3px; }
+    .wrap { width: min(75rem, calc(100% - 3rem)); margin-inline: auto; }
+    .skip { position: absolute; inset: .75rem auto auto .75rem; padding: .5rem 1rem; background: var(--paper); z-index: 2; }
+    .skip:not(:focus) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
+    .site-bar { border-block-end: 1px solid var(--line); }
+    .site-bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; min-height: 4.25rem; }
+    .brand { display: flex; align-items: center; gap: .85rem; font-weight: 650; }
+    .brand strong { color: var(--blue); font-size: 1.3rem; letter-spacing: -.055em; }
+    .brand span { font-size: .875rem; color: var(--muted); border-inline-start: 1px solid var(--line); padding-inline-start: .85rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
+    nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .9rem; text-decoration: none; }
+    nav a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: .22em; }
+    main > header { background: var(--deep); color: white; padding-block: 2.25rem 2.6rem; }
+    h1 { font-size: clamp(2.1rem, 4vw, 3.4rem); line-height: 1.19; letter-spacing: -.045em; }
+    .intro-lead { margin-block-start: .7rem; color: #dbe8f7; }
+    .intro, .tree-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .intro { gap: .9rem 2.7rem; max-width: 66rem; margin-block-start: 1.35rem; }
+    .intro p { color: #dbe8f7; }
+    .intro strong { display: block; color: white; margin-block-end: .12rem; font-size: 1.05rem; }
+    .section { padding-block-start: 2.55rem; }
+    .section h2 { font-size: clamp(1.4rem, 2.7vw, 1.9rem); line-height: 1.35; }
+    .section > p { color: var(--muted); margin-block-start: .35rem; }
+    .tree-layout { margin-block-start: 1.25rem; border: 1px solid var(--line); border-radius: .7rem; overflow: hidden; background: var(--wash); }
+    .example { padding: 1.25rem clamp(.85rem, 2.4vw, 1.8rem); min-width: 0; }
+    .example + .example { border-inline-start: 1px solid var(--line); }
+    .example h3 { color: var(--blue); font-size: 1rem; margin-block-end: .8rem; }
+    .tree, .tree ul { list-style: none; margin: 0; padding-inline-start: 0; }
+    .tree ul { padding-inline-start: .65rem; }
+    .tree ul > li { position: relative; padding-inline-start: 1.05rem; padding-block-start: .42rem; }
+    .tree ul > li::before, .tree ul > li::after { content: ""; position: absolute; inset-inline-start: 0; }
+    .tree ul > li::before { inset-block: 0; border-inline-start: 1px solid var(--branch); }
+    .tree ul > li:last-child::before { inset-block-end: auto; height: 1.18rem; }
+    .tree ul > li::after { inset-block-start: 1.18rem; width: .75rem; border-block-start: 1px solid var(--branch); }
+    .tree .node { font-size: .95rem; line-height: 1.55; overflow-wrap: anywhere; }
+    .tree > li > .node { display: inline-block; font-size: 1rem; font-weight: 700; }
+    .tree .note { color: var(--muted); font-size: .875rem; }
+    .tree .entity { font-weight: 650; }
+    .example .takeaway { border-block-start: 1px solid var(--line); margin-block-start: 1.1rem; padding-block-start: .9rem; font-size: .93rem; }
+    .table-wrap { position: relative; margin-block-start: 1.1rem; container-type: inline-size; }
+    table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    th, td { vertical-align: top; text-align: start; padding: .83rem 1.05rem; border-block-end: 1px solid var(--line); }
+    thead th { background: var(--deep); color: white; font-size: .95rem; }
+    thead th:first-child { inline-size: 16%; border-start-start-radius: .6rem; }
+    thead th:last-child { border-start-end-radius: .6rem; }
+    tbody th { background: var(--wash); font-weight: 650; }
+    td + td { border-inline-start: 1px solid var(--line); }
+    td ul { margin: 0; padding-inline-start: 1.1rem; }
+    .cell-label { display: none; }
+    .terms { margin-block: .9rem 3rem; }
+    .terms > div { display: grid; grid-template-columns: 8rem 1fr; gap: .25rem 1.2rem; padding-block: .8rem; border-block-end: 1px solid var(--line); }
+    .terms dt { font-weight: 700; }
+    .terms dd { color: var(--muted); }
+
+    @container (width < 38rem) {
+      table, tbody, tr, th, td { display: block; }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      tbody tr { border-block-end: 1px solid var(--line); padding-block-end: .6rem; margin-block-end: .8rem; }
+      tbody th, td { border: 0; padding: .65rem .85rem; }
+      td + td { border-inline-start: 0; }
+      .cell-label { display: block; color: var(--blue); font-size: .875rem; margin-block-end: .15rem; }
+    }
+    @media (max-width: 47rem) {
+      .tree-layout { grid-template-columns: 1fr; }
+      .example + .example { border-inline-start: 0; border-block-start: 1px solid var(--line); }
+    }
+    @media (max-width: 35rem) {
+      .wrap { width: calc(100% - 2rem); }
+      .site-bar .wrap { align-items: start; flex-direction: column; gap: 0; padding-block-start: .6rem; }
+      main > header { padding-block: 1.65rem 1.8rem; }
+      .intro { grid-template-columns: 1fr; }
+      .tree ul { padding-inline-start: .4rem; }
+      .tree ul > li { padding-inline-start: .85rem; }
+      .tree ul > li::after { width: .6rem; }
+      .section { padding-block-start: 2rem; }
+      .terms > div { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .site-bar, .skip { display: none; }
+      .wrap { width: 100%; }
+      main > header, thead th { background: white; color: #152335; }
+      .intro-lead, .intro p, .intro strong { color: #152335; }
+      .example, tr, .terms > div { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="site-bar">
+    <div class="wrap">
+      <div class="brand"><strong>MoMA</strong><span>平台术语</span></div>
+      <nav aria-label="页内导航">
+        <a href="#identity">用户体系</a>
+        <a href="#comparison">模式对照</a>
+        <a href="#glossary">共用术语</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <header>
+      <div class="wrap">
+        <h1>运营模式</h1>
+        <p class="intro-lead">MoMA 平台有两种运营模式。两种模式支持的业务功能不同，管理工作台的菜单和用户控制台展示的信息也会随模式变化。</p>
+        <div class="intro">
+          <p><strong>商业运营模式</strong>面向外部个人和政企客户，通过模型售卖和客户订购提供模型服务。</p>
+          <p><strong>企业标准模式</strong>面向企业内部，由平台管理员将模型服务授权给组织。</p>
+        </div>
+      </div>
+    </header>
+
+    <section id="identity" class="section wrap" aria-labelledby="identity-title">
+      <h2 id="identity-title">用户体系</h2>
+      <p>以虚构的华辰银行为例，分别看它作为外部客户和集团内部组织时，人员和项目如何归属。</p>
+      <div class="tree-layout">
+        <article class="example">
+          <h3>商业运营模式</h3>
+          <ul class="tree" role="list">
+            <li>
+              <div class="node">模型服务平台</div>
+              <ul role="list">
+                <li>
+                  <div class="node"><span class="entity">个人客户 · 李晓</span></div>
+                  <ul role="list">
+                    <li><div class="node">默认项目 <span class="note">（系统建立，李晓直接使用）</span></div></li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="node"><span class="entity">政企客户 · 华辰银行</span> <span class="note">（一级组织）</span></div>
+                  <div class="node note">管理员（主账号）周敏</div>
+                  <ul role="list">
+                    <li>
+                      <div class="node"><span class="entity">项目 · 客服助手</span> <span class="note">（分配客服模型和调用额度）</span></div>
+                      <ul role="list">
+                        <li><div class="node">项目管理员 · 陈晨</div></li>
+                        <li><div class="node">成员 · 刘洋</div></li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node"><span class="entity">项目 · 知识库问答</span> <span class="note">（分配问答模型和调用额度）</span></div>
+                      <ul role="list">
+                        <li><div class="node">项目管理员 · 赵宁</div></li>
+                        <li><div class="node">成员 · 孙悦</div></li>
+                      </ul>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <p class="takeaway">政企客户只有一级组织，项目直接归属该客户。周敏代表华辰银行订购模型，再按项目分配使用权限和额度。</p>
+        </article>
+        <article class="example">
+          <h3>企业标准模式</h3>
+          <ul class="tree" role="list">
+            <li>
+              <div class="node">华辰集团 · 企业标准版</div>
+              <ul role="list">
+                <li>
+                  <div class="node"><span class="entity">组织 · 华辰银行</span> <span class="note">（第 1 级）</span></div>
+                  <div class="node note">组织管理员 · 周敏</div>
+                  <ul role="list">
+                    <li>
+                      <div class="node"><span class="entity">客服部</span> <span class="note">（第 2 级）</span></div>
+                      <ul role="list">
+                        <li><div class="node">部门管理员 · 王芳</div></li>
+                        <li>
+                          <div class="node"><span class="entity">华东客服分部</span> <span class="note">（第 3 级）</span></div>
+                          <ul role="list">
+                            <li>
+                              <div class="node"><span class="entity">在线服务组</span> <span class="note">（第 4 级）</span></div>
+                              <ul role="list">
+                                <li>
+                                  <div class="node"><span class="entity">一线支持小组</span> <span class="note">（第 5 级）</span></div>
+                                  <ul role="list">
+                                    <li><div class="node">员工 · 陈晨</div></li>
+                                  </ul>
+                                </li>
+                              </ul>
+                            </li>
+                          </ul>
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node"><span class="entity">科技部</span> <span class="note">（第 2 级）</span></div>
+                      <ul role="list">
+                        <li><div class="node">部门管理员 · 李明</div></li>
+                        <li><div class="node">员工 · 刘洋</div></li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node"><span class="entity">项目 · 客服助手</span> <span class="note">（主责部门：客服部）</span></div>
+                      <ul role="list">
+                        <li><div class="node">项目管理员 · 陈晨 <span class="note">（一线支持小组）</span></div></li>
+                        <li><div class="node">项目成员 · 刘洋 <span class="note">（科技部）</span></div></li>
+                      </ul>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="node"><span class="entity">组织 · 华辰证券</span> <span class="note">（第 1 级）</span></div>
+                  <div class="node note">组织管理员 · 赵宁</div>
+                  <ul role="list">
+                    <li>
+                      <div class="node"><span class="entity">研究部</span> <span class="note">（第 2 级）</span></div>
+                      <ul role="list">
+                        <li><div class="node">部门管理员 · 吴桐</div></li>
+                        <li><div class="node">员工 · 孙悦</div></li>
+                      </ul>
+                    </li>
+                    <li>
+                      <div class="node"><span class="entity">项目 · 研报摘要</span> <span class="note">（主责部门：研究部）</span></div>
+                      <ul role="list">
+                        <li><div class="node">项目管理员 · 孙悦 <span class="note">（研究部）</span></div></li>
+                      </ul>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <p class="takeaway">企业标准模式支持多级组织架构，<strong>最多 5 级，含组织本身</strong>。平台管理员分别向华辰银行、华辰证券授权。「客服助手」属于华辰银行，本组织内的员工可跨部门参与。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="comparison" class="section wrap" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">模式对照</h2>
+      <p>用户是登录用户控制台、在个人空间或企业空间内使用模型的人。平台管理员和运营人员在管理工作台办理平台侧业务。</p>
+      <div class="table-wrap">
+        <table role="table" aria-labelledby="comparison-title">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">对照项</th>
+              <th role="columnheader" scope="col">商业运营模式</th>
+              <th role="columnheader" scope="col">企业标准模式</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">服务对象</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>面向<strong>个人客户</strong>和<strong>政企客户</strong>。个人客户本人使用个人空间。政企客户下的成员使用所在客户的企业空间。</td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>面向企业内部的<strong>组织</strong>及其<strong>员工</strong>。员工在所属组织内使用模型。集团客户可为多个子公司分别建立并列的组织。</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">组织与项目</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>政企客户<strong>只有一级组织</strong>，采用<strong>客户 → 项目 → 成员</strong>的关系，可管理多个项目。个人客户使用系统默认项目，可直接调用模型。</td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>支持<strong>多级组织架构，最多 5 级（含组织本身）</strong>。组织下设多级部门，员工归属部门。<strong>每个项目只归属一个组织</strong>，可指定主责部门，支持组织内跨部门协作。</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">管理角色</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>
+                <ul>
+                  <li><strong>政企客户管理员（主账号）</strong>管理客户空间，代表客户订购模型。</li>
+                  <li><strong>项目管理员</strong>管理指定项目的成员、模型权限和额度。</li>
+                  <li><strong>普通成员</strong>在有权限的项目内使用已开通的模型。</li>
+                </ul>
+              </td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>
+                <ul>
+                  <li><strong>组织管理员</strong>管理本组织的部门、员工和项目。</li>
+                  <li><strong>部门管理员</strong>管理获授权部门内的普通成员。</li>
+                  <li><strong>项目管理员</strong>管理指定项目的成员、模型权限和额度。</li>
+                </ul>
+              </td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">模型使用权限</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong><strong>个人客户本人</strong>订购后在默认项目使用模型。<strong>政企客户管理员</strong>为客户订购，客户管理员和项目管理员可在已订购范围内为项目开通模型，成员按项目权限使用。</td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong><strong>平台管理员将模型服务授权给组织。</strong>组织管理员和项目管理员可在组织已获授权的范围内为项目开通模型，员工按项目权限使用。</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">模型广场</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>
+                <ul>
+                  <li><strong>个人客户本人</strong>可查看刊例价并订购可售的模型服务。</li>
+                  <li><strong>政企客户管理员</strong>可查看刊例价，代表客户订购。</li>
+                  <li><strong>政企客户普通成员</strong>可查看当前客户可见的刊例价。客户尚未订购时，联系政企客户管理员。客户已订购、项目尚未开通时，联系项目管理员。</li>
+                </ul>
+              </td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>
+                <ul>
+                  <li><strong>员工</strong>在模型广场查看所属组织的模型授权状态。</li>
+                  <li><strong>组织尚未获授权</strong>时，员工联系组织管理员，由组织管理员与平台管理员确认组织授权。</li>
+                  <li><strong>组织已获授权、项目尚未开通</strong>时，员工联系项目管理员。</li>
+                </ul>
+              </td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">费用归属</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>平台按对客刊例价计费，费用归属客户。个人客户本人可查看自己的用量，政企客户管理员可按项目查看用量。</td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>平台按内部成本口径将费用归集到项目，可按主责部门汇总。</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">余额与预算</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>个人客户本人和具备账务权限的政企客户管理员可查看所属空间的预付按量<strong>账户余额</strong>与套餐<strong>剩余额度</strong>。</td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>组织管理员和项目管理员可查看所管理项目的 <strong>Token 预算、已用和剩余</strong>。金额预算的入口和扣减规则待确认。</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">后台功能</th>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">商业运营模式</strong>
+                <p>具备相应权限的平台管理员或运营人员在管理工作台使用以下功能。</p>
+                <ul>
+                  <li><strong>模型售卖</strong>管理价格和售卖状态。</li>
+                  <li><strong>客户管理</strong>维护客户资料。</li>
+                  <li><strong>客户数据</strong>按客户查看经营和用量。</li>
+                </ul>
+              </td>
+              <td role="cell"><strong class="cell-label" aria-hidden="true">企业标准模式</strong>
+                <ul>
+                  <li><strong>模型授权</strong>由平台管理员管理开放状态和授权对象。</li>
+                  <li><strong>组织管理</strong>由具备权限的后台人员维护组织、部门、员工和管理员。</li>
+                  <li><strong>员工数据</strong>由具备权限的后台人员按员工查看活跃和用量。</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="glossary" class="section wrap" aria-labelledby="glossary-title">
+      <h2 id="glossary-title">共用术语</h2>
+      <dl class="terms">
+        <div><dt>租户</dt><dd>系统里承载项目、API Key 和用量的业务空间。商业运营对应客户，企业标准模式对应组织。</dd></div>
+        <div><dt>用户</dt><dd>使用用户控制台的人。商业运营模式包括个人客户本人和政企客户成员，企业标准模式包括组织内的员工。</dd></div>
+        <div><dt>登录账号</dt><dd>用户登录平台时使用的身份。进入空间后，用户按自己在该空间和项目中的角色操作。</dd></div>
+        <div><dt>项目</dt><dd>承载模型权限、额度、API Key 和调用记录。</dd></div>
+        <div><dt>主责部门</dt><dd>企业标准模式下负责项目管理和统计归属的部门。</dd></div>
+        <div><dt>项目成员</dt><dd>被分配到项目并按权限参与的人员。企业标准模式下，成员可来自同一组织内的不同部门。</dd></div>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

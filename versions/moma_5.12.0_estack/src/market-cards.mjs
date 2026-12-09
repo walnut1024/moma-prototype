@@ -136,13 +136,15 @@ export function marketCardIndex(state, orderedModels) {
     const modelId = card ? marketCardModelId(cardId, card) : key;
     const serviceModel = services.get(modelId), material = materials.get(modelId);
     const model = serviceModel || material;
-    if (card) return [{ ...(model || { id: cardId }), ...card.content, card, cardId, modelId, legacy: false }];
+    const callExampleTemplateId = state.modelData?.marketCallExampleTemplateIds?.[cardId];
+    const example = callExampleTemplateId ? { callExampleTemplateId } : {};
+    if (card) return [{ ...(model || { id: cardId }), ...card.content, ...example, card, cardId, modelId, legacy: false }];
     if (!model) return [];
     const linked = legacyCardServices(state, modelId, references);
     const displayed = linked.filter(row => row.legacyShown);
     const shown = displayed.map(row => row.id);
     return [{
-      ...modelPresentation(state, model), cardId, modelId, legacy: true,
+      ...modelPresentation(state, model), ...example, cardId, modelId, legacy: true,
       card: {
         linked: linked.map(row => row.id), shown, status: shown.length ? 'listed' : model.firstPublishedAt ? 'withdrawn' : 'draft',
         scope: displayed.length && displayed.every(row => row.stage === 'gray')
@@ -225,6 +227,12 @@ export function marketCardTransaction(state, action, orderedModels) {
       marketCard: { cardId, card: null, modelId, name, linked: existing.card.linked } };
   }
   const cardId = existing?.cardId || resourceId('model-card');
+  if (operation === 'marketCardLinkExample') {
+    const { templateId } = data;
+    if (templateId !== null && (typeof templateId !== 'string' || !templateId)) throw Error('请选择有效的 API 调用示例');
+    return { type: 'batch', label: '保存模型卡片调用示例', objectId: cardId, changes: [],
+      marketCard: { cardId, modelId: existing.modelId, name: existing.name, templateId } };
+  }
   let card = existing ? {
     ...existing.card, content: existing.card.content || {
       name: existing.name, description: existing.description, profile: existing.profile || {}, tags: existing.tags || [],

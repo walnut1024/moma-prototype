@@ -4,7 +4,7 @@ import { useChannelText } from './channel-language';
 import { API_PREFIX } from '../../api-path';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import Descriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
@@ -40,7 +40,8 @@ import './model-services-new.css';
 
 const pageHref = '#/admin-2/listing-new';
 const pageTitle = pages['listing-new'].label;
-const showVersionAliases = appProfile.base === PLANNING_BASE;
+const isPlanning = appProfile.base === PLANNING_BASE;
+const ModelServiceBatchCreate = lazy(() => import('./ModelServiceBatchCreate'));
 const { Text } = Typography;
 const tabs = [['basic', '基本信息'], ['channels', '关联上游模型'], ['failover', '故障转移策略']];
 const platformEndpoint = path => path.replace(/^\/v1(?=\/)/, '');
@@ -306,6 +307,19 @@ function ChannelModels({ service, rows, canEdit, open }) {
   </>;
 }
 
+async function submitServiceCommand(body, operationId) {
+  try {
+    return await cloudAdminRequest('/model-services-new', { method: 'POST', body, operationId });
+  } catch (issue) {
+    if (issue.status && issue.status < 500) throw issue;
+    return cloudAdminRequest('/operations/' + operationId).catch(() => { throw issue; });
+  }
+}
+
+function sortServiceRows(rows) {
+  return rows.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || left.id.localeCompare(right.id));
+}
+
 function loadLocalServices() {
   try { return { rows: readNewServices(localStorage), error: '' }; }
   catch (error) { return { rows: [], error: error.message }; }
@@ -318,6 +332,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const pending = useRef(false);
+  const batchAttempt = useRef(null);
   useEffect(() => {
     const request = new AbortController();
     cloudAdminRequest('/model-services-new', { signal: request.signal })
@@ -334,10 +349,10 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const importable = legacy.rows.filter(row => !data.rows.some(current => current.id === row.id) && !data.deletedIds.includes(row.id));
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [batchIds, setBatchIds] = useState(null);
   const [editState, setEditState] = useState(null);
   const formId = useId();
   const opener = useRef(null);
-  const focusAliasMode = useRef(false);
   const serviceId = params.get('service');
   if (editState && (editState.serviceId !== serviceId || (editState.kind === 'failover' && params.get('tab') !== 'failover'))) setEditState(null);
   const service = data.rows.find(row => row.id === serviceId);
@@ -349,12 +364,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const failover = service?.failoverCustom ? service.failover : failoverValues(defaults);
   const weighted = routingStrategy === DEFAULT_ROUTING_STRATEGY;
   const requestedTab = params.get('tab');
-  const listTab = showVersionAliases && requestedTab === 'aliases' ? 'aliases' : 'services';
-  const aliasSimulation = listTab === 'aliases' && params.get('simulation') === '1';
-  const toggleAliasSimulation = () => {
-    focusAliasMode.current = true;
-    location.hash = pageHref + '?tab=aliases' + (aliasSimulation ? '' : '&simulation=1');
-  };
+  const listTab = isPlanning && requestedTab === 'aliases' ? 'aliases' : 'services';
   const activeTab = requestedTab === 'strategy' ? 'channels' : tabs.some(([id]) => id === requestedTab) ? requestedTab : 'basic';
   useEffect(() => {
     if (serviceId && requestedTab === 'strategy') location.replace(detailHref(serviceId, 'channels'));
@@ -393,6 +403,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   };
   const open = (kind, values = {}) => {
     if (!dialog) opener.current = document.activeElement;
+    if (kind === 'batchCreate') batchAttempt.current = null;
     const checking = kind === 'unlist' || kind === 'remove';
     setEditState({ kind, values, serviceId, error: '', checking });
     if (checking) {
@@ -413,22 +424,45 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       ...(expectedSale !== undefined && { expectedSale }),
       ...(action !== 'delete' && { row: record }) };
     try {
-      let result;
-      try {
-        result = await cloudAdminRequest('/model-services-new', { method: 'POST', body, operationId });
-      } catch (issue) {
-        if (issue.status && issue.status < 500) throw issue;
-        result = await cloudAdminRequest('/operations/' + operationId).catch(() => { throw issue; });
-      }
+      const result = await submitServiceCommand(body, operationId);
       setData(current => {
         const rows = current.rows.filter(row => row.id !== result.id);
         if (result.row) rows.push(result.row);
-        rows.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || left.id.localeCompare(right.id));
-        return { ...current, rows, deletedIds: result.row ? current.deletedIds : [...current.deletedIds, result.id] };
+        return { ...current, rows: sortServiceRows(rows), deletedIds: result.row ? current.deletedIds : [...current.deletedIds, result.id] };
       });
       close();
       Toast.success(action === 'import' ? '已导入' : action === 'delete' ? '已删除' : '已保存');
       return true;
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+  const saveBatch = async rows => {
+    if (!isPlanning || !canEdit || pending.current) return null;
+    const signature = JSON.stringify(rows);
+    if (batchAttempt.current?.signature !== signature) {
+      batchAttempt.current = { signature, operationId: resourceId('operation') };
+    }
+    const { operationId } = batchAttempt.current;
+    pending.current = true;
+    setSaving(true);
+    try {
+      const result = await submitServiceCommand({ action: 'batchCreate', operationId, rows }, operationId);
+      const createdIds = new Set(result.rows.map(row => row.id));
+      setData(current => ({
+        ...current, rows: sortServiceRows([...current.rows.filter(row => !createdIds.has(row.id)), ...result.rows]),
+      }));
+      batchAttempt.current = null;
+      return result.rows;
+    } catch (issue) {
+      if (issue.status && issue.status < 500) batchAttempt.current = null;
+      if (issue.code === 'DUPLICATE_CALL_ID') {
+        const latest = await cloudAdminRequest('/model-services-new').catch(() => null);
+        if (latest) setData(current => ({ ...current, ...latest }));
+      }
+      if (issue.code === 'REVISION_CONFLICT') void reloadWorkspace();
+      throw issue;
     } finally {
       pending.current = false;
       setSaving(false);
@@ -570,7 +604,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     return <Tooltip content={type[1]}><span tabIndex={0} aria-label={type.join('，')}>{t(type[0])}</span></Tooltip>;
   } };
   const columns = [
-    { title: '模型服务名称 / 模型服务 ID', width: 207, fixed: 'left', render: (_, row) => <div className="new-service-cell">
+    { title: '模型服务名称 / 模型服务 ID', width: 300, fixed: 'left', render: (_, row) => <div className="new-service-cell">
       <Space spacing={4} className="new-service-name"><Text strong={false} link={{ href: detailHref(row.id, 'basic') }}>{row.name}</Text><CopyId label="模型服务名称" value={row.name} displayValue="" copyAtStart/></Space>
       <CopyId label="模型服务 ID" value={modelServiceDisplayId(row.id)} ellipsis copyAtStart={false}/>
     </div> },
@@ -643,7 +677,11 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   };
   const serviceList = <>
     <div className="new-service-toolbar xa24-toolbar">
-      <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
+      <Space wrap>
+        <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
+        {isPlanning && <Button disabled={!canEdit} onClick={() => open('batchCreate')}>{t('批量新建', 'Batch Create')}</Button>}
+        {batchIds && <Button size="small" aria-label={t('取消本批筛选', 'Clear Batch Filter')} onClick={() => setBatchIds(null)}>{t('本批新建', 'Created in Batch')} ×</Button>}
+      </Space>
       <div className="new-service-filters">
         <Input className="new-service-search" icon="search" showClear aria-label={t("搜索模型服务")}
           placeholder={t('搜索模型服务名称、模型服务 ID 或模型 ID', 'Search service name, service ID, or model ID')} value={query} onChange={setQuery}/>
@@ -651,7 +689,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           options={[[ '', '全部服务状态' ], [ '服务中', '服务中' ], [ '已停服', '已停服' ]]} onChange={setStatusFilter}/>
       </div>
     </div>
-    <Table className="new-service-list" columns={columns} dataSource={listRows.filter(row => searchMatches(query, row.name, row.id, row.callId) &&
+    <Table className="new-service-list" columns={columns} dataSource={listRows.filter(row => (!batchIds || batchIds.has(row.id)) && searchMatches(query, row.name, row.id, row.callId) &&
       (!statusFilter || serviceStatus(row) === statusFilter))}
       rowKey="id" scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination} empty={t("暂无匹配的模型服务")}/>
   </>;
@@ -666,15 +704,14 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       </Space>}/>}
       {listTab === 'services' && legacy.error && <Banner type="warning" description={legacy.error} closeIcon={null}/>}
       <Card padding={20} className="xa24-page-card">
-        {showVersionAliases ? <Tabs aria-label={t('模型服务配置', 'Model Service Configuration')} activeKey={listTab} keepDOM={false}
+        {isPlanning ? <Tabs aria-label={t('模型服务配置', 'Model Service Configuration')} activeKey={listTab} keepDOM={false}
           onChange={tab => { location.hash = tab === 'aliases' ? pageHref + '?tab=aliases' : pageHref; }}>
           <Tabs.TabPane itemKey="services" tab={t(pageTitle)}>
             {listTab === 'services' && <div className="new-service-tab">{serviceList}</div>}
           </Tabs.TabPane>
           <Tabs.TabPane itemKey="aliases" tab={t('模型别名', 'Model Aliases')}>
             {listTab === 'aliases' && <div className="new-service-tab">
-              <ModelVersionAliases key={String(aliasSimulation)} dirtyRef={dirtyRef} writable={writable}
-                simulation={aliasSimulation} toggleSimulation={toggleAliasSimulation} focusMode={focusAliasMode}/>
+              <ModelVersionAliases dirtyRef={dirtyRef} writable={writable}/>
             </div>}
           </Tabs.TabPane>
         </Tabs> : serviceList}
@@ -718,7 +755,19 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         </Tabs>
       </Card>
     </> : <Card><Empty description="未找到指定模型服务"><Button onClick={() => { location.hash = pageHref; }}>返回{pageTitle}</Button></Empty></Card>}
-    {dialog && kind !== 'failover' && <ServiceEditor title={t(titles[kind])}
+    {isPlanning && kind === 'batchCreate' && <Suspense fallback={null}>
+      <ModelServiceBatchCreate state={state} sources={registeredChannels} services={data.rows} canEdit={canEdit}
+        saving={saving} discard={dialog.discard} onCancel={dismissEditor} onDiscard={close}
+        onContinue={() => setEditState(current => ({ ...current, discard: false }))}
+        onDirty={batchDirty => setEditState(current => current?.kind !== 'batchCreate' || current.dirty === batchDirty
+          ? current : { ...current, dirty: batchDirty })} onCreate={saveBatch} onView={rows => {
+          setBatchIds(new Set(rows.map(row => row.id)));
+          setQuery('');
+          setStatusFilter('');
+          close();
+        }}/>
+    </Suspense>}
+    {dialog && !['failover', 'batchCreate'].includes(kind) && <ServiceEditor title={t(titles[kind])}
       {...(useEditorSheet ? { visible: true, placement: 'right', width: 'min(740px, 100vw)', onCancel: dismissEditor }
         : { wide: kind === 'weights' || kind === 'addChannels', onClose: dismissEditor })}
       maskClosable={false} footer={<>

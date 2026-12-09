@@ -1,6 +1,7 @@
+import { modelServiceDisplayId } from '../src/model-identities.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminProjectListHref, tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
+import { adminProjectListHref, defaultTenantHref, tenantHref, userAffiliations } from '../src/admin-v2/access-control.mjs';
 import { sections, canAccessPage } from '../src/admin-v2/navigation.mjs';
 import { createTenantModelAuthorizationDemo, shouldShowTenantAuthorizationDemo } from '../src/admin-v2/tenant-model-authorization-demo.mjs';
 import { tenantModelCatalogue, tenantModelRules, tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
@@ -13,6 +14,19 @@ test('tenant detail links preserve list filters and distinguish accounts from te
   assert.equal(params.has('enterprise'), false);
   assert.equal(params.has('create'), false);
   assert.equal(params.get('tab'), 'models');
+});
+
+test('organization management opens the first scoped unit only from the default entry', () => {
+  const route = '#/admin-2/tenants';
+  const unit = { id:'unit-2', type:'企业' };
+  const personal = { id:'personal', ownerId:'user-1', type:'个人' };
+  assert.equal(defaultTenantHref(route, unit), route + '?enterprise=unit-2');
+  assert.equal(defaultTenantHref(route, personal), route + '?personal=user-1');
+  assert.equal(defaultTenantHref(route), null);
+  for (const query of ['?view=list', '?q=unit&page=2&size=50', '?enterprise=unit-1&tab=models', '?personal=user-1', '?tab=projects', '?create=enterprise']) {
+    assert.equal(defaultTenantHref(route + query, unit), null);
+  }
+  assert.equal(defaultTenantHref('#/admin-2/projects?tenant=unit-2', unit), null);
 });
 
 test('user project affiliations stay inside explicit tenant membership', () => {
@@ -45,7 +59,7 @@ test('project list links open the organization project tab with its own filters'
     '#/admin-2/tenants?enterprise=a&tab=projects&projectQuery=help&projectPage=2',
   );
   assert.equal(adminProjectListHref(new URLSearchParams('tenant=p1'), { id:'p1', type:'个人', ownerId:'u1' }), '#/admin-2/tenants?personal=u1');
-  assert.equal(adminProjectListHref(new URLSearchParams()), '#/admin-2/tenants');
+  assert.equal(adminProjectListHref(new URLSearchParams()), '#/admin-2/tenants?view=list');
 });
 
 test('opening, limiting and removing a model preserve other models already granted to the tenant', () => {
@@ -94,6 +108,8 @@ test('tenant authorization demo covers grants, eligible services and stopped ser
     assert.equal(candidates.length,3);
     assert.ok(stopped);
     assert.equal(catalogue.get(granted.values().next().value).calls.values().next().value,'kb-chat-v1');
+    const serviceUuid = modelServiceDisplayId(catalogue.get(granted.values().next().value).serviceIds.values().next().value);
+    assert.equal(serviceUuid, '7792bfc0-c887-4291-9ecd-d1b76f9f13f7');
     assert.equal(new Set(demo.models.map(model => model.modelId)).size,demo.models.length);
     assert.equal(catalogue.get(candidates[2]).availability,spacePolicy.internalTenantId ? '服务中' : '灰度上架');
     const apply = (operation,data) => tenantServiceTransaction(demo,{tenantId:tenant.id,operation,data}).changes[0].changes.modelRules;

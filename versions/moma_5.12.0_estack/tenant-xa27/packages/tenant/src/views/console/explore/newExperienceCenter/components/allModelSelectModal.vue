@@ -394,7 +394,8 @@
 </template>
 
 <script setup>
-import { originUrl, pageUrl } from '@moma/shared'
+import { pageUrl } from '@moma/shared'
+import { modelExperienceHref } from '@preview/market.js'
 import { useAppConfig } from '@/utils/appConfig'
 import { ref, watch, defineProps, defineEmits, computed, onMounted } from 'vue'
 import { useProxy } from '@/utils/vueApis'
@@ -523,35 +524,9 @@ const onModalOk = () => {
 }
 
 const onGoExp = (item) => {
-  const inferenceId = item.inferenceId
-  const inferenceName = item.modelName
-  const defaultProjectId = route.query.projectId
-  const poolId = route.query.poolId
-  let url = `${originUrl(config.textExperience)}console/experienceCenter?inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}`
-  if (item.domainType == 'SPEECH') {
-    if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=agt&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_COMPREHENSION_REALTIME')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=realtime&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_COMPREHENSION_UPLOAD')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=upload&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else {
-      url = `${originUrl(config.textExperience)}console/speechModel?inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    }
-  } else if (item.domainType == 'VISION') {
-    if (item.subTypes.length > 0 && item.subTypes.includes('IMAGE_COMPREHENSION')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=iu&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('VIDEO_GENERATION_IMAGE')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=i2v&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('VIDEO_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=t2v&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('IMAGE_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=t2i&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=iu&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    }
-  }
-  window.open(url, '_blank')
+  const href = modelExperienceHref(item)
+  if (href) window.open(href, '_blank', 'noopener')
+  else proxy.$Message.warning(t('xaActivity.noModels'))
 }
 const onSelectModel = (modelName, items) => {
   // 模型组禁用不触发

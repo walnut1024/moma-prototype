@@ -29,24 +29,28 @@ const styles = `
   blockquote { margin: 1em 0; border-left: 3px solid #a7b4c5; padding-left: 1em; }
 `;
 
-function headingSlug(html) {
-  return html.replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
+function headingSlug(label) {
+  return label.replace(/&nbsp;/gi, ' ')
     .replace(/&(?:#x?[0-9a-f]+|[a-z]+);/gi, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, '')
     .replace(/\s/g, '-');
 }
 
-export function renderModelOperationsRequirements(markdown) {
+export function renderRequirementsMarkup(markdown, {
+  fragmentPrefix = 'about:srcdoc#', omitChapterNumberFromId = false,
+} = {}) {
   const anchors = new Set();
+  const headings = [];
   const body = micromark(markdown, { extensions: [gfm()], htmlExtensions: [gfmHtml()] })
     .replace(/<h([1-6])>([^\n]*?)<\/h\1>/g, (heading, rank, content) => {
-      const base = headingSlug(content);
+      const label = content.replace(/<[^>]+>/g, '');
+      const base = headingSlug(omitChapterNumberFromId ? label.replace(/^\d+(?:\.\d+)*\.?\s+/, '') : label);
       if (!base) return heading;
       let id = base;
       for (let index = 1; anchors.has(id); index++) id = base + '-' + index;
       anchors.add(id);
+      headings.push({ rank: Number(rank), id, label });
       return '<h' + rank + ' id="' + id + '">' + content + '</h' + rank + '>';
     })
     .replace(/^<p>&lt;a id=&quot;(req-(3\.1(?:\.\d+){3}-\d+))&quot;&gt;&lt;\/a&gt;<\/p>\n<p>(?=<strong>\2 「)/gm, (_, id) => {
@@ -56,9 +60,17 @@ export function renderModelOperationsRequirements(markdown) {
     })
     .replace(/<a href="#([^"]+)"/g, (_, fragment) => {
       if (!anchors.has(decodeURIComponent(fragment))) throw Error('需求文档包含无法定位的章节链接');
-      return '<a href="about:srcdoc#' + fragment + '"';
+      return '<a href="' + fragmentPrefix + fragment + '"';
     })
-    .replace(/<a href="(https?:\/\/[^"]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"')
+    .replace(/<a href="(https?:\/\/[^"]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"');
+  return { body, headings };
+}
+
+export function renderModelOperationsRequirements(markdown, {
+  title = '模型运营需求文档', fragmentPrefix = 'about:srcdoc#',
+} = {}) {
+  const { body } = renderRequirementsMarkup(markdown, { fragmentPrefix });
+  const content = body
     .replaceAll('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="文档表格"><table>')
     .replaceAll('</table>', '</table></div>');
   return `<!doctype html>
@@ -68,10 +80,10 @@ export function renderModelOperationsRequirements(markdown) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>模型运营需求文档</title>
+<title>${title}</title>
 <style>${styles}</style>
 </head>
-<body><main>${body}</main></body>
+<body><main>${content}</main></body>
 </html>`;
 }
 

@@ -52,7 +52,7 @@
         />
       </template>
       <template #status="{ row }">
-        <div v-if="row.enabled === 1 || isInit">
+        <div v-if="row.enabled === 1">
           <e-tag
             color="success"
             dark
@@ -89,11 +89,6 @@
           @click="goApiCall(row)"
           >{{ $t('smartRoute.apiCallDrawer.title') }}</e-button
         >
-        <!-- <e-button
-          type="text"
-          @click="goExperience(row)"
-          >{{ $t('smartRoute.list.experience') }}</e-button
-        > -->
         <e-dropdown
           v-if="canManage"
           trigger="click"
@@ -187,7 +182,6 @@
 </template>
 
 <script setup>
-import { pageUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
 import { ref, reactive, onMounted, computed } from 'vue'
 import dayjs from 'dayjs'
@@ -195,7 +189,6 @@ import store from '@/store'
 import { useProxy } from '@/utils/vueApis'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
 import { querySmartRouteList, deleteSmartRoute } from '@/api/smartRoute'
-import { queryTokenRemain, queryExperienceStatus } from '@/api/experience'
 import { useRouter, useRoute } from 'vue-router'
 import { debounce } from 'lodash-es'
 import CreateSmartRouteModal from './components/CreateSmartRouteModal.vue'
@@ -277,35 +270,6 @@ const smartRouteColumns = computed(() => [
 ])
 const smartRouteData = ref([])
 
-const isInit = ref(false)
-const tokenNum = ref(0)
-
-const checkExperienceStatus = async () => {
-  try {
-    const res = await queryExperienceStatus()
-    if (res?.result) {
-      const isExpEnd = res.result.expEnd || false
-      const hasInit = res?.result?.init || res?.result?.signed
-      if (hasInit && !isExpEnd && tokenNum.value > 0) {
-        isInit.value = true
-      }
-    }
-  } catch (error) {
-    console.error(t('smartRoute.createModal.getModelListFailed'), error)
-  }
-}
-
-const queryToken = async () => {
-  try {
-    const res = await queryTokenRemain()
-    if (res && typeof res.result === 'number') {
-      tokenNum.value = res.result
-    }
-  } catch (error) {
-    console.error(t('smartRoute.createModal.getModelListFailed'))
-  }
-}
-
 const maxRouteCount = 10
 // 新建收口到项目空间：一级（无 scope=project）不提供新建，二级可新建。
 const projectScope = computed(() => route.query.scope === 'project')
@@ -319,11 +283,7 @@ const editDisabled = computed(() => {
   return !canManage.value
 })
 
-onMounted(async () => {
-  await queryToken()
-  await checkExperienceStatus()
-  getSmartRouteList()
-})
+onMounted(() => getSmartRouteList())
 
 const getSmartRouteList = (showLoading = true) => {
   tableLoading.value = showLoading
@@ -361,9 +321,6 @@ const goApiCall = (row) => {
   }
   apiCallDrawerRef.value.apiCallVisible = true
 }
-
-const goExperience = row => router.push({ name:'experienceCenter',
-  query:{scope:route.query.scope,workspaceId:row.projectId || route.query.workspaceId,inferenceId:row.endpoint} })
 
 const handleClickDropdown = (name, item) => {
   if (!canManage.value) return

@@ -54,13 +54,13 @@ test('demo retires enterprise project routes and planning and personal projects 
   assert(profileAllowsTenantPage(demo, 'projects'));
   assert.equal(redirect(demo, 'tenants', 'enterprise=zqzh&tab=projects&projectQuery=abc&projectPage=2&projectSize=20&q=中信', enterprise),
     '#/admin-2/tenants?enterprise=zqzh&q=%E4%B8%AD%E4%BF%A1');
-  assert.equal(redirect(demo, 'tenants', 'tab=projects'), '#/admin-2/tenants');
+  assert.equal(redirect(demo, 'tenants', 'tab=projects'), '#/admin-2/tenants?view=list');
   assert.equal(redirect(demo, 'tenants', 'enterprise=zqzh&tab=models', enterprise), null);
   assert.equal(redirect(demo, 'projects', '', enterprise), '#/admin-2/tenants?enterprise=zqzh');
   assert.equal(redirect(demo, 'projects', 'tenant=zqzh', enterprise), '#/admin-2/tenants?enterprise=zqzh');
   assert.equal(redirect(demo, 'projects', 'tenant=zqzh&project=p1&tab=keys', enterprise), '#/admin-2/tenants?enterprise=zqzh');
   assert.equal(redirect(demo, 'projects/details', 'tenant=zqzh&project=p1', enterprise), '#/admin-2/tenants?enterprise=zqzh');
-  assert.equal(redirect(demo, 'projects', 'tenant=unknown&project=p1'), '#/admin-2/tenants');
+  assert.equal(redirect(demo, 'projects', 'tenant=unknown&project=p1'), '#/admin-2/tenants?view=list');
   assert.equal(redirect(demo, 'projects', 'tenant=personal-space&project=p2', personal), null);
   assert.equal(redirect(demo, 'projects', 'tenant=personal-space', personal), '#/admin-2/tenants?personal=user-1');
   assert.equal(redirect(planning, 'tenants', 'enterprise=zqzh&tab=projects', enterprise), null);
@@ -77,6 +77,8 @@ test('demo navigation and direct admin links use the release scope without chang
   assert(!canAccessPage('运营人员', 'ops-model-library'));
   for (const profile of [demo, planning]) {
     assert(!visible(profile).includes('projects'));
+    assert(visible(profile).includes('smart-routing'));
+    assert.equal(pageFromHash('#/admin-2/smart-routing', admin, profile), 'smart-routing');
     assert.equal(pageFromHash('#/admin-2/projects?tenant=zqzh&project=p1', admin, profile), 'projects');
     assert.equal(pageFromHash('#/admin-2/model-operations-requirements', admin, profile), 'dashboard');
   }

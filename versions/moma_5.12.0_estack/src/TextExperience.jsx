@@ -66,7 +66,7 @@ export function ExperienceParameters({ model, values, onCancel, onApply, preview
     <section className="xa27-text-parameter-fields" aria-label="模型参数">
       <div className="xa27-parameter-heading"><h3>参数配置</h3><Button type="tertiary" icon={<RefreshCw size={14}/>}
         onClick={()=>setNext({systemPrompt:'',temperature:'0.7',topP:'0.8'})}>重置</Button></div>
-      {previewOnly && <p role="note">参数修改会更新调用示例。演示回复使用模拟数据。</p>}
+      {previewOnly && <p role="note">参数修改会更新调用示例。此处返回示例回复。</p>}
       <div className="xa27-system-prompt">
         <div>System Prompt {help('为模型提供角色、约束或输出格式。')}</div>
         <TextArea aria-label="System Prompt" rows={4} maxLength={8000} value={next.systemPrompt}

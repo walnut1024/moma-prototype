@@ -120,6 +120,26 @@
   outline: 2px solid var(--xa24-primary);
   outline-offset: -2px;
 }
+.xa24-admin .v2-sidebar-mode-control {
+  flex: none;
+  margin: 0 10px 8px;
+}
+.xa24-admin .v2-sidebar-mode-switch.haloe-btn {
+  --xa24-primary-hover: color-mix(in srgb, var(--xa24-primary), var(--xa24-primary-active) 40%);
+  block-size: auto;
+  min-block-size: 36px;
+  padding: 4px 8px;
+  font-weight: 600;
+  white-space: normal;
+}
+.xa24-admin .v2-sidebar-mode-switch .xa24-button-content { gap: 6px; }
+.xa24-admin .v2-sidebar-mode-switch.haloe-btn:focus-visible {
+  outline: 2px solid var(--xa24-primary);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .xa24-admin .v2-sidebar-mode-switch.haloe-btn { min-block-size: 44px; }
+}
 .xa24-admin .v2-sidebar-footer {
   display: flex;
   flex: none;
@@ -263,9 +283,9 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 20;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
   height: var(--xa24-top-height);
   gap: 16px;
   padding-inline: var(--xa24-page-gap);
@@ -273,7 +293,7 @@
   color: var(--xa24-title);
   border-bottom: 1px solid var(--xa24-divider);
 }
-.app-shell > .admin-banner .brand-mark { min-width: 32px; flex: 1; gap: 12px; }
+.app-shell > .admin-banner .brand-mark { min-width: 32px; gap: 12px; }
 .app-shell > .admin-banner .brand-mark > span:last-child { display: block; font-size: 16px; line-height: 24px; font-weight: 600; }
 .app-shell > .admin-banner .brand-mark span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell > .admin-banner .brand-mark .xa24-brand-logo {
@@ -286,16 +306,28 @@
   border-radius: var(--xa24-control-radius);
 }
 .app-shell > .admin-banner .xa24-brand-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.app-shell > .admin-banner .top-actions { gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-.app-shell > .admin-banner :is(.top-actions > *, .admin-banner-return) { flex-shrink: 0; }
-.app-shell > .admin-banner .admin-banner-return { min-inline-size: 113px; }
-.admin-banner-controls, .admin-banner-field { display: flex; align-items: center; gap: 8px; }
+.app-shell > .admin-banner .top-actions { justify-self: end; gap: 8px; min-width: 0; }
+.app-shell > .admin-banner .top-actions > * { flex-shrink: 0; }
+.admin-banner-controls { display: flex; align-items: center; gap: 8px; }
 .admin-banner-controls:empty { display: none; }
-.admin-banner-field { gap: 10px; color: var(--xa24-muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
-.admin-banner-field .haloe-select { inline-size: 110px; }
-@media (max-width: 1280px) {
-  .admin-banner-field > span { display: none; }
+.xa24-admin .v2-menu-mode {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #c5d9fa;
+  border-radius: var(--xa24-control-radius);
+  background: var(--xa24-primary-soft);
+  color: #174680;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
 }
+.xa24-admin .v2-menu-mode[data-mode="commercial"] {
+  border-color: #dacaf5;
+  background: #f2ebff;
+  color: #56399a;
+}
+.xa24-admin .v2-sidebar-mode-control > .v2-menu-mode { margin-block-end: 6px; }
 @media (max-width: 900px) {
   .app-shell > .admin-banner {
     position: sticky;
@@ -306,11 +338,25 @@
     padding-block: 8px;
   }
   .app-shell > .admin-banner .brand-mark span { display: block; }
-  .app-shell > .admin-banner .top-actions { grid-row: 2; grid-column: 1 / -1; flex-wrap: wrap; overflow: visible; }
-  .app-shell > .admin-banner .admin-banner-return { grid-row: 1; grid-column: 2; }
-  .app-shell > .admin-banner .admin-banner-return { min-inline-size: 0; }
+  .app-shell > .admin-banner .top-actions { grid-row: 1; grid-column: 2; }
+  .app-shell > .admin-banner > .moma-platform-nav { grid-row: 2; grid-column: 1 / -1; }
   .app-shell > .admin-banner :is(.admin-banner-controls, .banner-version-tools) { flex-wrap: wrap; max-width: 100%; }
   .app-shell > .admin-banner + .admin-main { padding-top: 0; }
+}
+@media (max-width: 600px) {
+  .app-shell.xa24-admin > .admin-banner {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 12px;
+  }
+  .app-shell > .admin-banner .top-actions {
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .app-shell > .admin-banner .admin-banner-controls { gap: 6px; }
+  .app-shell > .admin-banner > .moma-platform-nav { grid-row: 2; }
 }
 
 .xa28-admin.app-shell > .admin-banner {
@@ -322,14 +368,7 @@
   min-block-size: 24px;
   block-size: 24px;
 }
-.xa28-admin .admin-banner-field .haloe-select-selected-value { font-size: 12px; }
 .xa28-admin .admin-banner-controls .xa24-alert-count { order: -1; }
-.xa28-admin .admin-banner .admin-banner-return {
-  min-block-size: 32px;
-  padding-inline: 14px;
-  font-size: 13px;
-  line-height: 20px;
-}
 .xa28-admin .v2-sidebar-workspaces { margin-block: 12px; }
 .xa28-admin .xa24-sidebar[data-workspace="maintenance"] > .v2-sidebar {
   display: flex;

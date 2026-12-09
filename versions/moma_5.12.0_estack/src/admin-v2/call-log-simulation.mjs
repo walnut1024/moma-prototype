@@ -1,15 +1,15 @@
 const model = { id: 'demo-log-model', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro', type: 'text' };
 const backupModel = { id: 'demo-log-backup-model', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash', type: 'text' };
 export const routingDemoRequestId = 'req-ROUTE-001';
-const tenant = { id: 'demo-log-tenant', name: '示例组织' };
+const tenant = { id: 'demo-log-tenant', name: '星澜数据技术有限公司' };
 const project = { id: 'demo-log-project', name: '客服机器人' };
-const provider = { id: 'demo-log-provider', name: '示例服务商' };
+const provider = { id: 'demo-log-provider', name: '模型推理服务' };
 const day = 86_400_000;
 const doubaoModel = { id: 'demo-health-doubao', name: 'Doubao Seed 1.6', modelId: 'doubao-seed-1.6', type: 'text' };
 const trendProviders = [
-  { id: 'demo-health-deepseek', name: 'DeepSeek（模拟）', baseUrl: 'https://api.deepseek.com' },
-  { id: 'demo-health-silicon', name: '硅基流动（模拟）', baseUrl: 'https://api.siliconflow.cn/v1' },
-  { id: 'demo-health-ark', name: '火山方舟（模拟）', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3' },
+  { id: 'demo-health-deepseek', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com' },
+  { id: 'demo-health-silicon', name: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1' },
+  { id: 'demo-health-ark', name: '火山方舟', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3' },
 ];
 const trendEndpoints = [
   ['deepseek-primary', '直连主线', 0], ['deepseek-backup', '直连备线', 0],
@@ -49,7 +49,7 @@ const channels = ['A', 'B', 'C', 'D'].map(letter => ({
 
 const request = (requestId, startedAt, fields) => ({
   requestId, startedAt, modelId: model.id, publicModelId: 'support-chat', tenantId: tenant.id,
-  projectId: project.id, source: '模拟请求', purpose: 'gateway-test', ...fields,
+  projectId: project.id, source: 'API 调用', purpose: 'gateway-test', ...fields,
 });
 const attempt = (channel, fields) => ({
   dispatched: true, channelId: channel.id, endpointId: channel.id, upstreamModelId: model.modelId, ...fields,
@@ -76,8 +76,8 @@ function channelTrendRequests(now) {
         const input = 640 + (index * 173) % 2100;
         const output = 72 + (index * 31) % 180;
         const generationDurationMs = Math.round(1000 * output / (speed + jitter * 2));
-        const failure = index % 2 === 0 ? { httpStatus: 503, errorMessage: '模拟上游服务不可用' }
-          : { httpStatus: 0, isTimeout: true, code: 'upstream_timeout', errorMessage: '模拟上游响应超时' };
+        const failure = index % 2 === 0 ? { httpStatus: 503, errorMessage: '上游服务不可用' }
+          : { httpStatus: 0, isTimeout: true, code: 'upstream_timeout', errorMessage: '上游响应超时' };
         const usage = { input, output, cached: Math.round(input * (cache + jitter) / 100) };
         const response = success
           ? { httpStatus: 200, ttftMs, generationDurationMs, usage, durationMs: ttftMs + generationDurationMs }

@@ -1,15 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 import { API_PREFIX, isApiPath } from '../api-path.js';
 import { startLocalBackend } from './local-runtime.js';
 import { initializeModelServicesDemo } from './model-services-demo.js';
+import { initializeOrganizationDemo } from './organization-demo.js';
 
-const { values } = parseArgs({ options: { port: { type:'string', default:'5173' }, mode: { type:'string', default:'planning' } } });
+const { values } = parseArgs({ options: {
+  port: { type:'string', default:'5173' }, mode: { type:'string', default:'planning' }, 'complexity-routing-demo': { type:'boolean' },
+} });
 const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1 || port > 65535 || !['demo','planning'].includes(values.mode)) {
-  throw Error('用法：npm run dev:preview -- [--port 5173] [--mode planning|demo]');
+  throw Error('用法：npm run dev:preview -- [--port 5173] [--mode planning|demo] [--complexity-routing-demo]');
 }
 
 const admin = 'admin-001';
@@ -21,6 +25,10 @@ const adminCookie = 'moma5120_v2_session=';
 const previewCookie = `moma5120_preview_${port}=`;
 const sessionPath = API_PREFIX + '/auth/me';
 const loginPath = API_PREFIX + '/auth/login';
+const archivedRequirements = fileURLToPath(new URL('../../../../prd/MoMA 管理工作台需求文档（演示版图文）.html', import.meta.url));
+if (!process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML && existsSync(archivedRequirements)) {
+  process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML = archivedRequirements;
+}
 const local = await startLocalBackend({ demo:true, presets:true, loginHashes:{ [admin]:hash } });
 
 const forwardCookie = value => value.startsWith(adminCookie) ? previewCookie + value.slice(adminCookie.length) : value;
@@ -59,7 +67,11 @@ const previewSession = {
 
 let server;
 try {
-  await initializeModelServicesDemo(local.db);
+  await initializeOrganizationDemo(local.db);
+  if (values['complexity-routing-demo']) {
+    const { initializeComplexityRoutingDemo } = await import('./complexity-routing-demo.js');
+    await initializeComplexityRoutingDemo(local.db);
+  } else await initializeModelServicesDemo(local.db);
   server = await createServer({ configFile:fileURLToPath(new URL('../vite.config.mjs', import.meta.url)), mode:values.mode,
     plugins:[previewSession], server:{ host, port, strictPort:true, proxy:{ [API_PREFIX]:{
       target:local.url.origin, changeOrigin:false, configure:proxy => proxy.on('proxyRes', response => {
@@ -68,7 +80,8 @@ try {
       }),
     } } } });
   await server.listen();
-  console.log(`本地免登录预览 ${origin}${server.config.base}#/admin-2/dashboard`);
+  const page = values['complexity-routing-demo'] ? 'smart-routing' : 'dashboard';
+  console.log(`本地免登录预览 ${origin}${server.config.base}#/admin-2/${page}`);
 } catch (error) {
   await Promise.all([server?.close(), local.runtime.dispose()]);
   throw error;

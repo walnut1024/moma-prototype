@@ -1,12 +1,253 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="refresh" content="0; url=/ui-modified/" />
-    <title>模型服务平台 MoMA 政企版</title>
-  </head>
-  <body>
-    <main><a href="/ui-modified/">进入 MoMA 5.12.0</a></main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>雄安国际 Token 服务平台</title>
+  <link rel="icon" href="/portal/assets/xiongan-icon.png" type="image/png">
+  <link rel="stylesheet" href="/portal/styles/theme.css">
+  <link rel="stylesheet" href="/portal/styles/chapters.css">
+  <link rel="stylesheet" href="/portal/styles/features.css">
+  <link rel="stylesheet" href="/portal/styles/aggregation.css">
+  <link rel="stylesheet" href="/portal/styles/observability-security.css">
+  <link rel="stylesheet" href="/portal/styles/metrics.css">
+  <link rel="stylesheet" href="/portal/styles/dropdowns.css">
+  <link rel="stylesheet" href="/portal/styles/reading-position.css">
+  <link rel="stylesheet" href="/portal/styles/smooth-scroll.css">
+  <link rel="stylesheet" href="/portal/styles/scroll-effects.css">
+  <link rel="stylesheet" href="/portal/styles/pricing.css">
+</head>
+<body>
+  <header class="site-header topbar">
+    <div class="wrap nav-bar">
+      <a class="identity" href="#top" aria-label="雄安国际 Token 服务平台首页">
+        <img class="xa-mark" src="/portal/assets/xiongan-logo.png" alt="">
+        <span class="xa-lockup"><strong>雄安国际 Token 服务平台</strong><small lang="en">XA International TOKEN Hub</small></span>
+      </a>
+      <nav aria-label="门户导航">
+        <a href="#opc">OPC专区</a><a href="#comparison">套餐对比</a><a href="#features">平台功能</a><a href="#advantages">平台优势</a><a href="#scenarios">应用场景</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top">
+    <section class="ribbon-stage portal-hero" data-ribbon aria-labelledby="hero-title">
+      <canvas class="ribbon-canvas" aria-hidden="true"></canvas>
+      <div class="wrap hero-content">
+        <div class="hero-copy">
+          <h1 id="hero-title"><span class="hero-org">雄安国际</span> <span class="hero-product">Token 服务平台</span></h1>
+          <p class="hero-summary">为个人开发者和团队提供统一模型入口，按需选择 Token 套餐。</p>
+          <div class="hero-actions">
+            <a class="action action-primary" href="/ui-modified/#/auth/login">立即使用</a>
+            <a class="action action-secondary" href="#opc">立即订购</a>
+          </div>
+          <nav class="jump-strip" aria-label="核心能力速览">
+            <a href="#features" data-capability="models"><span class="glyph icon-models" aria-hidden="true"><i></i></span><span>多模型聚合<small>统一接入与管理</small></span></a>
+            <a href="#features" data-capability="routing"><span class="glyph icon-route" aria-hidden="true"><i></i></span><span>智能路由调度<small>按请求自动匹配</small></span></a>
+            <a href="#features" data-capability="tracking"><span class="glyph icon-observe" aria-hidden="true"><i></i></span><span>全链路可观测<small>追踪调用与用量</small></span></a>
+            <a href="#features" data-capability="security"><span class="glyph icon-shield" aria-hidden="true"><i></i></span><span>安全管控<small>覆盖身份与审计</small></span></a>
+          </nav>
+        </div>
+      </div>
+      <p class="preview-script-note">启用 JavaScript 后可查看套餐和页面动效。</p>
+      <button class="page-motion-toggle" type="button" hidden>暂停页面动效</button>
+      <button class="ribbon-toggle" type="button" aria-label="暂停色带动效" hidden><span aria-hidden="true"></span></button>
+    </section>
+    <section class="fc-overview wrap" id="overview" aria-labelledby="fc-overview-heading">
+      <header class="section-heading"><h2 id="fc-overview-heading">平台概览</h2></header>
+      <div class="fc-overview-copy">
+        <p>通过一个入口完成身份认证、模型调用和用量计费，集中管理服务等级与运行情况。平台可按成本、效果或均衡策略匹配模型，支持从个人开发到团队协作。</p>
+      </div>
+      <dl class="fc-stats" aria-label="平台能力数据">
+        <div><dt>月度Token调用总量</dt><dd>30T</dd></div>
+        <div><dt>全球用户</dt><dd>100K</dd></div>
+        <div><dt>模型服务商</dt><dd>20+</dd></div>
+        <div><dt>可用大模型</dt><dd>300+</dd></div>
+      </dl>
+    </section>
+    <div class="chapter chapter-plans">
+      <section id="opc" class="page-section wrap" aria-label="OPC专区"></section>
+    </div>
+    <div class="chapter chapter-compare">
+      <section id="comparison" class="page-section wrap" aria-label="套餐功能对比"></section>
+    </div>
+    <div class="chapter chapter-features">
+      <section id="features" class="page-section wrap" aria-labelledby="features-title">
+        <header class="section-heading"><h2 id="features-title">平台功能</h2><p>四大核心能力，构建可信、可管、可运营的 AI 服务底座</p></header>
+        <div class="feature-showcase" style="--stage-position:1">
+          <div class="feature-rail" role="tablist" aria-orientation="vertical" aria-label="平台功能">
+            <button type="button" class="feature-option" role="tab" id="feature-models" aria-controls="panel-models" aria-selected="true" aria-label="多模型聚合" aria-describedby="description-models" tabindex="0" style="--position:0">
+              <span class="feature-title">多模型聚合</span>
+              <span class="feature-description"><span id="description-models">汇聚各类优质AI模型，打破模型孤岛，实现能力的集中管理与全面展示</span></span>
+            </button>
+            <button type="button" class="feature-option" role="tab" id="feature-routing" aria-controls="panel-routing" aria-selected="false" aria-label="智能路由调度" aria-describedby="description-routing" tabindex="-1" style="--position:2">
+              <span class="feature-title">智能路由调度</span>
+              <span class="feature-description"><span id="description-routing">根据用户请求的特征，自动选择最优的模型进行处理，优势在于动态感知与智能调度、策略灵活可控以及实现AI资源的最优配置。</span></span>
+            </button>
+            <button type="button" class="feature-option" role="tab" id="feature-tracking" aria-controls="panel-tracking" aria-selected="false" aria-label="全链路可观测" aria-describedby="description-tracking" tabindex="-1" style="--position:4">
+              <span class="feature-title">全链路可观测</span>
+              <span class="feature-description"><span id="description-tracking">实时采集Token消耗、模型调用次数等各链路数据，精准统计各模型资源使用情况，为成本分析提供数据支撑。</span></span>
+            </button>
+            <button type="button" class="feature-option" role="tab" id="feature-security" aria-controls="panel-security" aria-selected="false" aria-label="安全管控" aria-describedby="description-security" tabindex="-1" style="--position:6">
+              <span class="feature-title">安全管控</span>
+              <span class="feature-description"><span id="description-security">覆盖身份认证、数据处理、模型准入、输出内容与审计全流程，全方位保障用户数据安全与合规，构建可信 AI 服务环境</span></span>
+            </button>
+          </div>
+          <div class="motion-stage" data-light-scene="models">
+            <div class="feature-lightfield" aria-hidden="true"><canvas width="1680" height="840"></canvas></div>
+            <div class="feature-panel" role="tabpanel" id="panel-models" aria-labelledby="feature-models" tabindex="0">
+              <div class="motion-frame" id="art-models"></div>
+            </div>
+            <div class="feature-panel" role="tabpanel" id="panel-routing" aria-labelledby="feature-routing" tabindex="0" hidden>
+              <section class="route-demo" id="experience" aria-label="智能路由自动演示" tabindex="-1">
+                <button class="route-toggle" type="button" aria-label="暂停自动演示" title="暂停自动演示"><i aria-hidden="true"></i></button>
+                <div class="route-scene" id="route-scene">智能客服</div>
+                <h3 class="route-question" id="route-question">客户怎样查询已提交的服务工单进度？</h3>
+                <div class="route-map">
+                  <div class="route-policy"><small>路由策略</small><strong id="route-policy">均衡优先</strong></div>
+                  <svg class="route-wires" viewBox="0 0 200 108" preserveAspectRatio="none" fill="none" aria-hidden="true">
+                      <path class="route-wire" pathLength="100" d="M0 54 H30 C87 54 88 18 162 18 H200"/>
+                      <path class="route-wire" pathLength="100" d="M0 54 H200"/>
+                      <path class="route-wire" pathLength="100" d="M0 54 H30 C87 54 88 90 162 90 H200"/>
+                      <path class="route-wire signal" pathLength="100" d="M0 54 H200"/>
+                  </svg>
+                  <ul class="route-models" aria-label="候选模型"><li>高能力模型</li><li>通用模型</li><li>轻量模型</li></ul>
+                </div>
+                <p class="route-reason"><b>匹配依据</b><span id="route-reason">常见工单咨询兼顾答复质量与响应成本。</span></p>
+              </section>
+            </div>
+            <div class="feature-panel" role="tabpanel" id="panel-tracking" aria-labelledby="feature-tracking" tabindex="0" hidden>
+              <div class="motion-frame" id="art-tracking"></div>
+            </div>
+            <div class="feature-panel" role="tabpanel" id="panel-security" aria-labelledby="feature-security" tabindex="0" hidden>
+              <div class="motion-frame" id="art-security"></div>
+            </div>
+            <button type="button" class="feature-play" aria-label="暂停业务动效" title="暂停业务动效"><span aria-hidden="true"></span></button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="chapter chapter-advantages">
+      <section class="page-section wrap advantages" id="advantages" aria-labelledby="advantages-title">
+        <header class="section-heading"><h2 id="advantages-title">平台优势</h2><p>以统一入口、统一调度和统一治理释放 AI 规模化价值</p></header>
+        <div class="fc-adv-deck" data-adv-deck>
+            <article class="fc-adv-tile">
+              <div class="fc-adv-art"><img src="/portal/assets/adv-open.webp" alt="" width="420" height="240" loading="lazy"></div>
+              <div class="fc-adv-info"><p class="fc-adv-category">更开放</p>
+                <h3><button type="button" aria-pressed="false" aria-expanded="false" aria-controls="fc-detail-0">生态繁荣</button></h3>
+                <p class="fc-adv-desc">汇聚开源/自研/三方主流模型，覆盖多行业多场景需求。</p>
+                <div class="fc-adv-detail" id="fc-detail-0" aria-hidden="true"><span>开源模型</span><span>自研模型</span><span>第三方模型</span></div>
+              </div>
+            </article>
+            <article class="fc-adv-tile">
+              <div class="fc-adv-art"><img src="/portal/assets/adv-efficiency.webp" alt="" width="420" height="240" loading="lazy"></div>
+              <div class="fc-adv-info"><p class="fc-adv-category">更高效</p>
+                <h3><button type="button" aria-pressed="false" aria-expanded="false" aria-controls="fc-detail-1">算力价值最大化</button></h3>
+                <p class="fc-adv-desc">智能匹配适配模型，避免资源冗余浪费，让AI算力输出精准对接需求场景。</p>
+                <div class="fc-adv-detail" id="fc-detail-1" aria-hidden="true"><span>请求特征</span><span>策略匹配</span><span>算力调度</span></div>
+              </div>
+            </article>
+            <article class="fc-adv-tile">
+              <div class="fc-adv-art"><img src="/portal/assets/adv-coverage.webp" alt="" width="420" height="240" loading="lazy"></div>
+              <div class="fc-adv-info"><p class="fc-adv-category">更全面</p>
+                <h3><button type="button" aria-pressed="false" aria-expanded="false" aria-controls="fc-detail-2">能力边界无盲区</button></h3>
+                <p class="fc-adv-desc">整合各类AI模型能力，不再受单一模型局限，一站式满足多样业务需求。</p>
+                <div class="fc-adv-detail" id="fc-detail-2" aria-hidden="true"><span>多样需求</span><span>多模型协同</span><span>统一入口</span></div>
+              </div>
+            </article>
+            <article class="fc-adv-tile">
+              <div class="fc-adv-art"><img src="/portal/assets/adv-reliability.webp" alt="" width="420" height="240" loading="lazy"></div>
+              <div class="fc-adv-info"><p class="fc-adv-category">更可靠</p>
+                <h3><button type="button" aria-pressed="false" aria-expanded="false" aria-controls="fc-detail-3">全链路安全护航</button></h3>
+                <p class="fc-adv-desc">从身份核验到输出审计全流程管控，保障数据安全合规，让AI使用无忧。</p>
+                <div class="fc-adv-detail" id="fc-detail-3" aria-hidden="true"><span>身份认证</span><span>模型准入</span><span>数据处理</span><span>操作审计</span></div>
+              </div>
+            </article>
+          </div>
+      </section>
+    </div>
+
+    <section class="page-section wrap" id="scenarios" aria-labelledby="scenarios-title">
+      <header class="section-heading">
+        <h2 id="scenarios-title">应用场景</h2>
+        <p>覆盖客服、创作、研发与分析等高频业务，加速模型能力落地见效</p>
+      </header>
+      <div class="case-tabs portal-tabs" role="tablist" aria-label="应用场景">
+        <button type="button" id="tab-customer-service" role="tab" aria-controls="panel-customer-service" aria-selected="true">智能客服</button>
+        <button type="button" id="tab-content-creation" role="tab" aria-controls="panel-content-creation" aria-selected="false" tabindex="-1">内容创作</button>
+        <button type="button" id="tab-code-development" role="tab" aria-controls="panel-code-development" aria-selected="false" tabindex="-1">代码开发</button>
+        <button type="button" id="tab-data-analysis" role="tab" aria-controls="panel-data-analysis" aria-selected="false" tabindex="-1">数据分析</button>
+      </div>
+      <section class="case-panel" id="panel-customer-service" role="tabpanel" aria-labelledby="tab-customer-service" tabindex="0">
+        <article class="case case-service">
+          <img class="case-image" src="/portal/assets/case-service.webp" width="1100" height="733" alt="客服人员佩戴耳麦处理用户咨询" loading="lazy">
+          <div class="case-body">
+            <h3>智能客服</h3>
+            <p class="case-summary">自动回答常见咨询，协助处理工单、投诉和售后，支持全天候服务。</p>
+            <h4>指导用户查询服务工单进度</h4>
+            <p class="case-input"><span>输入</span> 怎样查询已提交的服务工单进度？</p>
+            <p class="case-output">打开「我的工单」，找到对应记录，即可查看处理状态和最近一次回复。</p>
+
+          </div>
+        </article>
+      </section>
+      <section class="case-panel" id="panel-content-creation" role="tabpanel" aria-labelledby="tab-content-creation" tabindex="0" hidden>
+        <article class="case case-content">
+          <img class="case-image" src="/portal/assets/case-content.webp" width="1100" height="733" alt="编辑为园区活动挑选视觉素材" loading="lazy">
+          <div class="case-body">
+            <h3>内容创作</h3>
+            <p class="case-summary">快速生成营销文案、创意图像和视频脚本，缩短素材制作时间。</p>
+            <h4>为园区开放日起草到访提醒</h4>
+            <p class="case-input"><span>输入</span> 提醒访客提前登记，并在抵达后到服务台签到。</p>
+            <div class="case-output"><strong>园区开放日到访提醒</strong><p>请在到访前完成登记，抵达园区后出示登记信息，并前往服务台签到。</p></div>
+
+          </div>
+        </article>
+      </section>
+      <section class="case-panel" id="panel-code-development" role="tabpanel" aria-labelledby="tab-code-development" tabindex="0" hidden>
+        <article class="case case-code">
+          <img class="case-image" src="/portal/assets/case-code.webp" width="1100" height="733" alt="开发人员在电脑上编写代码" loading="lazy">
+          <div class="case-body">
+            <h3>代码开发</h3>
+            <p class="case-summary">为研发提供代码生成、补全和调试辅助，缩短开发与验证时间。</p>
+            <h4>为工单编号输入组件补充测试</h4>
+            <p class="case-input"><span>输入</span> 覆盖大小写标准化、空值和非法字符三种情况。</p>
+            <div class="case-output code-output"><pre><code><span>expect</span>(normalize(' wo123 ')).toBe('WO123');
+<span>expect</span>(normalize('')).toBeNull();
+<span>expect</span>(normalize('WO#123')).toBeNull();</code></pre></div>
+
+          </div>
+        </article>
+      </section>
+      <section class="case-panel" id="panel-data-analysis" role="tabpanel" aria-labelledby="tab-data-analysis" tabindex="0" hidden>
+        <article class="case case-data">
+          <img class="case-image" src="/portal/assets/case-data.webp" width="1100" height="733" alt="分析人员在办公室查看业务趋势图" loading="lazy">
+          <div class="case-body">
+            <h3>数据分析</h3>
+            <p class="case-summary">用多模型协同整理运营数据、识别趋势，辅助业务决策。</p>
+            <h4>把三天咨询量汇总成运营摘要</h4>
+            <p class="case-input"><span>输入</span> 周一 48 件、周二 54 件、周三 63 件。</p>
+            <p class="case-output">三天连续上升，周三比周一多 15 件。</p>
+
+          </div>
+        </article>
+      </section>
+    </section>
+
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="closing-scenery" aria-hidden="true">
+        <div class="cloud-distance"></div>
+        <div class="cloud-mist"></div>
+        <div class="cloud-near"></div>
+      </div>
+      <div class="closing-copy"><h2 id="closing-title">一站式大模型统一服务</h2><p>从个人开发到团队协作，按需使用模型与 Token 配额。</p></div>
+    </section>
+  </main>
+  <footer class="wrap legal"><a href="#top" aria-label="返回门户顶部"><img src="/portal/assets/xiongan-logo.png" alt="雄安国际 Token 服务平台"></a><p>© 2026 雄安国际 Token 服务平台</p></footer>
+
+  <script src="/portal/vendor/gsap.min.js"></script>
+  <script src="/portal/vendor/ScrollTrigger.min.js"></script>
+  <script src="/portal/vendor/lenis.min.js"></script>
+  <script type="module" src="/portal/main.js"></script>
+</body>
 </html>

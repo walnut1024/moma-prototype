@@ -410,6 +410,8 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert.ok(ready.endpoints.some(row=>row.id===ready.deployments.find(item=>item.id===saved.id).endpointId));
     assert.equal(ready.models.length,0,'模拟部署不得自动发布服务');
 
+    const complexity = { ...beforeLogin.complexityRouting, classifier: { type:'heuristic_v2', successThreshold:0.8 } };
+    assert.equal((await adminCommand({ type:'saveComplexityRouting', values:complexity })).status,200);
     const temporaryPassword=randomUUID(),loginDigest=createHash('sha256').update(temporaryPassword).digest('hex');
     const createdAdmin=await adminCommand({type:'adminAccount',operation:'create',id:'admin-validation',
       loginDigest,values:{account:'qa@example.invalid',accountType:'email',name:'验收运营',role:'运营人员'}});
@@ -422,6 +424,9 @@ test('the preset administrator and customers share D1 while their workspaces sta
     assert(!Object.hasOwn(operationsView,'routes'));
     assert(operationsView.admins.every(row=>!Object.hasOwn(row,'account')));
     assert.equal(operationsView.globalRoutingParameters,undefined);
+    assert.deepEqual(operationsView.complexityRouting, complexity);
+    assert.equal((await request('application/commands',{cookie:operator.cookie,body:{operationId:randomUUID(),
+      expectedRevision:operationsView.revision,action:{type:'saveComplexityRouting',values:operationsView.complexityRouting}}})).status,403);
     assert.equal((await request('model-services-new',{cookie:operator.cookie})).data.defaults.strategy,values.strategy);
     assert.equal((await request('application/commands',{cookie:operator.cookie,body:{operationId:randomUUID(),
       expectedRevision:operationsView.revision,action:{type:'saveGlobalRoutingParameters',values}}})).status,403);

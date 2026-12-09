@@ -75,7 +75,7 @@ export function XaSlider({ value, defaultValue, onChange, onAfterChange, style, 
 }
 
 export function XaTagInput({
-  value, defaultValue = [], onChange, max = Infinity, maxLength, addOnBlur, disabled, placeholder,
+  value, defaultValue = [], onChange, max = Infinity, maxLength, addOnBlur, disabled, placeholder, parseTags,
   className, style, ...props
 }) {
   const t = useChannelText();
@@ -86,14 +86,25 @@ export function XaTagInput({
     if (value === undefined) setLocal(next);
     onChange?.(next);
   };
-  const add = () => {
-    if (!text || disabled) return;
-    const additions = text.split(',').map(tag => maxLength == null ? tag : tag.slice(0, maxLength))
+  const add = (raw = text) => {
+    if (!raw || disabled) return;
+    const tags = parseTags ? parseTags(raw) : raw.split(',');
+    const additions = tags.map(tag => maxLength == null ? tag : tag.slice(0, maxLength))
       .filter(tag => tag.trim()).slice(0, Math.max(0, max - entries.length));
     if (additions.length) publish([...entries, ...additions]);
     setText('');
   };
-  return <div className={className} style={{ display: 'grid', gap: 6, minInlineSize: 0, ...style }}>
+  const pasteLines = event => {
+    if (disabled || event.target.tagName !== 'INPUT') return;
+    const pasted = event.clipboardData.getData('text');
+    if (!/[\r\n]/.test(pasted)) return;
+    // The single-line input would strip the delimiters before onChange.
+    event.preventDefault();
+    const { selectionStart, selectionEnd } = event.target;
+    add(text.slice(0, selectionStart ?? text.length) + pasted + text.slice(selectionEnd ?? text.length));
+  };
+  return <div className={className} style={{ display: 'grid', gap: 6, minInlineSize: 0, ...style }}
+    onPaste={parseTags ? pasteLines : undefined}>
     {entries.length > 0 && <div className="xa24-space" style={{ gap: 4, flexWrap: 'wrap' }}>
       {entries.map((entry, index) => <span key={index} className="xa24-control">
         <XaTag>{entry}</XaTag>
@@ -102,7 +113,7 @@ export function XaTagInput({
       </span>)}
     </div>}
     <XaInput {...props} value={text} disabled={disabled} placeholder={placeholder}
-      onChange={setText} onBlur={addOnBlur ? add : undefined} onKeyDown={event => {
+      onChange={setText} onBlur={addOnBlur ? () => add() : undefined} onKeyDown={event => {
         if (event.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();

@@ -18,7 +18,11 @@ import { AdminSideSheet as SideSheet } from './admin-v2/AdminOverlay';
 import { AdminUIContext } from './components/admin-ui-context';
 import FrontPageHeader from "./components/FrontPageHeader";
 import AuthExperience, { AuthBanner, CustomerSessionGate, useAuthNavigation } from "./AuthExperience";
+import { PortalLoginHeader } from './components/LoginPage';
+import { LOGIN_BASE, openLogin } from './login-navigation.mjs';
 import PrototypeUiSwitch from './PrototypeUiSwitch.jsx';
+import { PLATFORM_EN_NAME, PLATFORM_LOGO, PLATFORM_NAME, platformNavigation } from './platform-navigation.mjs';
+import './platform-navigation.css';
 import { tenantXa27Location } from './tenant-xa27-navigation.mjs';
 import { DEFAULT_SITE_LOGO, DEFAULT_USER_CONSOLE_NAME, DEFAULT_WORKBENCH_NAME, PRIVATE_SITE } from "./site-config.mjs";
 import { agreementFromHash } from "./agreement-route.mjs";
@@ -87,7 +91,6 @@ const CallLogs = lazy(() => import('./CallLogs'));
 const TextExperience = lazy(() => import('./TextExperience'));
 const ModelComparison = lazy(() => import('./ModelComparison'));
 const AdminConsoleV2 = lazy(() => import('./AdminConsoleV2'));
-const AdminReturnButton = lazy(() => import('./admin-v2/xa24/HaloComponents.jsx').then(module => ({ default: module.XaButton })));
 const CatalogueSlider = lazy(() => import('@douyinfe/semi-ui/lib/es/slider/index.js'));
 const loadProjectConfiguration = () => import('./components/ProjectConfiguration');
 const ProjectModels = lazy(() => loadProjectConfiguration().then(module => ({ default: module.ProjectModels })));
@@ -566,19 +569,25 @@ function PrototypeApp() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const navigateAdmin = (mode) => {
-    if (routingDirty.current && !window.confirm('放弃未保存的修改？')) return;
+  const canLeavePlatformPage = () => (!routingDirty.current && !adminDraftDirty.current)
+    || window.confirm(english ? 'Discard unsaved changes?' : '放弃未保存的修改？');
+  const clearPlatformDrafts = () => {
     routingDirty.current = false;
-    if (mode === "front" && /^#\/admin-2\/(?:site-configuration|site-agreements|announcements)(?:[/?]|$)/.test(location.hash)) {
-      if (adminDraftDirty.current && !window.confirm('放弃未保存的修改？')) return;
-      adminDraftDirty.current = false;
+    adminDraftDirty.current = false;
+  };
+  const confirmPlatformNavigation = (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!canLeavePlatformPage()) {
+      event.preventDefault();
+    } else {
+      clearPlatformDrafts();
     }
-    if (mode === "front") {
-      location.assign(tenantXa27Location(appBase, ''));
-      return;
-    }
-    setAdmin(mode);
-    location.hash = "/admin-2/dashboard";
+  };
+  const signOutAdmin = async () => {
+    if (!canLeavePlatformPage()) return;
+    await market.logout();
+    clearPlatformDrafts();
+    openLogin(LOGIN_BASE);
   };
   const toggleFilter = (group, value) =>
     setFilters((current) => ({
@@ -787,36 +796,47 @@ function PrototypeApp() {
       : page==='keys' ? openProjectPage(row,'api-keys',params)
       : page==='market' ? openProjectPage(row,'model-market')
       : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)} />;
-  const siteLogo = <img src={site.logo || DEFAULT_SITE_LOGO} alt="" onError={event => restoreSiteImage(event, DEFAULT_SITE_LOGO)}/>;
+  const loginPage = auth.route === 'login' || auth.route === 'password';
+  const platformName = english && admin === 'v2' ? PLATFORM_EN_NAME : PLATFORM_NAME;
+  const configuredBrand = admin === 'v2' ? site.workbenchName : site.userConsoleName;
+  const defaultBrand = admin === 'v2' ? DEFAULT_WORKBENCH_NAME : DEFAULT_USER_CONSOLE_NAME;
+  const platformBrand = configuredBrand && configuredBrand !== defaultBrand ? configuredBrand : platformName;
+  const defaultLogo = auth.route ? DEFAULT_SITE_LOGO : PLATFORM_LOGO;
+  const platformLogo = site.logo && site.logo !== DEFAULT_SITE_LOGO ? site.logo : defaultLogo;
+  const siteLogo = <img src={platformLogo} alt="" onError={event => restoreSiteImage(event, defaultLogo)}/>;
+  const platformBrandContent = <>
+    {admin === 'v2' ? <span className="xa24-brand-logo">{siteLogo}</span> : siteLogo}
+    <span>{platformBrand}</span>
+  </>;
+  const platformTab = admin === 'v2' ? 'workbench' : ['model-market', 'model-detail', 'model-ranking'].includes(activeRoute) ? 'market' : 'console';
   const xaClass = tenantXa26 ? ' tenant-xa26' + (xaWelcome ? ' tenant-xa26-welcome' : '') : '';
   const adminBannerControls = admin === "v2" && <div className="admin-banner-controls" ref={setAdminBannerTarget}/>;
   const shell = (
     <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin xa28-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
-      <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
-        <div className="brand-mark">
-          {admin === "v2"
-            ? <><span className="xa24-brand-logo">{siteLogo}</span><span>{workbenchName}</span></>
-            : <>{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></>}
-        </div>
+      {loginPage ? <PortalLoginHeader><PrototypeUiSwitch/></PortalLoginHeader> : <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
+        {auth.route ? <div className="brand-mark">{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></div>
+          : <a className="brand-mark" href="/" onClick={confirmPlatformNavigation}>{platformBrandContent}</a>}
+        {!auth.route && <nav className="moma-platform-nav" aria-label={english && admin === 'v2' ? 'Platform navigation' : '平台导航'}>
+          {platformNavigation(appBase, platformTab, {
+            english: english && admin === 'v2',
+            canAccessWorkbench: Boolean(auth.adminAccount),
+            workbenchRole: auth.adminAccount?.role,
+          }).map(item => (
+            <a key={item.id} href={item.href} aria-current={item.current ? 'page' : undefined}
+              onClick={admin === 'v2' && item.id === 'workbench' ? undefined : confirmPlatformNavigation}>{item.label}</a>
+          ))}
+        </nav>}
         <div className="top-actions">
           <div className="banner-version-tools">
             <PrototypeUiSwitch english={admin === 'v2' && english}/>
-            {auth.route !== 'login' && <DevelopmentNotes admin={admin === 'v2'}/>}
+            {admin === 'front' && <DevelopmentNotes/>}
           </div>
-          {admin === "front" && !waitingForSession && auth.route !== 'login' ? (
-            <SemiButton theme="borderless" onClick={() => navigateAdmin("v2")}>后台</SemiButton>
-          ) : null}
-          {admin === "v2" ? <AuthBanner auth={auth} market={market} admin/> : !waitingForSession && auth.route !== 'login' ? <AuthBanner auth={auth} market={market}
+          {admin === 'front' && !waitingForSession && <AuthBanner auth={auth} market={market}
             demoHref={!auth.route && market.tenant ? '?' + new URLSearchParams({demo:'roles',role:demoRole,view:demoView}) : undefined}
-            onSwitchSpace={()=>openProjectPage(undefined,'home',{},true)}/> : null}
+            onSwitchSpace={()=>openProjectPage(undefined,'home',{},true)}/>}
           {adminBannerControls}
         </div>
-        {admin === "v2" && !auth.checkingAdmin && (
-          <Suspense fallback={null}><AdminReturnButton className="admin-banner-return"
-            icon={<i className="haloe-icon haloe-icon-arrow-left" aria-hidden="true"/>}
-            onClick={() => navigateAdmin("front")}>{english ? 'Return to Console' : '返回前台'}</AdminReturnButton></Suspense>
-        )}
-      </header>
+      </header>}
       {admin === "front" && !auth.route && !waitingForSession && !xaWelcome && (
         <ConsoleNavigation personal={personal} internal={internal} canManage={projectTenant.canManage} canManageOrganization={Boolean(owner && projectTenant.canManageOrganization)} projectId={selectedProject}
           projects={activeProjects} enabled={Boolean(owner)} onProjectChange={changeCurrentProject}
@@ -855,7 +875,8 @@ function PrototypeApp() {
           <p className="route-loading" role="status">正在检查登录状态…</p>
         ) : admin === "v2" ? (
           <AdminConsoleV2 license={license} english={english} changeLanguage={changeLanguage} bannerTarget={adminBannerTarget}
-            workbenchName={workbenchName} adminAccount={auth.adminAccount} draftDirty={adminDraftDirty} />
+            workbenchName={workbenchName} adminAccount={auth.adminAccount} draftDirty={adminDraftDirty}
+            onSignOut={auth.adminAccount ? signOutAdmin : undefined} />
         ) : internal && ['model-order','billing'].includes(activeRoute) ? (
           <div className="project-panel project-experience-empty"><h2>企业内用</h2><p>模型使用权限由项目管理员分配。</p>
             <SemiButton theme="solid" onClick={()=>openProjectPage(undefined,'model-market')}>返回模型广场</SemiButton></div>

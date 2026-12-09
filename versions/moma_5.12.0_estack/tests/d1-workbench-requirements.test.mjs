@@ -8,6 +8,7 @@ import { startLocalBackend } from '../database/local-runtime.js';
 
 const origin = 'https://example.test';
 const url = origin + '/api/v1/docs/workbench-requirements';
+const supplementUrl = url + '/2026-12-06';
 const oldUrl = origin + '/api/v1/docs/model-operations';
 const expectedHeaders = {
   'content-type': 'text/html; charset=utf-8',
@@ -69,12 +70,14 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
     [tenant, 401, 'SESSION_EXPIRED'],
     [ops, 403, 'FORBIDDEN'],
   ]) {
-    const denied = await local.runtime.dispatchFetch(url, { headers: { cookie } });
-    assert.equal(denied.status, expectedStatus);
-    assert.equal(denied.headers.get('cache-control'), 'no-store');
-    const error = await denied.json();
-    assert.equal(error.error.code, code);
-    assert.equal(Object.hasOwn(error, 'html'), false);
+    for (const target of [url, supplementUrl]) {
+      const denied = await local.runtime.dispatchFetch(target, { headers: { cookie } });
+      assert.equal(denied.status, expectedStatus);
+      assert.equal(denied.headers.get('cache-control'), 'no-store');
+      const error = await denied.json();
+      assert.equal(error.error.code, code);
+      assert.equal(Object.hasOwn(error, 'html'), false);
+    }
   }
 
   const loginLink = '/ui-modified/#/auth/login?returnTo=%2Fapi%2Fv1%2Fdocs%2Fworkbench-requirements';
@@ -115,6 +118,33 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
   assert.equal(post.status, 405);
   assert.equal(post.headers.get('allow'), 'GET, HEAD');
   assert.equal((await post.json()).error.code, 'METHOD_NOT_ALLOWED');
+
+  const loginPage = await local.runtime.dispatchFetch(supplementUrl, { headers: { accept: 'text/html' } });
+  assert.equal(loginPage.status, 401);
+  const loginHtml = await loginPage.text();
+  assert(loginHtml.includes('href="' + loginLink + '%2F2026-12-06"'));
+  assert.doesNotMatch(loginHtml, /批量新建模型服务/);
+  for (const cookie of [admin, operator]) {
+    const get = await local.runtime.dispatchFetch(supplementUrl, { headers: { cookie } });
+    assert.equal(get.status, 200);
+    for (const [name, value] of Object.entries(expectedHeaders)) assert.equal(get.headers.get(name), value, name);
+    const html = await get.text();
+    assert.match(html, /<title>MoMA 管理工作台需求文档（2026-12-06）<\/title>/);
+    assert.match(html, /批量新建模型服务/);
+    assert.match(html, /待确认项/);
+    assert.match(html, /<nav aria-label="目录"><details open><summary>目录<\/summary>/);
+    assert.match(html, /<article id="content" tabindex="-1">/);
+    assert.deepEqual([...html.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map(([, heading]) => heading),
+      ['1 引言', '2 软件需求概述', '3 需求详细描述', '4 待确认项']);
+    for (const [, fragment] of html.matchAll(/<a href="#([^"]+)"/g)) {
+      assert(html.includes('id="' + decodeURIComponent(fragment) + '"'), fragment);
+    }
+  }
+  const supplementHead = await local.runtime.dispatchFetch(supplementUrl, { method: 'HEAD', headers: { cookie: admin } });
+  assert.equal(supplementHead.status, 200);
+  assert.equal(await supplementHead.text(), '');
+  const unknownDate = await local.runtime.dispatchFetch(url + '/2026-12-07', { headers: { cookie: admin } });
+  assert.equal(unknownDate.status, 404);
 
   for (const cookie of ['', admin]) {
     const removed = await local.runtime.dispatchFetch(oldUrl, { headers: { cookie } });

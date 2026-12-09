@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { startLocalBackend } from '../database/local-runtime.js';
 import { callExampleTemplateDefinitions, chatCompletionSnippets, optionalCallExampleLanguages } from '../src/admin-v2/call-example-snippets.mjs';
+import { resourceId } from '../src/resource-id.mjs';
 import { savePublishedSiteSetting } from '../server/site-settings.js';
 
 const origin = 'https://example.test';
@@ -232,8 +233,40 @@ test('call templates are role-gated, saved per language, and shared with the sig
   assert.deepEqual((await readTemplate(added.id)).snippets[0], savedCustom);
   assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
 
+  const linkedCardId = resourceId('model-card');
+  const hiddenCardId = resourceId('model-card');
+  const defaultCardId = resourceId('model-card');
+  const cardFixture = { content: { name: 'Model card', type: 'text' }, linked: [], shown: [], status: 'listed', scope: { type: 'all' } };
+  const storedMeta = JSON.parse(await local.db.prepare('SELECT meta_json FROM model_workspace WHERE id=1').first('meta_json'));
+  storedMeta.modelData.marketCards = { ...storedMeta.modelData.marketCards,
+    [linkedCardId]: cardFixture,
+    [hiddenCardId]: { ...cardFixture, scope: { type: 'selected', tenantIds: ['other-tenant'] } },
+    [defaultCardId]: cardFixture,
+  };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  const tenantCatalogue = await (await request('/market/catalogue', { cookie: tenant })).text();
+  storedMeta.modelData.marketCallExampleTemplateIds = { [linkedCardId]: added.id, [hiddenCardId]: added.id };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.equal(await (await request('/market/catalogue', { cookie: tenant })).text(), tenantCatalogue);
+  const examplesFor = cardId => request(`${tenantPath}?card=${encodeURIComponent(cardId)}`, { cookie: tenant });
+  const linkedExamples = {
+    baseUrl, templates: [savedCustom], scenario: { protocol: added.protocol, mode: added.mode, custom: true },
+  };
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), linkedExamples);
+  assert.deepEqual(await (await examplesFor(defaultCardId)).json(), tenantTemplates);
+  assert.equal((await examplesFor(hiddenCardId)).status, 404);
+  assert.equal((await examplesFor(resourceId('model-card'))).status, 404);
+  assert.equal((await examplesFor('')).status, 400);
+  assert.equal((await request(`${tenantPath}?card=${linkedCardId}&project=another-project`, { cookie: tenant })).status, 403);
+  const { cards, callExampleCardIds } = await (await request('/market/catalogue?includeCallExamples=1', { cookie: tenant })).json();
+  assert.deepEqual(callExampleCardIds, [linkedCardId]);
+  assert(!cards.some(card => card.card_id === hiddenCardId));
+  const anonymous = await (await request('/market/catalogue?includeCallExamples=1')).json();
+  assert.equal(anonymous.callExampleCardIds, undefined);
+
   const clearedCustom = await request(adminPath, { cookie: operator, body: { ...addedCurl, code: '', expectedRevision: 1 } });
   assert.equal(clearedCustom.status, 200);
   assert.deepEqual((await readTemplate(added.id)).snippets[0], { language: 'cURL', code: '', revision: 2 });
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { ...linkedExamples, templates: [] });
   assert.equal((await request(adminPath, { cookie: operator, body: { ...curl, code: '', expectedRevision: 1 } })).status, 400);
 });

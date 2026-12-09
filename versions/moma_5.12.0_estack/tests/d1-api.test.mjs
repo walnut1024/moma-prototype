@@ -798,7 +798,30 @@ test('model channel connectivity changes take effect only when a passing candida
   assert.deepEqual(supplierChannelAssociations(state, owner(), endpointId)[0].pricing, mapping.pricing);
 });
 
-test('market card icons and service associations persist and can be removed independently', async () => {
+test('linking an example preserves the presentation and service settings of a derived market card', async () => {
+  const state = (await request('/model-operations')).data;
+  const { marketCardIndex } = await import('../src/market-cards.mjs');
+  const { orderedMarketModels } = await import('../src/admin-v2/model-market-order.js');
+  const row = marketCardIndex(state, orderedMarketModels(state)).find(item => item.legacy);
+  assert.ok(row);
+  const templateId = 'openai-chat-stream';
+  const operationId = crypto.randomUUID();
+  const result = await request('/model-operations/commands', { method: 'POST', key: operationId, body: {
+    operationId, expectedRevision: state.revision, action: { type: 'modelOperations', operation: 'marketCardLinkExample',
+      data: { card_id: row.cardId, templateId, expectedRevision: state.revision } },
+  } });
+  assert.equal(result.status, 200, JSON.stringify(result.data));
+  const after = (await request('/model-operations')).data;
+  assert.deepEqual(after.modelData.marketCards, state.modelData.marketCards);
+  assert.equal(after.modelData.marketCallExampleTemplateIds[row.cardId], templateId);
+  const linked = marketCardIndex(after, orderedMarketModels(after)).find(item => item.cardId === row.cardId);
+  const { callExampleTemplateId, ...linkedRow } = linked;
+  assert.equal(callExampleTemplateId, templateId);
+  assert.deepEqual(linkedRow, row);
+  assert.deepEqual(after.audits[0].changes, [{ object: row.name, field: 'API 调用示例', before: null, after: templateId }]);
+});
+
+test('market card icons, call examples and service associations persist independently', async () => {
   const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aBTsAAAAASUVORK5CYII=';
   const content = {
     name: '关联验收卡片', description: '独立模型卡片验收', description_en: 'Service associations',
@@ -884,6 +907,32 @@ test('market card icons and service associations persist and can be removed inde
   assert.equal(card().status, 'draft');
   assert.equal(card().content.profile.logo, logo);
   assert.equal(card().content.profile.author, content.author);
+  const beforeExample = card();
+  const example = () => state.modelData.marketCallExampleTemplateIds?.[cardId];
+  const linkExample = (templateId, session) => submit('marketCardLinkExample', { card_id: cardId, templateId }, session);
+  assert.equal((await linkExample('openai-chat-stream', readonlyToken)).status, 403);
+  assert.equal((await linkExample('unknown-template')).status, 422);
+  assert.equal((await linkExample(undefined)).status, 422);
+  assert.equal((await submit('marketCardLinkExample', { card_id: cardId, templateId: 'openai-chat-stream',
+    expectedRevision: state.revision - 1 })).status, 422);
+  await refresh();
+  assert.deepEqual(card(), beforeExample);
+  assert.equal(example(), undefined);
+  assert.equal((await linkExample('openai-chat-stream')).status, 200);
+  await refresh();
+  assert.deepEqual(card(), beforeExample);
+  assert.equal(example(), 'openai-chat-stream');
+  assert.equal(state.audits[0].objectId, cardId);
+  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: null, after: 'openai-chat-stream' }]);
+  const createdExample = await request('/call-example-templates', { method: 'POST', body: {
+    action: 'create', protocol: 'Test Market Card', mode: 'Custom example',
+  } });
+  assert.equal(createdExample.status, 201);
+  const customExampleId = createdExample.data.template.id;
+  assert.equal((await linkExample(customExampleId)).status, 200);
+  await refresh();
+  assert.deepEqual(card(), beforeExample);
+  assert.equal(example(), customExampleId);
   const edit = { ...content, card_id: cardId, source_model_id: material.id, context_length: 1572864,
     author: '导入后修改的作者', description_en: 'Updated after importing reference data' };
   assert.equal((await submit('marketCardEdit', { ...edit, source_model_id: 'missing-material' })).status, 422);
@@ -896,6 +945,7 @@ test('market card icons and service associations persist and can be removed inde
   assert.equal(card().content.description_en, edit.description_en);
   assert.equal(card().content.capabilities.context, 1572864);
   assert.equal(card().content.profile.logo, logo);
+  assert.equal(example(), customExampleId);
   const { source_model_id: _sourceModelId, ...editWithoutImport } = edit;
   assert.equal((await submit('marketCardEdit', { ...editWithoutImport, logo: '', author: '', type: 'other' })).status, 200);
   await refresh();
@@ -911,8 +961,15 @@ test('market card icons and service associations persist and can be removed inde
   assert.equal((await link([second])).status, 200);
   await refresh();
   assert.deepEqual(card().linked, [second]);
+  assert.equal(example(), customExampleId);
   assert.equal((await inspect(first)).marketLinked, false);
   assert.equal((await inspect(second)).marketLinked, true);
+  const beforeClear = card();
+  assert.equal((await linkExample(null)).status, 200);
+  await refresh();
+  assert.deepEqual(card(), beforeClear);
+  assert.equal(example(), undefined);
+  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: customExampleId, after: null }]);
 
   const deletion = { card_id: cardId, confirmed: true };
   assert.equal((await submit('marketCardDelete', deletion, readonlyToken)).status, 403);
@@ -923,10 +980,13 @@ test('market card icons and service associations persist and can be removed inde
   assert.equal((await submit('marketCardDelete', deletion)).status, 422);
   assert.equal((await submit('marketCardSetStatus', { card_id: cardId, listing_stage: 'withdrawn' })).status, 200);
   await refresh();
+  assert.equal((await linkExample('openai-chat-stream')).status, 200);
+  await refresh();
   const deleted = await submit('marketCardDelete', deletion);
   assert.equal(deleted.status, 200, JSON.stringify(deleted.data));
   await refresh();
   assert.equal(card(), undefined);
+  assert.equal(example(), undefined);
   assert.equal(state.audits[0].objectId, cardId);
   assert.equal(state.audits[0].action, '删除模型卡片');
   assert.equal((await inspect(second)).marketLinked, false);

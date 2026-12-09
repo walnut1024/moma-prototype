@@ -693,7 +693,6 @@ import { getExtractSuccessFiles, uploadStatusMap, canSendMsg, getFileSize } from
 import {
   createSession,
   queryTokenRemain,
-  stopSession,
   queryHistoryMessages,
   querySessionList,
   deleteSession,
@@ -1859,9 +1858,8 @@ const confirmSearchModel = async (model, currentCompareId = null) => {
 }
 // SSE连接
 const sseConnect = async (sessionId, inferenceId, text, fileItem, modelIndex, reAnswer) => {
+  const modelCtrl = new AbortController()
   try {
-    // 为当前模型创建独立的控制器
-    const modelCtrl = new AbortController()
     ctrlList.value[modelIndex] = modelCtrl
     const model = props.sessionObj[modelIndex]
 
@@ -2113,12 +2111,13 @@ const sseConnect = async (sessionId, inferenceId, text, fileItem, modelIndex, re
     if (!props.projectExperience) throw new Error('当前调用项目不可用')
     await props.projectExperience.stream(inferenceId, JSON.parse(params), streamOptions)
   } catch (error) {
+    if (modelCtrl.signal.aborted || ctrlList.value[modelIndex] !== modelCtrl) return
     console.error(`模型${modelIndex} SSE连接失败:`, error)
 
     // 清理失败的SSE连接
     if (ctrlList.value[modelIndex]) {
       ctrlList.value[modelIndex].abort()
-      ctrlList.value.splice(modelIndex, 1)
+      ctrlList.value[modelIndex] = null
     }
 
     // 检查是否所有连接都已失败或停止
@@ -2246,9 +2245,9 @@ const sendMessage = async (text, fileItem) => {
     proxy.$Message.warning(t('explore.newExperienceCenter.selectModelFirst'))
     return
   }
+  const generation = new AbortController()
   try {
-    // 重置全局控制器和模型控制器列表
-    globalCtrl.value = new AbortController()
+    globalCtrl.value = generation
     ctrlList.value = []
     buttonLoading.value = true
 
@@ -2275,6 +2274,7 @@ const sendMessage = async (text, fileItem) => {
       }
     }
     await queryToken()
+    if (generation.signal.aborted) return
     tokenCount.value = 0
 
     // 2. 处理会话创建逻辑
@@ -2295,6 +2295,7 @@ const sendMessage = async (text, fileItem) => {
           // 不传compareId，让后端自动分配
         })
 
+        if (generation.signal.aborted) return
         if (firstRes?.result?.compareId) {
           currentCompareId = firstRes.result.compareId
           compareId.value = currentCompareId
@@ -2312,6 +2313,7 @@ const sendMessage = async (text, fileItem) => {
     const modelResults = []
     await Promise.all(
       validModels.map(async (model, modelIndex) => {
+        if (generation.signal.aborted) return
         try {
           // 跳过已经预处理过的模型
           if (modelIndex === preProcessedModelIndex) {
@@ -2351,6 +2353,7 @@ const sendMessage = async (text, fileItem) => {
             }
 
             const res = await createSession(createParams)
+            if (generation.signal.aborted) return
 
             if (res?.result) {
               // 如果创建会话返回了compareId，更新全局compareId
@@ -2377,6 +2380,7 @@ const sendMessage = async (text, fileItem) => {
       })
     )
 
+    if (generation.signal.aborted) return
     // 4. 失败提示
     const failedModels = modelResults.filter((item) => !item.success)
     if (failedModels.length > 0 && failedModels.length < validModels.length) {
@@ -2386,22 +2390,15 @@ const sendMessage = async (text, fileItem) => {
       throw new Error('所有模型处理均失败')
     }
   } catch (error) {
-    // 报错停止转动
+    if (generation.signal.aborted) return
     buttonLoading.value = false
     proxy.$Message.error(t('explore.newExperienceCenter.serverBusy'))
   } finally {
-    // 注意：这里不直接设置 buttonLoading.value = false
-    // 而是在所有 SSE 连接都完成时通过 stopSse 函数来设置
-    showGenerate.value = false
+    if (!generation.signal.aborted) showGenerate.value = false
   }
 }
 const onStop = () => {
   try {
-    const validModels = props.sessionObj?.filter((item) => item?.sessionId && item?.inferenceId) || []
-    // 查看messageIdMap中是否每个都有值
-    const allHasMessageId =
-      validModels.length === 0 ? false : validModels.every((item, index) => messageIdMap.value[index] && messageIdMap.value[index].trim().length > 0)
-    if (!allHasMessageId) return
     // 终止全局控制器，停止所有SSE连接
     globalCtrl.value.abort()
     globalCtrl.value = new AbortController() // 重置全局控制器
@@ -2423,25 +2420,15 @@ const onStop = () => {
     buttonLoading.value = false
     showGenerate.value = false
 
-    // 批量停止所有模型的会话 + 更新消息状态
-    validModels.forEach((model, modelIndex) => {
-      const { sessionId, inferenceId } = model
-      // 停止会话接口调用
-      stopSession(sessionId, inferenceId, messageIdMap.value[modelIndex] || '').catch((err) => {
-        console.error(`模型${modelIndex}停止会话失败:`, err)
-      })
-
-      // 更新当前模型的消息状态
+    activeModels.forEach(modelIndex => {
       const modelMessages = messageListMap.value[modelIndex] || []
       const lastAnswerMsg = modelMessages.findLast((item) => item.role === 'answer')
       if (lastAnswerMsg) {
-        // 只有还在进行中的模型才显示"已停止生成"提示
-        const wasActive = activeModels.includes(modelIndex)
-        lastAnswerMsg.showStopGenerate = wasActive
+        lastAnswerMsg.showStopGenerate = true
         lastAnswerMsg.deepThinkLoading = false
         lastAnswerMsg.showDotLoading = false
         lastAnswerMsg.showBtnGroup = true
-        lastAnswerMsg.showToken = !wasActive // 完成的对话显示token信息，停止的不显示
+        lastAnswerMsg.showToken = false
         lastAnswerMsg.showStartLoading = false
 
         // 计算思考时间
@@ -2473,14 +2460,7 @@ const clearFileList = () => {
   }
 }
 const handleKeyDown = (event) => {
-  // 只有Mac才会有这个问题
-  const isMac = /macintosh|mac os x/i.test(navigator.userAgent)
-  if (isMac) {
-    if (event.isComposing || event.keyCode === 229) {
-      // 如果是在输入法编辑状态，不处理回车键
-      return
-    }
-  }
+  if (event.isComposing || event.keyCode === 229) return
   if (event.shiftKey && event.key === 'Enter') {
     event.preventDefault()
     promptText.value += '\n'
@@ -2489,7 +2469,8 @@ const handleKeyDown = (event) => {
     })
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    if ((!sendButtonDisabled.value && !buttonLoading.value && !isBtnDisabled.value && !smartRouteSendDisabled.value) || !isPromptEmpty.value) {
+    if (!buttonLoading.value && !isBtnDisabled.value && !smartRouteSendDisabled.value &&
+      (!sendButtonDisabled.value || !isPromptEmpty.value)) {
       if (!isPromptEmpty.value && !promptText.value) {
         promptText.value = summaryText.value
       }
@@ -2518,10 +2499,9 @@ const clickReAnswer = (modelIndex, item) => {
 // 为单个模型发送消息的函数（用于重新生成）
 const sendMessageForSingleModel = async (modelIndex, text, fileItem) => {
   if (sharedHistory.value) return
+  const generation = new AbortController()
   try {
-    // 重置指定模型的控制器
-    const modelCtrl = new AbortController()
-    ctrlList.value[modelIndex] = modelCtrl
+    globalCtrl.value = generation
     buttonLoading.value = true
 
     // 1. 前置校验
@@ -2547,6 +2527,7 @@ const sendMessageForSingleModel = async (modelIndex, text, fileItem) => {
     }
 
     await queryToken()
+    if (generation.signal.aborted) return
     tokenCount.value = 0
 
     // 2. 初始化模型状态
@@ -2569,6 +2550,7 @@ const sendMessageForSingleModel = async (modelIndex, text, fileItem) => {
       }
 
       const res = await createSession(createParams)
+      if (generation.signal.aborted) return
       if (res?.result) {
         // 如果创建会话返回了compareId，更新全局compareId
         if (res.result.compareId && !compareId.value) {
@@ -2586,13 +2568,11 @@ const sendMessageForSingleModel = async (modelIndex, text, fileItem) => {
     // 4. 连接SSE
     await sseConnect(sessionId, model.inferenceId, text, fileItem, modelIndex, true)
   } catch (error) {
-    // 报错停止转动
+    if (generation.signal.aborted) return
     buttonLoading.value = false
     proxy.$Message.error(t('explore.newExperienceCenter.serverBusy'))
   } finally {
-    // 注意：不直接设置 buttonLoading.value = false
-    // 在 SSE 连接完成时通过 stopSse 函数来设置
-    showGenerate.value = false
+    if (!generation.signal.aborted) showGenerate.value = false
   }
 }
 const onClickSearchIcon = () => {

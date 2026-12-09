@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterCallLogs, logFilters, logMinuteRange, logViewFilterPatch, logWindow } from '../src/admin-v2/call-log-filters.mjs';
+import { filterCallLogs, logFilters, logMinuteRange, logViewFilterPatch, logWindow, shouldShowSampleLogs } from '../src/admin-v2/call-log-filters.mjs';
 import { observationWindow } from '../src/admin-v2/call-observations.mjs';
 
 const now = Date.parse('2026-11-24T01:11:30Z');
@@ -11,6 +11,15 @@ test('call log presets include today in Beijing without changing analytics perio
   assert.deepEqual(logWindow(filters, now), { start: Date.parse('2026-11-18T00:00:00+08:00'), end: now });
   assert.deepEqual(logWindow({ period: '30d' }, now), { start: Date.parse('2026-10-26T00:00:00+08:00'), end: now });
   assert.notDeepEqual(logWindow(filters, now), observationWindow(filters, now));
+});
+
+test('call log samples yield to recorded requests in either the default or selected date range', () => {
+  const selected = { start: Date.parse('2026-11-01T00:00:00Z'), end: Date.parse('2026-11-02T00:00:00Z') };
+  assert.equal(shouldShowSampleLogs([], selected, now), true);
+  assert.equal(shouldShowSampleLogs([{ at: now - 1000 }], selected, now), false);
+  assert.equal(shouldShowSampleLogs([{ at: selected.start }], selected, now), false);
+  assert.equal(shouldShowSampleLogs([{ at: selected.end }], selected, now), true);
+  assert.equal(shouldShowSampleLogs([], null, now), false);
 });
 
 test('a manual log range includes the final selected minute and limits displayed dates to 30 days', () => {

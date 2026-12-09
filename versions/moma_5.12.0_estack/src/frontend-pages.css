@@ -116,7 +116,11 @@
   color: var(--semi-color-text-0);
   background: var(--semi-color-bg-0);
 }
+.app-shell > header a.brand-mark { justify-self: start; max-inline-size: 100%; color: inherit; text-decoration: none; }
+.app-shell > header a.brand-mark:focus-visible { outline: 2px solid #1555c2; outline-offset: 2px; }
 .tenant-semi.app-shell > .tenant-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   padding-inline: 20px;
   gap: 12px;
   font-size: 14px;
@@ -124,7 +128,7 @@
   color: #0f172a;
   border-bottom: 1px solid #e3e7ef;
 }
-.tenant-semi > .tenant-banner .top-actions { gap: 8px; }
+.tenant-semi > .tenant-banner .top-actions { justify-self: end; gap: 8px; }
 .tenant-semi > .tenant-banner .brand-mark { min-width: 0; font-size: 15px; font-weight: 650; }
 .tenant-semi > .tenant-banner .brand-mark img { flex: none; padding: 4px; border: 1px solid #e3e7ef; border-radius: 5px; }
 .tenant-semi > .tenant-banner .brand-mark span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -195,6 +199,26 @@ body:has(.tenant-semi) { min-width: 0; }
   .tenant-semi > header .auth-banner-actions > button { padding-inline: 6px; }
   .tenant-semi > .tenant-banner .auth-banner-user { max-width: 100%; }
   .tenant-semi.auth-enterprise-shell > main.front-main { padding-top: var(--tenant-banner-height); }
+}
+@media (max-width: 900px) {
+  .tenant-semi.app-shell:has(> .tenant-banner) { --tenant-banner-height: 86px; }
+  .tenant-semi.app-shell > .tenant-banner {
+    height: var(--tenant-banner-height);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 32px 36px;
+    gap: 4px 8px;
+    padding-block: 5px;
+  }
+  .tenant-semi > .tenant-banner .top-actions { display: flex; grid-row: 1; grid-column: 2; }
+  .tenant-semi > .tenant-banner > .moma-platform-nav { grid-row: 2; grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .tenant-semi.app-shell:has(> .tenant-banner) { --tenant-banner-height: 116px; }
+  .tenant-semi.app-shell > .tenant-banner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 32px 36px 32px;
+  }
+  .tenant-semi > .tenant-banner .top-actions { grid-row: 3; grid-column: 1; }
 }
 
 body:has(.tenant-semi :is(.cl-page,.us-observation,.us-metering)) { min-width: 0; }

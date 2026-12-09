@@ -7,9 +7,9 @@ const models = [
   { id: 'demo-performance-doubao', name: 'Doubao Seed 1.6', modelId: 'doubao-seed-1.6', type: 'text' },
 ];
 const providers = [
-  { id: 'demo-performance-deepseek-provider', name: 'DeepSeek（模拟）' },
-  { id: 'demo-performance-shared-provider', name: '共享推理服务商（模拟）' },
-  { id: 'demo-performance-ark-provider', name: '火山方舟（模拟）' },
+  { id: 'demo-performance-deepseek-provider', name: 'DeepSeek' },
+  { id: 'demo-performance-shared-provider', name: '共享推理服务商' },
+  { id: 'demo-performance-ark-provider', name: '火山方舟' },
 ];
 const channels = [
   { id: 'demo-performance-main', name: '直连主线', providerId: providers[0].id },
@@ -23,17 +23,17 @@ const routes = [
   { model: models[0], channel: channels[2], upstream: 'deepseek-v4-flash', latency: 390, speed: 146, cache: 66 },
   { model: models[1], channel: channels[3], upstream: 'doubao-seed-1.6', latency: 450, speed: 132, cache: 77 },
 ];
-const users = ['A', 'B', 'C', 'D'].map(letter => ({
-  id: `demo-performance-user-${letter.toLowerCase()}`, name: `示例调用用户 ${letter}`,
+const users = [['a', '陈默'], ['b', '沈启明'], ['c', '林若溪'], ['d', '周奕安']].map(([key, name]) => ({
+  id: `demo-performance-user-${key}`, name,
 }));
 const failures = [
-  { httpStatus: 0, durationMs: 8000, isTimeout: true, code: 'upstream_timeout', errorMessage: '模拟上游响应超时' },
-  { httpStatus: 503, durationMs: 150, code: 'upstream_unavailable', errorMessage: '模拟上游服务不可用' },
-  { httpStatus: 429, durationMs: 75, code: 'upstream_rate_limit', errorMessage: '模拟上游限流' },
-  { httpStatus: 400, durationMs: 65, code: 'upstream_invalid_request', errorMessage: '模拟上游参数错误' },
-  { httpStatus: 401, durationMs: 73, code: 'upstream_unauthorized', errorMessage: '模拟上游认证失败' },
-  { httpStatus: 0, durationMs: 280, code: 'upstream_network_error', errorMessage: '模拟上游网络错误' },
-  { httpStatus: 403, durationMs: 81, code: 'upstream_forbidden', errorMessage: '模拟上游拒绝请求' },
+  { httpStatus: 0, durationMs: 8000, isTimeout: true, code: 'upstream_timeout', errorMessage: '上游响应超时' },
+  { httpStatus: 503, durationMs: 150, code: 'upstream_unavailable', errorMessage: '上游服务不可用' },
+  { httpStatus: 429, durationMs: 75, code: 'upstream_rate_limit', errorMessage: '上游限流' },
+  { httpStatus: 400, durationMs: 65, code: 'upstream_invalid_request', errorMessage: '上游参数错误' },
+  { httpStatus: 401, durationMs: 73, code: 'upstream_unauthorized', errorMessage: '上游认证失败' },
+  { httpStatus: 0, durationMs: 280, code: 'upstream_network_error', errorMessage: '上游网络错误' },
+  { httpStatus: 403, durationMs: 81, code: 'upstream_forbidden', errorMessage: '上游拒绝请求' },
 ];
 
 function demoRequest(slot, route, routeIndex, repetition) {
@@ -55,7 +55,7 @@ function demoRequest(slot, route, routeIndex, repetition) {
       usage: { input, output, cached: Math.round(input * cacheRate / 100) } };
   return {
     requestId: `demo-performance-${slot}-${ordinal}`, startedAt, modelId: route.model.id,
-    publicModelId: route.model.modelId, userId: user.id, source: '模拟请求', ...response,
+    publicModelId: route.model.modelId, userId: user.id, source: 'API 调用', ...response,
     attempts: [{ dispatched: true, startedAt, channelId: route.channel.id, endpointId: route.channel.id,
       upstreamModelId: route.upstream, ...response }],
   };

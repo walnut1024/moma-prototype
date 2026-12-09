@@ -25,6 +25,10 @@
 
 `npm run test:backend:5120` 使用 Miniflare/workerd 验证真实 D1 binding。测试使用独立临时库，不访问云端。
 
+### 本地免登录预览
+
+运行 `npm run dev:preview` 便可在同一个端口切换 `/planning/` 和 `/ui-modified/`。两版共用本次启动的演示库和登录会话。可用 `--mode planning` 或 `--mode demo` 选择终端显示的起始版。
+
 ### 政企租户演示
 
 运行 `npm run dev:tenant-demo:5120` 启动独立内存库，再运行 `npm run dev:5120`。如果常规本地后端正在运行，两个命令使用同一个空闲 `MOMA_5120_BACKEND_PORT`。在 Vite 地址打开 `/ui-modified/#/admin-2/tenants?enterprise=zqzh`，登录账号为 `admin-001`，密码为 `moma-tenant-demo-5120`。进入「组织管理 → 中信银行」可查看顾宁、周婧、许明远三个虚构成员和「政务热线知识助手」项目。DeepSeek-V4-Flash-0731 和 GLM-5.3 经原型模拟验证后按租户范围上架。DeepSeek 已授权并订购，GLM 可继续授权。演示库退出后清除，下次启动重新创建。
@@ -36,6 +40,10 @@
 运行 `npm run dev:backend:5120 -- --inference-demo` 和 `npm run dev:5120`，再打开「运维 → 模型推理 → 部署」。如果默认端口已被占用，启动两个命令时指定同一个空闲的 `MOMA_5120_BACKEND_PORT`。
 
 演示包含已就绪的文本和向量服务、ModelScope 权重下载中的部署以及显存不足的失败实例。节点、GPU、共享缓存、模型文件和基准测试复用同一批实例的引用。演示使用独立内存 D1，退出后清除。普通本地启动使用原有本地数据库。
+
+### 复杂度路由演示
+
+运行 `npm run dev:preview -- --port 5189 --complexity-routing-demo`，打开终端显示的「智能路由」地址。演示在独立内存库中提供 120 条模拟模型服务，四档各有 24 条，另有 24 条可供添加。模型 ID 使用项目参考目录和 [OpenRouter 模型目录](https://openrouter.ai/docs/api/api-reference/models/get-models)中的原值。
 
 ## 数据与事务
 

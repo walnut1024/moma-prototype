@@ -14,11 +14,10 @@ const pagination = { pageSize: 20, showSizeChanger: true, pageSizeOpts: [10, 20,
 const aliasPattern = /^(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*-latest$/;
 const { Text } = Typography;
 
-export default function ModelVersionAliases({ dirtyRef, writable, simulation, toggleSimulation, focusMode }) {
+export default function ModelVersionAliases({ dirtyRef, writable }) {
   const t = useChannelText();
-  const [data, setData] = useState(() => simulation
-    ? createVersionAliasSimulation()
-    : { rows: [], targets: [], loading: true, error: '' });
+  const [data, setData] = useState({ rows: [], targets: [], loading: true, error: '' });
+  const [samples, setSamples] = useState(createVersionAliasSimulation);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null);
@@ -32,6 +31,8 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
   const originalAlias = row?.alias || '';
   const dirty = Boolean(dialog && !removing && (alias !== originalAlias || targetServiceId));
   const canEdit = writable && !data.loading && !data.error;
+  const showSamples = !data.loading && !data.error && !data.rows.length && !data.targets.length;
+  const { rows, targets: availableTargets } = showSamples ? samples : data;
 
   useLayoutEffect(() => {
     dirtyRef.current = dirty;
@@ -39,7 +40,6 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
   }, [dirty, dirtyRef]);
 
   useEffect(() => {
-    if (simulation) return;
     const request = new AbortController();
     cloudAdminRequest(endpoint, { signal: request.signal })
       .then(result => {
@@ -49,9 +49,9 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
         if (!request.signal.aborted) setData(previous => ({ ...previous, loading: false, error: issue.message }));
       });
     return () => request.abort();
-  }, [attempt, simulation]);
+  }, [attempt]);
 
-  const targets = data.targets.filter(target => !row || (target.id !== row.targetServiceId &&
+  const targets = availableTargets.filter(target => !row || (target.id !== row.targetServiceId &&
     target.familyKey === row.familyKey && target.type === row.type));
   const selected = targets.find(target => target.id === targetServiceId);
   const reload = () => {
@@ -60,7 +60,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
   };
   const open = (event, existing, removing = false) => {
     opener.current = event.currentTarget;
-    setDialog({ row: existing, id: existing?.id || resourceId(simulation ? 'simulation-alias' : 'model-version-alias'),
+    setDialog({ row: existing, id: existing?.id || resourceId('model-version-alias'),
       alias: existing?.alias || '', targetServiceId: '', removing });
   };
   const close = () => {
@@ -111,7 +111,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
     const name = alias.trim();
     if (!removing) {
       if (!aliasPattern.test(name)) return indicate(t('请输入以 -latest 结尾的小写别名。', 'Enter a lowercase alias ending in -latest.'), 'alias');
-      if (data.rows.some(item => item.alias === name && item.id !== dialog.id)) {
+      if (rows.some(item => item.alias === name && item.id !== dialog.id)) {
         return indicate(t('模型别名已存在。', 'This model alias already exists.'), 'alias');
       }
       if (!selected) return indicate(t('请选择可用的目标模型服务。', 'Select an available target model service.'), 'target');
@@ -121,7 +121,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
     const id = dialog.id, revision = row?.revision ?? 0;
     try {
       let result;
-      if (simulation) {
+      if (showSamples) {
         result = { id, row: removing ? null : simulatedVersionAliasRow({
           id, alias: name, target: selected, revision: revision + 1, updatedAt: new Date().toISOString(),
         }) };
@@ -138,7 +138,8 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
           result = await cloudAdminRequest('/operations/' + operationId).catch(() => { throw issue; });
         }
       }
-      setData(current => {
+      const updateRows = showSamples ? setSamples : setData;
+      updateRows(current => {
         const rows = current.rows.filter(item => item.id !== result.id);
         if (result.row) rows.push(result.row);
         return { ...current, rows };
@@ -154,7 +155,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
     }
   };
 
-  const ordered = data.rows.filter(record => [record.alias, record.targetServiceName, record.targetCallId, record.familyName]
+  const ordered = rows.filter(record => [record.alias, record.targetServiceName, record.targetCallId, record.familyName]
     .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.alias.localeCompare(right.alias));
   const columns = [
@@ -177,24 +178,18 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
     <div className="new-service-toolbar xa24-toolbar">
       <Space wrap>
         <Button ref={createButton} theme="solid" icon={<IconPlus size={12}/>}
-          disabled={!canEdit || !data.targets.length} onClick={event => open(event)}>{t('新建模型别名', 'Create Model Alias')}</Button>
-        {simulation && <Tag color="blue">{t('模拟数据', 'Simulated Data')}</Tag>}
+          disabled={!canEdit || !availableTargets.length} onClick={event => open(event)}>{t('新建模型别名', 'Create Model Alias')}</Button>
       </Space>
       <div className="new-service-filters">
         <Input className="new-service-search" icon="search" showClear aria-label={t('搜索模型别名', 'Search Model Aliases')}
           placeholder={t('搜索别名、系列或目标模型', 'Search alias, family or target model')} value={query} onChange={setQuery}/>
-        <Button onClick={toggleSimulation} ref={button => {
-          if (!button || !focusMode.current) return;
-          focusMode.current = false;
-          button.focus();
-        }}>{simulation ? t('退出模拟', 'Exit Simulation') : t('模拟数据', 'Simulated Data')}</Button>
       </div>
     </div>
     {data.error ? <div role="alert"><Space>{data.error}<Button onClick={reload}>{t('重新加载', 'Reload')}</Button></Space></div>
       : data.loading ? <Text role="status">{t('正在读取模型别名…', 'Loading model aliases…')}</Text>
         : <Table className="new-service-list" columns={columns} dataSource={ordered} rowKey="id"
           scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination}
-          empty={data.targets.length || data.rows.length || query.trim()
+          empty={availableTargets.length || rows.length || query.trim()
             ? t('暂无模型别名', 'No model aliases')
             : t('暂无可用的目标模型服务，请先启动已完成上游验证的模型服务。', 'Start a model service with a verified upstream before creating an alias.')}/>}
     {dialog && <Modal drawer={!removing} title={removing ? t('删除模型别名', 'Delete Model Alias')
@@ -207,7 +202,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
         </Button>
       </>}>
       <form className="new-service-form" id={formId} onSubmit={save}>
-        {removing ? <Text>{(simulation ? t('从模拟列表中删除「{alias}」？', 'Delete {alias} from the simulation?')
+        {removing ? <Text>{(showSamples ? t('确认删除「{alias}」？', 'Delete {alias}?')
           : t('删除后，新请求将无法通过「{alias}」调用模型。', 'New requests will no longer resolve through {alias}.')).replace('{alias}', alias)}</Text> : <>
           <Field label={t('模型别名', 'Model Alias')} required error={field === 'alias' ? error : undefined}
             hint={row ? undefined : t('别名须以 -latest 结尾，创建后不可修改。', 'The alias must end in -latest and stays fixed after creation.')}>
@@ -224,7 +219,7 @@ export default function ModelVersionAliases({ dirtyRef, writable, simulation, to
               placeholder={targets.length ? t('选择目标模型服务', 'Select Target Model Service') : t('暂无可切换的同系列模型', 'No eligible version in this family')}
               style={{ width: '100%' }}/>
           </Field>
-          <Text type="tertiary">{simulation ? t('修改仅在本次模拟中生效。', 'Changes apply to this simulation only.')
+          <Text type="tertiary">{showSamples ? t('修改仅在本次预览内保留。', 'Changes last for this preview only.')
             : t('请求使用目标模型服务的授权和计费规则。', 'Requests use the target model service’s authorization and pricing.')}</Text>
         </>}
         {error && !field && <div ref={feedback} role="alert" tabIndex={-1}><Text type="danger">{error}</Text></div>}

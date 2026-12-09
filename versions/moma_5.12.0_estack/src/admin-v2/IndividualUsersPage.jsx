@@ -10,7 +10,7 @@ import { Avatar } from './xa24/HaloUI.jsx';
 import { AdminModal as Modal } from './AdminOverlay';
 import { IconSearch } from './xa24/HaloIcons.jsx';
 import { TenantServiceSettings } from './TenantServiceSettings';
-import { adminProjectHref } from './access-control.mjs';
+import { adminProjectHref, tenantListHref } from './access-control.mjs';
 import { personalDefaultProject } from '../personal-project.mjs';
 import { PAGE_SIZES, normalizePageSize, FilterReset, FilterToolbar } from '../components/FilterControls';
 import { displayAdminBusinessCopy } from '../display-copy.mjs';
@@ -398,9 +398,7 @@ export default function IndividualUsersPage({ state, transact, conflict, renderA
     {opening && <OpenIndividual state={state} transact={transact} canWrite={canWrite} close={()=>{
       setOpening(false);
       if (params.has('create')) {
-        const next = new URLSearchParams(params);
-        next.delete('create');
-        location.replace('#/admin-2/tenants' + (next.size ? '?' + next : ''));
+        location.replace(tenantListHref(params));
       }
     }} complete={tenant=>{
       setOpening(false);

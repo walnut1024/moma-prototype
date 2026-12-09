@@ -4,6 +4,7 @@ import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES, normalizePageSize } from '../components/FilterControls';
 import { appProfile } from '../prototype-ui.mjs';
 import AdminPageHeading from './AdminPageHeading';
+import AdminPageLoading from './AdminPageLoading';
 import { EnterpriseTable } from './EnterpriseUI';
 import EnterpriseDetails from './EnterpriseDetails';
 import IndividualUsersPage from './IndividualUsersPage';
@@ -11,7 +12,7 @@ import UnitEditor from './UnitEditor';
 import { unitArchiveIssue } from './enterprise';
 import { OrganizationProjects } from './AdminProjects';
 import { isManagedCustomerAccount } from './account-data-source';
-import { tenantHref } from './access-control.mjs';
+import { defaultTenantHref, tenantHref } from './access-control.mjs';
 import { tenantModelCatalogue, tenantModelRules } from './tenant-service-settings.mjs';
 import { canAccessPage } from './navigation.mjs';
 import { useChannelText } from './channel-language';
@@ -31,6 +32,12 @@ export default function CustomerPage({ state, internal, transact, transactIndivi
   }, []);
 
   const units = state.tenants.filter(unit => isManagedCustomerAccount(unit) && !unit.archivedAt);
+  const entryHash = location.hash;
+  const defaultHref = editor ? null : defaultTenantHref(entryHash, units[0]);
+  useEffect(() => {
+    if (defaultHref && location.hash === entryHash) location.replace(defaultHref);
+  }, [defaultHref, entryHash]);
+
   const detailId = params.get('enterprise') || params.get('personal');
   const unit = units.find(row => row.type === '个人'
     ? row.ownerId === params.get('personal')
@@ -59,7 +66,7 @@ export default function CustomerPage({ state, internal, transact, transactIndivi
   const shownEditor = editor || (newUnit ? { kind:'create' } : null);
   const closeEditor = () => {
     setEditor(null);
-    if (newUnit) navigate({ create:null }, true);
+    if (newUnit) navigate({ create:null, view:'list' }, true);
   };
   const directProjects = unit && params.get('tab') === 'projects' && appProfile.features.enterpriseProjects
     && canAccessPage(state.currentRole, 'projects', undefined, new URLSearchParams({ tenant:unit.id }));
@@ -71,6 +78,7 @@ export default function CustomerPage({ state, internal, transact, transactIndivi
   if (!internal && appProfile.features.personalTenantCreation && params.get('create') === 'personal') {
     return <IndividualUsersPage state={state} transact={transactIndividual} conflict={conflict}/>;
   }
+  if (defaultHref) return <AdminPageLoading label={t('组织管理')}/>;
 
   return <div className="admin-page-stack admin-enterprise-page unit-management">
     {!detailId && <AdminPageHeading title={t('组织管理')} className="xa24-entry-header" artwork={tenantsArtwork}

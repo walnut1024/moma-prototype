@@ -14,12 +14,12 @@ test('sidebar follows the operations and maintenance groups in order', () => {
   assert.deepEqual(menu('operations'), [
     '首页',
     ['运营分析', '用量数据', '用户数据'],
-    ['模型运营', '模型接入', '模型服务', '模型链路', '模型广场', '基础资料'],
+    ['模型运营', '模型接入', '模型服务', '智能路由', '模型链路', '模型广场', '基础资料'],
     ['商业运营', '模型售卖', '计费测试', '套餐管理', '套餐数据', '客户数据', '协议管理'],
     ['流量运营', '限流配置'],
     ['企业运营', '组织管理', '模型价格'],
     ['平台管理', '站点配置', '公告管理', '授权管理', '后台账号', '审计日志'],
-    ['研发须知', '平台术语'],
+    ['研发须知', '平台术语', '需求文档'],
   ]);
   assert.deepEqual(menu('maintenance'), [
     ['运行分析', '模型性能', '调用日志'],
@@ -234,6 +234,8 @@ test('unit details keep the organization list, filter and page on return', () =>
   assert.equal(tenantHref(personal, {}, new URLSearchParams(list.split('?')[1])), '#/admin-2/tenants?q=bank&page=2&personal=account');
   const internal = build('tenants', 'enterprise=citic&tab=models&q=bank&page=2', { internal:true, enterprise:'中信' });
   assert.deepEqual(internal.slice(1), [{ label:'组织管理', href:list }, { label:'中信' }]);
+  assert.equal(build('organization-members')[1].href, '#/admin-2/tenants?view=list');
+  assert.equal(build('customer-usage-detail', 'customer=citic', { internal:true })[1].href, '#/admin-2/tenants?view=list');
 });
 
 test('retired model operations addresses resolve to the role workspace home', () => {

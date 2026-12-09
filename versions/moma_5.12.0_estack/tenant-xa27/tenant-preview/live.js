@@ -1,3 +1,5 @@
+import { PLANNING_BASE } from '../../src/prototype-ui.mjs'
+
 const MARKET_BASE = '/api/v1/market/'
 export const MARKET_CHANGE = 'moma5120-market-change'
 export const editionBase = import.meta.env?.BASE_URL?.replace(/tenant\/$/, '') || '/ui-modified/'
@@ -30,7 +32,7 @@ export async function marketRequest(path, body, { signal, cache } = {}) {
 }
 
 export async function loadTenant() {
-  const data = await Promise.all([marketRequest('workspace'), marketRequest('catalogue')])
+  const data = await Promise.all([marketRequest('workspace'), requestCatalogue()])
   workspace = data[0]
   catalogue = data[1]
   return { workspace, catalogue }
@@ -44,9 +46,16 @@ export function announceMarketChange(action) {
   window.dispatchEvent(new CustomEvent(MARKET_CHANGE, { detail: action }))
 }
 
+function requestCatalogue(projectId) {
+  const query = new URLSearchParams()
+  if (projectId) query.set('project', projectId)
+  if (editionBase === PLANNING_BASE) query.set('includeCallExamples', '1')
+  return marketRequest(query.size ? 'catalogue?' + query : 'catalogue')
+}
+
 export async function currentCatalogue(projectId) {
-  if (projectId) return marketRequest('catalogue?project=' + encodeURIComponent(projectId))
-  return (catalogue = await marketRequest('catalogue'))
+  if (projectId) return requestCatalogue(projectId)
+  return (catalogue = await requestCatalogue())
 }
 
 export async function currentWorkspace() {

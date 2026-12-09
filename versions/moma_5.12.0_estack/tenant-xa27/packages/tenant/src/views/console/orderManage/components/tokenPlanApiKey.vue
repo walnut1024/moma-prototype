@@ -6,7 +6,7 @@
           @backBtnClick="goBack"
           :back="true"
         >
-          <e-breadcrumbItem to="/console/orderManage/orderList?scope=space&amp;outerTab=modelSubscribe">{{ $t('orderManage.common.tokenPlanSubscribe') }}</e-breadcrumbItem>
+          <e-breadcrumbItem :to="orderListPath">{{ $t('orderManage.common.tokenPlanSubscribe') }}</e-breadcrumbItem>
           <e-breadcrumbItem>{{ $t('orderManage.common.apiKeyManage') }}</e-breadcrumbItem>
         </e-breadcrumb>
       </template>
@@ -346,9 +346,11 @@ const columns = computed(() => [
   }
 ])
 
-const goBack = () => {
-  router.go(-1)
-}
+const orderListPath = computed(() => {
+  const { scope, workspaceId } = route.query
+  return router.resolve({ name: 'orderManageList', query: { scope, workspaceId, outerTab: 'modelSubscribe' } }).fullPath
+})
+const goBack = () => router.push(orderListPath.value)
 
 const goToHelp = () => {
   window.open(`${originUrl(config.MobileClawPortal)}`, '_blank')

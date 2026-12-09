@@ -1,4 +1,5 @@
 import { effectiveRoutingStrategy, failoverError, globalRoutingKeys, globalRoutingStrategies, globalRoutingValues } from '../src/admin-v2/global-routing-parameters.mjs';
+import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting } from '../src/admin-v2/complexity-routing-config.mjs';
 import { assertPersonalProjects, customerProject } from '../src/personal-project.mjs';
 import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { activeTenantVersion, changeTenantRoute, isTenantRouteCall, keyTenantRoute, visibleProjectRoutes } from '../src/tenant-routing.mjs';
@@ -216,6 +217,10 @@ export async function applicationBootstrap(db, actor, configured = []) {
     .map(({requestBody:_request,responseBody:_response,requestHash:_hash,rejection:_rejection,...fact}) => withRequestScope(state,fact));
   if(maintenance)return maintenanceView(state,row.model_revision,requests,events);
   const { cloudMockState: _snapshot, announcements: _announcements, ...view } = state;
+  view.complexityRouting = state.complexityRouting || defaultComplexityRouting();
+  view.planningComplexityRoutingSettings = state.planningComplexityRoutingSettings ?? {
+    customTechnicalKeywords: [], keywordTierRules: [],
+  };
   if (actor.role === '平台管理员') {
     const savedPolicy = state.globalRoutingParameters;
     view.globalRoutingParameters = globalRoutingValues({
@@ -258,6 +263,10 @@ export async function applicationBootstrap(db, actor, configured = []) {
 
 function referenceWrite(before, after, reference) {
   const next = { ...reference, identityGeneration: after.identityGeneration || 0 };
+  if (before.complexityRouting !== after.complexityRouting) next.complexityRouting = after.complexityRouting;
+  if (before.planningComplexityRoutingSettings !== after.planningComplexityRoutingSettings) {
+    next.planningComplexityRoutingSettings = after.planningComplexityRoutingSettings;
+  }
   if (before.globalRoutingParameters !== after.globalRoutingParameters) {
     next.globalRoutingParameters = after.globalRoutingParameters;
     delete next.globalRetryAfter;
@@ -455,7 +464,40 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     issue(403,'LICENSE_REQUIRED','商业运营授权不可用');
   }
   try {
-    if (action.type === 'saveGlobalRoutingParameters') {
+    if (action.type === 'saveComplexityRouting') {
+      if (actor.role !== '平台管理员') issue(403, 'FORBIDDEN', '仅平台管理员可配置复杂度路由');
+      const values = action.values;
+      const invalid = complexityRoutingIssue(values);
+      if (invalid) issue(400, 'INVALID_INPUT', invalid);
+      const { tiers, classifier: { customTechnicalKeywords, keywordTierRules, ...classifier } } = values;
+      if (!['heuristic', 'heuristic_v2'].includes(classifier.type)) issue(422, 'BUSINESS_BLOCKED', '该分类方式暂未开放');
+      const updatesPlanningSettings = customTechnicalKeywords !== undefined || keywordTierRules !== undefined;
+      if (updatesPlanningSettings && (customTechnicalKeywords === undefined || keywordTierRules === undefined)) {
+        issue(400, 'INVALID_INPUT', '请同时提交自定义技术关键词和关键词直达规则');
+      }
+      const previous = state.complexityRouting || defaultComplexityRouting();
+      const ids = [...new Set([...Object.values(tiers).flat(), classifier.modelServiceId, classifier.defaultServiceId].filter(Boolean))];
+      if (ids.length) {
+        const { results } = await db.prepare(`SELECT id, json_extract(record_json,'$.listed') AS listed, json_extract(record_json,'$.type') AS type
+          FROM new_model_services WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all();
+        const services = new Map(results.map(service => [service.id, service]));
+        const selectable = (id, retained) => services.has(id) && (services.get(id).listed === 1 || retained);
+        if (COMPLEXITY_TIERS.some(tier => tiers[tier].some(id => !selectable(id, previous.tiers[tier].includes(id))))) {
+          issue(422, 'BUSINESS_BLOCKED', '请选择服务中的模型服务，已有停服服务可保留或移除');
+        }
+        if (classifier.modelServiceId && (!selectable(classifier.modelServiceId, classifier.modelServiceId === previous.classifier.modelServiceId) ||
+            !['text', 'multimodal'].includes(services.get(classifier.modelServiceId)?.type))) {
+          issue(422, 'BUSINESS_BLOCKED', '请选择服务中的语言模型或多模态理解模型作为分类模型服务');
+        }
+        if (classifier.defaultServiceId && !selectable(classifier.defaultServiceId, classifier.defaultServiceId === previous.classifier.defaultServiceId)) {
+          issue(422, 'BUSINESS_BLOCKED', '请选择服务中的回退模型服务');
+        }
+      }
+      // The deployed demo reads the shared classifier directly and accepts only its original fields.
+      next = { ...state, revision: state.revision + 1, complexityRouting: { tiers, classifier },
+        ...(updatesPlanningSettings && { planningComplexityRoutingSettings: { customTechnicalKeywords, keywordTierRules } }),
+        audits: [{ action: '修改复杂度路由配置', objectId: 'smart-routing', result: '成功', createdAt: new Date().toISOString() }, ...state.audits] };
+    } else if (action.type === 'saveGlobalRoutingParameters') {
       if (actor.role !== '平台管理员') issue(403, 'FORBIDDEN', '仅系统管理员可配置全局路由');
       const values = action.values;
       if (!values || typeof values !== 'object' || Array.isArray(values) ||

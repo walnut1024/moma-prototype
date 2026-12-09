@@ -8,14 +8,15 @@ export function marketDemoState(currentRole) {
     id: resourceId('tenant'), name, status: '正常',
   }));
   const marketCards = {}, resourceIds = {};
-  const models = ['text', 'multimodal'].map((type, index) => {
-    const name = index ? '模拟多模态模型' : '模拟语言模型';
-    const modelId = 'market-demo-' + type;
+  const models = [
+    { name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro', type: 'text', author: 'DeepSeek', description: '用于复杂推理、长文本分析和代码生成。' },
+    { name: 'GLM 5.3', modelId: 'glm-5.3', type: 'multimodal', author: '智谱 AI', description: '用于图像理解、文档阅读和多轮问答。' },
+  ].map(({ name, modelId, type, author, description }, index) => {
     const model = {
-      id: resourceId('model'), name, modelId, type, description: `${name}用于演示卡片和服务关联。`,
+      id: resourceId('model'), name, modelId, type, description,
       capabilities: { context: index ? 1048576 : 131072 },
-      profile: { descriptionEn: 'An example model for marketplace workflows.', family: '示例系列', precision: 'BF16',
-        inputModalities: index ? ['文本', '图片'] : ['文本'], outputModalities: ['文本'], tags: ['模拟数据'], releaseDate: '2026-11-01' },
+      profile: { author, precision: 'BF16',
+        inputModalities: index ? ['文本', '图片'] : ['文本'], outputModalities: ['文本'], tags: [] },
       serviceMode: 'provider', callsEnabled: true, visibility: '公开',
       serviceProviders: providers.map((provider, providerIndex) => ({
         providerId: provider.id, callId: `${modelId}-${providerIndex + 1}`, callsEnabled: true, listingStage: 'unlisted',
@@ -23,7 +24,7 @@ export function marketDemoState(currentRole) {
     };
     const ids = model.serviceProviders.map(row => resourceIds[modelServiceKey(model, row.providerId)] = resourceId('model_service'));
     marketCards[model.id] = {
-      content: { name, type, description: model.description, description_en: model.profile.descriptionEn,
+      content: { name, type, description: model.description,
         profile: model.profile, capabilities: model.capabilities, tags: model.profile.tags },
       linked: ids.slice(0, 1), shown: [], status: index ? 'preview' : 'draft', scope: { type: 'all', tenantIds: [] },
     };

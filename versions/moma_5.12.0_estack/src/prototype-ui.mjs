@@ -3,12 +3,13 @@ export const PLANNING_BASE = '/planning/';
 
 const demoAdminPages = new Set([
   'dashboard', 'usage-analysis', 'customer-analysis', 'customer-analysis-detail', 'user-analysis', 'customer-usage-detail',
-  'providers-reference', 'providers-health', 'listing-new', 'model-market', 'model-templates', 'provider-materials', 'tariff-dictionary',
+  'providers-reference', 'providers-health', 'listing-new', 'smart-routing', 'model-market', 'model-templates', 'provider-materials', 'tariff-dictionary',
   'model-prices', 'package-data', 'traffic-limits', 'tenants', 'organization-members', 'enterprise-model-prices',
   'site-configuration',
   'orders', 'bills', 'metering', 'goods', 'ledger', 'settlement', 'adjustments', 'business-analysis',
   'model-performance', 'logs', 'clusters', 'ops-nodes', 'ops-gpus', 'deployments', 'ops-benchmarks',
   'ops-inference-backends', 'ops-cache-acceleration', 'ops-model-files', 'routes', 'global-routing', 'model-operations-guide',
+  'requirements-documents',
 ]);
 
 const demoTenantPages = new Set([

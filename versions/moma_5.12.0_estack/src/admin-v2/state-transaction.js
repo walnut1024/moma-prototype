@@ -66,7 +66,7 @@ export function canMutate(role, action) {
 
 export function commitAdminState(state, action, actor = state.currentRole) {
   const removingGatewayRoute = isGatewayRouteRemoval(action);
-  const writingMarketCard = action.type === 'modelOperations' && ['marketCardCreate', 'marketCardEdit', 'marketCardLink', 'marketCardSetStatus', 'marketCardDelete'].includes(action.operation);
+  const writingMarketCard = action.type === 'modelOperations' && ['marketCardCreate', 'marketCardEdit', 'marketCardLink', 'marketCardLinkExample', 'marketCardSetStatus', 'marketCardDelete'].includes(action.operation);
   const reorderingMarket = action.type === 'modelOperations' && action.operation === 'marketReorder';
   if (action.type === 'setRole') throw new Error('请通过后台 mock 账号切换身份');
   if (action.type === 'enterAdmin') {
@@ -178,17 +178,26 @@ export function commitAdminState(state, action, actor = state.currentRole) {
   }
   if (['users', 'tenants', 'memberships', 'grants'].some(key => JSON.stringify(state[key]) !== JSON.stringify(next[key]))) next.identityGeneration = (state.identityGeneration || 0) + 1;
   if (action.marketCard && action.type === 'batch' && action.marketCard.cardId === action.objectId && writingMarketCard) {
-    const { cardId, card, modelId } = action.marketCard;
-    const marketCards = { ...next.modelData?.marketCards };
-    if (card === null) {
-      delete marketCards[cardId];
-      // Prevent the service-derived card from reappearing after deletion.
-      if (modelId) marketCards[modelId] = { status: 'deleted' };
-    } else {
-      if (card.model_id && marketCards[card.model_id]?.status === 'deleted') delete marketCards[card.model_id];
-      marketCards[cardId] = card;
+    const { cardId, card, modelId, templateId } = action.marketCard;
+    const links = next.modelData?.marketCallExampleTemplateIds;
+    if (templateId !== undefined || card === null && links?.[cardId]) {
+      const marketCallExampleTemplateIds = { ...links };
+      if (templateId) marketCallExampleTemplateIds[cardId] = templateId;
+      else delete marketCallExampleTemplateIds[cardId];
+      next.modelData = { ...next.modelData, marketCallExampleTemplateIds };
     }
-    next.modelData = { ...next.modelData, marketCards, ...(action.marketOrder && { marketOrder: action.marketOrder }) };
+    if (card !== undefined) {
+      const marketCards = { ...next.modelData?.marketCards };
+      if (card === null) {
+        delete marketCards[cardId];
+        // Prevent the service-derived card from reappearing after deletion.
+        if (modelId) marketCards[modelId] = { status: 'deleted' };
+      } else {
+        if (card.model_id && marketCards[card.model_id]?.status === 'deleted') delete marketCards[card.model_id];
+        marketCards[cardId] = card;
+      }
+      next.modelData = { ...next.modelData, marketCards, ...(action.marketOrder && { marketOrder: action.marketOrder }) };
+    }
   }
   if (changingReferenceMaterial && action.referenceMaterial && action.referenceMaterial.id === action.objectId) {
     next.modelData = { ...next.modelData, referenceMaterials: {

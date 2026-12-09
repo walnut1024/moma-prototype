@@ -1,6 +1,6 @@
 import defaultIcon from '@/assets/img/agent/agentModelDefault.svg?raw'
 import { currentWorkspace as selectedWorkspace, isTenantAdmin, isEnterprise } from '@workspace/workspaceNavigation.js'
-import { currentCatalogue, currentWorkspace, editionBase, marketCommand, tenantBase, tenantSnapshot } from './live.js'
+import { currentCatalogue, currentWorkspace, editionBase, MARKET_CHANGE, marketCommand, tenantBase, tenantSnapshot } from './live.js'
 import { customerPriceRows, experienceTasks, marketModels } from '../../src/service-directory.mjs'
 import { supportsPublicChatCompletions } from '../../src/admin-v2/service-directory.js'
 import { projectServiceEnabled } from '../../src/project-access.mjs'
@@ -12,6 +12,9 @@ const domains = {
   speech: 'SPEECH', audio: 'SPEECH', embedding: 'VECTOR', rerank: 'RERANK'
 }
 const modalities = { 文本: 'TEXT', 图片: 'IMAGE', 视频: 'VIDEO', 音频: 'AUDIO' }
+const experienceSubTypes = {
+  text: 'TEXT', image: 'IMAGE_GENERATION_TEXT', video: 'VIDEO_GENERATION_TEXT', voice: 'AUDIO_COMPREHENSION_UPLOAD'
+}
 const unique = rows => [...new Set(rows.filter(Boolean))]
 const dictionary = items => unique(items).map(value => ({ value, label: value, occurrences: items.filter(item => item === value).length }))
 const identityFor = service => service.callId
@@ -22,6 +25,21 @@ export function selectedProject(snapshot) {
     || (!isEnterprise.value ? snapshot?.projects[0] : undefined)
 }
 
+const catalogueReads = new Map()
+window.addEventListener(MARKET_CHANGE, () => catalogueReads.clear())
+
+function readCatalogue(workspace, projectId) {
+  const key = JSON.stringify([workspace?.identity?.key, workspace?.revision, projectId])
+  let pending = catalogueReads.get(key)
+  if (!pending) {
+    pending = currentCatalogue(projectId).finally(() => {
+      if (catalogueReads.get(key) === pending) catalogueReads.delete(key)
+    })
+    catalogueReads.set(key, pending)
+  }
+  return pending
+}
+
 function serviceRow(service) {
   const tasks = experienceTasks(service)
   return {
@@ -29,7 +47,7 @@ function serviceRow(service) {
     inferenceName: service.name, modelName: service.name,
     modelFamily: service.classification?.series || service.profile?.family || service.providerName,
     poolId: 'moma', providerId: service.providerId, providerName: service.providerName, displayName: service.providerName,
-    domainType: domainFor(service), subTypes: tasks.includes('text') ? ['TEXT'] : [], subscribed: service.callable === true,
+    domainType: domainFor(service), subTypes: tasks.map(task => experienceSubTypes[task]), subscribed: service.callable === true,
     apiEnable: service.callable === true, expSupported: tasks.length > 0,
     publicChatCompletions: Boolean(service.callId) && supportsPublicChatCompletions(service.type),
     chaGroupId: service.id, chaGroupType: 2, orderable: service.canOrder === true, isOrdered: service.ordered === true,
@@ -39,15 +57,18 @@ function serviceRow(service) {
   }
 }
 
-function modelRow(model, project) {
+function modelRow(model, project, linkedExamples) {
   const services = model.services || []
   const tasks = experienceTasks(model)
   const applies = service => !project || projectServiceEnabled(project, service)
   const inputFormats = (model.profile?.inputModalities || []).flatMap(item => modalities[item] || [])
   const outputFormats = (model.profile?.outputModalities || []).flatMap(item => modalities[item] || [])
+  const cardId = model.card_id || model.modelKey
   return {
     modelName: model.name || model.modelId, modelId: model.modelKey, modelDesc: model.description || '',
+    callExampleCardId: linkedExamples.has(cardId) ? cardId : undefined,
     domainType: domainFor(model), modelLabels: Array.isArray(model.tags) ? model.tags : [], modelFamily: model.classification?.series || model.profile?.family || '',
+    subTypes: unique([...tasks, ...services.flatMap(experienceTasks)]).map(task => experienceSubTypes[task]),
     modelParams: model.profile?.parameters, modelAccuracy: model.profile?.precision,
     contextSize: model.capabilities?.context, contextWindow: model.capabilities?.context == null ? null : Math.round(model.capabilities.context / 1024),
     modelDate: model.profile?.releaseDate, heat: model.heat,
@@ -94,14 +115,14 @@ function sorted(rows, params) {
   return rows
 }
 
-export function serviceRows(catalogue, workspace) {
-  const project = selectedProject(workspace)
+export function serviceRows(catalogue, workspace, project = selectedProject(workspace)) {
+  const linkedExamples = new Set(catalogue.callExampleCardIds)
   return { project, services: catalogue.services || [],
-    rows: marketModels(catalogue.services || [], 'all', catalogue.cards || []).map(row => modelRow(row, project)) }
+    rows: marketModels(catalogue.services || [], 'all', catalogue.cards || []).map(row => modelRow(row, project, linkedExamples)) }
 }
 
-export function textModels(catalogue, workspace, params = {}) {
-  const { project, services } = serviceRows(catalogue, workspace)
+export function textModels(catalogue, workspace, params = {}, project = selectedProject(workspace)) {
+  const { services } = serviceRows(catalogue, workspace, project)
   if (!project || (params.domainType && params.domainType !== 'TEXT')) return {}
   const filter = params.keyword?.trim().toLowerCase()
   const models = services.filter(service => service.callable && projectServiceEnabled(project, service) &&
@@ -128,12 +149,16 @@ export async function marketData(path, params, method) {
   if (!/\/(?:model-square|model-detail|inferences|models\/base|models\/offer|providers)(?:\/|$)/.test(path)) return
   const leaf = decodeURIComponent(path.split('/').pop())
   if (leaf === 'icon') return new Blob([defaultIcon], { type: 'image/svg+xml' })
-  const workspace = leaf === 'model-enable' ? await currentWorkspace() : tenantSnapshot().workspace
-  const state = await currentCatalogue(selectedProject(workspace)?.id)
-  const { rows, services, project } = serviceRows(state, workspace)
-  const matched = name => rows.find(row => [row.modelId, row.modelName].includes(name))
+  const modelEnable = leaf === 'model-enable'
+  const workspace = modelEnable ? await currentWorkspace() : tenantSnapshot().workspace
+  const project = selectedProject(workspace) || null
+  const readOnlyPost = method === 'post' && /\/(?:model-square\/(?:query|query-hot)|models\/offer\/query|inferences\/.+\/by-family(?:\/pools)?)$/.test(path)
+  const state = await (!modelEnable && (method === 'get' || readOnlyPost)
+    ? readCatalogue(workspace, project?.id) : currentCatalogue(project?.id))
+  const { rows, services } = serviceRows(state, workspace, project)
+  const matched = name => rows.find(row => row.modelId === name) || rows.find(row => row.modelName === name)
   if (path.includes('/inferences/')) {
-    if (path.endsWith('/by-family/pools') || path.endsWith('/by-family')) return textModels(state, workspace, params)
+    if (path.endsWith('/by-family/pools') || path.endsWith('/by-family')) return textModels(state, workspace, params, project)
     return services.map(serviceRow)
   }
   if (path.includes('/models/base')) return matched(leaf) || rows
@@ -194,15 +219,21 @@ export function orderOfferRows(catalogue) {
   }))
 }
 
-export function modelExperienceHref(model) {
+export function modelExperienceHref(model, { enableSearch } = {}) {
   const { catalogue, workspace } = tenantSnapshot()
   const project = selectedProject(workspace)
-  const ids = new Set((model.inferenceIds || []).map(row=>row.id || row.chaGroupId))
-  const service = (catalogue?.services || []).find(row=>ids.has(row.id) && project && row.callable &&
-    projectServiceEnabled(project,row) && experienceTasks(row).length)
+  if (!project) return null
+  const candidates = model.inferenceIds?.length ? model.inferenceIds : [model]
+  const service = (catalogue?.services || []).find(row => row.callable &&
+    projectServiceEnabled(project, row) && experienceTasks(row).length &&
+    candidates.some(candidate => {
+      const id = candidate.chaGroupId || candidate.id
+      return id ? id === row.id : candidate.inferenceId === row.callId
+    }))
   if (!service) return null
   const task = experienceTasks(service)[0]
   if (task !== 'text') return tenantXa27MediaHref(editionBase,task,project.id) + '&service=' + encodeURIComponent(service.id)
   const query = new URLSearchParams({inferenceId:service.callId,scope:'project',workspaceId:project.id})
+  if (enableSearch) query.set('enableSearch', 'true')
   return tenantBase + '#/console/experienceCenter?' + query
 }

@@ -116,6 +116,10 @@ test('the packaged Worker requires login for the enabled HTML document and keeps
   assert.equal(retired.status, 404);
   assert.equal((await retired.json()).error.code, 'NOT_FOUND');
   const response = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/workbench-requirements', { headers }), env);
+  const supplement = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/workbench-requirements/2026-12-06', { headers }), env);
+  assert.equal(supplement.status, 401);
+  assert.equal(supplement.headers.get('Cache-Control'), 'private, no-store');
+  assert.match(await supplement.text(), /returnTo=%2Fapi%2Fv1%2Fdocs%2Fworkbench-requirements%2F2026-12-06/);
   if (process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML) {
     assert.equal(response.status, 401);
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');

@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useEffect, useId, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { EProgress, ETooltip } from '@cmss-bfs/haloe/dist/es/index.js';
 import HaloHost from './HaloHost.jsx';
 import { XaBanner, XaPopover } from './HaloComponents.jsx';
@@ -11,26 +11,52 @@ function haloPlacement(position = 'bottom') {
   return position;
 }
 
-export function Tooltip({ children, content, position = 'top', closeOnEsc = true, className, disabled, transferClassName }) {
+export function Tooltip({ children, content, position = 'top', closeOnEsc = true, className, disabled, transferClassName, hoverable = false }) {
   const id = useId();
   const [opened, setOpened] = useState(false);
+  const closeTimer = useRef(null);
   const active = opened && !disabled;
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    if (!hoverable || !active || !closeOnEsc) return;
+    function escape(event) {
+      if (event.key !== 'Escape') return;
+      clearTimeout(closeTimer.current);
+      setOpened(false);
+    }
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [active, closeOnEsc, hoverable]);
+  function open() {
+    clearTimeout(closeTimer.current);
+    setOpened(true);
+  }
+  function close() {
+    clearTimeout(closeTimer.current);
+    setOpened(false);
+  }
+  function leave() {
+    clearTimeout(closeTimer.current);
+    if (hoverable) closeTimer.current = setTimeout(close, 180);
+    else close();
+  }
   if (content == null || content === '') return children;
   const trigger = isValidElement(children) ? cloneElement(children, {
     'aria-describedby': active ? [children.props['aria-describedby'], id].filter(Boolean).join(' ') : children.props['aria-describedby'],
   }) : children;
+  const Content = hoverable ? 'div' : 'span';
   return <span className={['xa24-tooltip-host', className].filter(Boolean).join(' ')}
-    onMouseEnter={() => setOpened(true)} onMouseLeave={() => setOpened(false)}
-    onFocus={() => setOpened(true)} onBlur={() => setOpened(false)} onKeyDown={event => {
+    onMouseEnter={open} onMouseLeave={leave} onFocus={open} onBlur={close} onKeyDown={event => {
       if (closeOnEsc && event.key === 'Escape' && active) {
         event.stopPropagation();
-        setOpened(false);
+        close();
       }
     }}>
     <HaloHost as="span" style={{ display: 'contents' }} component={ETooltip}
       vueProps={{ controlled: true, modelValue: active, disabled: !active, placement: haloPlacement(position),
         transfer: Boolean(transferClassName), transferClassName }}
-      slots={{ content: <span id={id} role="tooltip">{content}</span> }}>{trigger}</HaloHost>
+      slots={{ content: <Content id={id} role="tooltip" onMouseEnter={hoverable ? open : undefined}
+        onMouseLeave={hoverable ? leave : undefined}>{content}</Content> }}>{trigger}</HaloHost>
   </span>;
 }
 

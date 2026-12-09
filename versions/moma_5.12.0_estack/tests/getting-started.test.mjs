@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminSections, canAccessPage, pageFromHash, pageWorkspace } from '../src/admin-v2/navigation.mjs';
+import { adminMenuSections, adminSections, canAccessPage, pageFromHash, pageWorkspace } from '../src/admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
 import { LOGIN_BASE, loginDestination, loginLocation } from '../src/login-navigation.mjs';
 import { readFileSync } from 'node:fs';
 import { parseOperationsGuide } from '../src/admin-v2/model-operations-guide.mjs';
+import { DEMO_BASE, PLANNING_BASE, prototypeProfile } from '../src/prototype-ui.mjs';
 
 test('engineering notes is the last operations group with role access and reloadable routes', () => {
   const group = adminSections.find(item => item.id === 'getting-started');
@@ -15,12 +16,18 @@ test('engineering notes is the last operations group with role access and reload
     assert.equal(visible.at(-1).id, 'getting-started');
   }
   assert.equal(group.title, '研发须知');
-  assert.deepEqual(group.items.map(item => item.label), ['平台术语']);
-  assert.equal(pageWorkspace('model-operations-guide'), 'operations');
+  assert.deepEqual(group.items.map(item => item.label), ['平台术语', '需求文档']);
   assert.equal(pageFromHash('#/admin-2/getting-started', '运营人员'), 'dashboard');
-  assert.equal(pageFromHash('#/admin-2/model-operations-guide', '运营人员'), 'model-operations-guide');
-  for (const role of ['平台管理员', '运营人员']) assert.equal(canAccessPage(role, 'model-operations-guide'), true);
-  for (const role of ['运维人员', '未知角色']) assert.equal(canAccessPage(role, 'model-operations-guide'), false);
+  for (const route of ['model-operations-guide', 'requirements-documents']) {
+    assert.equal(pageWorkspace(route), 'operations');
+    assert.equal(pageFromHash('#/admin-2/' + route, '运营人员'), route);
+    for (const role of ['平台管理员', '运营人员']) assert.equal(canAccessPage(role, route), true);
+    for (const role of ['运维人员', '未知角色']) assert.equal(canAccessPage(role, route), false);
+    for (const base of [DEMO_BASE, PLANNING_BASE]) {
+      const notes = adminMenuSections('operations', 'internal', prototypeProfile(base)).find(item => item.id === 'getting-started');
+      assert(notes.items.some(item => item.id === route));
+    }
+  }
 });
 
 test('guide parser preserves numbered steps across a field table', () => {

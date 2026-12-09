@@ -1,15 +1,14 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useChannelText } from './channel-language';
 import MarketCardDialogs from './MarketCardDialogs';
+import MarketCardExampleDialog from './MarketCardExampleDialog';
 import { marketCardIndex, marketCardServices, marketCardStatus, marketCardStatuses } from '../market-cards.mjs';
-import { appProfile, DEMO_BASE } from '../prototype-ui.mjs';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
-import AdminActionMenu from './AdminActionMenu';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import { useMemo, useRef, useState } from 'react';
 import { Button, Card, Empty, Input, InputNumber, RadioGroup, Space, Tabs, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
-import { ChevronDown } from 'lucide-react';
 import { IconBox, IconChevronRight, IconHandle, IconImageStroked, IconMicrophoneStroked, IconPlus, IconTextStroked, IconVideoStroked } from './xa24/HaloIcons.jsx';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -35,7 +34,6 @@ const filters = [
   { key: 'type', label: '模型类型', all: '全部模型类型', englishAll: 'All model types', options: Object.entries(MODEL_CATALOGUE_TYPES) },
 ];
 const visibilityColors = { preview: 'blue', gray: 'orange', formal: 'green' };
-const marketFilterKeys = ['q', 'type', 'visibility', 'page'];
 const apiExamplesTab = 'api-call-examples';
 const pageSize = 20;
 const cardSupplierLimit = 3;
@@ -116,7 +114,7 @@ function MarketCard({ model, services, groups, position, canReorder, savingOrder
         <MarketLogo key={profile.logo || ''} src={profile.logo}/>
         <div className="market-card-identity">
           <Typography.Title heading={6} component="h3" ellipsis={{ rows: 2, showTooltip: true }}>{model.name}</Typography.Title>
-          {services.map(service => <CopyId key={service.id} value={service.id} label="模型服务 ID" ellipsis={{showTooltip:true}}/>)}
+          {services.map(service => <CopyId key={service.id} value={modelServiceDisplayId(service.id)} label="模型服务 ID" ellipsis={{showTooltip:true}}/>)}
           <ModelCallIdentifiers services={services}/>
         </div>
         <Button theme="borderless" size="small" className="market-order-handle market-card-order"
@@ -162,11 +160,17 @@ function MarketCard({ model, services, groups, position, canReorder, savingOrder
 
 export default function ModelMarket({ activeTab, onNavigate, examples, ...live }) {
   const t = useChannelText();
-  const [demo, setDemo] = useState(null);
-  const savedFilters = useRef(null);
-  const props = demo ? { ...live, state: demo, conflict: false, transact: action => {
-    const next = commitAdminState(demo, action);
-    setDemo(next);
+  const savedCards = useMemo(() => marketCardIndex(live.state, orderedMarketModels(live.state)), [live.state]);
+  const [editedSamples, setEditedSamples] = useState(null);
+  const showSamples = !live.conflict && !live.state.storageError && !savedCards.length;
+  const currentRole = live.state.currentRole;
+  const sampleState = useMemo(() => {
+    if (!showSamples) return null;
+    return editedSamples ? { ...editedSamples, currentRole } : marketDemoState(currentRole);
+  }, [showSamples, currentRole, editedSamples]);
+  const props = sampleState ? { ...live, state: sampleState, transact: action => {
+    const next = commitAdminState(sampleState, action);
+    setEditedSamples(next);
     return next;
   }} : live;
   const ops = useOperations({ ...props, ...serviceOperationsUi }, 'model-market');
@@ -193,7 +197,8 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
   const search = query.trim().toLowerCase();
   const type = params.get('type'), visibility = params.get('visibility');
   const view = params.get('view') === 'cards' ? 'cards' : 'list';
-  const ordered = useMemo(() => marketCardIndex(props.state, orderedMarketModels(props.state)), [props.state]);
+  const ordered = useMemo(() => sampleState
+    ? marketCardIndex(sampleState, orderedMarketModels(sampleState)) : savedCards, [sampleState, savedCards]);
   const servicesById = useMemo(() => new Map(marketCardServices(props.state).map(service => [service.id, service])), [props.state]);
   const upstreamsById = useMemo(() => new Map(view === 'cards' && props.state.marketModelServices?.some(service => service.channelIds?.length)
     ? registeredServiceUpstreams(props.state).map(channel => [channel.id, channel]) : []), [props.state, view]);
@@ -231,16 +236,6 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
   const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const changePage = page => go({ page: page === 1 ? null : page }, { replace: true, preserveScroll: true });
   const changeFilters = patch => go({ ...patch, page: null }, { replace: true, preserveScroll: true });
-  const toggleDemo = () => ops.proceed(() => {
-    if (demo) {
-      setDemo(null);
-      go(savedFilters.current, { saved: true, replace: true, preserveScroll: true });
-      return;
-    }
-    savedFilters.current = Object.fromEntries(marketFilterKeys.map(key => [key, params.get(key)]));
-    setDemo(marketDemoState(live.state.currentRole));
-    go(Object.fromEntries(marketFilterKeys.map(key => [key, null])), { saved: true, replace: true, preserveScroll: true });
-  });
   const supplyModel = supplyDetail && ordered.find(row => row.id === supplyDetail.modelId);
   const supplyUpstreams = supplyModel ? linkedUpstreams(supplyModel) : [];
   const legacySupplyRows = supplyModel ? linkedSources(supplyModel).flatMap(({ model, providerId, channelId, service }) => {
@@ -299,30 +294,24 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
       requestAnimationFrame(() => button.focus());
     }
   };
-  const editAction = row => <Button size="small" theme="borderless" disabled={!ops.can || busy}
-    onClick={event => openCard('edit', row.cardId, event.currentTarget)}>{t('编辑信息')}</Button>;
-  const listActions = row => <Space spacing={12} className="market-list-actions">
-    {editAction(row)}
-    <AdminActionMenu label={`${row.name} ${t('更多', 'More')}`} disabled={!ops.can || busy} items={[
-      { key: 'link', name: t('关联模型服务'), onClick: button => openCard('link', row.cardId, button) },
-      { key: 'status', name: t('设置可见性'), onClick: button => openCard('status', row.cardId, button) },
-      { key: 'delete', name: t('删除'), type: 'danger', onClick: button => openCard('delete', row.cardId, button) },
-    ]}><span className="market-more-label">{t('更多', 'More')} <ChevronDown size={14} aria-hidden="true"/></span></AdminActionMenu>
-  </Space>;
-  const actions = row => <Space wrap>
-    {editAction(row)}
-    <Button size="small" theme="borderless" disabled={!ops.can || busy} onClick={event => openCard('link', row.cardId, event.currentTarget)}>{t('关联模型服务')}</Button>
-    <Button size="small" theme="borderless" disabled={!ops.can || busy} onClick={event => openCard('status', row.cardId, event.currentTarget)}>{t('设置可见性')}</Button>
+  const actions = (row, inList = false) => <Space wrap spacing={inList ? 10 : undefined} className={inList ? 'market-list-actions' : undefined}>
+    <Button size="small" theme="borderless" disabled={!ops.can || busy} title={inList ? t('编辑信息') : undefined}
+      onClick={event => openCard('edit', row.cardId, event.currentTarget)}>{t(inList ? '编辑' : '编辑信息')}</Button>
+    <Button size="small" theme="borderless" disabled={!ops.can || busy} title={inList ? t('关联模型服务') : undefined}
+      onClick={event => openCard('link', row.cardId, event.currentTarget)}>{inList ? t('关联服务', 'Link Services') : t('关联模型服务')}</Button>
+    {inList && examples && <Button size="small" theme="borderless" disabled={!ops.can || busy}
+      title={t('关联API 调用示例', 'Link API Call Example')}
+      onClick={event => openCard('link-example', row.cardId, event.currentTarget)}>{t('关联示例', 'Link Example')}</Button>}
+    <Button size="small" theme="borderless" disabled={!ops.can || busy} title={inList ? t('设置可见性') : undefined}
+      onClick={event => openCard('status', row.cardId, event.currentTarget)}>{t(inList ? '可见性' : '设置可见性')}</Button>
     <Button size="small" theme="borderless" type="danger" disabled={!ops.can || busy}
       onClick={event => openCard('delete', row.cardId, event.currentTarget)}>{t('删除')}</Button>
   </Space>;
   const cards = <>
-      {demo && <p className="market-demo-note" role="status">模拟数据仅用于当前页面，退出后清除。</p>}
       <div className="market-toolbar xa24-toolbar">
         <Space wrap spacing={4}>
           <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!ops.can || busy}
             onClick={event => openCard('create', null, event.currentTarget)}>{t('新建模型卡片')}</Button>
-          {appProfile.base === DEMO_BASE && <Button onClick={toggleDemo}>{t(demo ? '退出模拟' : '模拟数据')}</Button>}
         </Space>
         <Space wrap spacing={12} className="market-filters">
           <RadioGroup type="button" className="market-view-switch" aria-label={t("模型广场视图")}
@@ -359,7 +348,7 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
         </DndContext>
         <AdminPagination className="market-card-pagination" total={rows.length} pageSize={pageSize} currentPage={currentPage} onPageChange={changePage}/>
       </> : <Empty description={t(emptyMessage)}/> : <Table className="market-model-table" size="small" rowKey="id" dataSource={pageRows}
-        scroll={{ x: 'max(100%, 1128px)' }} pagination={{ pageSize, currentPage, total: rows.length, onPageChange: changePage }} empty={emptyMessage}
+        scroll={{ x: 'max(100%, 1054px)' }} pagination={{ pageSize, currentPage, total: rows.length, onPageChange: changePage }} empty={emptyMessage}
         onRow={row => ({
           className: dropTarget === row.id ? 'market-order-target' : undefined,
           onDragOver: event => {
@@ -375,7 +364,7 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
             void saveOrder(drag.id, positions.get(row.id), drag.revision);
           },
         })} columns={[
-        { title: '模型展示名称', width: 228, render: (_, row) => {
+        { title: '模型展示名称', width: 220, render: (_, row) => {
           const { logo, author } = modelProfileDraft(row);
           return <div className="market-list-model"><MarketLogo key={logo || ''} src={logo}/>
             <div className="market-list-identity">
@@ -384,17 +373,17 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
             </div>
           </div>;
         } },
-        { title: '可见性', width: 153, render: (_, row) => {
+        { title: '可见性', width: 100, render: (_, row) => {
           const status = marketCardStatus(row.card);
           return <span className="market-list-visibility" data-status={status}>{t(marketCardStatuses[status])}</span>;
         } },
-        { title: '模型类型', width: 145, render: (_, row) => t(MODEL_CATALOGUE_TYPES[modelCategory(row.type)] || row.type) },
-        { title: '序号', width: 109, render: (_, row) => orderButton(row) },
-        { title: '关联模型服务', width: 150, render: (_, row) => row.card.linked.length
+        { title: '模型类型', width: 112, render: (_, row) => t(MODEL_CATALOGUE_TYPES[modelCategory(row.type)] || row.type) },
+        { title: '序号', width: 72, render: (_, row) => orderButton(row) },
+        { title: '关联模型服务', width: 120, render: (_, row) => row.card.linked.length
           ? <Button size="small" theme="borderless" className="market-linked-count" onClick={event => openCard('link', row.cardId, event.currentTarget)}>{t('{count} 个', '{count}').replace('{count}', row.card.linked.length)}</Button>
           : t('未关联') },
-        { title: '可见范围', width: 173, render: (_, row) => scopeLabel(row.card, t) },
-        { title: '操作', width: 220, render: (_, row) => listActions(row) },
+        { title: '可见范围', width: 130, render: (_, row) => scopeLabel(row.card, t) },
+        { title: '操作', width: examples ? 300 : 240, render: (_, row) => actions(row, true) },
       ]}/>}
   </>;
   return <div className="semi-services admin-page-stack">
@@ -406,9 +395,10 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
         <Tabs.TabPane itemKey={apiExamplesTab} tab={t('API 调用示例')}>{examples}</Tabs.TabPane>
       </Tabs> : cards}
     </Card>
-    {!showExamples && cardDialog && (cardDialog.kind === 'create' || cardRow) && <MarketCardDialogs
-      key={cardDialog.kind + ':' + cardDialog.cardId} kind={cardDialog.kind} row={cardRow} state={props.state}
-      materials={materials} internal={props.internal} ops={ops} close={closeCard} open={openCard}/>}
+    {!showExamples && cardDialog && (cardDialog.kind === 'create' || cardRow) && (cardDialog.kind === 'link-example'
+      ? <MarketCardExampleDialog key={cardDialog.cardId} row={cardRow} revision={props.state.revision} ops={ops} close={closeCard}/>
+      : <MarketCardDialogs key={cardDialog.kind + ':' + cardDialog.cardId} kind={cardDialog.kind}
+        row={cardRow} state={props.state} materials={materials} internal={props.internal} ops={ops} close={closeCard} open={openCard}/>)}
     {!showExamples && supplyModel && <Modal title={t("服务商与上游模型")} description={supplyModel.name} wide centered onClose={() => !busy && closeSupplies()}
       footer={<Button disabled={busy} onClick={closeSupplies}>{t("关闭")}</Button>}>
       <div className="market-supply-detail">
@@ -416,7 +406,7 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
         {supplyUpstreams.length > 0 && <Table rowKey="id" dataSource={supplyUpstreams} pagination={false} columns={[
           { title: '服务商', render: (_, row) => row.channel.provider.name },
           { title: '上游模型 ID', render: (_, row) => <CopyId value={row.channel.upstreamModelId} label="上游模型 ID"/> },
-          { title: '模型服务 ID', render: (_, row) => <CopyId value={row.service.id} label="模型服务 ID"/> },
+          { title: '模型服务 ID', render: (_, row) => <CopyId value={modelServiceDisplayId(row.service.id)} label="模型服务 ID"/> },
           { title: '模型 ID', render: (_, row) => row.service.callId },
           { title: '售卖状态', render: (_, row) => <AdminStatus value={saleStages[row.service.saleStage] || saleStages.unlisted}/> },
         ]}/>}
@@ -424,7 +414,7 @@ export default function ModelMarket({ activeTab, onNavigate, examples, ...live }
           <Table rowKey={row => row.service.id} dataSource={legacySupplyRows} pagination={false}
             columns={[
               { title: '连接', render: (_, { entry }) => entry.channelName || props.state.providers.find(provider => provider.id === entry.providerId)?.name || '—' },
-              { title: '模型服务 ID', render: (_, { service }) => <CopyId value={service.id} label="模型服务 ID"/> },
+              { title: '模型服务 ID', render: (_, { service }) => <CopyId value={modelServiceDisplayId(service.id)} label="模型服务 ID"/> },
               { title: '模型 ID', render: (_, { service }) => service.callId || '待配置' },
               { title: '售卖状态', render: (_, { model, entry }) => <Space vertical align="start" spacing={4}><AdminStatus value={entry.salesPaused ? '已停售' : saleStages[offerStage(model, entry)]}/>{entry.callsEnabled === false && entry.channelUnavailableReason && <Typography.Text type="tertiary" size="small">{entry.channelUnavailableReason}</Typography.Text>}</Space> },
               ...(!supplyDetail.displayCard ? [{ title: '广场展示', render: (_, { entry }) => <MarketVisibility model={entry}/> },

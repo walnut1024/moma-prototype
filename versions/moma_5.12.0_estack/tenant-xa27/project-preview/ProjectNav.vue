@@ -8,7 +8,7 @@
           </button>
         </e-tooltip>
         <e-select class="project-nav__picker" :title="pickerLabel" :aria-label="pickerLabel"
-        :model-value="currentWorkspace?.id" :disabled="!activeWorkspaces.length"
+          :model-value="currentWorkspace?.id" :disabled="!activeWorkspaces.length"
           :placeholder="$t('xaSidebar.noProjects')" transfer transfer-class-name="xa-project-picker-options"
           @on-change="switchWorkspace(router, $event)">
           <template v-if="collapsed" #input>
@@ -59,12 +59,12 @@
 
 <script setup>
 import TenantNavItem from './TenantNavItem.vue'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
   availableWorkspaces, backToGlobal, canEnterConsole, canPlaceOrder, currentWorkspace, switchWorkspace, isEnterprise,
-  setActivityProjectScope, workspaceLocation
+  workspaceLocation
 } from './workspaceNavigation'
 
 defineProps({ collapsed: Boolean })
@@ -78,26 +78,20 @@ const personal = computed(() => !isEnterprise.value)
 const activeWorkspaces = computed(() => availableWorkspaces.value.filter(project => project.status === '正常'))
 const canEnter = computed(() => canEnterConsole.value)
 
-const inProjectScopeRoute = () => route.query.scope === 'project' || (route.name === 'workspace' && route.query.scope !== 'space')
-
-onMounted(() => setActivityProjectScope(isEnterprise.value))
-onBeforeUnmount(() => setActivityProjectScope(inProjectScopeRoute()))
-
 function isActive(key) {
   const view = route.params.view
-  const projectScope = route.query.scope === 'project'
   if (key === 'overview') return route.name === 'welcome' ||
     (!personal.value && route.name === 'workspace' && view === 'overview')
-  if (key === 'models') return ['modelSquareList', 'modelSquareDetails', 'modelDetail'].includes(route.name) && (personal.value || projectScope)
-  if (key === 'call') return route.name === 'experienceCenter' && (personal.value || projectScope)
+  if (key === 'models') return ['modelSquareList', 'modelSquareDetails', 'modelDetail'].includes(route.name)
+  if (key === 'call') return route.name === 'experienceCenter'
   if (key === 'keys') return personal.value ? route.name === 'apiKeyManage' : route.name === 'workspace' && view === 'keys'
-  if (key === 'usage') return route.name === 'statisticsList' && (personal.value || projectScope)
-  if (key === 'logs') return route.name === 'callLog' && (personal.value || projectScope)
-  if (key === 'order') return route.name === 'orderManageList' && (personal.value || projectScope)
-  if (key === 'route') return (route.name === 'smartRouteList' || route.name === 'smartRouteDetail') && (personal.value || projectScope)
-  if (key === 'ranking') return route.name === 'modelRanking' && (personal.value || projectScope)
-  if (key === 'calculator') return route.name === 'tokenCalculator' && (personal.value || projectScope)
-  if (key === 'tools') return route.name === 'toolAccess' && (personal.value || projectScope)
+  if (key === 'usage') return route.name === 'statisticsList'
+  if (key === 'logs') return route.name === 'callLog'
+  if (key === 'order') return route.name === 'orderManageList'
+  if (key === 'route') return route.name === 'smartRouteList' || route.name === 'smartRouteDetail'
+  if (key === 'ranking') return route.name === 'modelRanking'
+  if (key === 'calculator') return route.name === 'tokenCalculator'
+  if (key === 'tools') return route.name === 'toolAccess'
   return false
 }
 

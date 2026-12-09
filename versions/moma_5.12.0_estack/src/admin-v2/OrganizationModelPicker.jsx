@@ -1,3 +1,4 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useId, useState } from 'react';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import AdminTable from './AdminTable';
@@ -15,7 +16,7 @@ export function modelAuthorizationMatches(row, query) {
 export function AuthorizationServiceName({ row }) {
   return <div className="organization-model-service-name">
     <Typography.Text>{row.name}</Typography.Text>
-    <Typography.Text type="tertiary" size="small" ellipsis={{showTooltip:true}}>{row.serviceIds || '—'}</Typography.Text>
+    <Typography.Text type="tertiary" size="small" ellipsis={{showTooltip:true}}>{row.serviceIds ? row.serviceIds.split('、').map(modelServiceDisplayId).join('、') : '—'}</Typography.Text>
   </div>;
 }
 

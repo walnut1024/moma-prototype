@@ -252,4 +252,111 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.equal(reduced.status, 200, JSON.stringify(reduced.data));
   assert.equal(reduced.data.row.priorityGroups.length, 6);
   assert.equal(reduced.data.row.channels.length, 11);
+
+  await t.test('complexity routing updates all four tiers and protects saved service references', async () => {
+    const readApp = async () => (await request('/application', { cookie: chrome })).data;
+    const { complexityRouting: empty, planningComplexityRoutingSettings, revision } = await readApp();
+    assert.deepEqual(empty, {
+      tiers: { SIMPLE: [], MEDIUM: [], COMPLEX: [], REASONING: [] }, classifier: { type: 'heuristic' },
+    });
+    const emptyPlanningSettings = { customTechnicalKeywords: [], keywordTierRules: [] };
+    assert.deepEqual(planningComplexityRoutingSettings, emptyPlanningSettings);
+    const save = async (values, expectedRevision, operationId = resourceId('operation')) =>
+      request('/application/commands', { cookie: chrome, body: { operationId, expectedRevision,
+        action: { type: 'saveComplexityRouting', values } } });
+    const values = {
+      tiers: { ...empty.tiers, SIMPLE: [service.id], REASONING: [service.id] },
+      classifier: {
+        type: 'heuristic_v2',
+        successThreshold: 0.75,
+        dimensionWeights: { codePresence: 0.34 },
+        tierBoundaries: { simpleMedium: -0.1, mediumComplex: 0.4 },
+        tokenThresholds: { simple: 24 },
+      },
+    };
+    for (const patch of [
+      { classifier: { type: 'custom' } },
+      { classifier: { ...values.classifier, successThreshold: 1.1 } },
+      { classifier: { type: 'heuristic', dimensionWeights: { codePresence: '0.3' } } },
+      { classifier: { type: 'heuristic', dimensionWeights: { userDefined: 0.1 } } },
+      { classifier: { ...values.classifier, dimensionWeights: { tokenCount: -0.1 } } },
+      { classifier: { type: 'heuristic', tierBoundaries: { simpleMedium: -1.1 } } },
+      { classifier: { type: 'heuristic', tierBoundaries: { simpleMedium: 0.5 } } },
+      { classifier: { type: 'heuristic', tokenThresholds: { complex: 400.5 } } },
+      { classifier: { type: 'heuristic', tokenThresholds: { complex: 15 } } },
+      { tiers: { ...empty.tiers, SIMPLE: [service.id, service.id] } },
+    ]) assert.equal((await save({ ...values, ...patch }, revision)).status, 400);
+    for (const classifier of [
+      { type: 'llm', modelServiceId: service.id },
+      { type: 'oss_classifier', provider: 'jev', model: 'jev-latest' },
+    ]) {
+      const unavailable = await save({ ...values, classifier }, revision);
+      assert.equal(unavailable.status, 422);
+      assert.equal(unavailable.data.error.message, '该分类方式暂未开放');
+    }
+    for (const unavailable of [model.id, withSameName.id]) {
+      assert.equal((await save({ ...values, tiers: { ...empty.tiers, MEDIUM: [unavailable] } }, revision)).status, 422);
+    }
+    assert.equal((await readApp()).revision, revision);
+
+    const operationId = resourceId('operation');
+    const updated = await save(values, revision, operationId);
+    assert.equal(updated.status, 200, JSON.stringify(updated.data));
+    assert.deepEqual((await save(values, revision, operationId)).data, updated.data);
+    assert.equal((await save(empty, revision)).status, 409);
+    assert.deepEqual((await readApp()).complexityRouting, values);
+    const scoring = { ...values, classifier: { ...values.classifier, type: 'heuristic' } };
+    assert.equal((await save(scoring, (await readApp()).revision)).status, 200);
+    assert.deepEqual((await readApp()).complexityRouting, scoring);
+
+    const planningSettings = {
+      customTechnicalKeywords: ['Kafka'], keywordTierRules: [{ keywords: ['Kafka outage'], tier: 'REASONING' }],
+    };
+    const planRevision = (await readApp()).revision;
+    const incompletePlanningSave = await save({ ...scoring, classifier: {
+      ...scoring.classifier, customTechnicalKeywords: ['Kafka'],
+    } }, planRevision);
+    assert.equal(incompletePlanningSave.status, 400);
+    assert.equal((await save({ ...scoring, classifier: { ...scoring.classifier, ...planningSettings } }, planRevision)).status, 200);
+    const savedPlan = await readApp();
+    assert.deepEqual(savedPlan.complexityRouting, scoring);
+    assert.deepEqual(savedPlan.planningComplexityRoutingSettings, planningSettings);
+
+    const legacyDemo = { ...savedPlan.complexityRouting, tiers: { ...savedPlan.complexityRouting.tiers, REASONING: [] } };
+    assert.equal((await save(legacyDemo, savedPlan.revision)).status, 200);
+    const savedDemo = await readApp();
+    assert.deepEqual(savedDemo.complexityRouting, legacyDemo);
+    assert.deepEqual(savedDemo.planningComplexityRoutingSettings, planningSettings);
+
+    const orphanedRule = await save({ ...legacyDemo, classifier: { ...legacyDemo.classifier, ...planningSettings } }, savedDemo.revision);
+    assert.equal(orphanedRule.status, 400);
+    assert.equal(orphanedRule.data.error.message, '关键词直达规则的目标档位须至少配置一个模型服务');
+    assert.equal((await save({ ...legacyDemo, classifier: { ...legacyDemo.classifier, ...emptyPlanningSettings } }, savedDemo.revision)).status, 200);
+    const clearedPlan = await readApp();
+    assert.deepEqual(clearedPlan.complexityRouting, legacyDemo);
+    assert.deepEqual(clearedPlan.planningComplexityRoutingSettings, emptyPlanningSettings);
+
+    const stopped = await run(command('save', { ...afterRemoval, listed: false }, afterRemoval.revision));
+    assert.equal(stopped.status, 200, JSON.stringify(stopped.data));
+    const remove = () => run(command('delete', undefined, stopped.data.row.revision, service.id));
+    const referenced = await remove();
+    assert.equal(referenced.status, 409);
+    assert.equal(referenced.data.error.code, 'COMPLEXITY_ROUTING_REFERENCED');
+    const afterStop = (await readApp()).revision;
+    assert.equal((await save({ ...values, tiers: { ...values.tiers, COMPLEX: [service.id] } }, afterStop)).status, 422);
+    assert.equal((await save({ ...values, tiers: empty.tiers }, afterStop)).status, 200);
+
+    // Preserve a model reference saved before the classifier availability restriction.
+    const savedClassifier = { ...empty, classifier: { type: 'llm', modelServiceId: service.id } };
+    await db.batch([
+      db.prepare(`UPDATE model_workspace SET reference_json=json_set(reference_json,'$.complexityRouting',json(?)),
+        application_revision=application_revision+1 WHERE id=1`).bind(JSON.stringify(savedClassifier)),
+      db.prepare('UPDATE db_state SET commit_seq=commit_seq+1 WHERE id=1'),
+    ]);
+    assert.deepEqual((await readApp()).complexityRouting, savedClassifier);
+    assert.equal((await remove()).data.error.code, 'COMPLEXITY_ROUTING_REFERENCED');
+    assert.equal((await save(empty, (await readApp()).revision)).status, 200);
+    assert.equal((await remove()).status, 200);
+    assert.deepEqual((await readApp()).complexityRouting, empty);
+  });
 });

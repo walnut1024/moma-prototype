@@ -1,14 +1,10 @@
 <template>
   <TextExperience v-if="!isEnterprise || enabledModels.length" :key="experienceKey" ref="experience"
     :project-experience="online" @busy="busy = $event">
-    <template #toolbar>
-      <ExperienceModes :project-id="project?.id" />
-      <ProjectActivityScope v-if="isEnterprise" />
-    </template>
+    <template v-if="isEnterprise" #toolbar><ProjectActivityScope /></template>
   </TextExperience>
   <div v-else class="right-container workspace-ui workspace-content">
     <section class="xa-list">
-      <ExperienceModes :project-id="project?.id" />
       <ProjectActivityScope />
       <div class="table-empty experience-empty">
         <img :src="emptyIllustration" alt="" />
@@ -31,7 +27,6 @@ import { experienceModelOptions, streamExperience } from '@preview/projectExperi
 import { canManage } from './demo'
 import { activityScopeKey, currentWorkspace as project, isEnterprise, openWorkspaceManagement, workspaceState } from './workspaceNavigation'
 import ProjectActivityScope from './ProjectActivityScope.vue'
-import ExperienceModes from './ExperienceModes.vue'
 
 const route = useRoute()
 const { t } = useI18n()

@@ -1,3 +1,4 @@
+import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useChannelText } from './channel-language';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyId, Modal } from './ServiceUI';
@@ -157,7 +158,7 @@ export default function ModelPrices(props) {
   const columns = [
     {title:'模型服务名称 / 模型服务 ID',width:196,render:recordCell(row=><div className="sp-model-service">
       <Typography.Text link={{ href: detailHref(row) }}>{row.modelName}</Typography.Text>
-      <CopyId value={row.model_service_id} label="模型服务 ID" ellipsis={{showTooltip:true}}/>
+      <CopyId value={modelServiceDisplayId(row.model_service_id)} label="模型服务 ID" ellipsis={{showTooltip:true}}/>
     </div>)},
     {title:'模型 ID',width:151,render:recordCell(row=>row.callId ? <CopyId value={row.callId} label="模型 ID" ellipsis={{showTooltip:true}}/> : '待配置')},
     { title:'服务状态',width:106,render:(_,row)=>row.unavailable ? '—' : <AdminStatus value={serviceStatus(row.service)}/> },
@@ -191,7 +192,10 @@ export default function ModelPrices(props) {
   return <div className="admin-page-stack semi-services">
     {(!detail || !service?.independent || service.unavailable) && <ModelModuleHeading module="prices" className={detail ? 'xa24-detail-header' : 'xa24-entry-header'}
       artwork={detail ? undefined : artwork} title={service?.name || pageTitle}
-      description={pricingOnly ? null : !detail ? (graySales
+      description={pricingOnly ? (detail ? null : translateLabel(
+        '配置各模型服务的单价。员工使用模型时，系统按实际用量和对应单价计算消耗的额度。',
+        'Set a unit price for each model service. When employees use a model, the system calculates quota consumption based on actual usage and the corresponding unit price.',
+      )) : !detail ? (graySales
         ? translateLabel('查看模型售卖状态，配置价格和销售范围。', 'Review sale status, configure pricing and sales scope.')
         : translateLabel('查看模型售卖状态和销售对象，配置模型刊例价。', 'Review sale status and audience, and configure list prices.')) : undefined}>
       {detail && <div className="sp-actions">{detailActions}</div>}
@@ -205,7 +209,7 @@ export default function ModelPrices(props) {
     </Card> : <Card>
       <div className="ss-body">
       <div className="ss-section-bar"><Typography.Title heading={5}>{translateLabel("模型售卖")}</Typography.Title>{saleActions(service)}</div>
-      <Descriptions data={[{key:'模型服务 ID',value:<CopyId value={service.model_service_id} label="模型服务 ID"/>},{key:'模型编码',value:service.canonical_slug},{key:'模型 ID',value:service.callId || '待配置'},{key:'服务状态',value:<AdminStatus value={serviceStatus(service.service)}/>},{key:'售卖状态',value:<Space><AdminStatus value={service.status}/>{!service.price && <AdminStatus value="不可售"/>}</Space>},{key:'模型刊例价版本',value:service.price?`v${service.price.version}`:'待配置'}]}/>
+      <Descriptions data={[{key:'模型服务 ID',value:<CopyId value={modelServiceDisplayId(service.model_service_id)} label="模型服务 ID"/>},{key:'模型编码',value:service.canonical_slug},{key:'模型 ID',value:service.callId || '待配置'},{key:'服务状态',value:<AdminStatus value={serviceStatus(service.service)}/>},{key:'售卖状态',value:<Space><AdminStatus value={service.status}/>{!service.price && <AdminStatus value="不可售"/>}</Space>},{key:'模型刊例价版本',value:service.price?`v${service.price.version}`:'待配置'}]}/>
       <Tabs activeKey={tab} keepDOM={false} onChange={tab=>go({tab,edit:null},{preserveScroll:true})}>
         <Tabs.TabPane itemKey="pricing" tab={translateLabel("模型刊例价配置")}><div className="ss-tab-content ss-body"><CommercialDialog key={service.id+params.get('edit')} state={state} model={model} providerId={key} ops={ops} readOnly={readOnly || params.get('edit')!=='1'} onEdit={()=>go({edit:'1'},{preserveScroll:true})} close={()=>ops.proceed(()=>go({edit:null},{saved:true,preserveScroll:true}))}/></div></Tabs.TabPane>
         <Tabs.TabPane itemKey="scope" tab={translateLabel("销售对象")}>

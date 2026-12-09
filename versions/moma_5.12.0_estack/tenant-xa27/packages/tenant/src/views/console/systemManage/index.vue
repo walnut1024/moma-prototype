@@ -8,142 +8,40 @@
       <div class="settings-section">
         <div class="section-label">{{ $t('menu.projectSpace') }}</div>
         <e-select
-          v-model="selectedProjectId"
+          :model-value="selectedProjectId"
           transfer
           :placeholder="$t('common.selectPlaceholder')"
+          :disabled="projectList.length < 2"
           @on-change="onProjectChange"
         >
           <e-option
             v-for="project in projectList"
-            :key="project.projectId"
-            :value="project.projectId"
+            :key="project.id"
+            :value="project.id"
           >
-            {{ project.projectName || project.name || project.projectId }}
+            {{ project.name }}
           </e-option>
         </e-select>
       </div>
 
       <div class="settings-section">
         <div class="section-label">{{ $t('menu.resourcePool') }}</div>
-        <e-select
-          v-model="selectedPoolId"
-          transfer
-          :placeholder="$t('common.selectPlaceholder')"
-          @on-change="onPoolChange"
-        >
-          <e-option
-            v-for="pool in poolList"
-            :key="pool.poolId"
-            :value="pool.poolId"
-          >
-            {{ pool.poolName || pool.region || pool.poolId }}
-          </e-option>
-        </e-select>
+        <e-select disabled :placeholder="resourcePoolLabel" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { queryECSCProjectList } from '@/api/attachProject'
-import { queryECSCPoolList } from '@/api/newOrder'
-import {
-  normalizeProject,
-  normalizePool,
-  extractPoolsFromTree,
-  getArrayPayload,
-  getECSCProjectListParams,
-  getECSCPoolListParams
-} from '@/utils/momaContext'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { availableWorkspaces, currentWorkspace, switchWorkspace } from '@workspace/workspaceNavigation'
 
 const router = useRouter()
-const route = useRoute()
-
-const poolList = ref([])
-const projectList = ref([])
-const selectedPoolId = ref('')
-const selectedProjectId = ref('')
-
-const getSavedProjectInfo = () => {
-  try {
-    return JSON.parse(sessionStorage.getItem('projectInfo') || '{}')
-  } catch (e) {
-    return {}
-  }
-}
-
-const loadProjectList = async () => {
-  const cached = sessionStorage.getItem('momaProjectList')
-  if (cached) {
-    try {
-      projectList.value = JSON.parse(cached)
-      return
-    } catch (e) {
-      // 缓存解析失败，回退到 API 请求
-    }
-  }
-  const res = await queryECSCProjectList(getECSCProjectListParams()).catch(() => null)
-  projectList.value = getArrayPayload(res)
-    .map(normalizeProject)
-    .filter((project) => project.projectId)
-}
-
-const loadPoolList = async (projectId) => {
-  if (!projectId) {
-    poolList.value = []
-    return
-  }
-  const cached = sessionStorage.getItem('momaPoolList')
-  if (cached) {
-    try {
-      poolList.value = JSON.parse(cached)
-      return
-    } catch (e) {
-      // 缓存解析失败，回退到 API 请求
-    }
-  }
-  const res = await queryECSCPoolList(getECSCPoolListParams(projectId)).catch(() => null)
-  const rawPools = extractPoolsFromTree(res) || getArrayPayload(res)
-  poolList.value = rawPools.map(normalizePool).filter((pool) => pool.poolId)
-}
-
-const reloadPageWithContext = (overrides = {}) => {
-  const query = {
-    ...route.query,
-    ...(overrides.estackProjectId !== undefined ? { estackProjectId: overrides.estackProjectId || undefined } : {}),
-    ...(overrides.poolId !== undefined ? { poolId: overrides.poolId || undefined } : {})
-  }
-  delete query.projectId
-  if (overrides.poolId === undefined && Object.prototype.hasOwnProperty.call(overrides, 'poolId')) {
-    delete query.poolId
-  }
-  const { href } = router.resolve({ path: route.path, query })
-  window.location.href = href
-}
-
-const onPoolChange = (poolId) => {
-  reloadPageWithContext({ poolId })
-}
-
-const onProjectChange = (projectId) => {
-  reloadPageWithContext({ estackProjectId: projectId, poolId: undefined })
-}
-
-const restoreContextFromStorage = () => {
-  const savedProjectInfo = getSavedProjectInfo()
-  selectedProjectId.value = savedProjectInfo.ecscProjectId || savedProjectInfo.projectId || ''
-  selectedPoolId.value = sessionStorage.getItem('pool_id') || ''
-
-  loadProjectList().then(() => {
-    return loadPoolList(selectedProjectId.value)
-  })
-}
-
-onMounted(() => {
-  restoreContextFromStorage()
-})
+const projectList = computed(() => availableWorkspaces.value.filter(project => project.status === '正常'))
+const selectedProjectId = computed(() => currentWorkspace.value?.id || '')
+const resourcePoolLabel = computed(() => currentWorkspace.value?.resourcePool || '—')
+const onProjectChange = projectId => switchWorkspace(router, projectId)
 </script>
 
 <style lang="scss" scoped>

@@ -10,11 +10,10 @@ import { chinaRegions, industries } from './admin-v2/enterprise-options';
 import { maskMemberPhone } from './member-phone.mjs';
 import { authRoute, applicationErrors } from './auth-state.mjs';
 import { useTenantData } from './useTenantData';
-import { marketRequest } from './CloudMarket';
+import { MARKET_EVENT, marketRequest } from './CloudMarket';
 import './auth.css';
 
 const AccountCenter = lazy(() => import('./AccountCenter'));
-const AdminAccountBanner = lazy(() => import('./admin-v2/AdminAccountBanner.jsx'));
 
 const isPublicAuthRoute = route => ['login','password','invite'].includes(route);
 export function useAuthNavigation() {
@@ -23,25 +22,39 @@ export function useAuthNavigation() {
   const adminRoute = hash.startsWith('#/admin');
   const returnTo=useRef(authRoute(location.hash)?'':location.pathname+location.search+location.hash);
   const route=authRoute(hash);
+  const shouldCheckAdmin = adminRoute || (!route && !location.pathname.includes('/order/serviceOrder'));
   useEffect(()=>{const sync=()=>setHash(location.hash);addEventListener('hashchange',sync);return()=>removeEventListener('hashchange',sync);},[]);
   useEffect(()=>{
-    if (!adminRoute) {
+    if (!shouldCheckAdmin) {
       setAdminSession(null);
       return;
     }
-    const controller=new AbortController();
-    const refresh=()=>cloudAdminRequest('/auth/me',{signal:controller.signal})
-      .then(({account}) => {
-        if (!controller.signal.aborted) setAdminSession({ account });
+    let controller;
+    const refresh = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void cloudAdminRequest('/auth/me', { signal: request.signal }).then(({ account }) => {
+        if (!request.signal.aborted) setAdminSession({ account, adminRoute });
       }, error => {
-        if (controller.signal.aborted) return;
+        if (request.signal.aborted) return;
+        setAdminSession({ account: null, adminRoute });
         if (error.status === 401 && location.hash.startsWith('#/admin')) openLogin();
-        else setAdminSession({ account: null });
       });
-    void refresh();
+    };
+    const onSessionChange = event => {
+      if (event.detail === 'logout') {
+        controller?.abort();
+        setAdminSession({ account: null, adminRoute });
+      } else if (['login', 'switch'].includes(event.detail)) {
+        refresh();
+      }
+    };
+    refresh();
     addEventListener('focus',refresh);
-    return()=>{controller.abort();removeEventListener('focus',refresh);};
-  },[adminRoute]);
+    addEventListener(MARKET_EVENT,onSessionChange);
+    return()=>{controller?.abort();removeEventListener('focus',refresh);removeEventListener(MARKET_EVENT,onSessionChange);};
+  },[adminRoute,shouldCheckAdmin]);
   const requireLogin=useCallback(()=>{if(!isPublicAuthRoute(authRoute(location.hash))&&!location.hash.startsWith('#/admin'))openLogin();},[]);
   const navigate=(target,params='')=>{
     if(!authRoute(location.hash))returnTo.current=location.pathname+location.search+location.hash;
@@ -52,7 +65,7 @@ export function useAuthNavigation() {
     if(location.pathname!==LOGIN_BASE)location.assign(LOGIN_BASE+next);else location.hash=next;
   };
   const close=()=>location.assign(loginReturn(new URLSearchParams(location.hash.split('?')[1]||'').get('returnTo'))||loginReturn(returnTo.current)||LOGIN_BASE);
-  return {route,requiresSession:!isPublicAuthRoute(route),params:new URLSearchParams(hash.split('?')[1]||''),navigate,close,requireLogin,adminAccount:adminSession?.account,checkingAdmin:adminRoute && !adminSession};
+  return {route,requiresSession:!isPublicAuthRoute(route),params:new URLSearchParams(hash.split('?')[1]||''),navigate,close,requireLogin,adminAccount:adminSession?.account,checkingAdmin:adminRoute && !adminSession?.adminRoute};
 }
 
 export function CustomerSessionGate({auth,market}) {
@@ -67,11 +80,8 @@ export function CustomerSessionGate({auth,market}) {
   </section>;
 }
 
-export function AuthBanner({ auth, market, onSwitchSpace, demoHref, admin = false }) {
+export function AuthBanner({ auth, market, onSwitchSpace, demoHref }) {
   const [open,setOpen]=useState(false), [switching,setSwitching]=useState(false);
-  if (admin) return auth.adminAccount ? <Suspense fallback={null}>
-    <AdminAccountBanner account={auth.adminAccount} logout={() => market.logout()}/>
-  </Suspense> : null;
   async function switchSpace(id) {
     if (switching || id===market.tenant.id) return;
     setSwitching(true);

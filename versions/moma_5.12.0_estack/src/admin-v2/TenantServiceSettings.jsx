@@ -1,6 +1,6 @@
 import { useChannelText } from './channel-language';
 import { useRef, useState } from 'react';
-import { Banner, Button, Input, Select, Space, Tag, Toast, Typography } from './xa24/HaloUI.jsx';
+import { Banner, Button, Input, Select, Space, Toast, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import { activeCustomer } from '../service-access.mjs';
@@ -37,10 +37,10 @@ function TenantModelAuthorizationDemo({ state, tenant, ...props }) {
     const { changes:[{changes}] } = tenantServiceTransaction(demoState,action,Date.now(),state.admins?.find(row=>row.id===state.adminSession?.accountId)?.name);
     setDemo({...demo, tenants:[{...demoTenant,...changes}]});
   };
-  return <TenantServicePanel {...props} state={demoState} tenant={demoTenant} transact={demoTransact} simulated/>;
+  return <TenantServicePanel {...props} state={demoState} tenant={demoTenant} transact={demoTransact}/>;
 }
 
-function TenantServicePanel({ state, tenant, section, canWrite, transact, simulated, organizationView }) {
+function TenantServicePanel({ state, tenant, section, canWrite, transact, organizationView }) {
   const translateLabel = useChannelText();
   const [editor,setEditor] = useState(null);
   const [query,setQuery] = useState('');
@@ -132,7 +132,6 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
               {translateLabel('批量移除', 'Remove selected')}
             </Button>
           </>}
-          {simulated && <Tag color="blue" size="small">{translateLabel('模拟数据', 'Simulated data')}</Tag>}
         </Space>
         <Input className="organization-model-search" value={query} showClear onChange={search} suffix={<IconSearch aria-hidden="true"/>}
           aria-label={translateLabel(modelSearchPlaceholder, 'Search by service name, model ID, or service ID')}
@@ -159,7 +158,6 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, simula
         <Input className="admin-list-search" aria-label="搜索已授权的模型服务" prefix={<IconSearch aria-hidden="true"/>}
           placeholder="搜索模型服务名称或模型 ID" value={query} onChange={value=>{setQuery(value);setPage(1);}} showClear/>
         <Space wrap>
-          {simulated && <Tag color="blue" size="small">{translateLabel('模拟数据', 'Simulated data')}</Tag>}
           {writable && <Button theme="solid" onClick={authorize}>{translateLabel("授权模型服务")}</Button>}
         </Space>
       </div>

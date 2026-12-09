@@ -1,0 +1,349 @@
+.xa24-admin .complexity-classifier {
+  display: grid;
+  gap: 12px;
+  margin-block-end: var(--xa24-page-gap);
+  padding-block-end: var(--xa24-page-gap);
+  border-block-end: 1px solid var(--xa24-divider);
+}
+
+.xa24-admin .complexity-classifier-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.xa24-admin .complexity-classifier-row .complexity-classifier-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 6px 8px;
+}
+
+.xa24-admin .complexity-classifier-controls .complexity-classifier-field {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.xa24-admin .complexity-classifier-controls .xa24-select-host {
+  inline-size: 210px;
+  max-inline-size: 100%;
+}
+
+.xa24-admin .complexity-classifier-row .complexity-classifier-field label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.xa24-admin .complexity-classifier-controls .complexity-classifier-label,
+.xa24-admin .complexity-classifier-algorithm-label {
+  min-block-size: 24px;
+}
+
+.xa24-admin .complexity-classifier-algorithm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.xa24-admin .complexity-classifier-algorithm-label .complexity-classifier-comparison-trigger {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  color: var(--xa24-muted);
+}
+
+.xa24-admin .complexity-classifier-comparison-trigger svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.xa24-admin :is(.complexity-classifier-comparison-trigger, .complexity-classifier-comparison):focus-visible {
+  outline: 2px solid var(--xa24-primary);
+  outline-offset: 2px;
+}
+
+.xa24-admin .complexity-classifier-row .complexity-classifier-algorithm .xa24-select-host {
+  flex: 0 1 210px;
+  min-inline-size: 0;
+}
+
+.xa24-admin .complexity-classifier-algorithm-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+.xa24-admin .complexity-classifier-overview {
+  margin: 0;
+  column-gap: 24px;
+}
+
+.xa24-admin .complexity-classifier-overview :is(dt, dd) {
+  margin: 0;
+}
+
+.xa24-admin .complexity-classifier-overview dt {
+  color: var(--xa24-muted);
+}
+
+.xa24-admin .complexity-classifier-overview dd {
+  font-weight: 500;
+}
+
+.xa24-admin .complexity-classifier-comparison-dialog .haloe-modal-body {
+  overscroll-behavior: contain;
+}
+
+.xa24-admin .complexity-classifier-comparison {
+  display: grid;
+  min-inline-size: 0;
+  gap: 12px;
+}
+
+.xa24-admin .complexity-classifier-comparison-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.xa24-admin .complexity-classifier-comparison-table caption {
+  padding-block-end: 8px;
+  text-align: start;
+  font-weight: 600;
+  color: inherit;
+}
+
+.xa24-admin .complexity-classifier-comparison-table :is(th, td) {
+  padding: 8px;
+  border: 1px solid var(--xa24-divider);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.xa24-admin .complexity-classifier-comparison-table th {
+  font-weight: 500;
+}
+
+.xa24-admin .complexity-classifier-comparison-table thead th {
+  background: var(--xa24-page-bg);
+}
+
+.xa24-admin .complexity-classifier-comparison-table thead th:first-child {
+  inline-size: 24%;
+}
+
+.xa24-admin .complexity-parameters {
+  position: relative;
+  display: grid;
+  gap: 16px;
+}
+
+.xa24-admin .complexity-parameters-reset {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.xa24-admin .complexity-parameters fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 0 16px;
+  border: 0;
+  border-block-end: 1px solid var(--xa24-divider);
+}
+
+.xa24-admin .complexity-parameters fieldset:last-child {
+  border-block-end: 0;
+}
+
+.xa24-admin .complexity-parameters legend {
+  margin-block-end: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-parameters-reset + fieldset legend {
+  padding-block: 6px;
+  padding-inline-end: 96px;
+}
+
+.xa24-admin .complexity-parameters-hint {
+  margin: 0 0 8px;
+  color: var(--xa24-muted);
+  font-size: 12px;
+}
+
+.xa24-admin .complexity-parameters-hint:last-child {
+  margin: 8px 0 0;
+}
+
+.xa24-admin .complexity-weight-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-block-end: 10px;
+}
+
+.xa24-admin .complexity-weight-settings .complexity-parameters-hint {
+  margin: 0;
+}
+
+.xa24-admin .complexity-weight-balance-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.xa24-admin .complexity-weight-list,
+.xa24-admin .complexity-keyword-rules {
+  display: grid;
+  gap: 8px;
+}
+
+.xa24-admin .complexity-weight-row,
+.xa24-admin .complexity-keyword-rule {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+}
+
+.xa24-admin .complexity-weight-row {
+  grid-template-columns: minmax(96px, 1fr) minmax(0, 2fr) 78px;
+}
+
+.xa24-admin .complexity-weight-row input[type="range"] {
+  min-inline-size: 0;
+  min-block-size: 30px;
+  margin: 0;
+}
+
+.xa24-admin .complexity-weight-row input[aria-invalid="true"] {
+  outline: 1px solid var(--xa24-danger, #b42318);
+  outline-offset: 1px;
+}
+
+.xa24-admin .complexity-weight-total {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: 12px;
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-weight-total output[data-balanced="true"] {
+  color: var(--xa24-success, #08805d);
+}
+
+.xa24-admin .complexity-weight-total output {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4px 10px;
+  text-align: end;
+}
+
+.xa24-admin .complexity-weight-total output small {
+  color: var(--xa24-muted);
+  font-weight: 400;
+}
+
+.xa24-admin .complexity-parameter-thresholds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 10px;
+}
+
+.xa24-admin .complexity-parameter-number {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.xa24-admin .complexity-parameter-number .haloe-input-number {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.xa24-admin .complexity-keyword-rules:not(:empty) {
+  margin-block-end: 8px;
+}
+
+.xa24-admin .complexity-keyword-rule {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .9fr) auto;
+}
+
+.xa24-admin .complexity-keyword-rule .xa24-select-host {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.xa24-admin .complexity-keyword-tags .xa24-space > .xa24-control {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.xa24-admin .complexity-keyword-tags .haloe-tag {
+  block-size: auto;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.xa24-admin .complexity-parameters-error {
+  margin: 0;
+  color: var(--xa24-danger, #b42318);
+  font-size: 12px;
+}
+
+.xa24-admin .complexity-parameters-apply-error {
+  flex: 1 1 180px;
+  align-self: center;
+}
+
+.xa24-admin .complexity-classifier-field label {
+  font-weight: 500;
+}
+
+.xa24-admin :is(.complexity-routing-tab-label, .complexity-classifier-label) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+}
+
+.xa24-admin :is(.complexity-routing-tab-label, .complexity-classifier-label) svg {
+  width: 14px;
+  height: 14px;
+  color: var(--xa24-muted, #606772);
+}
+
+:is(.complexity-routing-tooltip, .complexity-classifier-tooltip) {
+  z-index: 3300 !important;
+}
+
+:is(.complexity-routing-tooltip, .complexity-classifier-tooltip) .haloe-tooltip-inner {
+  max-width: min(430px, calc(100vw - 24px));
+  padding: 10px 12px;
+  line-height: 1.55;
+  white-space: normal;
+}
+
+:is(.complexity-routing-tooltip, .complexity-classifier-tooltip) .haloe-tooltip-inner {
+  box-sizing: border-box;
+}
+
+.complexity-classifier-help {
+  display: grid;
+  gap: 4px;
+}

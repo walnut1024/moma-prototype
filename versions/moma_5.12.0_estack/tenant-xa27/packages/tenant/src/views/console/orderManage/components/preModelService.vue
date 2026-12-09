@@ -9,6 +9,11 @@
             @click="orderPreModelHour"
             >{{ $t('orderManage.orderNow') }}</e-button
           >
+          <e-tooltip :content="$t('orderManage.operationsOnlyUnsubscribe')" transfer>
+            <e-button type="secondary" class="icon-time" no-border disabled>
+              {{ $t('orderManage.batchUnsubscribe') }}
+            </e-button>
+          </e-tooltip>
         </div>
         <div>
           <e-input
@@ -201,6 +206,16 @@
                     <span>{{ $t('orderManage.modelObservation') }}</span>
                   </e-tooltip>
                 </e-dropdown-item>
+                <e-dropdown-item name="modifyTime" disabled>
+                  <e-tooltip :content="$t('orderManage.noPaygExpiration')" placement="left" transfer>
+                    <span>{{ $t('orderManage.extendExpireTime') }}</span>
+                  </e-tooltip>
+                </e-dropdown-item>
+                <e-dropdown-item name="unsubscribe" disabled>
+                  <e-tooltip :content="$t('orderManage.operationsOnlyUnsubscribe')" placement="left" transfer>
+                    <span>{{ $t('orderManage.unsubscribe') }}</span>
+                  </e-tooltip>
+                </e-dropdown-item>
               </e-dropdown-menu>
             </template>
           </e-dropdown>
@@ -371,6 +386,7 @@ const getOrderList = (init, showLoading) => {
       tableData.value = (res?.dataRows || []).map((item) => {
         return {
           ...item,
+          _disabled: true,
           scenes: toSortScenes(item.scenes)
         }
       })
@@ -458,6 +474,7 @@ const tableData = ref([])
 const allTotalSize = ref(0)
 
 const columns = computed(() => [
+  { type: 'selection', width: 60, align: 'center', fixed: 'left' },
   {
     title: t('orderManage.column.specName'),
     key: 'chaGroupName',

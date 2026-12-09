@@ -82,6 +82,7 @@ export default defineConfig(({ mode }) => {
   return {
     root,
     base,
+    cacheDir: path.join(root, 'node_modules', '.vite', edition),
     envPrefix: [],
     define: {
       'import.meta.env.VITE_MOMA_XA27': 'true',

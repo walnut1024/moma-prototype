@@ -38,9 +38,9 @@ function templateSummary(settings, template) {
   return { id, protocol, mode, ...(custom && { custom }), snippets: readSnippets(settings, template) };
 }
 
-export async function readPublicCallExampleSnippets(db) {
-  const settings = await readTemplateSettings(db, templateKey(publicTemplate.id) + ':');
-  return readSnippets(settings, publicTemplate).filter(({ code }) => code);
+export async function readPublicCallExampleSnippets(db, template = publicTemplate) {
+  const settings = await readTemplateSettings(db, templateKey(template.id) + ':');
+  return readSnippets(settings, template).filter(({ code }) => code);
 }
 
 export async function readCallExampleTemplate(db, id) {

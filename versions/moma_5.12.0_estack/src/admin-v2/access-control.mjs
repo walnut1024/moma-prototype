@@ -6,7 +6,7 @@ export function adminProjectHref(filters = {}) {
 }
 
 export function adminProjectListHref(filters, tenant) {
-  if (!tenant) return '#/admin-2/tenants';
+  if (!tenant) return tenantListHref();
   if (tenant.type === '个人') return tenantHref(tenant);
   const params = new URLSearchParams(filters);
   const patch = {tab:'projects'};
@@ -27,7 +27,7 @@ export function adminProjectRouteRedirect(path, filters, enterpriseProjects, fin
   const params = new URLSearchParams(filters);
   if (!enterpriseProjects && /^#\/admin-2\/tenants\/?$/.test(path) && !params.has('personal') && params.get('tab') === 'projects') {
     for (const key of ['tab', 'projectQuery', 'projectPage', 'projectSize']) params.delete(key);
-    return '#/admin-2/tenants' + (params.size ? '?' + params : '');
+    return params.size ? '#/admin-2/tenants?' + params : tenantListHref();
   }
 
   const projectRoute = enterpriseProjects ? /^#\/admin-2\/projects\/?$/ : /^#\/admin-2\/projects(?:\/|$)/;
@@ -35,7 +35,7 @@ export function adminProjectRouteRedirect(path, filters, enterpriseProjects, fin
 
   const tenant = findTenant();
   if (!enterpriseProjects && tenant?.type !== '个人') {
-    return tenant ? tenantHref(tenant) : '#/admin-2/tenants';
+    return tenant ? tenantHref(tenant) : tenantListHref();
   }
   return params.get('project') ? null : adminProjectListHref(params, tenant);
 }
@@ -45,6 +45,11 @@ export function tenantListHref(filters) {
   for (const key of ['projectQuery', 'projectPage', 'projectSize']) params.delete(key);
   params.set('view', 'list');
   return '#/admin-2/tenants?' + params;
+}
+
+export function defaultTenantHref(hash, firstUnit) {
+  if (!firstUnit || !/^#\/admin-2\/tenants\/?\??$/.test(hash)) return null;
+  return tenantHref(firstUnit);
 }
 
 export function tenantHref(tenant, patch = {}, filters) {

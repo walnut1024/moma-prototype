@@ -17,14 +17,14 @@
           !modelInfo.subscribeRequired || // 无需订购 → 禁用
           (modelInfo.domainType === 'TEXT' && tokenNum !== 0) || // TEXT模型：token未用尽 → 禁用
           (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0] == 'AUDIO_GENERATION_TEXT' && remainVoiceChart !== 0) || // SPEECH-TTS：字符余量未用尽 → 禁用
-          (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0].startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration !== 0) // SPEECH-ASR：时长余量未用尽 → 禁用
+          (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0]?.startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration !== 0) // SPEECH-ASR：时长余量未用尽 → 禁用
         "
       >
         <template #content>
           <div
             v-if="
               (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0] == 'AUDIO_GENERATION_TEXT' && remainVoiceChart == 0) ||
-              (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0].startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration == 0)
+              (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0]?.startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration == 0)
             "
           >
             {{ $t('explore.modelSquare.pleaseGoTo') }}
@@ -70,14 +70,14 @@
           !modelInfo.subscribeRequired || // 无需订购 → 禁用
           (modelInfo.domainType === 'TEXT' && tokenNum !== 0) || // TEXT模型：token未用尽 → 禁用
           (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0] == 'AUDIO_GENERATION_TEXT' && remainVoiceChart !== 0) || // SPEECH-TTS：字符余量未用尽 → 禁用
-          (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0].startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration !== 0) // SPEECH-ASR：时长余量未用尽 → 禁用
+          (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0]?.startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration !== 0) // SPEECH-ASR：时长余量未用尽 → 禁用
         "
       >
         <template #content>
           <div
             v-if="
               (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0] == 'AUDIO_GENERATION_TEXT' && remainVoiceChart == 0) ||
-              (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0].startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration == 0)
+              (modelInfo.domainType === 'SPEECH' && modelInfo.subTypes[0]?.startsWith('AUDIO_COMPREHENSION') && remainVoiceDuration == 0)
             "
           >
             {{ $t('explore.modelSquare.pleaseGoTo') }}
@@ -225,6 +225,8 @@
 
 <script setup>
 import { originUrl, pageUrl } from '@moma/shared'
+import { EMessage } from '@cmss-bfs/haloe'
+import { modelExperienceHref } from '@preview/market.js'
 import { opLink } from '@/utils/opLink'
 import { useAppConfig } from '@/utils/appConfig'
 import { onMounted, ref, computed } from 'vue'
@@ -251,9 +253,6 @@ const props = defineProps({
   hasVoiceEnd: Boolean
 })
 const emit = defineEmits(['onChangePool', 'openForbiddenModal', 'openMarketModal', 'onApiCall'])
-const currentProjectId = computed(() => {
-  return route.query.projectId
-})
 const domainType = computed(() => {
   return props.modelInfo.domainType
 })
@@ -300,40 +299,9 @@ const getDisabled = (model = props.modelInfo) => {
 }
 
 const onGoExp = (item, enableSearch = false) => {
-  if (getDisabled()) {
-    return
-  }
-  // 优先选择已付费资源池模型实例
-  const inferenceId =
-    item.inferenceIds.find((inference) => inference.creditSubscribed || inference.planSubscribed)?.inferenceId || item.inferenceIds[0]?.inferenceId
-  const inferenceName = item.modelName
-  const defaultProjectId = currentProjectId.value
-  const poolId = route.query.poolId
-  let url = `${originUrl(config.textExperience)}console/experienceCenter?inferenceId=${inferenceId}&inferenceName=${inferenceName}&enableSearch=${enableSearch}&projectId=${defaultProjectId}&poolId=${poolId}`
-  if (item.domainType == 'SPEECH') {
-    if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=agt&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_COMPREHENSION_REALTIME')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=realtime&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('AUDIO_COMPREHENSION_UPLOAD')) {
-      url = `${originUrl(config.textExperience)}console/speechModel?type=upload&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else {
-      url = `${originUrl(config.textExperience)}console/speechModel?inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    }
-  } else if (item.domainType == 'VISION') {
-    if (item.subTypes.length > 0 && item.subTypes.includes('IMAGE_COMPREHENSION')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=iu&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('VIDEO_GENERATION_IMAGE')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=i2v&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('VIDEO_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=t2v&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else if (item.subTypes.length > 0 && item.subTypes.includes('IMAGE_GENERATION_TEXT')) {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=t2i&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    } else {
-      url = `${originUrl(config.textExperience)}console/visualModel?type=iu&inferenceId=${inferenceId}&inferenceName=${inferenceName}&projectId=${defaultProjectId}&poolId=${poolId}&from=maas`
-    }
-  }
-  window.open(url, '_blank')
+  const href = modelExperienceHref(item, { enableSearch })
+  if (href) window.open(href, '_blank', 'noopener')
+  else if (!getDisabled()) EMessage.warning(t('xaActivity.noModels'))
 }
 
 const onToHelp = (url) => {

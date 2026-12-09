@@ -12,6 +12,7 @@ export const sections = [
   { id: "models", workspace: "operations", title: "模型运营", items: [
     { id: "channels-reference", label: "模型接入", children: [["providers-reference", "连接列表"], ["providers-health", "连接健康"]] },
     { id: "warehouse-new", label: "模型服务", children: [["listing-new", "模型服务"]] },
+    { id: "smart-routing", label: "智能路由", children: [["smart-routing", "智能路由"]] },
     { id: "model-links", label: "模型链路", children: [["model-links", "模型链路"]] },
     { id: "market", label: "模型广场", children: [["model-market", "模型广场"]] },
     { id: "materials", label: "基础资料", children: [["model-templates", "模型"], ["provider-materials", "服务商"], ["tariff-dictionary", "计费项"]] },
@@ -59,6 +60,7 @@ export const sections = [
   ]},
   { id: "getting-started", workspace: "operations", title: "研发须知", items: [
     { id: "model-operations-guide", label: "平台术语", children: [["model-operations-guide", "平台术语"]] },
+    { id: "requirements-documents", label: "需求文档", children: [["requirements-documents", "需求文档"]] },
   ]},
 ];
 

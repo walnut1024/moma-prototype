@@ -1,12 +1,11 @@
 import { useId, useMemo, useState } from 'react';
 import { EMessage } from '@cmss-bfs/haloe/dist/es/index.js';
 import TableFieldHelp from '../components/TableFieldHelp';
-import { XaButton as Button, XaModal as Modal, XaSelect as Select,
-  XaTabs as Tabs, XaTag as Tag } from './xa24/HaloComponents.jsx';
+import { XaButton as Button, XaModal as Modal, XaSelect as Select, XaTabs as Tabs } from './xa24/HaloComponents.jsx';
 import { XaRadio as Radio, XaRadioGroup as RadioGroup } from './xa24/HaloInputs.jsx';
 import { XaDatePicker as DatePicker } from './xa24/HaloDatePicker.jsx';
 import Table from './xa24/HaloTable.jsx';
-import { callObservations, observationTime } from './call-observations.mjs';
+import { callObservations, hasObservationsInWindow, observationTime } from './call-observations.mjs';
 import AdminPageHeading from './AdminPageHeading.jsx';
 import { useChannelText } from './channel-language';
 import performanceArtwork from './xa27-artwork/modelObservationRealtimePerformance.png';
@@ -103,16 +102,17 @@ export default function ModelPerformancePage({ state }) {
   const recordedAttempts = useMemo(() => callObservations(state).attempts.filter(row => row.purpose === 'customer'), [state]);
   const [demoAt, setDemoAt] = useState(Date.now);
   const [initial] = useState(() => defaultPerformanceFilters(demoAt));
-  const [simulation, setSimulation] = useState(() => !recordedAttempts.some(row => row.at >= initial.start && row.at < initial.end));
   const [draft, setDraft] = useState(initial);
   const [applied, setApplied] = useState(initial);
   const [tab, setTab] = useState('volume');
   const [errorOpen, setErrorOpen] = useState(false);
   const [histogramMode, setHistogramMode] = useState('calls');
   const [histogramVisibility, setHistogramVisibility] = useState({ prompt: true, completion: true });
-  const simulatedAttempts = useMemo(() => simulation ? createModelPerformanceDemo(demoAt) : [], [demoAt, simulation]);
-  const attempts = simulation ? simulatedAttempts : recordedAttempts;
-  const options = useMemo(() => performanceOptions(attempts, draft.model), [attempts, draft.model]);
+  const hasDefaultAttempts = hasObservationsInWindow(recordedAttempts, defaultPerformanceFilters(demoAt));
+  const sampleAttempts = useMemo(() => hasDefaultAttempts ? [] : createModelPerformanceDemo(demoAt), [demoAt, hasDefaultAttempts]);
+  const attempts = hasDefaultAttempts || hasObservationsInWindow(recordedAttempts, applied) ? recordedAttempts : sampleAttempts;
+  const filterAttempts = hasDefaultAttempts || hasObservationsInWindow(recordedAttempts, draft) ? recordedAttempts : sampleAttempts;
+  const options = useMemo(() => performanceOptions(filterAttempts, draft.model), [filterAttempts, draft.model]);
   const report = useMemo(() => modelPerformance(attempts, applied), [attempts, applied]);
   const charts = useMemo(() => performanceCharts(tab, report, histogramMode, histogramVisibility),
     [tab, report, histogramMode, histogramVisibility]);
@@ -145,7 +145,7 @@ export default function ModelPerformancePage({ state }) {
 
   function selectModel(value) {
     const model = value || '';
-    const { upstreams } = performanceOptions(attempts, model);
+    const { upstreams } = performanceOptions(filterAttempts, model);
     setDraft(current => ({ ...current, model, upstream: upstreams.some(item => item.value === current.upstream) ? current.upstream : '' }));
   }
 
@@ -204,13 +204,9 @@ export default function ModelPerformancePage({ state }) {
     <section className="performance-overview xa24-page-card" aria-labelledby={`${labelId}-overview`} aria-live="polite">
       <div className="overview-heading">
         <h2 id={`${labelId}-overview`}>数据总览</h2>
-        <div className="performance-mode">
-          {Number.isFinite(summary.latestAt) && <span>截至 {observationTime(summary.latestAt).slice(0, 16)}</span>}
-          {simulation && <Tag color="blue" size="small">模拟数据</Tag>}
-          <Button size="small" theme="borderless" onClick={() => { setSimulation(!simulation); reset(); }}>
-            {simulation ? '退出模拟' : '模拟数据'}
-          </Button>
-        </div>
+        {Number.isFinite(summary.latestAt) && <span className="performance-updated-at">
+          截至 {observationTime(summary.latestAt).slice(0, 16)}
+        </span>}
       </div>
       <MetricTiles items={overview}/>
     </section>

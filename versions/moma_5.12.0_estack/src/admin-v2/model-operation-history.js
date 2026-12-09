@@ -91,7 +91,11 @@ export function modelAuditChanges(state,action) {
     return values;
   }
   if (action.marketCard) {
-    const { cardId, card, name, linked } = action.marketCard;
+    const { cardId, card, name, linked, templateId } = action.marketCard;
+    if (templateId !== undefined) {
+      const before = state.modelData?.marketCallExampleTemplateIds?.[cardId] ?? null;
+      return before === templateId ? [] : [{ object: name, field: 'API 调用示例', before, after: templateId }];
+    }
     if (card === null) return [{ object: name, field: '关联服务', before: linked, after: [] }];
     const before = state.modelData?.marketCards?.[cardId];
     const fields = { status: '可见性', linked: '关联服务', shown: '展示服务', scope: '可见范围' };

@@ -1,7 +1,7 @@
 import { modelPresentation } from '../src/model-identities.mjs';
 import { resourceId } from '../src/resource-id.mjs';
 import { salesCustomer, lifecycleAccess, serviceReferences, serviceCallsEnabled, offerKey, salesPaused } from '../src/service-access.mjs';
-import { marketAudience, marketCardCatalogueEntry, marketCardModelId, marketCardsByModel, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
+import { marketAudience, marketCardCatalogueEntry, marketCardInScope, marketCardModelId, marketCardsByModel, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
 import { servicePurpose } from '../src/admin-v2/service-purpose.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { createMockEngine } from '../src/admin-v2/mock-onboarding-core.js';
@@ -27,6 +27,7 @@ import { activeTenantVersion, isTenantRouteCall, routeTargets, tenantRouteVisibl
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
 const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), byte => byte.toString(16).padStart(2, '0')).join('');
 const activeStages = ['gray', 'formal'];
+const legacyMarketListing = "(o.listing_stage IN ('gray','formal') AND o.market_visible=1 AND s.market_visible=1)";
 const selectOffers = `
   SELECT o.record_id,o.id AS call_id,o.listing_stage,o.gray_tenants_json,o.market_visible,
          s.market_visible AS service_market_visible,m.deleted_at AS material_deleted_at,
@@ -105,10 +106,49 @@ function catalogueAudience(workspace, session, projectId) {
   return marketAudience(reference, { tenantId, member, projectId });
 }
 
+export async function marketCallExampleTemplateId(db, session, { cardId, projectId, license }) {
+  const unavailable = () => fail(404, 'MODEL_UNAVAILABLE', '模型卡片不可用');
+  if (license.commercial === false && !session.tenant.internal) unavailable();
+  const workspace = await db.prepare('SELECT meta_json, reference_json FROM model_workspace WHERE id=1').first();
+  const audience = catalogueAudience(workspace, session, projectId);
+  if (projectId && !audience.projectId) fail(403, 'PROJECT_FORBIDDEN', '当前成员无权查看此项目');
+  const modelData = workspace && JSON.parse(workspace.meta_json).modelData;
+  const cards = modelData?.marketCards || {};
+  const links = modelData?.marketCallExampleTemplateIds || {};
+  const templateId = Object.hasOwn(links, cardId) ? links[cardId] : undefined;
+  const card = Object.hasOwn(cards, cardId) ? cards[cardId] : undefined;
+  if (!card) {
+    if (!templateId || !await derivedMarketCardVisible(db, session.tenant, cards, cardId)) unavailable();
+    return templateId;
+  }
+  if (!marketCardInScope(card, audience)) unavailable();
+  const modelId = marketCardModelId(cardId, card);
+  if (modelId && !await db.prepare('SELECT id FROM materials WHERE id=? AND deleted_at IS NULL').bind(modelId).first()) unavailable();
+  return templateId;
+}
+
 function explicitOfferCards(cards, row) {
   const links = [row.record_id,row.controlled_service_id].filter(Boolean)
     .flatMap(id=>marketCardsForService(cards,id));
   return [...new Map(links.map(link=>[link.cardId,link])).values()];
+}
+
+function legacyCatalogueOfferVisible(offer, internal) {
+  const { row, allowed, released } = offer;
+  const grayVisible = row.listing_stage !== 'gray' || (released && (allowed || row.order_id));
+  return grayVisible && released && offer.ready && (!internal || allowed);
+}
+
+async function derivedMarketCardVisible(db, tenant, cards, cardId) {
+  if (marketCardsByModel(cards).has(cardId)) return false;
+  const { results } = await db.prepare(selectOffers + ' AND m.id=? AND NOT ' + stoppedOfferSql + ' AND ' + legacyMarketListing)
+    .bind(tenant.id, cardId).all();
+  const internal = tenant.internal === true;
+  const at = Date.now();
+  const offers = results.filter(row => !explicitOfferCards(cards, row).length)
+    .map(row => ({ row, ...marketOffer(row, tenant, at) })).filter(offer => legacyCatalogueOfferVisible(offer, internal));
+  const procurement = internal ? await loadMarketProcurement(db, offers) : null;
+  return offers.some(offer => marketSalePrices(offer, at, procurement));
 }
 
 function offerInMarketDetail(offer, card, audience, internal, cardId) {
@@ -121,7 +161,7 @@ function offerInMarketDetail(offer, card, audience, internal, cardId) {
   return (hasMaterial || independentCard) && shown && (internal || servicePurpose(model,key) !== 'internal');
 }
 
-export async function marketCatalogue(db, session, { display = false, projectId, license } = {}) {
+export async function marketCatalogue(db, session, { display = false, projectId, license, includeCallExamples = false } = {}) {
   const tenant = session?.tenant || null, internal = tenant?.internal === true;
   if (display && license?.commercial === false && !internal) return { tenant:null, account:null, spaces:[], cards:[], services:[], orders:[], packages:[], projects:[] };
   const workspace = await db.prepare('SELECT meta_json, reference_json FROM model_workspace WHERE id=1').first();
@@ -131,11 +171,10 @@ export async function marketCatalogue(db, session, { display = false, projectId,
   const cardsByModel = marketCardsByModel(cards);
   const audience = catalogueAudience(workspace, session, projectId);
   if (projectId && !audience.projectId) fail(403,'PROJECT_FORBIDDEN','当前成员无权查看此项目');
-  const legacy = "(o.listing_stage IN ('gray','formal') AND o.market_visible=1 AND s.market_visible=1)";
   const linked = [...new Set(Object.values(cards).flatMap(card=>card.linked || []))];
-  const conditions = display ? `(${legacy} OR m.id IN (SELECT value FROM json_each(?))
+  const conditions = display ? `(${legacyMarketListing} OR m.id IN (SELECT value FROM json_each(?))
     OR o.record_id IN (SELECT value FROM json_each(?))
-    OR controlled_service_id IN (SELECT value FROM json_each(?)))` : legacy;
+    OR controlled_service_id IN (SELECT value FROM json_each(?)))` : legacyMarketListing;
   const { results } = await db.prepare(selectOffers + ' AND NOT ' + stoppedOfferSql + ' AND ' + conditions + ' ORDER BY m.name,p.created_at,p.name,o.created_at,o.record_id')
     .bind(tenant?.id || '', ...(display ? [JSON.stringify([...cardsByModel.keys()]),JSON.stringify(linked),JSON.stringify(linked)] : [])).all();
   const materials = new Map();
@@ -162,9 +201,8 @@ export async function marketCatalogue(db, session, { display = false, projectId,
     if (!associations.length) associations.push({card:cardsByModel.get(row.material_id) || null});
     return associations.map(link=>({row,...marketOffer(row,tenant),...link}));
   }).filter(offer => {
-      const { row, card, allowed, released } = offer;
-      const grayVisible = row.listing_stage !== 'gray' || (released && (allowed || row.order_id));
-      if (!card) return grayVisible && released && offer.ready && (!internal || allowed);
+      const { row, card } = offer;
+      if (!card) return legacyCatalogueOfferVisible(offer, internal);
       return offerInMarketDetail(offer,card,audience,internal,offer.cardId) &&
         serviceCallsEnabled(offer.model) && row.calls_enabled && row.source_ready;
     });
@@ -205,10 +243,16 @@ export async function marketCatalogue(db, session, { display = false, projectId,
   orders.sort((left,right) => right.createdAt-left.createdAt);
   services.push(...independentServices);
   const packages=tenant && !internal?(await listedPackages(db,tenant)).map(packageOffer).sort((a,b)=>Number(a.displayOrder || 0)-Number(b.displayOrder || 0)):[];
+  const exampleLinks = modelData?.marketCallExampleTemplateIds || {};
+  const callExampleCardIds = includeCallExamples && display && session ? [...new Set([
+    ...catalogueCards.filter(card => !card.preview).map(card => card.card_id),
+    ...services.filter(service => !service.card_id && !cardsByModel.has(service.model_id)).map(service => service.model_id),
+  ].filter(id => Object.hasOwn(exampleLinks, id)))] : undefined;
   return { tenant:tenant?{id:tenant.id,name:tenant.name,type:tenant.type,...(internal && {internal:true})}:null,
     account:session?{id:session.user.id,username:session.user.login,name:session.user.nickname || session.user.name}:null,
     spaces:session?.spaces || [],services,orders,packages,
-    ...(display && { cards:catalogueCards, projects:audience.projects.map(({id,name})=>({id,name})) }) };
+    ...(display && { cards:catalogueCards, projects:audience.projects.map(({id,name})=>({id,name})) }),
+    ...(callExampleCardIds && { callExampleCardIds }) };
 }
 
 async function checkedOffer(db, session, field, value, { ordering = false } = {}) {

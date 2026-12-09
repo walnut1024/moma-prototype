@@ -136,10 +136,7 @@
             </div>
             <div class="header-bar">
               <img src="@/assets/img/experience/header-bar.svg" />
-              <span>{{ $t(useSharedExample ? 'explore.newExperienceCenter.chatExampleMode' : 'explore.newExperienceCenter.exampleCode') }}</span>
-              <e-button v-if="useSharedExample" type="text" class="shared-example-copy" :disabled="!currentCode" @click.stop="handleCopyCode">
-                {{ $t('explore.newExperienceCenter.copyExampleCode') }}
-              </e-button>
+              <span>{{ $t('explore.newExperienceCenter.exampleCode') }}</span>
 
               <div
                 class="api-style"
@@ -163,19 +160,20 @@
                   size="14"
                 ></e-icon>
               </div>
-              <div
+              <button
+                v-if="labelList.length > 0"
+                type="button"
                 class="copy-icon-style"
-                v-if="!useSharedExample && labelList.length > 0"
+                :aria-label="$t('explore.newExperienceCenter.copyExampleCode')"
+                :disabled="!currentCode"
                 @click.stop="handleCopyCode"
+                @mouseenter="handleMouseOver"
+                @mouseleave="handleMouseOut"
               >
-                <img
-                  :src="copyValue"
-                  @mouseover="handleMouseOver"
-                  @mouseout="handleMouseOut"
-                />
-              </div>
+                <img :src="copyValue" alt="" />
+              </button>
             </div>
-            <p v-if="useSharedExample" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
+            <p v-if="useSharedExample && !labelList.length" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
             <e-tabs
               v-model="currentType"
               v-if="labelList.length > 0"
@@ -386,8 +384,11 @@ watch(
 )
 
 const currentType = ref('Python')
-watch(useSharedExample, enabled => {
-  currentType.value = enabled ? 'cURL' : 'Python'
+watch(useSharedExample, () => {
+  currentType.value = 'Python'
+})
+watch(labelList, labels => {
+  if (useSharedExample.value && labels.length && !labels.includes(currentType.value)) currentType.value = labels[0]
 })
 const currentCode = computed(() => {
   if (useSharedExample.value) return sharedSnippets.value.find(item => item.language === currentType.value)?.code || ''
@@ -579,7 +580,7 @@ const clickDownloadSDK = () => {
 watch(
   () => apiCallVisible.value,
   () => {
-    if (apiCallVisible.value && useSharedExample.value) currentType.value = 'cURL'
+    if (apiCallVisible.value && useSharedExample.value) currentType.value = labelList.value.includes('Python') ? 'Python' : labelList.value[0] || 'Python'
     window.parent.postMessage({ isShowMask: apiCallVisible.value })
   }
 )
@@ -646,15 +647,18 @@ defineExpose({
     right: 30px;
     top: 70px;
     z-index: 2;
+    padding: 0;
+    border: 0;
+    background: none;
+    &:focus-visible {
+      outline: 2px solid #1a6aff;
+    }
   }
   .api-style {
     cursor: pointer;
     color: rgb(26, 106, 255);
     font-size: 12px;
   }
-}
-.shared-example-copy {
-  margin-left: auto;
 }
 .shared-example-tip {
   margin: 10px 0;

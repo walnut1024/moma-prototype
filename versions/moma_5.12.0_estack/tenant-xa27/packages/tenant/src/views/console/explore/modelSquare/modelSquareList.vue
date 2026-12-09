@@ -652,7 +652,7 @@ import FeedBackInfo from '@/views/console/components/feedBackInfo'
 import apiMoveModal from './components/apiMoveModal.vue'
 import BaseCollapse from '@/views/console/components/BaseCollapse.vue'
 import BaseCollapseItem from '@/views/console/components/BaseCollapseItem.vue'
-import store from '@/store'
+import useUserStore from '@/store/modules/user'
 import { useRoute, useRouter } from 'vue-router'
 import clearIcon from '@/assets/img/experience/clear-icon.svg'
 import modelSeriesIcon from '@/assets/img/experience/modelSeries.svg'
@@ -1246,7 +1246,7 @@ const updateKnown = () => {
   apiMoveModalRef.value.isModalVisible = false
 }
 // userInfo.isCustomer
-const userInfo = store.userStore.userInfo
+const userInfo = useUserStore().userInfo
 const setUserAlertInfo = (result) => {
   // init为 false
   if (!result?.init) {

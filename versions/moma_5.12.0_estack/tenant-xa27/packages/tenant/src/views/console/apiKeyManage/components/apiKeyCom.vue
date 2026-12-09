@@ -1,6 +1,6 @@
 <template>
   <div class="value">
-    {{ apiObj.secretPreview || $t('apiKeyManage.keyOnlyVisibleOnCreate') }}
+    {{ $t('apiKeyManage.keyOnlyVisibleOnCreate') }}
   </div>
 </template>
 <script setup>

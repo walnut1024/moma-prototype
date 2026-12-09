@@ -145,7 +145,7 @@
     <e-modal :class-name="modalClass(confirmOpen)" v-model="confirmOpen" :transfer="!panel" :title="confirmation.title" :mask-closable="false" :width="440">
       <div class="modal-copy">
         <p>{{ confirmation.body }}</p>
-        <e-alert show-icon>归属项目：{{ projectName(confirmation.projectId || project?.id) }}</e-alert>
+        <e-alert :key="projectName(confirmation.projectId || project?.id)" show-icon>归属项目：{{ projectName(confirmation.projectId || project?.id) }}</e-alert>
         <p v-if="confirmationError" class="form-error" role="alert">{{ confirmationError }}</p>
       </div>
       <template #footer>
@@ -155,7 +155,7 @@
 
     <e-modal :class-name="modalClass(keyModal)" v-model="keyModal" :transfer="!panel" :title="revealed ? 'API Key 创建成功' : editingKeyId ? '编辑 API Key' : '新建 API Key'" :mask-closable="false" :closable="!keyBusy" :width="480" @on-visible-change="onKeyVisibility">
       <div class="modal-copy">
-        <e-alert show-icon>归属项目：{{ keyFormProjectName || '未选择' }}</e-alert>
+        <e-alert :key="keyFormProjectName" show-icon>归属项目：{{ keyFormProjectName || '未选择' }}</e-alert>
         <template v-if="revealed">
           <p>完整的 API Key 仅在此处显示。请先复制或保存。</p>
           <label class="field-label" for="new-secret">API Key</label>
@@ -201,7 +201,7 @@
     </e-modal>
     <e-modal :class-name="modalClass(limitOpen)" v-model="limitOpen" :transfer="!panel" title="项目模型限流" :mask-closable="false" :width="460">
       <div class="modal-copy key-form">
-        <e-alert show-icon>{{ project?.name || '—' }} · {{ selectedModel?.name }}</e-alert>
+        <e-alert :key="[project?.name, selectedModel?.name].join(' · ')" show-icon>{{ project?.name || '—' }} · {{ selectedModel?.name }}</e-alert>
         <p>同一项目内的在线体验和 API 调用共享模型限额，按最近 60 秒计算。</p>
         <label class="field-label" for="model-rpm">每分钟请求数（RPM）</label>
         <e-input v-model="limitRpm" element-id="model-rpm" placeholder="请输入正整数" />

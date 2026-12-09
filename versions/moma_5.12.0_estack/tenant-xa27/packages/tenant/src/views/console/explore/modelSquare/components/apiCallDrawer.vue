@@ -159,7 +159,7 @@
             >
           </div>
         </div>
-        <div class="model-provider" :class="{ 'model-provider-wrap': planningExamples }">
+        <div class="model-provider">
           <!-- <span>模型服务商</span> -->
           <component
             :is="planningExamples ? 'button' : 'div'"
@@ -174,13 +174,6 @@
           </component>
         </div>
         <div class="header-bar">
-          <template v-if="useSharedExample">
-            <span>{{ $t('explore.newExperienceCenter.chatExampleMode') }}</span>
-            <e-button type="text" class="shared-example-copy" :disabled="!currentCode" @click.stop="handleCopyCode">
-              {{ $t('explore.newExperienceCenter.copyExampleCode') }}
-            </e-button>
-          </template>
-
           <div
             class="api-style"
             @click.stop="clickDownloadVolcano"
@@ -203,19 +196,8 @@
               size="14"
             ></e-icon>
           </div>
-          <div
-            class="copy-icon-style"
-            v-if="!useSharedExample && labelList.length > 0"
-            @click.stop="handleCopyCode"
-          >
-            <img
-              :src="copyValue"
-              @mouseover="handleMouseOver"
-              @mouseout="handleMouseOut"
-            />
-          </div>
         </div>
-        <p v-if="useSharedExample" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
+        <p v-if="useSharedExample && !labelList.length" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
         <div
           class="code-tabs-wrapper"
           v-if="labelList.length > 0 || legacyLabels.length > 0"
@@ -244,7 +226,20 @@
               />
             </e-tab-pane>
           </e-tabs>
-          <div v-if="legacyLabels.length > 0" class="stream-toggle">
+          <button
+            v-if="labelList.length > 0"
+            type="button"
+            class="copy-icon-style"
+            :aria-label="$t('explore.newExperienceCenter.copyExampleCode')"
+            :title="$t('explore.newExperienceCenter.copyExampleCode')"
+            :disabled="useSharedExample && !currentCode"
+            @click.stop="handleCopyCode"
+            @mouseenter="handleMouseOver"
+            @mouseleave="handleMouseOut"
+          >
+            <img :src="copyValue" alt="" width="20" height="20" />
+          </button>
+          <div v-if="!linkedCardId && legacyLabels.length > 0" class="stream-toggle">
             <span
               :class="['stream-btn', { active: streamMode === 'streaming' }]"
               @click="streamMode = 'streaming'"
@@ -363,10 +358,11 @@ const tokenNumValue = computed(() => {
   return props.tokenNum
 })
 const planningExamples = editionBase === PLANNING_BASE
+const linkedCardId = computed(() => planningExamples ? props.sessionObj.callExampleCardId : undefined)
 const selectedProviderKey = ref('')
 const providerKey = item => (planningExamples && item.serviceId) || item.providerName
 const serviceFor = item => item?.serviceId && props.sessionObj.inferenceIds?.find(service => service.id === item.serviceId)
-const supportsSharedExample = service => service?.publicChatCompletions === true && service.apiEnable === true
+const supportsSharedExample = service => service?.apiEnable === true && (Boolean(linkedCardId.value) || service.publicChatCompletions === true)
 const providerLabel = item => {
   if (!planningExamples) return item.displayName
   const service = serviceFor(item)
@@ -376,11 +372,11 @@ const providerLabel = item => {
 }
 const selectedProviderRow = computed(() => props.sessionObj.providerList?.find(item => providerKey(item) === selectedProviderKey.value))
 const selectedProvider = computed(() => selectedProviderRow.value?.providerName || '')
-const selectedChatService = computed(() => {
+const exampleService = computed(() => {
   const service = planningExamples && serviceFor(selectedProviderRow.value)
   return supportsSharedExample(service) ? service : null
 })
-const useSharedExample = computed(() => Boolean(selectedChatService.value) && streamMode.value === 'non-streaming')
+const useSharedExample = computed(() => Boolean(exampleService.value) && (Boolean(linkedCardId.value) || streamMode.value === 'non-streaming'))
 watch(
   () => props.sessionObj?.providerList,
   (list) => {
@@ -390,7 +386,7 @@ watch(
   },
   { immediate: true }
 )
-watch(selectedChatService, (service, previous) => {
+watch(exampleService, (service, previous) => {
   if (Boolean(service) !== Boolean(previous)) streamMode.value = service ? 'non-streaming' : 'streaming'
 }, { immediate: true })
 const isExpEnd = computed(() => {
@@ -464,13 +460,17 @@ const getLabelList = (expData) => {
 const legacyLabels = computed(() => getLabelList(props.sessionObj))
 const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
   useSharedExample,
-  computed(() => selectedChatService.value?.inferenceId)
+  computed(() => exampleService.value?.inferenceId),
+  { cardId: linkedCardId, projectId: computed(() => props.sessionObj.previewProjectId) }
 )
 const labelList = computed(() => useSharedExample.value ? sharedSnippets.value.map(item => item.language) : legacyLabels.value)
 const currentType = ref('Python')
-watch(useSharedExample, enabled => {
-  currentType.value = enabled ? 'cURL' : 'Python'
+watch(useSharedExample, () => {
+  currentType.value = 'Python'
 }, { immediate: true })
+watch(labelList, labels => {
+  if (useSharedExample.value && labels.length && !labels.includes(currentType.value)) currentType.value = labels[0]
+})
 
 const apiKeyColumns = computed(() => [
   { title: t('apiKeyManage.name'), key: 'name', minWidth: 120, ellipsis: true, tooltip: true },
@@ -777,13 +777,6 @@ onMounted(() => {
   span {
     margin-left: -5px;
   }
-  .copy-icon-style {
-    cursor: pointer;
-    position: absolute;
-    right: 30px;
-    top: 70px;
-    z-index: 2;
-  }
   .api-style {
     cursor: pointer;
     color: rgb(26, 106, 255);
@@ -880,9 +873,6 @@ onMounted(() => {
   gap: 15px;
   align-items: center;
 }
-.model-provider-wrap {
-  flex-wrap: wrap;
-}
 .model-provider-name {
   min-width: 116px;
   height: 34px;
@@ -908,9 +898,6 @@ onMounted(() => {
 button.model-provider-name {
   border: 0;
   padding: 0 12px;
-}
-.shared-example-copy {
-  margin-left: auto;
 }
 .shared-example-tip {
   margin: 10px 0;
@@ -1001,6 +988,27 @@ button.model-provider-name {
 }
 .code-tabs-wrapper {
   position: relative;
+}
+.copy-icon-style {
+  position: absolute;
+  inset: 46px 28px auto auto;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(248, 249, 249);
+  cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid #1a6aff;
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
 }
 .stream-toggle {
   position: absolute;

@@ -410,7 +410,6 @@ function DirectoryTest({ title, ...props }) {
   const modeSelector = disabled => <>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
       <Typography.Text type="secondary">{provider.name} / {endpoint?.name}</Typography.Text>
-      <Typography.Text type="secondary">{translateLabel("模拟数据")}</Typography.Text>
     </div>
     <Field label="测试方式"><Choice label="测试方式" options={directoryModes} value={mode}
       disabled={disabled} onChange={setMode}/></Field>

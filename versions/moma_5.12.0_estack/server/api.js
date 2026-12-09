@@ -1,4 +1,4 @@
-import { changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
+import { batchCreateNewModelServices, changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
 import { changeModelVersionAlias, modelVersionAliases } from './model-version-aliases.js';
 import { changeModelServicePrice, changeModelServiceSale, readModelServicePrices, readModelServiceSales } from './model-service-sales.js';
 import { domainModel } from '../src/mock/model-fields.js';
@@ -6,7 +6,7 @@ import { serviceCallsEnabled, serviceReferences, offerKey, providerOffer } from 
 import { resourceId } from '../src/resource-id.mjs';
 import {modelBootstrap,modelCommand,packageBootstrap,packageCommand,packageFactorHistory,readTrafficLimits,simulationRequest,updateTrafficLimits, channelIndexCheck, channelCredentialAccess} from './model-commands.js';
 import { initializePrototypeCatalogue } from './prototype-presets.js';
-import { experienceOptions, marketCatalogue, marketRanking, marketCompletion, marketOrder, textConversations } from './market.js';
+import { experienceOptions, marketCallExampleTemplateId, marketCatalogue, marketRanking, marketCompletion, marketOrder, textConversations } from './market.js';
 import { changeCustomerPassword, createMarketSession, customerIdentity, dualDemoAdminLogin, dualDemoUserId, issueCustomerChallenge, marketCookie, marketSession,
   resetCustomerPassword, verifiedCustomerCredential } from './customer-identity.js';
 import { acceptCustomerInvitation, applicationBootstrap, applicationCommand, customerInvocation, dualDemoIdentity, initializeApplication, inspectCustomerInvitation,
@@ -32,7 +32,7 @@ import { supplierDirectory } from '../src/admin-v2/moma-provider.js';
 import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
 import { channelHealthCatalogue } from '../src/admin-v2/channel-health-catalogue.mjs';
 import { DEMO_BASE } from '../src/prototype-ui.mjs';
-import { WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_ROUTE, canReadWorkbenchRequirements } from '../src/workbench-requirements.mjs';
+import { canReadWorkbenchRequirements } from '../src/workbench-requirements.mjs';
 import workbenchRequirementsHtml from './workbench-requirements-content.js';
 const COOKIE = 'moma5120_v2_session';
 const encoder = new TextEncoder();
@@ -69,10 +69,10 @@ function workbenchRequirementsResponse(body, method, status = 200) {
   } });
 }
 
-function workbenchRequirementsSignIn(status) {
+function workbenchRequirementsSignIn(status, returnTo) {
   const title = status === 401 ? '登录后查看需求文档' : '当前账号无权查看需求文档';
   const action = status === 401 ? '登录管理后台' : '切换后台账号';
-  const href = DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(WORKBENCH_REQUIREMENTS_PATH);
+  const href = DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(returnTo);
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · MoMA</title><style>
@@ -295,26 +295,26 @@ async function route(request, env, requestId) {
   const servicePricesPath = path === '/model-service-prices';
   const callTemplatesPath = path === '/call-example-templates';
   const tenantCallTemplatesPath = path === '/market/call-example-templates';
-  const requirementsPath = path === WORKBENCH_REQUIREMENTS_ROUTE && Boolean(workbenchRequirementsHtml);
-  const known = requirementsPath || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || servicePricesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const requirementsHtml = workbenchRequirementsHtml[path];
+  const known = requirementsHtml || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || servicePricesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
-  if (requirementsPath) {
+  if (requirementsHtml) {
     try {
       const actor = await authenticate(request, db);
       if (!canReadWorkbenchRequirements(actor.role)) fail(403, 'FORBIDDEN', '当前账号无权查看管理工作台需求文档');
     } catch (error) {
       const expectsHtml = method === 'GET' && request.headers.get('accept')?.includes('text/html');
       if (expectsHtml && error instanceof ApiError && (error.code === 'SESSION_EXPIRED' || error.code === 'FORBIDDEN')) {
-        return workbenchRequirementsResponse(workbenchRequirementsSignIn(error.status), method, error.status);
+        return workbenchRequirementsResponse(workbenchRequirementsSignIn(error.status, API_PREFIX + path), method, error.status);
       }
       throw error;
     }
     if (method !== 'GET' && method !== 'HEAD') {
       return json({ error: { code: 'METHOD_NOT_ALLOWED', message: '请求方法不支持', requestId } }, 405, { Allow: 'GET, HEAD' });
     }
-    return workbenchRequirementsResponse(workbenchRequirementsHtml, method);
+    return workbenchRequirementsResponse(requirementsHtml, method);
   }
   const installedLicense = await readInstalledLicense(db);
   const boundLicense = installedLicense ? effectiveInstalledLicense(installedLicense) : deploymentLicense(env);
@@ -531,8 +531,16 @@ async function route(request, env, requestId) {
   }
   if (tenantCallTemplatesPath) {
     if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
-    if (!await marketSession(db, request, license)) fail(401, 'TENANT_SESSION_REQUIRED', '请先登录客户账号');
-    return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), templates: await readPublicCallExampleSnippets(db) });
+    const session = await marketSession(db, request, license);
+    if (!session) fail(401, 'TENANT_SESSION_REQUIRED', '请先登录客户账号');
+    const cardId = url.searchParams.get('card');
+    const projectId = url.searchParams.get('project');
+    if (cardId !== null && (!identifier(cardId) || projectId !== null && !identifier(projectId))) fail(400, 'INVALID_INPUT', '模型卡片或项目标识无效');
+    const templateId = cardId && await marketCallExampleTemplateId(db, session, { cardId, projectId, license });
+    const template = templateId ? await readCallExampleTemplate(db, templateId) : undefined;
+    if (templateId && !template) fail(404, 'TEMPLATE_NOT_FOUND', '关联的调用示例不可用');
+    return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), templates: await readPublicCallExampleSnippets(db, template),
+      ...(template && { scenario: { protocol: template.protocol, mode: template.mode, custom: template.custom === true } }) });
   }
   if (marketPaths.includes(path)) {
     if(path==='/market/experience-options'){
@@ -543,7 +551,8 @@ async function route(request, env, requestId) {
     if (path === '/market/catalogue' && method === 'GET') {
       const projectId = url.searchParams.get('project');
       if (projectId && !identifier(projectId)) fail(400,'INVALID_INPUT','项目标识无效');
-      return json(await marketCatalogue(db,await marketSession(db,request,license),{ projectId, display:true, license }));
+      const includeCallExamples = url.searchParams.get('includeCallExamples') === '1';
+      return json(await marketCatalogue(db,await marketSession(db,request,license),{ projectId, display:true, license, includeCallExamples }));
     }
     if (['/market/workspace','/market/conversations'].includes(path) && method === 'GET') {
       const session = await marketSession(db,request,license);
@@ -743,6 +752,11 @@ async function route(request, env, requestId) {
     }
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const body = await bodyJson(request);
+    if (body?.action === 'batchCreate') {
+      fields(body, ['action', 'operationId', 'rows']);
+      if (Array.isArray(body.rows)) body.rows.forEach(row => fields(row, ['id', 'name', 'callId', 'type', 'note', 'description', 'sourceId', 'fingerprint']));
+      return json(await batchCreateNewModelServices(db, actor, body, request.headers.get('idempotency-key')));
+    }
     fields(body, ['action', 'id', 'revision', 'row', 'operationId', 'expectedSale']);
     return json(await changeNewModelService(db, actor, body, request.headers.get('idempotency-key')));
   }
@@ -768,9 +782,6 @@ async function route(request, env, requestId) {
     fields(body, ['action','serviceId','revision','operationId','items','stage','grayTenantIds']);
     return json(await changeModelServiceSale(db, actor, body, request.headers.get('idempotency-key')));
   }
-  const pageId = path === '/channel-health' ? 'providers-health' : auditPath ? 'audit-logs' : trafficPath || trafficHistoryPath ? 'traffic-limits' : packagePath ? 'package-production' : dictionary ? 'tariff-dictionary' : path.startsWith('/materials') ? 'model-templates'
-    : path.startsWith('/suppliers') || path.startsWith('/channels') ? 'providers-reference' : 'listing-new';
-  if (!canAccessPage(actor.role, pageId)) fail(403, 'FORBIDDEN', '当前账号无此页面访问权限');
   if (servicePricesPath) {
     if (!canAccessPage(actor.role, 'enterprise-model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型价格访问权限');
     if (method === 'GET') return json(await readModelServicePrices(db));
@@ -780,6 +791,9 @@ async function route(request, env, requestId) {
     fields(body, ['action','serviceId','revision','operationId','items']);
     return json(await changeModelServicePrice(db, actor, body, request.headers.get('idempotency-key')));
   }
+  const pageId = path === '/channel-health' ? 'providers-health' : auditPath ? 'audit-logs' : trafficPath || trafficHistoryPath ? 'traffic-limits' : packagePath ? 'package-production' : dictionary ? 'tariff-dictionary' : path.startsWith('/materials') ? 'model-templates'
+    : path.startsWith('/suppliers') || path.startsWith('/channels') ? 'providers-reference' : 'listing-new';
+  if (!canAccessPage(actor.role, pageId)) fail(403, 'FORBIDDEN', '当前账号无此页面访问权限');
   if (path === '/channel-health') {
     if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const state = await loadModelWorkspace(db, actor, { simulation: false });

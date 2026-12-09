@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Button, Card, DatePicker, Input, RadioGroup, Tag, Typography } from './xa24/HaloUI.jsx';
+import { Button, Card, DatePicker, Input, RadioGroup, Typography } from './xa24/HaloUI.jsx';
 import { format } from 'date-fns';
 import { Chart } from '../components/AnalyticsCharts';
 import { AdminModal } from './AdminOverlay';
@@ -187,12 +187,12 @@ export default function PackageData({ state, params, refreshRead }) {
   const t = useChannelText();
   const dateLabel = useId();
   const actual = state.packageOrders ?? emptyRecords;
-  const [demo, setDemo] = useState(() => actual.length === 0 && !params.has('package'));
+  const demo = actual.length === 0 && !params.has('package');
   const [now, setNow] = useState(Date.now);
   const [custom, setCustom] = useState(false);
   const [dateError, setDateError] = useState('');
   const [busy, setBusy] = useState(false);
-  const sample = useMemo(() => packageClaimDemo(now), [now]);
+  const sample = useMemo(() => demo ? packageClaimDemo(now) : null, [demo, now]);
   const { period, range } = reportPeriod(params, now);
   const selectingCustom = custom || period === 'custom';
   const packageId = params.get('package');
@@ -226,10 +226,6 @@ export default function PackageData({ state, params, refreshRead }) {
   };
   const query = async () => {
     setDateError('');
-    if (demo) {
-      setNow(Date.now());
-      return;
-    }
     setBusy(true);
     try {
       await refreshRead();
@@ -248,10 +244,6 @@ export default function PackageData({ state, params, refreshRead }) {
         <p>{t(demo ? '查看套餐申领记录及汇总数据。' : '查看套餐订购权益及汇总数据。')}</p>
       </div>
       <div className="package-report-hero-end">
-        {demo && <Tag color="blue" size="small">{t('模拟数据')}</Tag>}
-        <Button size="small" type="tertiary" theme="borderless" onClick={() => setDemo(value => !value)}>
-          {t(demo ? '退出模拟' : '模拟数据')}
-        </Button>
         <img width="80" height="80" src={import.meta.env.BASE_URL + 'assets/package-claim-statistics.png'} alt=""/>
       </div>
     </div>

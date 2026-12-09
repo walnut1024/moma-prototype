@@ -4,7 +4,7 @@ import { callLogFieldHelp } from '../components/call-log-field-help';
 import { workspaceStoragePrefix } from '../workspace-storage.mjs';
 import { projectCallErrors } from '../project-call.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banner, Button, Empty, InputNumber, Space, Switch, Tabs, Tag, Toast, Typography } from './xa24/HaloUI.jsx';
+import { Banner, Button, Empty, InputNumber, Space, Switch, Tabs, Toast, Typography } from './xa24/HaloUI.jsx';
 import { CheckboxGroup } from './xa24/HaloUI.jsx';
 import { FileOutput, ExternalLink, TriangleAlert } from 'lucide-react';
 import { IconArrowDown, IconArrowUp, IconRefresh, IconSetting, IconSort } from './xa24/HaloIcons.jsx';
@@ -21,7 +21,7 @@ import {
   callObservations, compareLogRows, httpLabel, observationBuckets, observationHash, observationNumber as fmt,
   observationTime, outcomes, preflightTypes, purposeLabels,
 } from './call-observations.mjs';
-import { filterCallLogs, logFilters, logViewFilterPatch, logWindow } from './call-log-filters.mjs';
+import { filterCallLogs, logFilters, logViewFilterPatch, logWindow, shouldShowSampleLogs } from './call-log-filters.mjs';
 import { applyLogPolicy, createCallLogSimulation, simulateLogRequest } from './call-log-simulation.mjs';
 
 const { Text } = Typography;
@@ -90,7 +90,7 @@ function readHiddenColumns() {
   ]));
 }
 
-export default function CallLogsPage({ state, params, simulation, setSimulation, canViewFullLog, refreshRead }) {
+export default function CallLogsPage({ state, params, canViewFullLog, refreshRead }) {
   const translateLabel = useChannelText();
   const [view, setView] = useState(() => Object.hasOwn(logViews, params.get('view')) ? params.get('view') : 'requests');
   const [filters, setFilters] = useState(() => logFilters(params));
@@ -98,7 +98,11 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
   const [hiddenColumns, setHiddenColumns] = useState(readHiddenColumns);
   const [columnDraft, setColumnDraft] = useState(null);
   const [settingsSource, setSettingsSource] = useState(null);
-  const [simulationPolicy, setSimulationPolicy] = useState(readSimulationPolicy);
+  const [sample, setSample] = useState(() => {
+    const session = createCallLogSimulation();
+    const policy = readSimulationPolicy();
+    return policy ? applyLogPolicy(session, policy) ?? session : session;
+  });
   const [viewSorts, setViewSorts] = useState({});
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -106,22 +110,17 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
   const [exporting, setExporting] = useState(false);
   const refreshRequest = useRef(null);
   useEffect(() => () => refreshRequest.current?.abort(), []);
-  const source = simulation?.data ?? state;
-  useEffect(() => {
-    if (simulation && simulationPolicy && simulation.policy !== simulationPolicy) {
-      const configured = applyLogPolicy(simulation, simulationPolicy);
-      if (configured) setSimulation(configured);
-    }
-  }, [simulation, simulationPolicy, setSimulation]);
-  const { requests, attempts } = useMemo(() => callObservations(source), [source]);
+  const recorded = useMemo(() => callObservations(state), [state]);
+  const window = logWindow(filters);
+  const simulation = shouldShowSampleLogs(recorded.requests, window) ? sample : null;
+  const { requests, attempts } = useMemo(() => simulation ? callObservations(simulation.data) : recorded, [simulation, recorded]);
   const preflightView = view === 'preflight';
   const { columns: fields, title, label } = logViews[view];
   const visibleFields = fields.filter(([, field]) => field === 'requestId' || !hiddenColumns[view].includes(field));
   const sort = viewSorts[view] || defaultSort;
   const pool = preflightView ? requests.filter(row => row.preflightType) : view === 'upstream' ? attempts : requests;
-  const preflightEvents = useMemo(() => simulation && callObservations({ ...source, requests: simulation.preflightEvents }).requests,
-    [source, simulation]);
-  const window = logWindow(filters);
+  const preflightEvents = useMemo(() => simulation
+    && callObservations({ ...simulation.data, requests: simulation.preflightEvents }).requests, [simulation]);
   const rows = filterCallLogs(pool, filters, window, view === 'upstream')
     .sort((a, b) => compareLogRows(a, b, sort.field, sort.direction));
   const trendRows = preflightView && preflightEvents ? filterCallLogs(preflightEvents, filters, window) : rows;
@@ -135,7 +134,7 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
     const next = { ...filters, ...patch };
     setFilters(next);
     setPage(1);
-    if (!simulation) history.replaceState(history.state, '', observationHash('logs', next, { view: nextView }));
+    history.replaceState(history.state, '', observationHash('logs', next, { view: nextView }));
   };
   const chooseView = next => {
     setView(next);
@@ -144,23 +143,22 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
   const reset = () => {
     setFilters(logFilters());
     setPage(1);
-    if (!simulation) history.replaceState(history.state, '', observationHash('logs', {}, { view: view === 'requests' ? null : view }));
+    history.replaceState(history.state, '', observationHash('logs', {}, { view: view === 'requests' ? null : view }));
   };
   const lookup = useMemo(() => new Map(requests.map(row => [row.id, row])), [requests]);
   const request = lookup.get(detail?.requestId);
   const openDetail = row => setDetail({ requestId: row.parentId ?? row.id, attemptId: row.parentId ? row.id : undefined });
   const refresh = async () => {
-    if (simulation) {
-      if (canViewFullLog) setSimulation(current => current && simulateLogRequest(current, Date.now(), { preflight: preflightView }));
-      setPage(1);
-      return;
-    }
     if (refreshRequest.current) return;
     const controller = new AbortController();
     refreshRequest.current = controller;
     setRefreshing(true);
     try {
-      await refreshRead(controller.signal);
+      const refreshed = await refreshRead(controller.signal);
+      if (simulation && canViewFullLog && refreshed && !controller.signal.aborted
+          && shouldShowSampleLogs(callObservations(refreshed).requests, logWindow(filters))) {
+        setSample(current => simulateLogRequest(current, Date.now(), { preflight: preflightView }));
+      }
       setPage(1);
     } catch {
       if (!controller.signal.aborted) Toast.error('刷新失败，请重试');
@@ -245,17 +243,12 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
     finally { setExporting(false); }
   };
   const settings = canViewFullLog && <Button className="admin-log-policy-entry" theme="borderless"
-    icon={<IconSetting aria-hidden="true"/>} onClick={() => {
-      const session = simulation ?? createCallLogSimulation();
-      setSettingsSource(simulationPolicy ? { ...session, policy: simulationPolicy } : session);
-    }}>日志设置</Button>;
+    icon={<IconSetting aria-hidden="true"/>} onClick={() => setSettingsSource(sample)}>日志设置</Button>;
   const trendSeries = trend && preflightTypes.map(([kind, name], index) => ({ label: name, color: trendColors[index],
     values: trend.map(bucket => bucket.rows.filter(row => row.preflightType === kind).length) }));
   return <div className="admin-page-stack admin-call-logs">
     <AdminPageHeading className="xa24-entry-header" title={translateLabel('调用日志')} artwork={logsArtwork}
-      description={translateLabel('查询模型调用记录并查看单次请求详情。', 'Search model request logs and inspect individual requests.')}>
-      {simulation && <Tag color="blue">模拟数据</Tag>}
-    </AdminPageHeading>
+      description={translateLabel('查询模型调用记录并查看单次请求详情。', 'Search model request logs and inspect individual requests.')}/>
     <section className="admin-call-logs-panel" aria-label={translateLabel('调用日志')}>
       <Tabs activeKey={view} onChange={chooseView} aria-label="调用日志视图" tabBarExtraContent={settings}>
         {Object.entries(logViews).map(([id, { label, icon: TabIcon }]) => <Tabs.TabPane key={id} itemKey={id}
@@ -307,8 +300,7 @@ export default function CallLogsPage({ state, params, simulation, setSimulation,
       close={() => setSettingsSource(null)} onSave={updated => {
         try { sessionStorage.setItem(policyStorageKey, JSON.stringify(updated.policy)); }
         catch { Toast.error('模拟日志设置保存失败，请重试'); return false; }
-        setSimulationPolicy(updated.policy);
-        if (simulation) setSimulation(updated);
+        setSample(updated);
         return true;
       }}/>}
     {request && <RequestLogDetail key={detail.attemptId ?? request.id} row={request} attemptId={detail.attemptId}

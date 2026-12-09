@@ -11,6 +11,7 @@ import { validTrafficLimit } from '../src/admin-v2/traffic-rates.js';
 import { auditEvidence } from './audit-evidence.js';
 import { connectionActive, connectionKeys } from '../src/admin-v2/connection-state.js';
 import { BUILTIN_INFERENCE_PROVIDER_ID, inferenceConnectionTargets, inferenceSourceAvailable, invalidateInferenceConnections } from '../src/admin-v2/inference-connection-targets.js';
+import { readCallExampleTemplate } from './call-example-templates.js';
 
 const collections=['models','modelTemplates','providers','endpoints','modelSupplies','modelSalePrices','supplyPrices','modelVersions','validations','modelOnboardings','serviceRoutes','tariffDictionary','tenants','audits'];
 const canonical=value=>value && typeof value==='object'?Array.isArray(value)?value.map(canonical):Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
@@ -325,6 +326,12 @@ export async function modelCommand(db,actor,body,key,license){
   }
   const before=await loadModelWorkspace(db,actor,{command:true,inference:true});
   if(before.revision!==body.expectedRevision)issue(409,'REVISION_CONFLICT','模型运营已有修订，请载入最新数据；当前输入保留');
+  if (body.action.operation === 'marketCardLinkExample') {
+    const { card_id, templateId } = body.action.data || {};
+    if (!validId(card_id) || templateId !== null && !await readCallExampleTemplate(db, templateId)) {
+      issue(422, 'BUSINESS_BLOCKED', '请选择有效的模型卡片和 API 调用示例');
+    }
+  }
   let indexRepairs = [];
   if (body.action.operation === 'channelDirectoryRepair') {
     const data = body.action.data;

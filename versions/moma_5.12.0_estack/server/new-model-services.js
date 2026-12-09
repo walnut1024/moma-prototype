@@ -1,14 +1,16 @@
 import { effectiveRoutingStrategy, failoverError, failoverValues, globalRoutingStrategies } from '../src/admin-v2/global-routing-parameters.mjs';
 import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { MODEL_TYPES, SERVICE_MODEL_TYPES } from '../src/admin-v2/model-management.js';
-import { GROUP_UPSTREAM_MODEL_LIMIT, MAX_GROUP_UPSTREAM_MODELS, MAX_SERVICE_PRIORITY_GROUPS, MODEL_ID_LOCKED,
+import { GROUP_UPSTREAM_MODEL_LIMIT, MAX_BATCH_MODEL_SERVICES, MAX_GROUP_UPSTREAM_MODELS, MAX_SERVICE_PRIORITY_GROUPS, MODEL_ID_LOCKED,
   SERVICE_PRIORITY_GROUP_LIMIT, servicePriorityGroups } from '../src/admin-v2/model-services-new.js';
 import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
 import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
+import { modelCategory } from '../src/model-types.mjs';
 import { commitAdminState } from '../src/admin-v2/state-transaction.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { offerKey, salesPaused } from '../src/service-access.mjs';
 import { loadModelWorkspace, modelChanges } from './model-repository.js';
+import { receipt } from './model-commands.js';
 import { legacyModelServiceOfferId } from './model-service-sales.js';
 import { findModelVersionAlias, validModelVersionAlias, versionAliasKind } from './model-version-aliases.js';
 import { marketCardsByModel, marketCardsForService } from '../src/market-cards.mjs';
@@ -21,6 +23,7 @@ const invalid = message => fail(400, 'INVALID_INPUT', message);
 const conflict = () => fail(409, 'REVISION_CONFLICT', '其他页面已更新模型服务，请载入最新配置');
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const validCallId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value);
 const exposedRow = row => {
   const { modelId: _modelId, modelName: _modelName, modelDetails: _modelDetails, ...service } = JSON.parse(row.record_json);
   return { ...service, revision: row.revision };
@@ -100,8 +103,13 @@ async function lifecycleCheck(db, row) {
         WHERE w.id=1 AND COALESCE(json_type(tenant.value,'$.modelRules'),'null')<>'array'
           AND json_extract(grant.value,'$.subjectType')='tenant' AND json_extract(grant.value,'$.status')='生效中'
           AND json_extract(grant.value,'$.subjectId')=json_extract(tenant.value,'$.id') AND model.value=?) AS authorized,
-      EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.targetServiceId')=?) AS aliasReferenced`)
-      .bind(row.id,row.controlledOfferId || '',row.id,row.controlledOfferId || '',row.id,row.id,row.id,versionAliasKind,row.id),
+      EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.targetServiceId')=?) AS aliasReferenced,
+      EXISTS (SELECT 1 FROM model_workspace w, json_each(w.reference_json,'$.complexityRouting.tiers') tier,
+        json_each(tier.value) service WHERE w.id=1 AND service.value=?)
+      OR EXISTS (SELECT 1 FROM model_workspace WHERE id=1 AND ? IN (
+        json_extract(reference_json,'$.complexityRouting.classifier.modelServiceId'),
+        json_extract(reference_json,'$.complexityRouting.classifier.defaultServiceId'))) AS complexityReferenced`)
+      .bind(row.id,row.controlledOfferId || '',row.id,row.controlledOfferId || '',row.id,row.id,row.id,versionAliasKind,row.id,row.id,row.id),
   ]);
   const cards = JSON.parse(workspace.results[0]?.cards || '{}');
   const offer = offers.results[0];
@@ -122,10 +130,11 @@ async function lifecycleCheck(db, row) {
     ? { id: saleRow ? row.id : offer.record_id, name: row.name, callId: row.callId,
       status: stage === 'gray' ? '灰度在售' : '在售', ...(saleRow && { revision:saleRow.revision }) }
     : null;
-  const { ordered, packaged, legacySale, authorized, aliasReferenced } = references.results[0];
-  return { marketLinked, marketListed, saleRow, sale, offer, model, key, aliasReferenced,
+  const { ordered, packaged, legacySale, authorized, aliasReferenced, complexityReferenced } = references.results[0];
+  return { marketLinked, marketListed, saleRow, sale, offer, model, key, aliasReferenced, complexityReferenced,
     stopIssue: marketListed ? '请先在模型广场取消展示该服务' : '',
-    deleteIssue: aliasReferenced ? '请先切换或删除引用该服务的模型别名' : row.listed ? '请先停止模型服务'
+    deleteIssue: aliasReferenced ? '请先切换或删除引用该服务的模型别名'
+      : complexityReferenced ? '请先在复杂度路由中解除对该模型服务的引用' : row.listed ? '请先停止模型服务'
       : saleRow || legacySale ? '该模型服务已配置模型售卖，不能删除'
         : marketLinked ? '请先解除模型广场关联' : authorized || row.grants?.length ? '请先移除组织授权'
         : ordered ? '该模型服务仍有有效订单' : packaged ? '该模型服务仍被套餐引用' : '' };
@@ -174,6 +183,7 @@ export async function changeNewModelService(db, actor, command, key) {
   if (action === 'delete') {
     const check = await lifecycleCheck(db, before);
     if (check.aliasReferenced) fail(409, 'MODEL_ALIAS_REFERENCED', check.deleteIssue);
+    if (check.complexityReferenced) fail(409, 'COMPLEXITY_ROUTING_REFERENCED', check.deleteIssue);
     if (check.deleteIssue) invalid(check.deleteIssue);
     write = db.prepare('UPDATE new_model_services SET deleted_at=?,revision=revision+1 WHERE id=?').bind(at, id);
     label = '删除模型服务';
@@ -190,7 +200,7 @@ export async function changeNewModelService(db, actor, command, key) {
     const failover = row.failover ?? before?.failover;
     if (typeof routingCustom !== 'boolean' || typeof failoverCustom !== 'boolean' ||
         (routingCustom && !routingStrategy) || ((failoverCustom || failover !== undefined) && failoverError(failover))) invalid('模型服务策略无效');
-    if (!config.name?.trim() || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(config.callId || '')
+    if (!config.name?.trim() || !validCallId(config.callId)
       || (config.type && config.type !== 'other' && !Object.hasOwn(types, config.type)) || !Array.isArray(row.channels)
       || typeof row.listed !== 'boolean' || (row.contextPaused !== undefined && typeof row.contextPaused !== 'boolean')) invalid('模型服务基本信息无效');
     if (before && config.callId !== before.callId) invalid(MODEL_ID_LOCKED);
@@ -326,6 +336,104 @@ export async function changeNewModelService(db, actor, command, key) {
     if (/commit_conflict|UNIQUE constraint/.test(String(error))) {
       const result = await replay();
       if (result) return result;
+      conflict();
+    }
+    throw error;
+  }
+  return response;
+}
+
+export async function batchCreateNewModelServices(db, actor, command, key) {
+  const { operationId, rows } = command;
+  if (!Array.isArray(rows) || !rows.length || rows.length > MAX_BATCH_MODEL_SERVICES) {
+    invalid(`每批请选择 1–${MAX_BATCH_MODEL_SERVICES} 个上游模型`);
+  }
+  if (!isResourceId(operationId, 'operation') || key !== operationId || rows.some(row => !object(row) || !isResourceId(row.id, 'model-service')
+      || typeof row.name !== 'string' || !row.name.trim() || row.name.length > editable.name
+      || !validCallId(row.callId) || typeof row.sourceId !== 'string' || !row.sourceId || row.sourceId.length > channelText.channelId
+      || typeof row.fingerprint !== 'string' || !row.fingerprint || row.fingerprint.length > channelText.fingerprint)) {
+    invalid('批量新建模型服务字段无效');
+  }
+  if (new Set(rows.map(row => row.id)).size !== rows.length || new Set(rows.map(row => row.sourceId)).size !== rows.length) invalid('批量新建的模型服务或上游模型重复');
+  const callIds = new Set();
+  for (const { callId } of rows) {
+    if (callIds.has(callId)) fail(409, 'DUPLICATE_CALL_ID', `本批模型 ID「${callId}」重复`);
+    callIds.add(callId);
+  }
+
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+    new TextEncoder().encode(JSON.stringify(command)))), byte => byte.toString(16).padStart(2, '0')).join('');
+  const replay = () => receipt(db, actor, key, hash, operationId);
+  const saved = await replay();
+  if (saved) return saved;
+
+  const workspace = await loadModelWorkspace(db, actor, { simulation: false });
+  const upstreams = new Map(registeredServiceUpstreams(workspace).map(source => [source.id, source]));
+  const connections = new Set();
+  const at = Date.now();
+  const records = rows.map(({ id, name, callId, sourceId, fingerprint, type, note, description }) => {
+    const source = upstreams.get(sourceId);
+    if (!source || source.reason || channelFingerprint(source) !== fingerprint) {
+      fail(409, 'REVISION_CONFLICT', `模型 ID「${callId}」关联的上游模型不可用或配置已变更，请重新核对`);
+    }
+    connections.add(source.endpointId);
+    const sourceType = modelCategory(source.type);
+    const config = readFields({
+      type,
+      note: typeof note === 'string' ? note.trim() : note,
+      description: typeof description === 'string' ? description.trim() : description,
+    }, { type: editable.type, note: editable.note, description: editable.description });
+    if (config.type && !Object.hasOwn(types, config.type)) invalid('请选择有效的模型类型');
+    const channel = readFields({
+      id: resourceId('service-channel'), channelId: source.id,
+      name: source.sourceName || source.name || source.endpoint.name,
+      provider: source.provider.name, upstreamId: source.upstreamModelId, fingerprint,
+    }, channelText);
+    return {
+      id, name, callId, type: config.type ?? (Object.hasOwn(types, sourceType) ? sourceType : ''),
+      note: config.note ?? '', description: config.description ?? '',
+      listed: false, channels: [{ ...channel, enabled: true, priority: 0, weight: 100 }],
+      priorityGroups: [0], routingCustom: false, failoverCustom: false,
+      createdBy: actor.name, createdAt: new Date(at).toISOString(),
+    };
+  });
+  if (connections.size !== 1) invalid('一次只能从同一个模型连接批量新建');
+
+  // Retired service IDs and fixed offers share the same public model ID namespace as aliases.
+  const collision = await db.prepare(`SELECT value AS call_id FROM json_each(?) AS requested
+    WHERE EXISTS (SELECT 1 FROM new_model_services WHERE call_id=requested.value)
+      OR EXISTS (SELECT 1 FROM offers WHERE id=requested.value)
+      OR EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.alias')=requested.value)
+    LIMIT 1`).bind(JSON.stringify([...callIds]), versionAliasKind).first('call_id');
+  if (collision) {
+    const committed = await replay();
+    if (committed) return committed;
+    fail(409, 'DUPLICATE_CALL_ID', `模型 ID「${collision}」已存在`);
+  }
+
+  const response = { rows: records.map(row => ({ ...row, revision: 1 })) };
+  const label = '创建模型服务';
+  const audits = records.map(row => ({
+    id: resourceId('audit-event'), serviceId: row.id, ...serviceAudit(null, row, actor, label),
+  }));
+  try {
+    await db.batch([
+      db.prepare('INSERT INTO operations(id,actor_id,session_id,idempotency_key,command,request_hash,expected_commit_seq,http_status,response_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+        .bind(operationId, actor.id, actor.session_id, key, 'new-model-service.batchCreate', hash, workspace.commitSeq, 200, JSON.stringify(response), at),
+      db.prepare(`INSERT INTO new_model_services (id,call_id,revision,record_json,created_at,imported)
+        SELECT json_extract(value,'$.id'),json_extract(value,'$.callId'),1,value,?,0 FROM json_each(?)`)
+        .bind(at, JSON.stringify(records)),
+      db.prepare(`INSERT INTO audit_events(id,operation_id,entity_type,entity_id,action,diff_json,created_at,record_json)
+        SELECT json_extract(value,'$.id'),?,'new-model-service',json_extract(value,'$.serviceId'),?,'{"before":null,"after":1}',?,value FROM json_each(?)`)
+        .bind(operationId, label, at, JSON.stringify(audits)),
+    ]);
+  } catch (error) {
+    const reason = String(error);
+    if (reason.includes('session_invalid')) fail(401, 'SESSION_EXPIRED', '会话已失效');
+    if (reason.includes('new_model_services.call_id')) fail(409, 'DUPLICATE_CALL_ID', '模型 ID已存在');
+    if (/commit_conflict|UNIQUE constraint/.test(reason)) {
+      const committed = await replay();
+      if (committed) return committed;
       conflict();
     }
     throw error;

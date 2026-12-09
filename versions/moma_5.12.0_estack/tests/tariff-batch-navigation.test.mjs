@@ -36,7 +36,7 @@ test('empty, unavailable, duplicate-only and over-capacity selections never part
 
 test('materials management keeps model-library and tariff routes with normal workspace permissions', () => {
   const models = adminSections.find(item => item.id === 'models');
-  assert.deepEqual(models.items.map(item => item.children[0][0]), ['providers-reference', 'listing-new', 'model-links', 'model-market', 'model-templates']);
+  assert.deepEqual(models.items.map(item => item.children[0][0]), ['providers-reference', 'listing-new', 'smart-routing', 'model-links', 'model-market', 'model-templates']);
   assert.equal(pageWorkspace('model-links'), 'operations');
   assert.equal(canAccessPage('平台管理员', 'model-links'), true);
   assert.equal(canAccessPage('运营人员', 'model-links'), true);
@@ -46,7 +46,9 @@ test('materials management keeps model-library and tariff routes with normal wor
     assert.equal(canAccessPage('运营人员', retired), false);
     assert.equal(pageFromHash('#/admin-2/' + retired + '?connection=c1', '运营人员'), 'dashboard');
   }
-  assert.deepEqual(models.items.find(item => item.id === 'materials').children, [['model-templates', '模型'], ['provider-materials', '服务商'], ['tariff-dictionary', '计费项']]);
+  assert.deepEqual(models.items.find(item => item.id === 'materials').children, [
+    ['model-templates', '模型'], ['provider-materials', '服务商'], ['tariff-dictionary', '计费项'],
+  ]);
   assert.equal(pageFromHash('#/admin-2/provider-materials?provider=provider-moma', '运营人员'), 'provider-materials');
   assert.equal(canAccessPage('运维人员', 'provider-materials'), false);
   for (const tab of ['scenario', 'unit', 'currency', 'invalid']) assert.equal(pageFromHash(`#/admin-2/tariff-dictionary?tab=${tab}`, '平台管理员'), 'tariff-dictionary');

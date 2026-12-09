@@ -1,8 +1,7 @@
 <template>
   <aside v-if="route.name !== 'welcome' || !isEnterprise" class="tenant-rail" :class="{ collapsed }">
     <div v-if="!collapsed" class="tenant-rail-title">{{ $t('xaSidebar.console') }}</div>
-    <GlobalNav v-if="spaceScope" :collapsed="collapsed" />
-    <ProjectNav v-else :collapsed="collapsed" />
+    <ProjectNav :collapsed="collapsed" />
     <div class="tenant-rail-footer">
       <e-tooltip v-if="langSwitchEnabled" :content="languageLabel" theme="light" placement="top-start" transfer>
         <button type="button" class="tenant-rail-control" :aria-label="languageLabel" @click="toggleLanguage">
@@ -29,7 +28,6 @@ import LangSwitch from '@moma/shared/src/components/LangSwitch.vue'
 import { getCurrentLocale, setLocale, t } from '@/i18n'
 import { useAppConfig } from '@/utils/appConfig'
 import { useRoute } from 'vue-router'
-import GlobalNav from '@workspace/GlobalNav.vue'
 import ProjectNav from '@workspace/ProjectNav.vue'
 import { isEnterprise } from '@workspace/workspaceNavigation'
 
@@ -59,5 +57,4 @@ function toggleRail() {
 }
 
 const route = useRoute()
-const spaceScope = computed(() => isEnterprise.value && route.query.scope === 'space')
 </script>

@@ -1663,8 +1663,9 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
     };
     const unload = event => { if (dirty.current) { event.preventDefault(); event.returnValue = ''; } };
     const click = event => {
-      const target = event.target.closest('.v2-sidebar button, .v2-sidebar [role="tab"], [data-admin-breadcrumb], .admin-banner-return');
+      const target = event.target.closest('.v2-sidebar button, .v2-sidebar [role="tab"], [data-admin-breadcrumb], .moma-platform-nav a, .brand-mark[href="/"], .admin-banner-return');
       if (!dirty.current || !target) return;
+      if (target.matches('a') && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
       event.preventDefault();
       event.stopPropagation();
       setLeave(() => () => target.click());
