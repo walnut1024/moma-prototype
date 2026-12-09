@@ -5,7 +5,7 @@ import { tenantXa27Location } from './tenant-xa27-navigation.mjs';
 
 export { MAX_PORTAL_DESCRIPTION } from './portal-regions.mjs';
 
-const tenant = (page, query = '') => tenantXa27Location(appBase, '?page=' + page + query);
+const tenant = (page, query = '') => tenantXa27Location('?page=' + page + query);
 
 export const portalTenantLinks = {
   market: tenant('model-market'),

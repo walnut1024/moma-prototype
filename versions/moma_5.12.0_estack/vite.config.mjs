@@ -1,5 +1,5 @@
 import { API_PREFIX } from './api-path.js';
-import { DEMO_BASE, PLANNING_BASE } from './src/prototype-ui.mjs';
+import { appBase } from './src/prototype-ui.mjs';
 import { PORTAL_HOME_ENDPOINT } from './src/portal-home.mjs';
 import {validateApplicationConfig} from './src/mock/application-data.js';
 import { createServer, defineConfig } from 'vite';
@@ -22,6 +22,10 @@ function servePublicPortal() {
       middlewares.use(async (request, response, next) => {
         if (request.method !== 'GET' && request.method !== 'HEAD') return next();
         const pathname = request.url?.split('?')[0];
+        if (pathname === appBase.slice(0, -1)) {
+          response.writeHead(302, { Location: appBase + request.url.slice(pathname.length) }).end();
+          return;
+        }
         const isHome = pathname === '/';
         const isAsset = /^\/portal\/(?:[\w-]+\/)*[\w.-]+\.[a-z]+$/.test(pathname);
         const type = isHome ? 'text/html; charset=utf-8' : isAsset && portalAssetTypes[path.extname(pathname)];
@@ -85,34 +89,6 @@ function serveTenant() {
   };
 }
 
-function serveOtherEdition() {
-  let alternate;
-  return {
-    name: 'serve-other-prototype-edition',
-    apply: 'serve',
-    async configureServer(server) {
-      const { httpServer } = server;
-      // Only the listening server mounts the other edition.
-      if (!httpServer) return;
-      const mode = server.config.mode === 'planning' ? 'demo' : 'planning';
-      alternate = await createServer({
-        configFile: path.join(import.meta.dirname, 'vite.config.mjs'),
-        mode,
-        server: { middlewareMode: true, hmr: { server: httpServer } },
-      });
-      const base = alternate.config.base;
-      const editionRoots = [server.config.base, base].map(path => path.slice(0, -1));
-      server.middlewares.use((request, response, next) => {
-        const url = request.url || '';
-        if (url.startsWith(base)) return alternate.middlewares(request, response, next);
-        const pathname = url.split('?')[0];
-        if (!editionRoots.includes(pathname)) return next();
-        response.writeHead(302, { Location: pathname + '/' + url.slice(pathname.length) }).end();
-      });
-    },
-    closeBundle() { return alternate?.close(); },
-  };
-}
 const semiPackage = createRequire(import.meta.url).resolve('@douyinfe/semi-ui');
 const semiDate = (source, importer) => importer?.includes('/date-fns-tz/') && source.startsWith('date-fns/') ? createRequire(semiPackage).resolve(source) : null;
 
@@ -151,14 +127,13 @@ const scopeHaloeStyles = {
   },
 };
 
-export default defineConfig(({ mode }) => {
-  const base = mode === 'planning' ? PLANNING_BASE : DEMO_BASE;
-  const outDir = path.resolve(import.meta.dirname, '../../dist', base.slice(1, -1));
+export default defineConfig(() => {
+  const outDir = path.resolve(import.meta.dirname, '../../dist', appBase.slice(1, -1));
   return {
     root: import.meta.dirname,
-    base,
+    base: appBase,
     // Keep optimized modules inside the Vite root so imports share one browser URL.
-    cacheDir: path.join(import.meta.dirname, 'node_modules', '.vite', base.slice(1, -1)),
+    cacheDir: path.join(import.meta.dirname, 'node_modules', '.vite', appBase.slice(1, -1)),
     resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
     css: { postcss: { plugins: [scopeHaloeStyles] } },
     optimizeDeps: { entries: ['index.html'], esbuildOptions: { plugins: [{ name: 'semi-date-fns', setup(build) {
@@ -179,7 +154,7 @@ export default defineConfig(({ mode }) => {
       resolveId(source, importer) {
         return semiDate(source, importer);
       },
-    }, react(), tailwindcss(), portalStartup(), servePublicPortal(), serveTenant(), serveOtherEdition(), {
+    }, react(), tailwindcss(), portalStartup(), servePublicPortal(), serveTenant(), {
       name: 'standalone-order-entry',
       buildStart() { validateModelDataset(); validateSystemModelData(); validateApplicationConfig(); },
       writeBundle() {

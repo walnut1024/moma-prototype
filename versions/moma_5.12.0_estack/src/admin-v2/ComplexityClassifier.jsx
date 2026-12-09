@@ -31,7 +31,7 @@ function focusComparison(node) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function ComplexityClassifier({ value, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, scoringOnly, feedback }) {
+export default function ComplexityClassifier({ value, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback }) {
   const t = useChannelText();
   const id = useId();
   const [parameterSession, setParameterSession] = useState(null);
@@ -45,20 +45,6 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
   const ruleName = t('基于规则的分类', 'Rule-based classification');
   const scoringHelp = t('根据请求的文本特征及预设评分规则计算任务复杂度，并确定对应模型档位。',
     'Scores task complexity from the request’s text features and configured rules, then selects the corresponding model tier.');
-
-  if (scoringOnly) return <section className="complexity-classifier" aria-label={title}>
-    <dl className="complexity-classifier-row complexity-classifier-overview">
-      <div className="complexity-classifier-field">
-        <dt><HelpLabel label={title} content={t('使用默认评分权重、分类阈值和 Token 阈值判断任务复杂度。',
-          'Uses the default scoring weights, tier boundaries, and token thresholds to determine task complexity.')}/></dt>
-        <dd>{ruleName}</dd>
-      </div>
-      <div className="complexity-classifier-field">
-        <dt><HelpLabel label={algorithm} content={scoringHelp}/></dt>
-        <dd>{complexityName}</dd>
-      </div>
-    </dl>
-  </section>;
 
   const { type } = value;
   const usesRules = type === 'heuristic' || type === 'heuristic_v2';

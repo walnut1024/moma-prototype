@@ -5,7 +5,6 @@ import { API_PREFIX } from '../../api-path';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import Descriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
 import { Banner, Button, Card, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
@@ -40,7 +39,6 @@ import './model-services-new.css';
 
 const pageHref = '#/admin-2/listing-new';
 const pageTitle = pages['listing-new'].label;
-const isPlanning = appProfile.base === PLANNING_BASE;
 const ModelServiceBatchCreate = lazy(() => import('./ModelServiceBatchCreate'));
 const { Text } = Typography;
 const tabs = [['basic', '基本信息'], ['channels', '关联上游模型'], ['failover', '故障转移策略']];
@@ -364,7 +362,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const failover = service?.failoverCustom ? service.failover : failoverValues(defaults);
   const weighted = routingStrategy === DEFAULT_ROUTING_STRATEGY;
   const requestedTab = params.get('tab');
-  const listTab = isPlanning && requestedTab === 'aliases' ? 'aliases' : 'services';
+  const listTab = requestedTab === 'aliases' ? 'aliases' : 'services';
   const activeTab = requestedTab === 'strategy' ? 'channels' : tabs.some(([id]) => id === requestedTab) ? requestedTab : 'basic';
   useEffect(() => {
     if (serviceId && requestedTab === 'strategy') location.replace(detailHref(serviceId, 'channels'));
@@ -439,7 +437,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     }
   };
   const saveBatch = async rows => {
-    if (!isPlanning || !canEdit || pending.current) return null;
+    if (!canEdit || pending.current) return null;
     const signature = JSON.stringify(rows);
     if (batchAttempt.current?.signature !== signature) {
       batchAttempt.current = { signature, operationId: resourceId('operation') };
@@ -679,7 +677,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     <div className="new-service-toolbar xa24-toolbar">
       <Space wrap>
         <Button theme="solid" icon={<IconPlus size={12}/>} disabled={!canEdit} onClick={() => open('create', { ...blank, id: resourceId('model-service') })}>{t("新建模型服务")}</Button>
-        {isPlanning && <Button disabled={!canEdit} onClick={() => open('batchCreate')}>{t('批量新建', 'Batch Create')}</Button>}
+        <Button disabled={!canEdit} onClick={() => open('batchCreate')}>{t('批量新建', 'Batch Create')}</Button>
         {batchIds && <Button size="small" aria-label={t('取消本批筛选', 'Clear Batch Filter')} onClick={() => setBatchIds(null)}>{t('本批新建', 'Created in Batch')} ×</Button>}
       </Space>
       <div className="new-service-filters">
@@ -704,7 +702,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       </Space>}/>}
       {listTab === 'services' && legacy.error && <Banner type="warning" description={legacy.error} closeIcon={null}/>}
       <Card padding={20} className="xa24-page-card">
-        {isPlanning ? <Tabs aria-label={t('模型服务配置', 'Model Service Configuration')} activeKey={listTab} keepDOM={false}
+        <Tabs aria-label={t('模型服务配置', 'Model Service Configuration')} activeKey={listTab} keepDOM={false}
           onChange={tab => { location.hash = tab === 'aliases' ? pageHref + '?tab=aliases' : pageHref; }}>
           <Tabs.TabPane itemKey="services" tab={t(pageTitle)}>
             {listTab === 'services' && <div className="new-service-tab">{serviceList}</div>}
@@ -714,7 +712,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
               <ModelVersionAliases dirtyRef={dirtyRef} writable={writable}/>
             </div>}
           </Tabs.TabPane>
-        </Tabs> : serviceList}
+        </Tabs>
       </Card>
     </> : example ? <>
       <AdminPageHeading title={example.name + ' · ' + t('样例', 'Example')}/>
@@ -755,7 +753,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         </Tabs>
       </Card>
     </> : <Card><Empty description="未找到指定模型服务"><Button onClick={() => { location.hash = pageHref; }}>返回{pageTitle}</Button></Empty></Card>}
-    {isPlanning && kind === 'batchCreate' && <Suspense fallback={null}>
+    {kind === 'batchCreate' && <Suspense fallback={null}>
       <ModelServiceBatchCreate state={state} sources={registeredChannels} services={data.rows} canEdit={canEdit}
         saving={saving} discard={dialog.discard} onCancel={dismissEditor} onDiscard={close}
         onContinue={() => setEditState(current => ({ ...current, discard: false }))}

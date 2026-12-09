@@ -1,6 +1,6 @@
 import defaultIcon from '@/assets/img/agent/agentModelDefault.svg?raw'
 import { currentWorkspace as selectedWorkspace, isTenantAdmin, isEnterprise } from '@workspace/workspaceNavigation.js'
-import { currentCatalogue, currentWorkspace, editionBase, MARKET_CHANGE, marketCommand, tenantBase, tenantSnapshot } from './live.js'
+import { currentCatalogue, currentWorkspace, MARKET_CHANGE, marketCommand, tenantBase, tenantSnapshot } from './live.js'
 import { customerPriceRows, experienceTasks, marketModels } from '../../src/service-directory.mjs'
 import { supportsPublicChatCompletions } from '../../src/admin-v2/service-directory.js'
 import { projectServiceEnabled } from '../../src/project-access.mjs'
@@ -232,7 +232,7 @@ export function modelExperienceHref(model, { enableSearch } = {}) {
     }))
   if (!service) return null
   const task = experienceTasks(service)[0]
-  if (task !== 'text') return tenantXa27MediaHref(editionBase,task,project.id) + '&service=' + encodeURIComponent(service.id)
+  if (task !== 'text') return tenantXa27MediaHref(task, project.id) + '&service=' + encodeURIComponent(service.id)
   const query = new URLSearchParams({inferenceId:service.callId,scope:'project',workspaceId:project.id})
   if (enableSearch) query.set('enableSearch', 'true')
   return tenantBase + '#/console/experienceCenter?' + query

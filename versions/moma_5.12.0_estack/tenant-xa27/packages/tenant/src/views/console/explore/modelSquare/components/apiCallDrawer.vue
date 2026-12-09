@@ -161,17 +161,16 @@
         </div>
         <div class="model-provider">
           <!-- <span>模型服务商</span> -->
-          <component
-            :is="planningExamples ? 'button' : 'div'"
+          <button
             v-for="item in sessionObj.providerList"
             :key="providerKey(item)"
-            :type="planningExamples ? 'button' : undefined"
+            type="button"
             :class="['model-provider-name', { 'is-selected': selectedProviderKey === providerKey(item) }]"
-            :aria-pressed="planningExamples ? selectedProviderKey === providerKey(item) : undefined"
+            :aria-pressed="selectedProviderKey === providerKey(item)"
             @click="selectedProviderKey = providerKey(item)"
           >
             {{ providerLabel(item) }}
-          </component>
+          </button>
         </div>
         <div class="header-bar">
           <div
@@ -311,8 +310,6 @@ import useClipboard from 'vue-clipboard3'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
 import { CUSTOMER_TYPE, goApiKeyManagePage } from '@/utils/common'
 import { useChatExample } from '@preview/use-chat-example.js'
-import { PLANNING_BASE } from '@prototype/prototype-ui.mjs'
-import { editionBase } from '@preview/live.js'
 const { toClipboard } = useClipboard()
 const { config } = store.configStore
 const { userInfo } = store.userStore
@@ -357,14 +354,12 @@ const props = defineProps({
 const tokenNumValue = computed(() => {
   return props.tokenNum
 })
-const planningExamples = editionBase === PLANNING_BASE
-const linkedCardId = computed(() => planningExamples ? props.sessionObj.callExampleCardId : undefined)
+const linkedCardId = computed(() => props.sessionObj.callExampleCardId)
 const selectedProviderKey = ref('')
-const providerKey = item => (planningExamples && item.serviceId) || item.providerName
+const providerKey = item => item.serviceId || item.providerName
 const serviceFor = item => item?.serviceId && props.sessionObj.inferenceIds?.find(service => service.id === item.serviceId)
 const supportsSharedExample = service => service?.apiEnable === true && (Boolean(linkedCardId.value) || service.publicChatCompletions === true)
 const providerLabel = item => {
-  if (!planningExamples) return item.displayName
   const service = serviceFor(item)
   const duplicate = props.sessionObj.providerList.some(other => other !== item && other.displayName === item.displayName)
   if (item.displayName && duplicate && service?.inferenceId) return `${item.displayName} · ${service.inferenceId}`
@@ -373,14 +368,14 @@ const providerLabel = item => {
 const selectedProviderRow = computed(() => props.sessionObj.providerList?.find(item => providerKey(item) === selectedProviderKey.value))
 const selectedProvider = computed(() => selectedProviderRow.value?.providerName || '')
 const exampleService = computed(() => {
-  const service = planningExamples && serviceFor(selectedProviderRow.value)
+  const service = serviceFor(selectedProviderRow.value)
   return supportsSharedExample(service) ? service : null
 })
 const useSharedExample = computed(() => Boolean(exampleService.value) && (Boolean(linkedCardId.value) || streamMode.value === 'non-streaming'))
 watch(
   () => props.sessionObj?.providerList,
   (list) => {
-    const preferred = planningExamples && list?.find(item => supportsSharedExample(serviceFor(item)))
+    const preferred = list?.find(item => supportsSharedExample(serviceFor(item)))
     const first = preferred || list?.[0]
     selectedProviderKey.value = first ? providerKey(first) : ''
   },

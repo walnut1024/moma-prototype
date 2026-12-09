@@ -44,15 +44,6 @@
 .xa-platform-nav a[aria-current="page"] { border-bottom-color: currentColor; font-weight: 600; }
 .xa-preview-header a:focus-visible { outline: 2px solid #1a6aff; outline-offset: 2px; }
 .xa-header-controls { display: flex; flex: none; align-items: center; gap: 16px; }
-.xa-edition-switch {
-  display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid #e7e9ef;
-  border-radius: 4px; font-size: 12px; white-space: nowrap;
-}
-.xa-edition-switch > * {
-  display: inline-flex; align-items: center; min-height: 22px; padding-inline: 8px; border-radius: 3px;
-  color: #646673; text-decoration: none;
-}
-.xa-edition-switch [aria-current] { color: #1a6aff; font-weight: 600; background: #eef3ff; }
 .xa-account-link { color: #646673; font-size: 12px; text-decoration: none; white-space: nowrap; }
 .xa-account-link:hover { color: #1a6aff; }
 .xa-customer-switch { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #646673; }

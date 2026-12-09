@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { transform } from 'esbuild';
+import { appBase } from '../src/prototype-ui.mjs';
 
 const script = new URL('../tenant-xa27/tenant-preview/projectExperience.js', import.meta.url);
 const { code } = await transform(readFileSync(script, 'utf8'), { format: 'cjs' });
@@ -26,9 +27,9 @@ function setup() {
   const changed = [];
   const dependencies = {
     '@workspace/workspaceNavigation': { activityScopeKey: scope },
+    '../../src/prototype-ui.mjs': { appBase },
     './market.js': { selectedProject: snapshot => snapshot?.projects[0] },
     './live.js': {
-      editionBase: '/planning/',
       tenantSnapshot: () => ({ workspace: workspace() }),
       announceMarketChange: name => changed.push(name),
       marketRequest(path, body, options) {
@@ -61,14 +62,15 @@ function setup() {
       answer: '回答 ' + index, callId: 'demo/model', createdAt: new Date(index * 1000).toISOString(), images: []
     });
   }
-  return { response, record, state, pending, calls, changed, stream: module.exports.streamExperience };
+  return { response, record, state, storage, pending, calls, changed, stream: module.exports.streamExperience };
 }
 
 test('XA history groups compare sessions, renames and suppresses only this project’s history', async () => {
-  const { response, record, state, calls } = setup();
+  const { response, record, state, storage, calls } = setup();
   const a = (await response('post', '', { sessionLabel: '对比草稿' })).result;
   const b = (await response('post', '', { sessionLabel: '对比草稿', compareId: a.compareId })).result;
   assert.equal(b.compareId, a.compareId);
+  assert.ok(storage.has('moma-xa27-experience-history:["/planning/","tenant-a","account-a","project-a"]'));
   record(a.sessionId, 1);
   record(b.sessionId, 2);
   record('other-project', 3, 'project-b');

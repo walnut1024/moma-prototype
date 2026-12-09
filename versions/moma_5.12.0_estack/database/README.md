@@ -4,7 +4,7 @@
 
 ## 本地运行
 
-在原型仓库运行 `npm run dev:backend:5120`，另开终端运行 `npm run dev:5120`。在 Vite 输出的地址打开 `/ui-modified/`。如果端口 15120 已使用，在两个命令前设相同的 `MOMA_5120_BACKEND_PORT`。
+在原型仓库运行 `npm run dev:backend:5120`，另开终端运行 `npm run dev:5120`。在 Vite 输出的地址打开 `/planning/`。如果端口 15120 已使用，在两个命令前设相同的 `MOMA_5120_BACKEND_PORT`。
 
 | 内置账号 | 使用入口 |
 | --- | --- |
@@ -27,11 +27,11 @@
 
 ### 本地免登录预览
 
-运行 `npm run dev:preview` 便可在同一个端口切换 `/planning/` 和 `/ui-modified/`。两版共用本次启动的演示库和登录会话。可用 `--mode planning` 或 `--mode demo` 选择终端显示的起始版。
+运行 `npm run dev:preview`，打开终端显示的 `/planning/` 管理工作台地址。预览使用独立内存库并自动登录，退出后清除本次演示数据。可用 `--port` 指定端口。
 
 ### 政企租户演示
 
-运行 `npm run dev:tenant-demo:5120` 启动独立内存库，再运行 `npm run dev:5120`。如果常规本地后端正在运行，两个命令使用同一个空闲 `MOMA_5120_BACKEND_PORT`。在 Vite 地址打开 `/ui-modified/#/admin-2/tenants?enterprise=zqzh`，登录账号为 `admin-001`，密码为 `moma-tenant-demo-5120`。进入「组织管理 → 中信银行」可查看顾宁、周婧、许明远三个虚构成员和「政务热线知识助手」项目。DeepSeek-V4-Flash-0731 和 GLM-5.3 经原型模拟验证后按租户范围上架。DeepSeek 已授权并订购，GLM 可继续授权。演示库退出后清除，下次启动重新创建。
+运行 `npm run dev:tenant-demo:5120` 启动独立内存库，再运行 `npm run dev:5120`。如果常规本地后端正在运行，两个命令使用同一个空闲 `MOMA_5120_BACKEND_PORT`。在 Vite 地址打开 `/planning/#/admin-2/tenants?enterprise=zqzh`，登录账号为 `admin-001`，密码为 `moma-tenant-demo-5120`。进入「组织管理 → 中信银行」可查看顾宁、周婧、许明远三个虚构成员和「政务热线知识助手」项目。DeepSeek-V4-Flash-0731 和 GLM-5.3 经原型模拟验证后按租户范围上架。DeepSeek 已授权并订购，GLM 可继续授权。演示库退出后清除，下次启动重新创建。
 
 新初始化的演示库在「组织管理」中提供中信银行、中信建投、中信证券和中信集团。后三个单位用于列表和详情演示，管理员、项目和模型授权初始为空。
 

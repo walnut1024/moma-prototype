@@ -256,8 +256,6 @@ import useClipboard from 'vue-clipboard3'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
 import { CUSTOMER_TYPE, goApiKeyManagePage } from '@/utils/common'
 import { useChatExample } from '@preview/use-chat-example.js'
-import { PLANNING_BASE } from '@prototype/prototype-ui.mjs'
-import { editionBase } from '@preview/live.js'
 const { toClipboard } = useClipboard()
 const config = useAppConfig()
 const { userInfo } = store.userStore
@@ -364,7 +362,7 @@ const getLabelList = (expData) => {
     .map((item) => item.label)
 }
 
-const useSharedExample = computed(() => editionBase === PLANNING_BASE && props.sessionObj.publicChatCompletions === true)
+const useSharedExample = computed(() => props.sessionObj.publicChatCompletions === true)
 const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
   computed(() => apiCallVisible.value && useSharedExample.value),
   currentinferenceId

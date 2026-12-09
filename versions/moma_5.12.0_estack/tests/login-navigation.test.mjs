@@ -1,31 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LOGIN_BASE, editionSwitchLocation, loginLocation, loginReturn, loginDestination } from '../src/login-navigation.mjs';
+import { LOGIN_BASE, loginLocation, loginReturn, loginDestination } from '../src/login-navigation.mjs';
 import { cloudAdminRequest } from '../src/admin-v2/admin-client.mjs';
-import { DEMO_BASE, PLANNING_BASE } from '../src/prototype-ui.mjs';
 import { WORKBENCH_REQUIREMENTS_PATH } from '../src/workbench-requirements.mjs';
-import { tenantXa27EditionBase, tenantXa27Location, tenantXa27MediaHref } from '../src/tenant-xa27-navigation.mjs';
-
-test('both edition links preserve console views and rebase a validated login return address', () => {
-  const tenant = '?page=experience&project=p&task=image';
-  const admin = '#/admin-2/model-prices?service=s';
-  assert.equal(editionSwitchLocation({search:tenant, hash:''}, PLANNING_BASE), DEMO_BASE + tenant);
-  assert.equal(editionSwitchLocation({search:'', hash:admin}, DEMO_BASE), PLANNING_BASE + admin);
-  assert.equal(editionSwitchLocation({search:'?page=unreleased&project=p', hash:''}, PLANNING_BASE), DEMO_BASE + '?page=home');
-  const returnTo = encodeURIComponent(PLANNING_BASE + admin);
-  const href = editionSwitchLocation({search:'', hash:'#/auth/login?returnTo=' + returnTo}, PLANNING_BASE);
-  assert.equal(href, DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(DEMO_BASE + admin));
-  assert.equal(editionSwitchLocation({search:'', hash:'#/auth/login?returnTo=https%3A%2F%2Felsewhere.test'}, DEMO_BASE),
-    PLANNING_BASE + '#/auth/login');
-});
+import { tenantXa27Location, tenantXa27MediaHref } from '../src/tenant-xa27-navigation.mjs';
 
 test('only authorized workbench roles can return to the exact document URL', () => {
   for (const path of [WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_PATH + '/2026-12-06']) {
     const hash = '#/auth/login?returnTo=' + encodeURIComponent(path);
     assert.equal(loginReturn(path), path);
     assert.equal(loginLocation(path), LOGIN_BASE + hash);
-    assert.equal(editionSwitchLocation({ search: '', hash }, DEMO_BASE), PLANNING_BASE + hash);
-    assert.equal(editionSwitchLocation({ search: '', hash }, PLANNING_BASE), DEMO_BASE + hash);
     for (const role of ['平台管理员', '运营人员']) assert.equal(loginDestination(path, { role }), path);
     assert.equal(loginDestination(path, { role: '运维人员' }), LOGIN_BASE + '#/admin-2/model-performance');
     assert.equal(loginDestination(path), LOGIN_BASE + '?page=home');
@@ -45,38 +29,33 @@ test('one login entry preserves a complete local return address, including order
 });
 
 test('XA tenant routing preserves supported original destinations and the media host routes', () => {
-  for (const base of [PLANNING_BASE, DEMO_BASE]) {
-    assert.equal(tenantXa27EditionBase(base + 'tenant/'), base);
-    assert.equal(tenantXa27Location(base, ''), base + 'tenant/#/console/welcome');
-    const details = new URL(tenantXa27Location(base, '?page=model-detail&model=model-a&project=project-b'), 'https://moma.invalid');
-    assert.equal(details.pathname, base + 'tenant/');
-    assert.equal(details.hash, '#/console/explore/modelSquare/modelSquareDetails?modelName=model-a&scope=project&workspaceId=project-b');
-    assert.equal(tenantXa27Location(base, '?page=project-models&project=project-b'),
-      base + 'tenant/#/console/project/project-b/settings?tab=models&scope=project&workspaceId=project-b');
-    for (const task of ['image','video','voice']) {
-      const media = new URL(tenantXa27MediaHref(base, task, 'project-b'), 'https://moma.invalid');
-      assert.equal(media.pathname, base);
-      assert.equal(media.searchParams.get('project'), 'project-b');
-      assert.equal(tenantXa27Location(base, media.searchParams), null);
-    }
-    assert.equal(tenantXa27MediaHref(base, 'text', 'project-b'), null);
+  assert.equal(tenantXa27Location(''), LOGIN_BASE + 'tenant/#/console/welcome');
+  const details = new URL(tenantXa27Location('?page=model-detail&model=model-a&project=project-b'), 'https://moma.invalid');
+  assert.equal(details.pathname, LOGIN_BASE + 'tenant/');
+  assert.equal(details.hash, '#/console/explore/modelSquare/modelSquareDetails?modelName=model-a&scope=project&workspaceId=project-b');
+  assert.equal(tenantXa27Location('?page=project-models&project=project-b'),
+    LOGIN_BASE + 'tenant/#/console/project/project-b/settings?tab=models&scope=project&workspaceId=project-b');
+  for (const task of ['image','video','voice']) {
+    const media = new URL(tenantXa27MediaHref(task, 'project-b'), 'https://moma.invalid');
+    assert.equal(media.pathname, LOGIN_BASE);
+    assert.equal(media.searchParams.get('project'), 'project-b');
+    assert.equal(tenantXa27Location(media.searchParams), null);
   }
+  assert.equal(tenantXa27MediaHref('text', 'project-b'), null);
 });
 
-test('unified login and edition switching preserve a valid XA tenant destination', () => {
+test('unified login preserves a valid XA tenant destination', () => {
   const target = LOGIN_BASE + 'tenant/#/console/experienceCenter?scope=project&workspaceId=p';
   assert.equal(loginDestination(target), target);
   assert.equal(loginDestination(target, {role:'平台管理员'}), LOGIN_BASE + '#/admin-2/dashboard');
   assert.equal(loginReturn(LOGIN_BASE + 'tenant/#/admin-2/dashboard'), '');
   assert.equal(loginReturn(LOGIN_BASE + 'tenant/../other'), '');
   const login = new URL(loginLocation(target), 'https://moma.invalid');
-  const otherLogin = new URL(editionSwitchLocation(login), 'https://moma.invalid');
-  assert.equal(new URLSearchParams(otherLogin.hash.split('?')[1]).get('returnTo'),
-    PLANNING_BASE + 'tenant/#/console/experienceCenter?scope=project&workspaceId=p');
+  assert.equal(new URLSearchParams(login.hash.split('?')[1]).get('returnTo'), target);
 });
 
 test('login rejects external, other-version, normalized traversal and recursive return addresses', () => {
-  for (const value of ['https://other.test/', '//other.test/', LOGIN_BASE + '../other/', LOGIN_BASE + '\\evil', LOGIN_BASE + '#/auth/login', '/moma_5.11.0/']) {
+  for (const value of ['https://other.test/', '//other.test/', LOGIN_BASE + '../other/', LOGIN_BASE + '\\evil', LOGIN_BASE + '#/auth/login', '/moma_5.11.0/', '/ui-modified/#/admin-2/dashboard']) {
     assert.equal(loginReturn(value), '');
     assert.equal(loginLocation(value), LOGIN_BASE + '#/auth/login');
   }

@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import { Input, Typography } from './xa24/HaloUI.jsx';
 import { IconSearch } from './xa24/HaloIcons.jsx';
-import TableFieldHelp from '../components/TableFieldHelp';
-import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import Table from './AdminTable';
 import { TARIFF_KINDS, tariffDictionaryEntries } from './tariff-dictionary';
 import { tariffMeteringDetails } from './tariff-metering';
-
-const showUnitMultiplier = appProfile.base !== PLANNING_BASE;
 
 export default function MaterialDictionary({ state, kind }) {
   const [query, setQuery] = useState('');
@@ -31,15 +27,10 @@ export default function MaterialDictionary({ state, kind }) {
     ] : []),
     ...(kind === 'unit' ? [
       { title: '基础单位', dataIndex: 'baseUnit', width: 140, render: value => value || '—' },
-      ...(showUnitMultiplier ? [
-        { title: <TableFieldHelp name="换算倍率" description="一个计费单位包含的基础单位数量。"/>, dataIndex: 'multiplier',
-          align: 'right', width: 130, render: value => value?.toLocaleString('zh-CN') ?? '—' },
-      ] : []),
     ] : []),
     { title: '来源', width: 100, render: () => <Typography.Text type="tertiary">内置</Typography.Text> },
   ];
-  const unitTableMinWidth = showUnitMultiplier ? 830 : 700;
-  const tableMinWidth = kind === 'scenario' ? 1260 : kind === 'unit' ? unitTableMinWidth : 690;
+  const tableMinWidth = kind === 'scenario' ? 1260 : kind === 'unit' ? 700 : 690;
   return <>
     <div className="materials-toolbar">
       <div className="materials-filters">

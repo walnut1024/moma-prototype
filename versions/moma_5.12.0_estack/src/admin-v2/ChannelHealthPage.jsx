@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Card, Space, Typography } from './xa24/HaloUI.jsx';
-import { appProfile, PLANNING_BASE } from '../prototype-ui.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import connectionsArtwork from './xa27-artwork/xaConnections.png';
 import ChannelHealthTable from './ChannelHealthTable';
@@ -20,7 +19,6 @@ const { Title } = Typography;
 const emptyCatalogue = [];
 const filtersShown = [['endpoint', '端点'], ['callId', '模型 ID']];
 const pageId = 'providers-health';
-const isPlanning = appProfile.base === PLANNING_BASE;
 
 export default function ChannelHealthPage({ state, params, workspaceTabs }) {
   const t = useChannelText();
@@ -100,8 +98,8 @@ export default function ChannelHealthPage({ state, params, workspaceTabs }) {
       <ObservationPick dimension="upstreamModelId" label="上游模型" rows={supplyOptions} filters={filters} onChange={change}/>
       <Choice label={t('状态')} size="small" value={statusFilter}
         options={['', '已启用', '已停用'].map(value => [value, t(value || '全部状态')])} onChange={setStatusFilter}/>
-      {isPlanning && <Choice label={t('健康度')} size="small" value={healthFilter}
-        options={['', '异常', '健康', '样本不足', '暂无观测'].map(value => [value, t(value || '全部健康度')])} onChange={setHealthFilter}/>}
+      <Choice label={t('健康度')} size="small" value={healthFilter}
+        options={['', '异常', '健康', '样本不足', '暂无观测'].map(value => [value, t(value || '全部健康度')])} onChange={setHealthFilter}/>
     </>}>
       <ObservationFilterGroup label={t('模型与连接')}>
         {filtersShown.filter(([dimension]) => dimension !== 'endpoint' || filters.endpoint != null)

@@ -6,10 +6,10 @@
 .development-notes .development-notes-label { color: #8a5d18; background: #fff8e8; padding: 8px 12px; border-radius: 6px; }
 
 .development-notes .development-notes-tabs { margin-top: 12px; }
-.app-shell > header .banner-version-tools { display: flex; align-items: center; gap: 10px; }
-.app-shell > header .banner-version-tools > .development-notes-trigger { margin: 0; height: 32px; padding: 0 10px; border-color: transparent; background: transparent; color: #e8edf6; font-size: 12px; }
-.app-shell > header .banner-version-tools > .development-notes-trigger:hover { background: #ffffff14; color: #fff; }
-.app-shell > header .banner-version-tools > .development-notes-trigger:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.app-shell > header .banner-notes { display: flex; align-items: center; }
+.app-shell > header .banner-notes > .development-notes-trigger { margin: 0; height: 32px; padding: 0 10px; border-color: transparent; background: transparent; color: #e8edf6; font-size: 12px; }
+.app-shell > header .banner-notes > .development-notes-trigger:hover { background: #ffffff14; color: #fff; }
+.app-shell > header .banner-notes > .development-notes-trigger:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .development-model-scope{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
 

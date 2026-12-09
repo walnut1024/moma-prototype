@@ -5,7 +5,6 @@ import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
 import { LOGIN_BASE, loginDestination, loginLocation } from '../src/login-navigation.mjs';
 import { readFileSync } from 'node:fs';
 import { parseOperationsGuide } from '../src/admin-v2/model-operations-guide.mjs';
-import { DEMO_BASE, PLANNING_BASE, prototypeProfile } from '../src/prototype-ui.mjs';
 
 test('engineering notes is the last operations group with role access and reloadable routes', () => {
   const group = adminSections.find(item => item.id === 'getting-started');
@@ -23,10 +22,8 @@ test('engineering notes is the last operations group with role access and reload
     assert.equal(pageFromHash('#/admin-2/' + route, '运营人员'), route);
     for (const role of ['平台管理员', '运营人员']) assert.equal(canAccessPage(role, route), true);
     for (const role of ['运维人员', '未知角色']) assert.equal(canAccessPage(role, route), false);
-    for (const base of [DEMO_BASE, PLANNING_BASE]) {
-      const notes = adminMenuSections('operations', 'internal', prototypeProfile(base)).find(item => item.id === 'getting-started');
-      assert(notes.items.some(item => item.id === route));
-    }
+    const notes = adminMenuSections('operations', 'internal').find(item => item.id === 'getting-started');
+    assert(notes.items.some(item => item.id === route));
   }
 });
 

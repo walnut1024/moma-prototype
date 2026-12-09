@@ -17,7 +17,6 @@ import { XaToastRegion } from './admin-v2/xa24/HaloFeedback.jsx';
 import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
 import { adminBreadcrumbs } from './admin-v2/breadcrumbs.mjs';
 import { connectionDisplayName, connectionExamplesFor } from './admin-v2/inference-connection-example.mjs';
-import { appProfile, PLANNING_BASE, profileAllowsAdminPage } from './prototype-ui.mjs';
 import AdminNavigationIcon from './admin-v2/AdminNavigationIcon.jsx';
 import { modelMaterial } from './admin-v2/model-library';
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -168,7 +167,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     return persist(action);
   };
   const factState=state;
-  const initialPage = pageFromHash(location.hash, state.currentRole, appProfile);
+  const initialPage = pageFromHash(location.hash, state.currentRole);
   const [navOpen, setNavOpen] = useState(false);
   const [leave, setLeave] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -217,8 +216,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   });
   const previousRole = useRef(state.currentRole);
   const allowedWorkspaces = availableWorkspaces(state.currentRole);
-  const canVisit = canAccessPage(state.currentRole, active, license, detailParams)
-    && (active !== 'projects' || appProfile.features.enterpriseProjects || resourceTenant?.type === '个人');
+  const canVisit = canAccessPage(state.currentRole, active, license, detailParams);
   const currentWorkspace = allowedWorkspaces.includes(workspace) ? workspace : allowedWorkspaces[0] || 'operations';
   const navigate = id => {
     if (interactiveDemo && !inferenceDemoPages.has(id.split('?')[0])) return;
@@ -228,10 +226,10 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   };
   useEffect(() => {
     const sync = () => {
-      const id = pageFromHash(location.hash, state.currentRole, appProfile), nextWorkspace = pageWorkspace(id);
+      const id = pageFromHash(location.hash, state.currentRole), nextWorkspace = pageWorkspace(id);
       const path = location.hash.split('?')[0];
       const params = new URLSearchParams(location.hash.split('?')[1] || '');
-      const projectRedirect = adminProjectRouteRedirect(path, params, appProfile.features.enterpriseProjects, () => {
+      const projectRedirect = adminProjectRouteRedirect(path, params, () => {
         const preferred = internalSite ? state.spacePolicy.internalTenantId : params.get('tenant');
         const enterprises = managedEnterpriseTenants(state);
         const personal = managedIndividualAccounts(state).map(row=>row.tenant);
@@ -254,7 +252,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     if (previousRole.current !== state.currentRole) {
       previousRole.current = state.currentRole;
       const params = new URLSearchParams(location.hash.split('?')[1] || '');
-      if (!canAccessPage(state.currentRole, pageFromHash(location.hash, state.currentRole, appProfile), license, params)) navigate(WORKSPACE_HOME[availableWorkspaces(state.currentRole)[0]] || 'dashboard');
+      if (!canAccessPage(state.currentRole, pageFromHash(location.hash, state.currentRole), license, params)) navigate(WORKSPACE_HOME[availableWorkspaces(state.currentRole)[0]] || 'dashboard');
     }
     // Let page leave guards restore the address before changing the rendered page.
     let pendingHash;
@@ -354,7 +352,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     (previewingMenu ? (english ? ' · Preview' : ' · 预览') : '');
   const menuLicense = previewingMenu ? { commercial: selectedMenu === 'commercial' } : license;
   const menuLabel = previewingMenu ? (english ? 'Workbench Navigation Preview' : '后台导航预览') : '后台导航';
-  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminMenuSections(currentWorkspace, selectedMenu, appProfile).map(group => {
+  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminMenuSections(currentWorkspace, selectedMenu).map(group => {
       const items = group.items.filter(item => {
         const target = item.children[0][0];
         if (interactiveDemo && !inferenceDemoPages.has(target)) return false;
@@ -483,7 +481,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             {active === "model-operations-guide" ? <ModelOperationsGuide english={english}/>
             : active === "requirements-documents" ? <RequirementsDocuments english={english}/>
             : active === "dashboard" ? <OperationsOverview state={factState} workbenchName={workbenchName} onNavigate={navigate}
-              shortcuts={overviewShortcuts.filter(({ id }) => profileAllowsAdminPage(appProfile, id) && canAccessPage(state.currentRole, id, license))}/>
+              shortcuts={overviewShortcuts.filter(({ id }) => canAccessPage(state.currentRole, id, license))}/>
             : ["usage-analysis", "user-analysis"].includes(active) ? <AnalyticsPages pageId={active} state={factState}/>
             : active === 'model-performance' ? <ModelPerformancePage state={factState}/>
             : ['customer-analysis', 'customer-analysis-detail'].includes(active) ? <CustomerAnalysis key={active + detailParams.toString()} detail={active === 'customer-analysis-detail'} params={detailParams} workspace={factState}/>
@@ -499,8 +497,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === 'license' ? <LicensePage license={license}/>
             : active === 'business-analysis' ? <CommerceAnalysis state={state}/>
             : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}
-              activeTab={detailParams.get('tab')} onNavigate={navigate} examples={appProfile.base === PLANNING_BASE
-                ? <ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/> : null}/>
+              activeTab={detailParams.get('tab')} onNavigate={navigate} examples={<ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/>}/>
             : ['model-prices', 'enterprise-model-prices'].includes(active) ? <ModelPrices key={active} state={state}
               transact={transactModel} conflict={conflict} reload={reload} readOnly={active === 'model-prices' && commerceReadOnly}
               pricingOnly={active === 'enterprise-model-prices'}/>

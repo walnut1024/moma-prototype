@@ -139,12 +139,12 @@
   font-size: 14px;
   border-bottom: 0;
 }
-.tenant-semi > .tenant-banner .banner-version-tools > .development-notes-trigger {
+.tenant-semi > .tenant-banner .banner-notes > .development-notes-trigger {
   color: var(--semi-color-text-2);
   border-color: var(--semi-color-border);
 }
-.tenant-semi > .tenant-banner .banner-version-tools > .development-notes-trigger:hover { background: var(--semi-color-fill-0); }
-.tenant-semi > .tenant-banner .banner-version-tools > .development-notes-trigger:focus-visible {
+.tenant-semi > .tenant-banner .banner-notes > .development-notes-trigger:hover { background: var(--semi-color-fill-0); }
+.tenant-semi > .tenant-banner .banner-notes > .development-notes-trigger:focus-visible {
   outline-color: var(--semi-color-primary);
 }
 .tenant-semi .front-main .semi-table-small .semi-table-row > :is(.semi-table-row-head, .semi-table-row-cell) {
@@ -193,8 +193,7 @@ body:has(.tenant-semi) { min-width: 0; }
   .tenant-semi > header .top-actions { display: contents; }
   .tenant-semi > header .top-actions > button { height: 32px; }
   .tenant-semi > header .top-actions > span { white-space: nowrap; font-size: 12px; }
-  .tenant-semi > header .banner-version-tools { gap: 4px; }
-  .tenant-semi > header .banner-version-tools > .development-notes-trigger { padding-inline: 5px; }
+  .tenant-semi > header .banner-notes > .development-notes-trigger { padding-inline: 5px; }
   .tenant-semi > header .auth-banner-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .tenant-semi > header .auth-banner-actions > button { padding-inline: 6px; }
   .tenant-semi > .tenant-banner .auth-banner-user { max-width: 100%; }

@@ -1,6 +1,5 @@
 import { modelServiceDisplayId } from '../model-identities.mjs';
 import { useState } from 'react';
-import { appProfile } from '../prototype-ui.mjs';
 import { History, Tag, UserRound } from 'lucide-react';
 import { Button, Select, Space, Tabs, Typography } from './xa24/HaloUI.jsx';
 import AdminStatus from './AdminStatus';
@@ -85,7 +84,7 @@ function SaleAudience({ state, row, ops, change, busy }) {
   const [revision, setRevision] = useState(row.revision);
   const [preview, setPreview] = useState(false);
   const choices = tenantsForSale(state), stale = revision !== row.revision;
-  const canEditScope = appProfile.features.graySales && row.stage === 'gray';
+  const canEditScope = row.stage === 'gray';
   const canSave = canEditScope && ops.can && !busy && !stale && hasValidTenants(tenantIds, choices);
   const changed = tenantIds.length !== row.grayTenantIds.length || tenantIds.some(id => !row.grayTenantIds.includes(id));
   const current = modelServiceSaleAudience(state, row);
@@ -106,7 +105,7 @@ function SaleAudience({ state, row, ops, change, busy }) {
       <TenantPicker choices={choices} tenantIds={tenantIds} disabled={!ops.can || busy} change={ids => { setTenantIds(ids); ops.dirty(true); }}/>
       <div className="ss-footer"><Button theme="solid" disabled={!canSave || !changed} onClick={() => setPreview(true)}>预览变更</Button></div>
     </>}
-    {appProfile.features.graySales && preview && <Modal title="确认销售对象变更" description={row.callId} onClose={() => !busy && setPreview(false)} footer={<>
+    {preview && <Modal title="确认销售对象变更" description={row.callId} onClose={() => !busy && setPreview(false)} footer={<>
       <Button disabled={busy} onClick={() => setPreview(false)}>返回修改</Button>
       <Button theme="solid" loading={busy} disabled={!canSave} onClick={submit}>确认保存</Button>
     </>}>

@@ -23,21 +23,10 @@ function organizationParams(filters) {
   return params;
 }
 
-export function adminProjectRouteRedirect(path, filters, enterpriseProjects, findTenant) {
+export function adminProjectRouteRedirect(path, filters, findTenant) {
   const params = new URLSearchParams(filters);
-  if (!enterpriseProjects && /^#\/admin-2\/tenants\/?$/.test(path) && !params.has('personal') && params.get('tab') === 'projects') {
-    for (const key of ['tab', 'projectQuery', 'projectPage', 'projectSize']) params.delete(key);
-    return params.size ? '#/admin-2/tenants?' + params : tenantListHref();
-  }
-
-  const projectRoute = enterpriseProjects ? /^#\/admin-2\/projects\/?$/ : /^#\/admin-2\/projects(?:\/|$)/;
-  if (!projectRoute.test(path) || enterpriseProjects && params.get('project')) return null;
-
-  const tenant = findTenant();
-  if (!enterpriseProjects && tenant?.type !== '个人') {
-    return tenant ? tenantHref(tenant) : tenantListHref();
-  }
-  return params.get('project') ? null : adminProjectListHref(params, tenant);
+  if (!/^#\/admin-2\/projects\/?$/.test(path) || params.get('project')) return null;
+  return adminProjectListHref(params, findTenant());
 }
 
 export function tenantListHref(filters) {

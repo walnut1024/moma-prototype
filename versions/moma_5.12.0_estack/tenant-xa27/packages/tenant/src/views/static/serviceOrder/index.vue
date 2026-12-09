@@ -453,8 +453,8 @@
               </template>
               <div class="agreement-wrapper">
                 <e-checkbox v-model="orderInfo.hasReadProto">我已阅读并同意</e-checkbox>
-                <a class="agreement" :href="editionBase + '#/agreements/terms'" target="_blank" rel="noopener">《用户协议》</a>
-                <a class="agreement" :href="editionBase + '#/agreements/privacy'" target="_blank" rel="noopener">《隐私政策》</a>
+                <a class="agreement" :href="appBase + '#/agreements/terms'" target="_blank" rel="noopener">《用户协议》</a>
+                <a class="agreement" :href="appBase + '#/agreements/privacy'" target="_blank" rel="noopener">《隐私政策》</a>
               </div>
             </e-form-item>
           </div>
@@ -508,7 +508,8 @@ import { useI18n } from 'vue-i18n'
 import aiComputedBg from '@/assets/img/order/ai-computed-bg.svg'
 import baseModelActiveIcon from '@/assets/img/order/base-model-icon-active.svg'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
-import { editionBase, loadTenant, marketCommand, placeModelOrder } from '@preview/live.js'
+import { loadTenant, marketCommand, placeModelOrder } from '@preview/live.js'
+import { appBase } from '@prototype/prototype-ui.mjs'
 import { customerPriceRows } from '@prototype/service-directory.mjs'
 import { domainFor } from '@preview/market.js'
 

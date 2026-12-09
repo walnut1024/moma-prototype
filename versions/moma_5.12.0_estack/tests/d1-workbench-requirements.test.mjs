@@ -80,7 +80,7 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
     }
   }
 
-  const loginLink = '/ui-modified/#/auth/login?returnTo=%2Fapi%2Fv1%2Fdocs%2Fworkbench-requirements';
+  const loginLink = '/planning/#/auth/login?returnTo=%2Fapi%2Fv1%2Fdocs%2Fworkbench-requirements';
   for (const [cookie, status, text] of [
     ['', 401, '登录后查看需求文档'],
     [tenant, 401, '登录后查看需求文档'],

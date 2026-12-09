@@ -1,5 +1,6 @@
 import { activityScopeKey } from '@workspace/workspaceNavigation'
-import { announceMarketChange, editionBase, marketRequest, tenantSnapshot } from './live.js'
+import { appBase } from '../../src/prototype-ui.mjs'
+import { announceMarketChange, marketRequest, tenantSnapshot } from './live.js'
 import { selectedProject, textModels } from './market.js'
 
 export function experienceModelOptions(params) {
@@ -11,7 +12,7 @@ function historyScope(workspace) {
   const identity = workspace?.identity
   const project = workspace && selectedProject(workspace)
   if (!identity?.userId || !identity.tenantId || !project?.id || project.status !== '正常') return null
-  const key = JSON.stringify([editionBase, identity.tenantId, identity.userId, project.id])
+  const key = JSON.stringify([appBase, identity.tenantId, identity.userId, project.id])
   return { key: 'moma-xa27-experience-history:' + key, projectId: project.id }
 }
 

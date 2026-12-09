@@ -31,7 +31,7 @@ import { loadModelWorkspace } from './model-repository.js';
 import { supplierDirectory } from '../src/admin-v2/moma-provider.js';
 import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
 import { channelHealthCatalogue } from '../src/admin-v2/channel-health-catalogue.mjs';
-import { DEMO_BASE } from '../src/prototype-ui.mjs';
+import { appBase } from '../src/prototype-ui.mjs';
 import { canReadWorkbenchRequirements } from '../src/workbench-requirements.mjs';
 import workbenchRequirementsHtml from './workbench-requirements-content.js';
 const COOKIE = 'moma5120_v2_session';
@@ -72,7 +72,7 @@ function workbenchRequirementsResponse(body, method, status = 200) {
 function workbenchRequirementsSignIn(status, returnTo) {
   const title = status === 401 ? '登录后查看需求文档' : '当前账号无权查看需求文档';
   const action = status === 401 ? '登录管理后台' : '切换后台账号';
-  const href = DEMO_BASE + '#/auth/login?returnTo=' + encodeURIComponent(returnTo);
+  const href = appBase + '#/auth/login?returnTo=' + encodeURIComponent(returnTo);
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · MoMA</title><style>

@@ -5,7 +5,7 @@ import { DEFAULT_LOGIN_IMAGE } from '../site-config.mjs';
 import { restoreSiteImage, useSiteConfig } from '../useSiteConfig';
 import '../auth.css';
 
-export function PortalLoginHeader({ children }) {
+export function PortalLoginHeader() {
   const { logo, userConsoleName } = useSiteConfig();
   return <header className="auth-portal-header">
     <div className="auth-portal-brand">
@@ -17,7 +17,6 @@ export function PortalLoginHeader({ children }) {
       </span>
     </div>
     <div className="auth-portal-actions">
-      {children}
       <a href="/">返回门户</a>
     </div>
   </header>;

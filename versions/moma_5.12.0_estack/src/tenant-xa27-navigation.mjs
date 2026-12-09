@@ -1,4 +1,4 @@
-import { DEMO_BASE, PLANNING_BASE } from './prototype-ui.mjs';
+import { appBase } from './prototype-ui.mjs';
 
 const square = '/console/explore/modelSquare/';
 const statistics = '/console/explore/statisticsCenter/';
@@ -29,18 +29,14 @@ const projectViews = {
 };
 const mediaTasks = new Set(['image', 'video', 'voice']);
 
-export function tenantXa27EditionBase(pathname) {
-  return pathname.startsWith(PLANNING_BASE) ? PLANNING_BASE : DEMO_BASE;
-}
-
-export function tenantXa27MediaHref(base, task, projectId) {
+export function tenantXa27MediaHref(task, projectId) {
   if (!mediaTasks.has(task)) return null;
   const params = new URLSearchParams({ page: 'experience', task });
   if (projectId) params.set('project', projectId);
-  return base + '?' + params;
+  return appBase + '?' + params;
 }
 
-export function tenantXa27Location(base, search) {
+export function tenantXa27Location(search) {
   const params = new URLSearchParams(search);
   const page = params.get('page') || 'home';
   const task = params.get('task');
@@ -75,5 +71,5 @@ export function tenantXa27Location(base, search) {
   } else if (path.startsWith('/console/') && path !== tenantRoutes.home) {
     params.set('scope', 'space');
   }
-  return base + 'tenant/#' + path + (params.size ? '?' + params : '');
+  return appBase + 'tenant/#' + path + (params.size ? '?' + params : '');
 }

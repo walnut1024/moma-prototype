@@ -12,10 +12,9 @@ test('development notes stay out of the workbench and login headers', () => {
   const headerStart = source.indexOf('<header className={admin === "v2"');
   assert(headerStart > 0);
   const header = source.slice(headerStart, source.indexOf('</header>', headerStart));
-  const tools = header.match(/<div className="banner-version-tools">([\s\S]*?)<\/div>/)?.[1];
-  assert.ok(tools);
-  assert.match(tools, /^\s*<PrototypeUiSwitch\b[^>]*\/>\s*\{admin === 'front' && <DevelopmentNotes\/>\}\s*$/);
-  assert.match(source, /loginPage \? <PortalLoginHeader><PrototypeUiSwitch\/><\/PortalLoginHeader> : <header/);
+  assert.match(header, /\{admin === 'front' && <div className="banner-notes"><DevelopmentNotes\/><\/div>\}/);
+  assert.match(source, /loginPage \? <PortalLoginHeader\/> : <header/);
+
   assert.doesNotMatch(header, /data-admin-role|admin-version-picker-label/);
   const consoleSource = readFileSync(new URL("AdminConsoleV2.jsx", root), "utf8");
   assert.doesNotMatch(consoleSource, /admin-account-picker-label/);

@@ -5,7 +5,6 @@ import { CopyId, Modal } from './ServiceUI';
 import SalesAudience, { salesAudienceLabel } from './SalesAudience';
 import ServiceListingDialog from './ServiceListingDialog';
 import { offerKey, offerStage, providerOffer, salesPaused } from '../service-access.mjs';
-import { appProfile } from '../prototype-ui.mjs';
 import { serviceStatus } from './model-services-new';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
@@ -27,7 +26,6 @@ import artwork from './xa27-artwork/xaModelSales.png';
 import './model-pricing-workspace.css';
 
 const salesPageSize = 20;
-const { graySales } = appProfile.features;
 
 export default function ModelPrices(props) {
   const translateLabel = useChannelText();
@@ -62,7 +60,6 @@ export default function ModelPrices(props) {
 
   const changeSale = async command => {
     if (!ops.can || activeWrite.current) return null;
-    if (!graySales && (command.stage === 'gray' || command.action === 'scope')) return null;
     activeWrite.current = true;
     setBusy(true);
     const signature = JSON.stringify(command);
@@ -127,7 +124,6 @@ export default function ModelPrices(props) {
     return `#/admin-2/${pageId}?${next}`;
   };
   const showSales = (row, stage) => {
-    if (stage === 'gray' && !graySales) return;
     ops.proceed(() => {
       ops.setError('');
       setSalesDialog({ row, stage, revision: row.independent ? row.revision : row.model.updatedAt });
@@ -137,13 +133,13 @@ export default function ModelPrices(props) {
   const saleRow = salesDialog && services.find(row => row.id === salesDialog.row.id && !row.unavailable);
   const saleActions = row => {
     const active = row.independent ? modelServiceSaleActive(row) : onSale(row);
-    const canStart = !active || graySales && row.independent && row.stage === 'gray';
+    const canStart = !active || row.independent && row.stage === 'gray';
     return <Space spacing={12} wrap>
       {canStart && <Button size="small" theme="borderless" disabled={!ops.can || busy}
         onClick={() => showSales(row, 'formal')}>{translateLabel('开售')}</Button>}
       {active && <Button size="small" theme="borderless" disabled={!ops.can || busy}
         onClick={() => showSales(row, 'pause')}>{translateLabel('停售')}</Button>}
-      {graySales && (!row.independent || row.stage !== 'gray') && <Button size="small" theme="borderless" disabled={!ops.can || busy}
+      {(!row.independent || row.stage !== 'gray') && <Button size="small" theme="borderless" disabled={!ops.can || busy}
         onClick={() => showSales(row, 'gray')}>{translateLabel('灰度开售')}</Button>}
     </Space>;
   };
@@ -195,9 +191,7 @@ export default function ModelPrices(props) {
       description={pricingOnly ? (detail ? null : translateLabel(
         '配置各模型服务的单价。员工使用模型时，系统按实际用量和对应单价计算消耗的额度。',
         'Set a unit price for each model service. When employees use a model, the system calculates quota consumption based on actual usage and the corresponding unit price.',
-      )) : !detail ? (graySales
-        ? translateLabel('查看模型售卖状态，配置价格和销售范围。', 'Review sale status, configure pricing and sales scope.')
-        : translateLabel('查看模型售卖状态和销售对象，配置模型刊例价。', 'Review sale status and audience, and configure list prices.')) : undefined}>
+      )) : !detail ? translateLabel('查看模型售卖状态，配置价格和销售范围。', 'Review sale status, configure pricing and sales scope.') : undefined}>
       {detail && <div className="sp-actions">{detailActions}</div>}
     </ModelModuleHeading>}
     {saleWorkspace.error && <Notice error>{saleWorkspace.error}<Button theme="borderless" onClick={refreshSales}>{pricingOnly

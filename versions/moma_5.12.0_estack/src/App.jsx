@@ -1,4 +1,4 @@
-import { appBase, appProfile, profileAllowsTenantPage } from './prototype-ui.mjs';
+import { appBase } from './prototype-ui.mjs';
 import { ChannelLanguageContext } from './admin-v2/channel-language';
 import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
@@ -20,7 +20,6 @@ import FrontPageHeader from "./components/FrontPageHeader";
 import AuthExperience, { AuthBanner, CustomerSessionGate, useAuthNavigation } from "./AuthExperience";
 import { PortalLoginHeader } from './components/LoginPage';
 import { LOGIN_BASE, openLogin } from './login-navigation.mjs';
-import PrototypeUiSwitch from './PrototypeUiSwitch.jsx';
 import { PLATFORM_EN_NAME, PLATFORM_LOGO, PLATFORM_NAME, platformNavigation } from './platform-navigation.mjs';
 import './platform-navigation.css';
 import { tenantXa27Location } from './tenant-xa27-navigation.mjs';
@@ -71,7 +70,7 @@ import "./tenant-xa26-shell.css";
 import "./tenant-xa26-modules.css";
 
 const A = appBase + 'assets/';
-const languageKey = appProfile.languageKey;
+const languageKey = 'moma-5120-admin-guide-language';
 
 const ModelOrderList = lazy(() => import('./ModelOrderList'));
 const MarketModelDetail = lazy(() => import('./MarketModelDetail'));
@@ -293,7 +292,6 @@ const projectReportPages = new Set(['usage-statistics','call-observation','call-
 
 function frontPage(params) {
   const page=params.get('page');
-  if (!profileAllowsTenantPage(appProfile, page)) return '首页';
   return (page==='experience' ? experiencePages[params.get('task')] : frontPages[page]) || '首页';
 }
 function frontDestination(label) {
@@ -398,12 +396,11 @@ function PrototypeApp() {
     (projectReportPages.has(activeRoute) ? !spaceLogs && !xaSpaceUsage && !reportScope.id : detailRoute ? personal && !detailProject : !project);
   const openProjectPage = (row, page = 'my-projects', extra = {}, replace = false) => {
     const query = new URLSearchParams({page,...(row ? {project:row.id} : {}),...extra});
-    if (!profileAllowsTenantPage(appProfile, query.get('page'))) return false;
     const next = location.pathname + '?' + query + location.hash;
     if (next !== location.pathname + location.search + location.hash) {
       if (routingDirty.current && !window.confirm('放弃未保存的修改？')) return;
       routingDirty.current = false;
-      const tenantDestination = !auth.route && tenantXa27Location(appBase, query);
+      const tenantDestination = !auth.route && tenantXa27Location(query);
       if (tenantDestination) {
         if (replace) location.replace(tenantDestination);
         else location.assign(tenantDestination);
@@ -813,11 +810,11 @@ function PrototypeApp() {
   const adminBannerControls = admin === "v2" && <div className="admin-banner-controls" ref={setAdminBannerTarget}/>;
   const shell = (
     <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin xa28-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
-      {loginPage ? <PortalLoginHeader><PrototypeUiSwitch/></PortalLoginHeader> : <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
+      {loginPage ? <PortalLoginHeader/> : <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
         {auth.route ? <div className="brand-mark">{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></div>
           : <a className="brand-mark" href="/" onClick={confirmPlatformNavigation}>{platformBrandContent}</a>}
         {!auth.route && <nav className="moma-platform-nav" aria-label={english && admin === 'v2' ? 'Platform navigation' : '平台导航'}>
-          {platformNavigation(appBase, platformTab, {
+          {platformNavigation(platformTab, {
             english: english && admin === 'v2',
             canAccessWorkbench: Boolean(auth.adminAccount),
             workbenchRole: auth.adminAccount?.role,
@@ -827,10 +824,7 @@ function PrototypeApp() {
           ))}
         </nav>}
         <div className="top-actions">
-          <div className="banner-version-tools">
-            <PrototypeUiSwitch english={admin === 'v2' && english}/>
-            {admin === 'front' && <DevelopmentNotes/>}
-          </div>
+          {admin === 'front' && <div className="banner-notes"><DevelopmentNotes/></div>}
           {admin === 'front' && !waitingForSession && <AuthBanner auth={auth} market={market}
             demoHref={!auth.route && market.tenant ? '?' + new URLSearchParams({demo:'roles',role:demoRole,view:demoView}) : undefined}
             onSwitchSpace={()=>openProjectPage(undefined,'home',{},true)}/>}
@@ -843,9 +837,7 @@ function PrototypeApp() {
           {...(tenantXa26 ? {
             xa26:true, heading:'租户控制台', showProjectPicker:false, leading:xaRail,
             groups:tenantXa26Navigation({personal,internal,canManage:projectTenant.canManage,
-              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode})
-              .map(group => ({ ...group, items: group.items.filter(item => profileAllowsTenantPage(appProfile, tenantNavigationDestination(item)[0])) }))
-              .filter(group => group.items.length),
+              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode}),
             labels:{'API 密钥':'API Key 管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
           } : {})}
           active={currentNav} navigate={navigateTenant} icons={navIcons}/>
@@ -1061,8 +1053,7 @@ export function App() {
     const standaloneOrder = location.pathname === appBase + 'order/serviceOrder/';
     if (standaloneOrder) params.set('page', 'model-order');
     if (location.pathname === appBase || standaloneOrder) {
-      const page = params.get('page') || 'home';
-      const href = profileAllowsTenantPage(appProfile, page) ? tenantXa27Location(appBase, params) : tenantXa27Location(appBase, '');
+      const href = tenantXa27Location(params);
       if (href) return <OpenTenantConsole href={href} />;
     }
   }

@@ -9,11 +9,11 @@ import { initializeModelServicesDemo } from './model-services-demo.js';
 import { initializeOrganizationDemo } from './organization-demo.js';
 
 const { values } = parseArgs({ options: {
-  port: { type:'string', default:'5173' }, mode: { type:'string', default:'planning' }, 'complexity-routing-demo': { type:'boolean' },
+  port: { type:'string', default:'5173' }, 'complexity-routing-demo': { type:'boolean' },
 } });
 const port = Number(values.port);
-if (!Number.isInteger(port) || port < 1 || port > 65535 || !['demo','planning'].includes(values.mode)) {
-  throw Error('用法：npm run dev:preview -- [--port 5173] [--mode planning|demo] [--complexity-routing-demo]');
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw Error('用法：npm run dev:preview -- [--port 5173] [--complexity-routing-demo]');
 }
 
 const admin = 'admin-001';
@@ -72,7 +72,7 @@ try {
     const { initializeComplexityRoutingDemo } = await import('./complexity-routing-demo.js');
     await initializeComplexityRoutingDemo(local.db);
   } else await initializeModelServicesDemo(local.db);
-  server = await createServer({ configFile:fileURLToPath(new URL('../vite.config.mjs', import.meta.url)), mode:values.mode,
+  server = await createServer({ configFile:fileURLToPath(new URL('../vite.config.mjs', import.meta.url)),
     plugins:[previewSession], server:{ host, port, strictPort:true, proxy:{ [API_PREFIX]:{
       target:local.url.origin, changeOrigin:false, configure:proxy => proxy.on('proxyRes', response => {
         const cookies = response.headers['set-cookie'];

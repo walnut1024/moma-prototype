@@ -13,7 +13,7 @@ test('XA tenant requests keep the existing same-origin session, revision and sal
     globalThis.fetch = async (path, options) => {
       requests.push({ path, options });
       if (path.endsWith('/workspace')) return Response.json(workspace);
-      if (path.endsWith('/catalogue')) return Response.json(catalogue);
+      if (path === '/api/v1/market/catalogue?includeCallExamples=1') return Response.json(catalogue);
       return Response.json({ saved:true });
     };
     assert.deepEqual(await loadTenant(), { workspace, catalogue });

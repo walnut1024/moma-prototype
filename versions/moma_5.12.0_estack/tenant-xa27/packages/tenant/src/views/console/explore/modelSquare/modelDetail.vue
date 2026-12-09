@@ -228,8 +228,6 @@
 
 <script setup>
 import { modelExperienceHref } from '@preview/market.js'
-import { editionBase } from '@preview/live.js'
-import { PLANNING_BASE } from '@prototype/prototype-ui.mjs'
 import store from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
@@ -551,7 +549,7 @@ const queryCall = (modelName) => {
 // 模型服务商
 const queryInfo = () => {
   pageLoading.value = true
-  const modelName = (editionBase === PLANNING_BASE && route.query.modelId) || route.query.modelName
+  const modelName = route.query.modelId || route.query.modelName
   Promise.all([
     queryModelInfo(modelName, 'GLOBAL'),
     queryModelProviderPage({

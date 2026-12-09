@@ -13,12 +13,6 @@
       </template>
     </nav>
     <div class="xa-header-controls">
-      <nav class="xa-edition-switch" aria-label="版本切换">
-        <template v-for="[href, name] in editions" :key="href">
-          <span v-if="href === base" aria-current="true">{{ name }}</span>
-          <a v-else :href="href + 'tenant/#' + route.fullPath">{{ name }}</a>
-        </template>
-      </nav>
       <label v-if="spaces.length > 1" class="xa-customer-switch">
         <span>{{ spaceLabel }}</span>
         <e-select :model-value="workspaceState.identity.tenantId" size="small" transfer :aria-label="spaceLabel" :disabled="switching"
@@ -34,7 +28,7 @@
           <e-option value="organization-members">{{ $t('xaSidebar.organizationMembers') }}</e-option>
         </e-select>
       </label>
-      <a v-else class="xa-account-link" :href="base + '?page=account-certification'">{{ accountLabel }}</a>
+      <a v-else class="xa-account-link" :href="appBase + '?page=account-certification'">{{ accountLabel }}</a>
     </div>
   </header>
 </template>
@@ -45,9 +39,8 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import xionganLogo from '../logos/xiongan-logo.png'
 import { API_PREFIX } from '../../api-path.js'
-import { DEMO_BASE, PLANNING_BASE } from '../../src/prototype-ui.mjs'
+import { appBase } from '../../src/prototype-ui.mjs'
 import { PLATFORM_NAME, platformNavigation } from '../../src/platform-navigation.mjs'
-import { tenantXa27EditionBase } from '../../src/tenant-xa27-navigation.mjs'
 import { workspaceSession, workspaceState } from './workspaceNavigation'
 import { marketRequest } from '../tenant-preview/live.js'
 
@@ -63,12 +56,10 @@ const english = computed(() => locale.value === 'en-US')
 const accountLabel = computed(() => english.value ? 'Account' : '账户管理')
 const spaceLabel = computed(() => english.value ? 'Workspace' : '使用空间')
 const { proxy } = getCurrentInstance()
-const base = tenantXa27EditionBase(window.location.pathname)
-const editions = [[PLANNING_BASE, '规划版'], [DEMO_BASE, '演示版']]
 const brandName = computed(() => props.brand?.userConsoleName || PLATFORM_NAME)
 const marketRoutes = ['modelSquareList', 'modelSquareDetails', 'modelDetail', 'modelRanking']
 const workbenchAccount = ref(null)
-const platformLinks = computed(() => platformNavigation(base, marketRoutes.includes(route.name) ? 'market' : 'console', {
+const platformLinks = computed(() => platformNavigation(marketRoutes.includes(route.name) ? 'market' : 'console', {
   english: english.value,
   canAccessWorkbench: Boolean(workbenchAccount.value),
   workbenchRole: workbenchAccount.value?.role
@@ -79,7 +70,7 @@ let workbenchSessionRequest
 
 function openAccountPage(page) {
   if (page === 'account-certification' || (page === 'organization-members' && workspaceState.value.canManageOrganization)) {
-    window.location.assign(base + '?page=' + page)
+    window.location.assign(appBase + '?page=' + page)
   }
 }
 
@@ -125,7 +116,7 @@ async function switchSpace(id) {
   switching.value = true
   try {
     await marketRequest('switch', { tenantId: id })
-    window.location.assign(base + '?page=home')
+    window.location.assign(appBase + '?page=home')
   } catch (error) {
     proxy.$Message.error(error.message)
   } finally {

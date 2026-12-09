@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { appProfile, DEMO_BASE } from '../prototype-ui.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import ComplexityRouteTiers from './ComplexityRouteTiers';
 import ComplexityClassifier from './ComplexityClassifier';
@@ -12,7 +11,6 @@ import routingArtwork from './xa27-artwork/xaGlobalRoute.png';
 import './complexity-routing.css';
 
 const initialConfig = defaultComplexityRouting();
-const scoringOnly = appProfile.base === DEMO_BASE;
 const sameValue = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 function changeStatus(draft, savedValue) {
@@ -22,10 +20,7 @@ function changeStatus(draft, savedValue) {
 
 export default function ComplexityRouting({ saved = initialConfig, planningSettings, revision, transact, conflict, dirtyRef, readOnly }) {
   const t = useChannelText();
-  const tabHelp = scoringOnly ? t(
-    '按请求的任务复杂度确定档位，再从该档位已配置的模型服务中选择模型。',
-    'Classifies each request into a complexity tier and routes it to a configured model service in that tier.',
-  ) : t(
+  const tabHelp = t(
     '根据用户请求的任务复杂程度，通过分类器自动识别任务所属的复杂度档位，并按照预设的档位与模型映射关系，将请求路由至相应的模型，在满足任务质量要求的同时，优化模型调用成本和响应效率。',
     'The classifier automatically identifies the complexity tier of each request and routes it to the mapped model. This helps meet the task’s quality requirements while optimizing model costs and response times.',
   );
@@ -36,13 +31,13 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
   const [services, setServices] = useState(null);
   const [catalogueError, setCatalogueError] = useState('');
   const [catalogueAttempt, setCatalogueAttempt] = useState(0);
-  const savedClassifier = scoringOnly ? saved.classifier : {
+  const savedClassifier = {
     customTechnicalKeywords: [], keywordTierRules: [], ...saved.classifier, ...planningSettings,
   };
   const tiers = Object.fromEntries(COMPLEXITY_TIERS.map(tier => [tier, drafts[tier]?.value ?? saved.tiers[tier]]));
   const tierChanges = Object.fromEntries(COMPLEXITY_TIERS.map(tier => {
     const change = changeStatus(drafts[tier], saved.tiers[tier]);
-    const clearsRuleTarget = !scoringOnly && change.dirty && tiers[tier].length === 0 &&
+    const clearsRuleTarget = change.dirty && tiers[tier].length === 0 &&
       savedClassifier.keywordTierRules?.some(rule => rule.tier === tier);
     const issue = clearsRuleTarget ? t(
       '此档位仍有已保存的关键词直达规则。请先修改并保存分类配置。',
@@ -52,7 +47,7 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
   }));
   const dirty = Object.values(tierChanges).some(change => change.dirty);
   const canEdit = !readOnly && !conflict && services !== null;
-  const missingRuleTiers = scoringOnly ? [] : COMPLEXITY_TIERS.filter(tier =>
+  const missingRuleTiers = COMPLEXITY_TIERS.filter(tier =>
     !saved.tiers[tier].length && savedClassifier.keywordTierRules?.some(rule => rule.tier === tier));
 
   useEffect(() => {
@@ -142,7 +137,7 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
           </Tooltip>
         }>
           <ComplexityClassifier value={savedClassifier} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
-            disabled={!canEdit || Boolean(saving && saving !== 'classifier')} scoringOnly={scoringOnly} saving={saving === 'classifier'}
+            disabled={!canEdit || Boolean(saving && saving !== 'classifier')} saving={saving === 'classifier'}
             onParametersDirtyChange={setParametersDirty}
             onSave={classifier => saveConfiguration('classifier', { ...saved, classifier })}/>
           {catalogueError ? <Banner type="danger" closeIcon={null} description={<>

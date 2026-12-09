@@ -6,6 +6,7 @@ import vue from '@vitejs/plugin-vue';
 import autoImport from 'unplugin-auto-import/vite';
 import { createSvgIconsPlugin } from 'vite-plugin-svg-icons';
 import { moduleHeaderSource } from './project-preview/module-headers.cjs';
+import { appBase } from '../src/prototype-ui.mjs';
 
 const root = import.meta.dirname;
 const tenant = path.join(root, 'packages/tenant/src');
@@ -76,13 +77,12 @@ function xa27Workspace() {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  const edition = mode === 'planning' ? 'planning' : 'ui-modified';
-  const base = '/' + edition + '/tenant/';
+export default defineConfig(() => {
+  const base = appBase + 'tenant/';
   return {
     root,
     base,
-    cacheDir: path.join(root, 'node_modules', '.vite', edition),
+    cacheDir: path.join(root, 'node_modules', '.vite', 'planning'),
     envPrefix: [],
     define: {
       'import.meta.env.VITE_MOMA_XA27': 'true',
@@ -123,7 +123,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: path.resolve(root, '../../../dist', edition, 'tenant'),
+      outDir: path.resolve(root, '../../../dist/planning/tenant'),
       assetsDir: 'assets/compiled',
       emptyOutDir: true,
       reportCompressedSize: false,

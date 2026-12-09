@@ -1,15 +1,14 @@
-import { PLANNING_BASE } from '../../src/prototype-ui.mjs'
+import { appBase } from '../../src/prototype-ui.mjs'
 
 const MARKET_BASE = '/api/v1/market/'
 export const MARKET_CHANGE = 'moma5120-market-change'
-export const editionBase = import.meta.env?.BASE_URL?.replace(/tenant\/$/, '') || '/ui-modified/'
-export const tenantBase = editionBase + 'tenant/'
+export const tenantBase = appBase + 'tenant/'
 
 let catalogue = null
 let workspace = null
 
 export function loginLocation(address = window.location.pathname + window.location.search + window.location.hash) {
-  return editionBase + '#/auth/login?returnTo=' + encodeURIComponent(address)
+  return appBase + '#/auth/login?returnTo=' + encodeURIComponent(address)
 }
 
 export async function marketRequest(path, body, { signal, cache } = {}) {
@@ -49,8 +48,8 @@ export function announceMarketChange(action) {
 function requestCatalogue(projectId) {
   const query = new URLSearchParams()
   if (projectId) query.set('project', projectId)
-  if (editionBase === PLANNING_BASE) query.set('includeCallExamples', '1')
-  return marketRequest(query.size ? 'catalogue?' + query : 'catalogue')
+  query.set('includeCallExamples', '1')
+  return marketRequest('catalogue?' + query)
 }
 
 export async function currentCatalogue(projectId) {

@@ -21,13 +21,14 @@ test('retired 5.13.0, 5.11.0 and 5.10.2 have no source, public output, deployed 
   const { scripts } = JSON.parse(read('package.json'));
   assert.ok(!Object.entries(scripts).some(([name, command]) => /5\.13\.0|5\.11\.0|5\.10\.2|test:admin|test:usage/.test(name + command)));
   assert.ok(!Object.hasOwn(scripts, 'build:ui-modified'));
+  assert.ok(!Object.hasOwn(scripts, 'build:demo'));
 });
 
-test('the static root serves the portal and links to the demo sign-in', () => {
+test('the static root serves the portal and links to the planning sign-in', () => {
   const index = read('index.html');
   assert.equal(read('dist/client/index.html'), index);
   assert.ok(index.includes('<title>雄安国际 Token 服务平台</title>'));
-  assert.ok(index.includes('href="/ui-modified/#/auth/login">立即使用</a>'));
+  assert.ok(index.includes('href="/planning/#/auth/login">立即使用</a>'));
   assert.doesNotMatch(index, /http-equiv="refresh"|moma-preview-login/);
   const assets = [...index.matchAll(/(?:src|href)="(\/portal\/[^"]+)"/g)];
   assert.ok(assets.length > 0);
@@ -36,28 +37,26 @@ test('the static root serves the portal and links to the demo sign-in', () => {
   }
   const packagedDirectories = fs.readdirSync(path.join(root, 'dist/client'), { withFileTypes: true })
     .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  assert.deepEqual(packagedDirectories, ['planning', 'portal', 'ui-modified']);
+  assert.deepEqual(packagedDirectories, ['planning', 'portal']);
 });
 
 test('Pages keeps the issued redirects from retired paths', () => {
   const rules = read('dist/client/_redirects').trim().split('\n');
   assert.deepEqual(rules.sort(), [
-    '/moma_5.12.0_estack /ui-modified/ 301',
-    '/moma_5.12.0_estack/ /ui-modified/ 301',
-    '/moma_5.12.0_estack/* /ui-modified/:splat 301',
+    '/moma_5.12.0_estack /planning/ 301',
+    '/moma_5.12.0_estack/ /planning/ 301',
+    '/moma_5.12.0_estack/* /planning/:splat 301',
     ...retiredVersions.flatMap(id =>
-      ['', '/', '/*'].map(suffix => `/${id}${suffix} /ui-modified/ 301`)),
+      ['', '/', '/*'].map(suffix => `/${id}${suffix} /planning/ 301`)),
   ].sort());
 });
 
-test('both 5.12.0 builds retain resolvable runtime assets', () => {
-  for (const base of ['planning', 'ui-modified']) {
-    const entry = read('dist/client/' + base + '/index.html');
-    const assets = [...entry.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
-    assert.ok(assets.length >= 2);
-    for (const asset of assets) {
-      for (const id of retiredVersions) assert.ok(!asset.includes(id));
-      assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
-    }
+test('the planning build retains resolvable runtime assets', () => {
+  const entry = read('dist/client/planning/index.html');
+  const assets = [...entry.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(match => match[1]);
+  assert.ok(assets.length >= 2);
+  for (const asset of assets) {
+    for (const id of retiredVersions) assert.ok(!asset.includes(id));
+    assert.ok(fs.existsSync(path.join(root, 'dist/client', asset)), asset);
   }
 });

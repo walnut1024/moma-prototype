@@ -1,36 +1,17 @@
 import { availableWorkspaces, canAccessPage, WORKSPACE_HOME } from './admin-v2/navigation.mjs';
-import { appBase, appProfile, DEMO_BASE, PLANNING_BASE, profileAllowsAdminPage, profileAllowsTenantPage, prototypeProfile } from './prototype-ui.mjs';
+import { appBase } from './prototype-ui.mjs';
 import { canReadWorkbenchRequirements, isWorkbenchRequirementsPath } from './workbench-requirements.mjs';
 
 export const LOGIN_BASE = appBase;
 
-export function loginReturn(value, base = LOGIN_BASE) {
+export function loginReturn(value) {
   if (isWorkbenchRequirementsPath(value)) return value;
-  if (typeof value !== 'string' || !value.startsWith(base) || /[\\\r\n]/.test(value)) return '';
+  if (typeof value !== 'string' || !value.startsWith(LOGIN_BASE) || /[\\\r\n]/.test(value)) return '';
   const url = new URL(value, 'https://moma.invalid');
   if (url.origin !== 'https://moma.invalid' || url.hash.startsWith('#/auth/')) return '';
-  const tenantConsole = url.pathname === base + 'tenant/' && (!url.hash || /^#\/(?:console|order)(?:[/?]|$)/.test(url.hash));
-  if (!tenantConsole && ![base, base + 'order/serviceOrder/'].includes(url.pathname)) return '';
+  const tenantConsole = url.pathname === LOGIN_BASE + 'tenant/' && (!url.hash || /^#\/(?:console|order)(?:[/?]|$)/.test(url.hash));
+  if (!tenantConsole && ![LOGIN_BASE, LOGIN_BASE + 'order/serviceOrder/'].includes(url.pathname)) return '';
   return url.pathname + url.search + url.hash;
-}
-
-export function editionSwitchLocation({ search, hash }, sourceBase = LOGIN_BASE) {
-  const base = sourceBase === PLANNING_BASE ? DEMO_BASE : PLANNING_BASE;
-  const inEdition = ({ pathname, search, hash }) => {
-    const page = new URLSearchParams(search).get('page');
-    if (!hash && page && pathname === sourceBase && !profileAllowsTenantPage(prototypeProfile(base), page)) {
-      return base + '?page=home';
-    }
-    return base + pathname.slice(sourceBase.length) + search + hash;
-  };
-  const [route, query] = hash.split('?');
-  if (route !== '#/auth/login') return inEdition({ pathname: sourceBase, search, hash });
-
-  const login = base + '#/auth/login';
-  const returnTo = loginReturn(new URLSearchParams(query).get('returnTo'), sourceBase);
-  if (!returnTo) return login;
-  const destination = isWorkbenchRequirementsPath(returnTo) ? returnTo : inEdition(new URL(returnTo, 'https://moma.invalid'));
-  return login + '?returnTo=' + encodeURIComponent(destination);
 }
 
 export function loginLocation(returnTo) {
@@ -48,7 +29,7 @@ export function loginDestination(returnTo, account) {
     const page = hash?.match(/^#\/admin-2\/([^/?]+)/)?.[1];
     const params = new URLSearchParams(hash?.split('?')[1] || '');
     return target && new URL(target, 'https://moma.invalid').pathname === LOGIN_BASE && page
-      && profileAllowsAdminPage(appProfile, page, params) && canAccessPage(account.role, page, undefined, params)
+      && canAccessPage(account.role, page, undefined, params)
       ? target : LOGIN_BASE + '#/admin-2/' + home;
   }
   return target && !isWorkbenchRequirementsPath(target) && !hash.startsWith('#/admin') ? target : LOGIN_BASE + '?page=home';

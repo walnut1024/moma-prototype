@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Banner, Button, Card, Input, Toast, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES, normalizePageSize } from '../components/FilterControls';
-import { appProfile } from '../prototype-ui.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import AdminPageLoading from './AdminPageLoading';
 import { EnterpriseTable } from './EnterpriseUI';
@@ -68,14 +67,14 @@ export default function CustomerPage({ state, internal, transact, transactIndivi
     setEditor(null);
     if (newUnit) navigate({ create:null, view:'list' }, true);
   };
-  const directProjects = unit && params.get('tab') === 'projects' && appProfile.features.enterpriseProjects
+  const directProjects = unit && params.get('tab') === 'projects'
     && canAccessPage(state.currentRole, 'projects', undefined, new URLSearchParams({ tenant:unit.id }));
   const authorizationCount = item => tenantModelRules(state, item, tenantModelCatalogue(state, item.id)).length;
   const listColumns = [
     { title:'单位名称', width:220 }, { title:'单位 ID', width:100 },
     { title:'已授权模型服务', width:150 }, { title:'备注', width:188 }, { title:'操作', width:102 },
   ];
-  if (!internal && appProfile.features.personalTenantCreation && params.get('create') === 'personal') {
+  if (!internal && params.get('create') === 'personal') {
     return <IndividualUsersPage state={state} transact={transactIndividual} conflict={conflict}/>;
   }
   if (defaultHref) return <AdminPageLoading label={t('组织管理')}/>;

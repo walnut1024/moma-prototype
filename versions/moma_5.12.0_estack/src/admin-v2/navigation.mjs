@@ -1,5 +1,4 @@
 import { PRIVATE_SITE } from '../site-config.mjs';
-import { profileAllowsAdminPage } from '../prototype-ui.mjs';
 
 export const sections = [
   { id: "overview", workspace: "operations", title: "首页", direct: true, items: [
@@ -95,16 +94,8 @@ export const adminSections = sections.filter(group => group.sidebar !== false).m
   items: group.items.filter(item => item.sidebar !== false),
 }));
 
-export function adminMenuSections(workspace, mode, profile) {
-  return adminSections
-    .filter(group => group.workspace === workspace && (!group.menuMode || group.menuMode === mode))
-    .map(group => ({
-      ...group,
-      items: group.items
-        .map(item => ({ ...item, children: item.children.filter(([id]) => profileAllowsAdminPage(profile, id)) }))
-        .filter(item => item.children.length),
-    }))
-    .filter(group => group.items.length);
+export function adminMenuSections(workspace, mode) {
+  return adminSections.filter(group => group.workspace === workspace && (!group.menuMode || group.menuMode === mode));
 }
 
 export function isOrganizationPage(id, internalSite) {
@@ -129,9 +120,8 @@ export function channelManagementListRoute(id, params, query) {
   return id + (list.size ? '?' + list : '');
 }
 
-export function pageFromHash(hash, role, profile) {
+export function pageFromHash(hash, role) {
   const id = hash.match(/^#\/admin-2\/([^/?]+)/)?.[1];
-  const params = new URLSearchParams(hash.split('?')[1] || '');
-  return Object.hasOwn(pages, id) && profileAllowsAdminPage(profile, id, params)
+  return Object.hasOwn(pages, id)
     ? id : WORKSPACE_HOME[availableWorkspaces(role)[0]] || 'dashboard';
 }
