@@ -24,7 +24,7 @@ import { routingTransaction, routingServices, routingChannels, routeSourceVersio
 import { prepareServiceShowcase, SERVICE_SHOWCASE_ID } from './service-showcase.js';
 import { prepareServiceReviewCases } from './service-review-cases.js';
 import { commercialPriceKey, commercialPriceBase, modelSaleRevision, availableServiceChannels, providerServices, providerServiceId, providerPriceRevision, serviceBindingInUse, activeModelSalePrice, activeProviderPrice, SERVICE_CREATION_LIMIT } from './service-workspace.js';
-import { modelTransaction, modelCode, modelSupplies, availableSupplies, supplyPriceReady, supplyModelUrl, latestSaleRevision, activeSupplyPrice } from './model-management.js';
+import { modelTransaction, modelCode, modelSupplies, availableSupplies, supplyPriceReady, latestSaleRevision, activeSupplyPrice } from './model-management.js';
 import { modelProfileDraft, requireModelBasics, serviceModelSourceDraft } from './model-profile.js';
 import { MODEL_OPERATION_NAMES } from './model-operation-history.js';
 import { classificationIndex, classifiedProfile, modelClassification, saveClassification } from './model-classification.js';
@@ -33,14 +33,13 @@ import { normalizeChannelRequestRules } from './channel-request-rules.js';
 import { channelCapacityTransaction } from './channel-capacity.js';
 import { channelOnboardingTransaction } from './channel-onboarding.js';
 import { channelDiscoveryPreview, directoryDiscoveryPolicy, directoryDiscoverySignature, ignoredDiscoveryModel } from './channel-discovery-diff.js';
-import { providerTransaction, providerCode, modelConnectivityPreview, PROTOCOLS, checkedConnectionKeys, UPSTREAM_API_KEY_LIMIT } from './provider-management.js';
+import { providerTransaction, providerCode, checkedConnectionKeys, UPSTREAM_API_KEY_LIMIT } from './provider-management.js';
 import { builtinModelCatalogueChanges, cleanModelCatalogueTransaction } from '../mock/builtin-model-catalogue.js';
 import { supplierModelRegistration } from './supplier-model-registration.js';
 import { supplyModelRecord, serviceModelSources, supplierModelFields } from './supply-models.js';
 import { providerKeyGroupKeys } from './provider-key-groups.js';
 import { connectionActive, connectionTestPassed, connectionTestPending, connectionCredentialsReady, connectionFingerprint, connectionKeys } from './connection-state.js';
 import { providerCatalogueIds } from './moma-provider.js';
-import { catalogueMetadata, REAL_MODELS, RECENT_TEMPLATE_CODES } from './real-model-catalogue.js';
 import { guidedOnboarding } from './guided-onboarding.js';
 import { channelFingerprint, channelInterfaceIssue } from './provider-channels.js';
 import { supplierChannelAssociations, supplierChannelName } from './supplier-resources.js';
@@ -55,24 +54,9 @@ export { providerCode } from './provider-management.js';
 export const callModelId = (provider, model) => `${providerCode(provider)}/${modelCode(model)}`;
 export const listed = model => model.listingStatus === '已上架';
 const storedServiceModes = new Set(['standard', 'provider']);
-export const supplySalesStatus = supply => supply.status !== '已启用' ? '停止服务' : supply.salesEnabled ? '上架售卖' : '下架停售';
 function channelPrivateKey(key) {
   if (!key || typeof key !== 'object' || Array.isArray(key) || Object.keys(key).some(field => !['maskedKey', 'fingerprint'].includes(field))) throw new Error('独立密钥只接受脱敏元数据');
   return { ...checkedConnectionKeys([key])[0], scope: 'channel' };
-}
-export function supplyConnectivityTest(state, { modelId, supplyId, prompt, scenario }) {
-  const supply = modelSupplies(state, modelId).find(item => item.id === supplyId);
-  if (!supply?.endpoint || !supply.provider) throw new Error('服务商模型或接入地址不存在');
-  const { endpoint, provider } = supply;
-  if (!connectionCredentialsReady(endpoint, provider)) throw new Error('请先在上游 API 密钥页签配置凭证');
-  let url;
-  try { url = new URL(endpoint.baseUrl); } catch { throw new Error('服务商模型 URL 无效'); }
-  if (!PROTOCOLS.includes(endpoint.protocol) || (url.protocol !== 'https:' && !(provider.sourceType === 'selfHosted' && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash) throw new Error('服务商模型 URL 或协议无效');
-  if (!supply.upstreamModelId?.trim()) throw new Error('上游模型 ID未配置');
-  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) throw new Error('请填写测试内容，最多 2000 字');
-  const requestUrl = supplyModelUrl(supply, state.models.find(item => item.id === modelId));
-  if (!requestUrl) throw new Error('请先在服务商目录配置完整模型 Endpoint');
-  return modelConnectivityPreview({ modelId, upstreamId: supply.upstreamModelId, endpointId: endpoint.id, baseUrl: requestUrl, protocol: endpoint.protocol }, scenario);
 }
 export const metadata = model => ({ modelId: modelCode(model), name: model.name, maker: model.maker || '', type: model.type, description: model.description, usageUnit: model.usageUnit, profile: { ...modelProfileDraft(model), author: model.profile?.author || model.maker || '' }, capabilities: { ...model.capabilities } });
 export const materialBase = (_state, record) => JSON.stringify([record.revision, metadata(record)]);
@@ -80,24 +64,6 @@ function validatedMaterial(state, record, value) {
   if (!record) return modelTransaction({ ...state, models: [] }, { operation: 'create', data: value, catalogue:true }).changes[0].record;
   const fields = modelTransaction({ ...state, models: [{ ...record, templateId: undefined }], modelSupplies: [] }, { operation: 'basic', modelId: record.id, data: value, catalogue:true }).changes.find(row => row.collection === 'models').changes;
   return { ...record, ...fields };
-}
-export function templateSeed(models) {
-  const samples = models.filter(model => model.id.startsWith('catalog-demo-'));
-  const templates = samples.map(model => ({ id: `template-${modelCode(model)}`, ...metadata(model), revision: 1, updatedAt: model.updatedAt }));
-  templates.push({ ...catalogueMetadata('template-glm-5'), revision: 1, updatedAt: models[0].updatedAt });
-  templates.push(...REAL_MODELS.filter(model => RECENT_TEMPLATE_CODES.includes(model.modelId)).map(model => ({ id: `template-${model.modelId}`, ...metadata(model), revision: 1, updatedAt: models[0].updatedAt })));
-  return templates;
-}
-export function operationalFacts(state, model) {
-  const supplies = modelSupplies(state, model.id), available = availableSupplies(state, model.id, model.capabilities);
-  const selling = supplies.filter(supply => supply.salesEnabled);
-  const ready = selling.filter(supply => available.some(item => item.id === supply.id) && supplyPriceReady(state, model, supply.id));
-  let issue = null;
-  if (!supplies.length) issue = { label: '接入服务商', step: 'supply' };
-  else if (!available.length) issue = { label: '检查连接', step: 'supply' };
-  else if (!ready.length) issue = { label: '配置模型刊例价', step: 'price' };
-  else if (selling.some(supply => !ready.some(item => item.id === supply.id))) issue = { label: '检查销售项', step: 'price' };
-  return { supplies, available, selling, ready, issue };
 }
 export function catalogueModelMatch(state, providerId, catalogueModelId) {
   const supplies = state.modelSupplies.filter(item => item.status !== '已移除' && state.endpoints.find(ep => ep.id === item.endpointId)?.providerId === providerId && (item.catalogueModelId || item.upstreamModelId) === catalogueModelId);
@@ -296,7 +262,7 @@ export function operationsTransaction(state, action) {
       update('models',modelId,{modelId:callId,platformPublications:[]});label='修改模型 ID';
     }
   } else if (operation === 'prepareModelOperationsExamples') {
-    if (data.confirmed !== true) throw new Error('请确认准备模型运营 Mock 数据');
+    if (data.confirmed !== true) throw new Error('请确认准备模型运营样例数据');
     return modelOperationsExamplesTransaction(working);
   } else if (operation === 'guidePublish') {
     const model=working.models.find(row=>row.id===modelId), providerId=data.providerId || '';

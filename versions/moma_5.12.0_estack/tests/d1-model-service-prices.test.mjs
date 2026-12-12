@@ -40,7 +40,7 @@ test('enterprise model prices publish version history with an internal license a
   const create = async suffix => {
     const row = {
       id: resourceId('model-service'), name: '企业价格验收模型 ' + suffix, callId: 'enterprise-prices-' + suffix,
-      type: 'text', listed: false, channels: [],
+      type: 'text', protocols: ['openai'], listed: false, channels: [],
     };
     return (await request('/model-services-new', {
       cookie: admin, body: { action: 'save', id: row.id, row, revision: 0, operationId: resourceId('operation') },

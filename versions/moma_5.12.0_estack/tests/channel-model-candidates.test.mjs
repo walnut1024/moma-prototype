@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelModelCandidates, matchesChannelModel } from '../src/admin-v2/channel-model-candidates.js';
+import { channelDiscoveryPreview, directoryDiscoveryPolicy, ignoredDiscoveryModel } from '../src/admin-v2/channel-discovery-diff.js';
 
 const chat = 'OpenAI Chat Completions';
 const address = 'https://same.example/v1/chat/completions';
@@ -60,33 +61,54 @@ test('manual addition reads only saved supplier bindings for the current interfa
   assert.equal(matchesChannelModel(rows.get('match'), 'vendor/remote'), false);
 });
 
-test('manual addition matches the connection path appended to its Base URL', () => {
-  const provider = {
-    id: 'provider-registered',
-    catalogModelIds: ['registered-offer'],
-    catalogModels: [offer('registered-offer', [binding('vendor/registered')])],
-  };
-  const endpoint = {
-    id: 'channel-target', providerId: provider.id, interfaceType: 'openai',
-    endpointPath: '/v1/chat/completions', baseUrl: 'https://same.example',
-  };
-  const modelTemplates = [{ id: 'registered-offer', modelId: 'registered-offer', name: '模型库名称', type: 'text' }];
-  const state = { modelTemplates, models: [], modelSupplies: [], providers: [provider], endpoints: [endpoint], modelData: {} };
-  const [registered] = channelModelCandidates(state, { provider, endpoint, models: [] });
-  assert.equal(registered.upstreamModelId, 'vendor/registered');
-  const changed = { ...endpoint, endpointPath: '/v2/chat/completions' };
-  assert.deepEqual(channelModelCandidates(state, { provider, endpoint: changed, models: [] }), []);
+test('manual addition matches both a relative task path and a complete saved API address', () => {
+  for (const [type, protocol, url, endpoint] of [
+    ['text', chat, address, { interfaceType: 'openai', baseUrl: 'https://same.example', endpointPath: '/v1/chat/completions' }],
+    ['embedding', 'OpenAI Embeddings', 'https://same.example/v1/embeddings', { interfaceType: 'custom', baseUrl: 'https://same.example/v1/embeddings' }],
+  ]) {
+    const id = type + '-offer', upstream = 'vendor/' + type;
+    const provider = { id: 'provider', catalogModelIds: [id], catalogModels: [offer(id, [binding(upstream, url, protocol)])] };
+    const modelTemplates = [{ id, modelId: id, name: '模型库名称', type }];
+    const target = { id: 'channel', providerId: provider.id, ...endpoint };
+    const state = { modelTemplates, models: [], modelSupplies: [], providers: [provider], endpoints: [target], modelData: {} };
+    const candidates = patch => channelModelCandidates(state, { provider, endpoint: { ...target, ...patch }, models: [] });
+    assert.deepEqual(candidates().map(row => row.upstreamModelId), [upstream], protocol);
+    const field = endpoint.endpointPath ? 'endpointPath' : 'baseUrl';
+    assert.deepEqual(candidates({ [field]: endpoint[field].replace('/v1/', '/v2/') }), [], protocol);
+  }
 });
 
-test('manual addition uses the displayed API format for saved full-address connections', () => {
-  const url = 'https://same.example/v1/embeddings';
-  const provider = {
-    id: 'provider-registered', catalogModelIds: ['embedding-offer'],
-    catalogModels: [offer('embedding-offer', [binding('vendor/embedding', url, 'OpenAI Embeddings')])],
-  };
-  const endpoint = { id: 'legacy-task-url', providerId: provider.id, interfaceType: 'custom', baseUrl: url };
-  const modelTemplates = [{ id: 'embedding-offer', modelId: 'embedding-offer', name: '向量模型', type: 'embedding' }];
-  const state = { modelTemplates, models: [], modelSupplies: [], providers: [provider], endpoints: [endpoint], modelData: {} };
-  const [candidate] = channelModelCandidates(state, { provider, endpoint, models: [] });
-  assert.equal(candidate.upstreamModelId, 'vendor/embedding');
+const fixture = () => {
+  const master = { id: 'master-a', modelId: 'vendor/chat', name: 'Maintained name', type: 'text', capabilities: { context: 32000, tools: true, streaming: null } };
+  const provider = { id: 'supplier', catalogModels: [{ modelId: 'catalog-a', libraryId: master.id }], catalogConnections: [{ id: 'mapping-a', endpointId: 'channel-a', modelId: 'catalog-a', upstreamModelId: 'vendor/chat', pricing: { scenarios: [{ listPrice: 0 }] } }, { id: 'mapping-missing', endpointId: 'channel-a', modelId: 'catalog-old', upstreamModelId: 'vendor/old' }] };
+  return { master, provider, state: { models: [master], modelTemplates: [], providers: [provider] } };
+};
+
+test('discovery diffs distinguish explicit upstream changes from absent or unknown attributes without writing', () => {
+  const { provider, state } = fixture(), before = structuredClone(state);
+  const preview = channelDiscoveryPreview(state, provider, 'channel-a', { complete: true, source: 'upstream', models: [{ id: 'vendor/chat', name: 'Upstream name', context_length: 64000, capabilities: { tools: false, streaming: false } }, { id: 'vendor/new', type: 'text' }] });
+  const existing = preview.rows.find(row => row.upstreamModelId === 'vendor/chat');
+  assert.equal(existing.status, '属性差异'); assert.equal(existing.existingAssociationId, 'mapping-a');
+  assert.deepEqual(existing.attributes.filter(item => item.different).map(item => item.field), ['name', 'context_length', 'tools']);
+  assert.equal(existing.attributes.find(item => item.field === 'streaming').current, null);
+  assert.equal(preview.rows.find(row => row.upstreamModelId === 'vendor/new').existingAssociationId, null);
+  assert.deepEqual(preview.missing, [{ id: 'mapping-missing', upstreamModelId: 'vendor/old', modelId: 'catalog-old' }]);
+  assert.deepEqual(state, before);
+});
+
+test('an ID-only or partial discovery never claims attributes match or a model was removed', () => {
+  const { provider, state } = fixture();
+  const preview = channelDiscoveryPreview(state, provider, 'channel-a', { complete: false, partialReason: 'upstream_forbidden', models: [{ id: 'vendor/chat' }] });
+  assert.equal(preview.rows[0].status, '已存在'); assert.equal(preview.rows[0].attributes.length, 0); assert.deepEqual(preview.missing, []);
+  assert.equal(preview.partialReason, 'upstream_forbidden');
+});
+
+test('ignore rules preserve exact and prefix matches and validate bounded anchored regexes', () => {
+  const input = { enabled: true, intervalMinutes: 5, ignored: ['exact', 'preview-*', 're:^test-[0-9]+$'], whitelist: ['glm-5.3'] };
+  const policy = directoryDiscoveryPolicy(input);
+  assert.deepEqual(['exact', 'preview-next', 'test-123', 'x-test-123', 'test-abc', 'glm-5.3'].map(id => ignoredDiscoveryModel(policy, id)),
+    [true, true, true, false, false, false]);
+  for (const pattern of ['re:test', 're:^(a+)+$', 're:^x[9-0]+$']) {
+    assert.throws(() => directoryDiscoveryPolicy({ ...input, ignored: [pattern] }), /限定正则/);
+  }
 });

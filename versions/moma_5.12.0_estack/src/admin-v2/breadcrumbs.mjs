@@ -14,6 +14,7 @@ export function adminBreadcrumbs(active, params, names = {}) {
   const detailKeys = ['model', 'provider', 'view', 'tab', 'step', 'template', 'return', 'supply', 'endpoint', 'connection', 'deployment', 'chosen', 'draft', 'catalogue', 'origin', 'onboarding', 'returnModel', 'returnDraft', 'library', 'code'];
   const listHref = href(active, {}, [...detailKeys, 'materialTab']);
   const currentHref = href(active);
+  if (active === 'approvals') return [{ label: page.label }];
   const group = sections.find(section => section.id === page.groupId);
   const groupHome = group.home || group.items[0].children[0][0];
   const crumbs = [];
@@ -50,7 +51,7 @@ export function adminBreadcrumbs(active, params, names = {}) {
     else if (view === 'templateImport') add('批量导入模型资料');
   } else if (['model-prices', 'enterprise-model-prices'].includes(active) && params.has('service')) {
     add(page.label,href(active,{},['association','provider','service','edit','tab','add']));
-    add(active === 'enterprise-model-prices' ? '价格详情' : '售卖详情');
+    add(active === 'enterprise-model-prices' ? '授权详情' : '售卖详情');
   } else if (active === 'tariff-dictionary') {
     const tab = params.get('tab');
     add('基础资料', '#/admin-2/model-templates');

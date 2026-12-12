@@ -13,7 +13,3 @@ export const industries = [
   ['P', '教育'], ['Q', '卫生和社会工作'], ['R', '文化、体育和娱乐业'],
   ['S', '公共管理、社会保障和社会组织'], ['T', '国际组织'],
 ];
-
-export function changeEnterpriseLocation(form, key, value) {
-  return { ...form, [key]: value, ...(key === 'countryRegion' ? { province: '', city: '' } : key === 'province' ? { city: '' } : {}) };
-}

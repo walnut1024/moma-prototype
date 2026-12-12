@@ -72,15 +72,9 @@
   overflow-wrap: anywhere;
 }
 
-.call-example-parameters :is(dt, dd) span,
-.call-example-key-hint {
+.call-example-parameters :is(dt, dd) span {
   color: var(--call-example-muted);
   font-size: 12px;
-}
-
-.call-example-key-hint {
-  margin: 6px 0 0;
-  overflow-wrap: anywhere;
 }
 
 .call-example-library code {

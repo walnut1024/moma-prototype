@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, Card, DatePicker, Form, Input, Select, Space, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { DEFAULT_PAGE_SIZE, FilterToolbar, PAGE_SIZES } from '../components/FilterControls';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import AdminDescriptions from './AdminDescriptions';
 import { AdminModal } from './AdminOverlay';
@@ -241,7 +241,8 @@ export default function AnnouncementManagement({ accountId, dirtyRef }) {
       };
       Toast.success(t(message[action]));
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && error.approval) dismiss();
+      else if (!controller.signal.aborted && !approvalSubmissionHandled(error)) {
         setWriteError(error);
         if (error.status === 409) setAttempt(current => current + 1);
       }

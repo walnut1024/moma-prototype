@@ -1,0 +1,61 @@
+.xa24-admin .deployment-list-card .haloe-table-fixed-right:has(> .haloe-table-fixed-body > table > tbody > .haloe-table-expanded-hidden) {
+  pointer-events: none;
+}
+
+.xa24-admin .deployment-list-card .haloe-table-fixed-right:has(> .haloe-table-fixed-body > table > tbody > .haloe-table-expanded-hidden)
+  > :is(.haloe-table-fixed-header, .haloe-table-fixed-body) > table > :is(thead, tbody) > tr:not(.haloe-table-expanded-hidden) {
+  pointer-events: auto;
+}
+
+.xa24-admin .deployment-log-dialog .xa24-modal-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.xa24-admin .deployment-log-dialog .haloe-modal-header-inner {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.xa24-admin .deployment-log-dialog .xa24-modal-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.xa24-admin .deployment-log-viewer {
+  display: grid;
+  gap: 10px;
+}
+
+.xa24-admin .deployment-log-viewer > .haloe-input-wrapper { max-width: 260px; }
+
+.xa24-admin .deployment-log-frame {
+  position: relative;
+  display: grid;
+  min-block-size: min(320px, 43dvh);
+  block-size: min(56dvh, 520px);
+  overflow: auto;
+  border: 1px solid rgb(148 163 184 / 22%);
+  border-radius: 4px;
+  background: #0f172a;
+  color: #cbd5e1;
+  box-shadow: inset 0 0 0 1px rgb(148 163 184 / 8%);
+}
+
+.xa24-admin .deployment-log-frame:focus-visible { outline: 2px solid var(--xa24-primary); outline-offset: 2px; }
+.xa24-admin .deployment-log-frame > p { place-self: center; color: #94a3b8; font-size: 12px; }
+.xa24-admin .deployment-log-frame ol { margin: 0; padding: 10px 0 12px; list-style: none; font: 12px/20px ui-monospace, monospace; }
+.xa24-admin .deployment-log-frame li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; padding-inline-end: 14px; }
+.xa24-admin .deployment-log-frame li:hover { background: rgb(148 163 184 / 8%); }
+.xa24-admin .deployment-log-frame li > span { padding-inline-end: 10px; background: #0b1220; color: #94a3b8; text-align: end; user-select: none; }
+.xa24-admin .deployment-log-frame code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xa24-admin .deployment-log-frame li:is([data-level="warn" i], [data-level="warning" i]) code { color: #fbbf24; }
+.xa24-admin .deployment-log-frame li[data-level="error" i] code { color: #f87171; }
+.xa24-admin .deployment-log-frame li[data-level="debug" i] code { color: #94a3b8; }
+.xa24-admin .deployment-log-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

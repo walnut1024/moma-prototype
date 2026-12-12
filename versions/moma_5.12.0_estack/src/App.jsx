@@ -1,5 +1,4 @@
 import { appBase } from './prototype-ui.mjs';
-import { ChannelLanguageContext } from './admin-v2/channel-language';
 import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
 import ConsoleNavigation, { Xa26NavigationIcon } from './components/ConsoleNavigation';
@@ -13,9 +12,8 @@ import TenantXa26TrendPicker, { selectXa26TrendModels } from './components/Tenan
 import { readModelDetail, modelDetailLocation } from './model-detail-route.mjs';
 import { Button as SemiButton, ConfigProvider, Modal, Input as SemiInput, Select as SemiSelect, Tabs as SemiTabs, Tag, Toast, Tooltip } from '@douyinfe/semi-ui';
 import zhCN from '@douyinfe/semi-ui/lib/es/locale/source/zh_CN.js';
-import DevelopmentNotes from './admin-v2/DevelopmentNotes';
 import { AdminSideSheet as SideSheet } from './admin-v2/AdminOverlay';
-import { AdminUIContext } from './components/admin-ui-context';
+import { AdminUIContext, ChannelLanguageContext } from './components/admin-ui-context';
 import FrontPageHeader from "./components/FrontPageHeader";
 import AuthExperience, { AuthBanner, CustomerSessionGate, useAuthNavigation } from "./AuthExperience";
 import { PortalLoginHeader } from './components/LoginPage';
@@ -89,6 +87,7 @@ const ModelExperience = lazy(() => import('./ModelExperience'));
 const CallLogs = lazy(() => import('./CallLogs'));
 const TextExperience = lazy(() => import('./TextExperience'));
 const ModelComparison = lazy(() => import('./ModelComparison'));
+const DevelopmentNotes = lazy(() => import('./admin-v2/DevelopmentNotes'));
 const AdminConsoleV2 = lazy(() => import('./AdminConsoleV2'));
 const CatalogueSlider = lazy(() => import('@douyinfe/semi-ui/lib/es/slider/index.js'));
 const loadProjectConfiguration = () => import('./components/ProjectConfiguration');
@@ -120,6 +119,7 @@ const navIcons = {
   "API Key": KeyRound, "API 密钥": KeyRound,
   操作记录: History,
   '组织及成员': UsersRound,
+  '审批设置': UsersRound,
   账户管理: ShieldCheck,
   按量付费: KeyRound,
   "Token Plan": Calculator,
@@ -241,16 +241,16 @@ function ModelRanking({ xa26 }) {
     </section>;
   }
   return <div className="ranking-page">
-    <FrontPageHeader title="模型排行榜" description="公开上架模型的模拟调用表现" icon={ChartNoAxesCombined}/>
+    <FrontPageHeader title="模型排行榜" description="公开上架模型的测试调用表现" icon={ChartNoAxesCombined}/>
     {metricTabs}
     <section className="rank-panel trend-panel">
       <div className="panel-title"><div><h2>{mode==='tokens'?'Token 调用趋势':mode==='duration'?'平均耗时趋势':'调用成功率趋势'}</h2>
-        <p>按北京时间统计，最多保留最近 7 天的模拟调用</p></div>
+        <p>按北京时间统计，最多保留最近 7 天的测试调用记录。</p></div>
         <div className="chart-tools"><select aria-label="时间范围" value={range} onChange={chooseRange}><option value={7}>近 7 日</option><option value={30}>近 30 日</option></select>
           <div className="scale-switch" aria-label="坐标刻度">{[['linear','线性'],['log','对数']].map(([id,label])=><button key={id} className={scale===id?'active':''} onClick={()=>setScale(id)}>{label}</button>)}</div></div>
       </div>
       {view.error && <p role="alert">{view.error}</p>}
-      {!view.error && !view.rows.length && <p role="status">{view.loading?'正在加载…':'暂无公开模型的模拟调用记录'}</p>}
+      {!view.error && !view.rows.length && <p role="status">{view.loading?'正在加载…':'暂无公开模型的测试调用记录'}</p>}
       {plot}{legend}
     </section>
     <section className="rank-panel"><div className="panel-title"><div><h2>热门模型</h2><p>按 Token 用量排序</p></div>
@@ -522,6 +522,10 @@ function PrototypeApp() {
       : tenantXa26 && item === '模型体验' ? ['experience',{task:'text'}]
       : item === '使用设置' ? ['project-settings',{}] : frontDestination(item);
   const navigateTenant = item => {
+    if (item === '审批设置' && !personal && projectTenant.canManage) {
+      location.assign(appBase + 'tenant/#/console/systemSettings/approvals?scope=space');
+      return;
+    }
     if (tenantXa26 && xaProjectMode && item === '首页' && project) return openProjectTab(project,'overview');
     const [page, params] = tenantNavigationDestination(item);
     if (tenantXa26) {
@@ -581,7 +585,7 @@ function PrototypeApp() {
     }
   };
   const signOutAdmin = async () => {
-    if (!canLeavePlatformPage()) return;
+    if (!canLeavePlatformPage()) return false;
     await market.logout();
     clearPlatformDrafts();
     openLogin(LOGIN_BASE);
@@ -794,37 +798,41 @@ function PrototypeApp() {
       : page==='market' ? openProjectPage(row,'model-market')
       : openProjectPage(row,page==='usage' ? 'usage-statistics' : 'call-logs',params)} />;
   const loginPage = auth.route === 'login' || auth.route === 'password';
-  const platformName = english && admin === 'v2' ? PLATFORM_EN_NAME : PLATFORM_NAME;
-  const configuredBrand = admin === 'v2' ? site.workbenchName : site.userConsoleName;
-  const defaultBrand = admin === 'v2' ? DEFAULT_WORKBENCH_NAME : DEFAULT_USER_CONSOLE_NAME;
-  const platformBrand = configuredBrand && configuredBrand !== defaultBrand ? configuredBrand : platformName;
+  const platformBrand = site.userConsoleName && site.userConsoleName !== DEFAULT_USER_CONSOLE_NAME ? site.userConsoleName : PLATFORM_NAME;
   const defaultLogo = auth.route ? DEFAULT_SITE_LOGO : PLATFORM_LOGO;
   const platformLogo = site.logo && site.logo !== DEFAULT_SITE_LOGO ? site.logo : defaultLogo;
-  const siteLogo = <img src={platformLogo} alt="" onError={event => restoreSiteImage(event, defaultLogo)}/>;
-  const platformBrandContent = <>
-    {admin === 'v2' ? <span className="xa24-brand-logo">{siteLogo}</span> : siteLogo}
-    <span>{platformBrand}</span>
-  </>;
-  const platformTab = admin === 'v2' ? 'workbench' : ['model-market', 'model-detail', 'model-ranking'].includes(activeRoute) ? 'market' : 'console';
+  const siteLogo = <img className={auth.route ? undefined : 'moma-header-logo'} src={platformLogo} alt=""
+    onError={event => restoreSiteImage(event, defaultLogo)}/>;
+  const workbench = admin === 'v2';
+  const platformTab = workbench ? 'workbench' : ({
+    'model-market': 'market', 'model-detail': 'market', 'model-ranking': 'ranking',
+  }[activeRoute] || 'console');
   const xaClass = tenantXa26 ? ' tenant-xa26' + (xaWelcome ? ' tenant-xa26-welcome' : '') : '';
   const adminBannerControls = admin === "v2" && <div className="admin-banner-controls" ref={setAdminBannerTarget}/>;
   const shell = (
     <AdminUIContext.Provider value={admin === "v2"}><div ref={tenantShell} className={`app-shell ${admin === "front" ? "tenant-semi" : "xa24-admin xa28-admin"} ${auth.route ? "auth-shell auth-enterprise-shell" : ""}${xaClass}`}>
-      {loginPage ? <PortalLoginHeader/> : <header className={admin === "v2" ? "admin-banner xa24-topbar" : !auth.route ? "tenant-banner" : undefined}>
+      {loginPage ? <PortalLoginHeader/> : <header className={auth.route ? undefined
+        : admin === "v2" ? "moma-header-frame admin-banner xa24-topbar" : "moma-header-frame tenant-banner"}>
         {auth.route ? <div className="brand-mark">{siteLogo}<span>{site.userConsoleName || DEFAULT_USER_CONSOLE_NAME}</span></div>
-          : <a className="brand-mark" href="/" onClick={confirmPlatformNavigation}>{platformBrandContent}</a>}
-        {!auth.route && <nav className="moma-platform-nav" aria-label={english && admin === 'v2' ? 'Platform navigation' : '平台导航'}>
+          : <a className="brand-mark moma-header-brand" href="/" aria-label={platformBrand} onClick={confirmPlatformNavigation}>
+              {siteLogo}
+              <span className="moma-header-name">
+                <span>{platformBrand}</span>
+                {platformBrand === PLATFORM_NAME && <small lang="en">{PLATFORM_EN_NAME}</small>}
+              </span>
+            </a>}
+        {!auth.route && <nav className="moma-platform-nav moma-header-nav" aria-label={workbench && english ? 'Platform navigation' : '平台导航'}>
           {platformNavigation(platformTab, {
-            english: english && admin === 'v2',
+            english: workbench && english,
             canAccessWorkbench: Boolean(auth.adminAccount),
             workbenchRole: auth.adminAccount?.role,
           }).map(item => (
             <a key={item.id} href={item.href} aria-current={item.current ? 'page' : undefined}
-              onClick={admin === 'v2' && item.id === 'workbench' ? undefined : confirmPlatformNavigation}>{item.label}</a>
+              onClick={confirmPlatformNavigation}>{item.label}</a>
           ))}
         </nav>}
-        <div className="top-actions">
-          {admin === 'front' && <div className="banner-notes"><DevelopmentNotes/></div>}
+        <div className={auth.route ? "top-actions" : "top-actions moma-header-controls"}>
+          {admin === 'front' && <div className="banner-notes"><Suspense fallback={null}><DevelopmentNotes/></Suspense></div>}
           {admin === 'front' && !waitingForSession && <AuthBanner auth={auth} market={market}
             demoHref={!auth.route && market.tenant ? '?' + new URLSearchParams({demo:'roles',role:demoRole,view:demoView}) : undefined}
             onSwitchSpace={()=>openProjectPage(undefined,'home',{},true)}/>}
@@ -837,7 +845,8 @@ function PrototypeApp() {
           {...(tenantXa26 ? {
             xa26:true, heading:'租户控制台', showProjectPicker:false, leading:xaRail,
             groups:tenantXa26Navigation({personal,internal,canManage:projectTenant.canManage,
-              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),projectMode:xaProjectMode}),
+              canManageOrganization:Boolean(owner && projectTenant.canManageOrganization),
+              approvalSettings:Boolean(owner && !personal && projectTenant.canManage),projectMode:xaProjectMode}),
             labels:{'API 密钥':'API Key 管理', ...(xaProjectMode ? {} : {首页:'全局概览',项目管理:'项目空间'})},
           } : {})}
           active={currentNav} navigate={navigateTenant} icons={navIcons}/>

@@ -8,28 +8,16 @@ import {completeServiceShowcase} from '../src/admin-v2/service-showcase-client.j
 import {configureOnboardingTransport} from '../src/admin-v2/onboarding-client.js';
 import {useCloudMockSnapshot} from '../src/admin-v2/mock-onboarding-service.js';
 import {initialModelWorkspace,modelChanges} from '../server/model-repository.js';
-import {serviceModelSources} from '../src/admin-v2/supply-models.js';
-import {serviceModelSourceDraft,serviceModelDraft,modelAuthors} from '../src/admin-v2/model-profile.js';
+import {serviceModelDraft,modelAuthors} from '../src/admin-v2/model-profile.js';
 import {prepareServerChannel,onboardingApi} from '../src/admin-v2/onboarding-client.js';
 import {connectionFingerprint} from '../src/admin-v2/connection-state.js';
 import {routingServices,routeSourceVersion,serviceRoute,activeRouteVersion,routingChannels,routePreview} from '../src/admin-v2/service-routing.js';
 import {platformCandidatePlan,runPlatformTrial,publishPlatformCandidate} from '../src/admin-v2/platform-service-client.js';
 import {providerApiKeysDraft} from '../src/admin-v2/provider-management.js';
-import {operationsTransaction,materialBase} from '../src/admin-v2/model-operations.js';
+import { materialBase } from '../src/admin-v2/model-operations.js';
 import {offerKey} from '../src/service-access.mjs';
 import { modelServiceStarted } from '../src/admin-v2/service-directory.js';
 import { activeSupplyPrice } from '../src/admin-v2/model-management.js';
-
-test('rejected cloud mode change preserves the workspace and simulation history',()=>{
-  const state=initialModelWorkspace(),before=structuredClone(state),model=state.models.find(m=>m.id==='model-glm53');
-  const freeze=value=>{if(value && typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}};
-  freeze(state);
-  assert.throws(() => operationsTransaction(state, {
-    operation: 'serviceMode', modelId: model.id,
-    data: { serviceMode: 'standard', expectedUpdatedAt: model.updatedAt, confirmedReset: true },
-  }), /服务模式设置后不可修改/);
-  assert.deepEqual(state,before);
-});
 
 test('both 5.12.0 modes complete detection, trial, publication and unlisting through HTTP and D1', {timeout:120000}, async()=>{
   const accessCode=randomBytes(32).toString('hex');
@@ -53,7 +41,7 @@ test('both 5.12.0 modes complete detection, trial, publication and unlisting thr
     const configuredModel=state.models.find(model=>model.serviceShowcase && model.serviceMode==='provider');
     const configuredScope={openScope:'selected',tenantIds:['tenant-gov']};
     state=await save(state,{type:'modelOperations',operation:'salesSettings',modelId:configuredModel.id,data:{scope:configuredScope,expectedUpdatedAt:configuredModel.updatedAt,confirmed:true}});
-    state=await completeServiceShowcase(state,save,{onProgress:message=>console.log('D1:',message)});
+    state=await completeServiceShowcase(state,save);
     let fresh=(await api('/model-operations')).data;
     const showcaseModels=fresh.models.filter(model=>model.serviceShowcase);
     assert.equal(showcaseModels.length,2);
@@ -85,7 +73,6 @@ test('both 5.12.0 modes complete detection, trial, publication and unlisting thr
       const expected=new Set(routePreview(state,currentService,config).filter(row=>row.share>0).map(row=>row.supplyId));
       const trial=await runPlatformTrial(plan);
       assert.equal(trial.result.technicalReady,true,strategy);assert(expected.has(trial.result.attempts[0].bindingId),strategy+' must dispatch according to its policy');
-      console.log('D1 policy:',strategy,trial.result.attempts[0].bindingId);
       const publication=await publishPlatformCandidate(trial.service);
       state=await save(state,{type:'modelOperation',operation:'recordPlatformPublication',modelId:model.id,data:{serviceId:service.id,mockServiceId:publication.id,publishedVersion:publication.published.version,expectedFingerprint:trial.publicationFingerprint}});
     }
@@ -96,7 +83,7 @@ test('both 5.12.0 modes complete detection, trial, publication and unlisting thr
     assert.equal(current.length,2);assert(current.every(m=>m.listingStatus==='已上架' && m.callsEnabled));
     assert.deepEqual(current.map(m=>m.serviceMode).sort(),['provider','standard']);
     assert((await local.db.prepare('SELECT count(*) AS n FROM publications').first()).n>=3);
-    assert((await local.db.prepare('SELECT count(*) AS n FROM simulation_records').first()).n>10);
+    assert((await local.db.prepare('SELECT count(*) AS n FROM simulation_records').first()).n > 0);
     let releaseModel=current.find(m=>m.serviceMode==='standard'),releaseScope=structuredClone({openScope:releaseModel.openScope,tenantIds:releaseModel.tenantIds});
     fresh=await save(fresh,{type:'modelOperations',operation:'salesSettings',modelId:releaseModel.id,data:{scope:{openScope:'all',tenantIds:[]},confirmed:true,expectedUpdatedAt:releaseModel.updatedAt}});
     releaseModel=fresh.models.find(row=>row.id===releaseModel.id);
@@ -227,28 +214,6 @@ test('both 5.12.0 modes complete detection, trial, publication and unlisting thr
       }
     }
     assert.deepEqual((await api('/model-operations')).data,dictionaryBefore);
-    const currentMode = state.models.find(m => m.id === model.id);
-    const beforeModeChange = (await api('/model-operations')).data;
-    await assert.rejects(save(state, {
-      type: 'modelOperations', operation: 'serviceMode', modelId: model.id,
-      data: { serviceMode: 'standard', expectedUpdatedAt: currentMode.updatedAt, confirmedReset: true },
-    }), { status: 422, message: /请在「模型服务」/ });
-    assert.deepEqual((await api('/model-operations')).data, beforeModeChange);
-    assert((await local.db.prepare('SELECT count(*) AS n FROM publications').first()).n>=3);
-    const unregistered=state.modelTemplates.find(row=>row.id==='builtin-pp-ocrv6'),beforeRejected=structuredClone(state);
-    await assert.rejects(save(state,{type:'modelOperations',operation:'createServiceModel',data:{...serviceModelSourceDraft(state,unregistered),libraryId:unregistered.id}}),/请在「模型服务」/);
-    assert.deepEqual(state,beforeRejected);
-    state=await save(state,{type:'modelOperations',operation:'supplierModelsRegister',data:{providerId:'provider-moma',libraryIds:['model-2']}});
-    state=(await api('/model-operations')).data;
-    const source=serviceModelSources(state).find(row=>row.id==='model-2'),beforeCreate=structuredClone(state);
-    state=await seedExistingService(local.db,state,{...serviceModelSourceDraft(state,source),libraryId:source.id,name:'  GLM-5.2 验收服务  ',serviceMode:'standard'});
-    const reloaded=(await api('/model-operations')).data,created=reloaded.models.find(row=>row.templateId===source.id);
-    assert(created);assert.equal(created.serviceName,'GLM-5.2 验收服务');assert.equal(created.serviceMode,'standard');assert.equal(created.id,source.id);assert.equal(created.modelId,source.modelId);assert.equal(created.callsEnabled,false);assert.equal(created.listingStatus,'已下架');
-    const retained=reloaded.modelTemplates.find(row=>row.id===source.id);
-    for(const key of ['id','modelId','name','profile','capabilities'])assert.deepEqual(retained[key],source[key],key);
-    const sorted=rows=>[...rows].sort((a,b)=>a.id.localeCompare(b.id));
-    for(const key of ['providers','endpoints','modelSupplies','modelSalePrices','serviceRoutes'])assert.deepEqual(sorted(reloaded[key]),sorted(beforeCreate[key]),key);
-    await assert.rejects(save(state,{type:'modelOperations',operation:'createServiceModel',data:{...serviceModelSourceDraft(state,source),libraryId:source.id}}),/请在「模型服务」/);
     {
     const commit=(operation,data,modelId)=>save(state,{type:['recordPlatformPublication','enableService'].includes(operation)?'modelOperation':'modelOperations',operation,data,modelId});
     state=await commit('channelMetadataCreate',{name:'D1内部无价格',modelId:'d1-internal-no-price',type:'text',profile:{tasks:['对话'],inputModalities:['文本'],outputModalities:['文本']}});

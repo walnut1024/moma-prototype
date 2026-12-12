@@ -24,6 +24,7 @@ import { modelHubCandidates, searchModelHubCandidates } from './model-hub-candid
 import { catalogueInitialRecipe, catalogueRecipeMatches, catalogueRecipes } from './model-catalogue';
 import { backendAvailableVersions, backendEnvironmentRows } from './inference-backend';
 import { benchmarkDeploymentPreset } from './benchmark-alignment';
+import { monitoringRoute } from './standalone-monitoring.mjs';
 import { compatibleDeploymentVersions, deploymentBackendVersion, deploymentCacheIssue, deploymentCompatibilityWarnings, deploymentImageErrors, deploymentParameterSuggestions, deploymentRuntimeModes, deploymentSources,
   deploymentSubmissionIssue, mergeDeploymentBackendDefaults, modelFileDeploymentCode, modelFileDeploymentFieldErrors,
   pdGib, pdModeDetails, pdModeIssue, pdModes, pdSupportsSource,pdVendor,
@@ -37,6 +38,7 @@ import { pdEffectiveEnvironment, pdNamedParameter, pdRoleRecipe, pdRouterCommand
 import { DeploymentHistoryPanel, DeploymentImportDialog, DeploymentInstancesTable, DeploymentLogPanel,
   DeploymentMonitorPanel, DeploymentYamlDialog, exportDeploymentYaml } from './DeploymentOperationsUI';
 import deploymentArtwork from './xa28-artwork/inference-deployments.png';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import './deployment-management.css';
 
 const { Paragraph, Text, Title } = Typography;
@@ -720,6 +722,11 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
       }
       const result = await run(existing?'update':'create',currentValues,existing?.id,false,setError);
       if (!result) return;
+      if (result.approval) {
+        dirty.current = false;
+        onClose();
+        return;
+      }
       const savedId = existing?.id || result.deployments.find(item=>!item.retiredAt && item.deploymentId===currentValues.deploymentId)?.id;
       if (savedId) onSaved(savedId);
       else setError('部署已提交，请返回列表刷新核对。');
@@ -1195,7 +1202,9 @@ function DeploymentActions({ item, can, go, ask, tools, inline = false }) {
   const menu = [
     { key:'edit', name:'编辑', disabled:!can || inProgress(item), onClick:()=>go({ view:'edit',deployment:item.id }) },
     { name:t('在 Playground 中打开'), disabled:!tools.canPlayground(item), onClick:()=>tools.openPlayground(item) },
-    { key:'monitor', name:'监控详情', onClick:()=>go({ deployment:item.id,tab:'monitoring' }) },
+    { key:'monitor', name:'监控详情', onClick:()=>tools.onNavigate(monitoringRoute(item.roles ? 'pd' : 'model', {
+      clusterId: item.clusterId, deploymentId: item.id,
+    })) },
     { name:'基准测试', disabled:!tools.canBenchmark(item), onClick:()=>tools.onBenchmark(item) },
     { name:item.scalingSchedule?.paused ? '恢复定时伸缩' : confirmTitles.start,
       disabled:!can || !['失败','停止'].includes(item.status), onClick:()=>ask(item,'start') },
@@ -1236,7 +1245,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
   const steps = [
     ['配置提交', time(item.createdAt), Boolean(item.createdAt)],
     ['资源预留', deploymentGpu(item) ? `${deploymentGpu(item)} 张 GPU` : '未占用', deploymentGpu(item) > 0],
-    ['启动与就绪', item.status === '运行中' ? item.readyReplicas === item.replicas ? '就绪检查通过' : '就绪数据未接入'
+    ['启动与就绪', item.status === '运行中' ? item.readyReplicas === item.replicas ? '就绪检查通过' : '就绪状态待确认'
       : item.failureReason || (item.status === '停止' ? '服务已停止' : '等待检查'), item.status === '运行中' && item.readyReplicas === item.replicas],
     ['服务端点', endpoint?.status === '运行中' ? '已启用' : '未启用', endpoint?.status === '运行中'],
   ];
@@ -1344,7 +1353,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
               { title: '结果', dataIndex: 'result' },
             ]}/>
           <Title heading={5} component="h2">容器日志</Title>
-          <Paragraph type="secondary">尚未接入集群容器日志。</Paragraph>
+          <Paragraph type="secondary">暂无集群容器日志。</Paragraph>
         </> : <>
           <div className="admin-analysis-plot-grid">
             <section className="admin-analytics-fields">
@@ -1353,7 +1362,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
                 ['就绪 / 目标副本', `${item.readyReplicas ?? '—'} / ${item.replicas}`], ['已分配 GPU', `${deploymentGpu(item)} 张`],
                 ['每副本 GPU', `${item.gpuPerReplica} 张`], ['集群可用 GPU', cluster ? `${cluster.totalGpu - cluster.allocatedGpu} 张` : '—'],
               ]}/>
-              <Paragraph type="secondary">副本节点、GPU 显存、CPU 和内存用量尚未接入。</Paragraph>
+              <Paragraph type="secondary">暂无副本所在节点及其 GPU 显存、CPU 和内存用量数据。</Paragraph>
             </section>
             <section className="admin-analytics-fields">
               <Title heading={5} component="h2">服务端点</Title>
@@ -1554,6 +1563,7 @@ function DeploymentList({ state, params, can, go, ask, tools, infrastructure }) 
         <Space wrap className="deployment-list-actions">
           {createDeployment}
           {layoutSelect}
+          <Button onClick={() => tools.onNavigate(monitoringRoute('model', { clusterId: cluster === 'all' ? undefined : cluster }))}>监控</Button>
           {instanceView ? demoLink : <>
             <Button disabled={batchActions[0].disabled} onClick={batchActions[0].onClick}>{batchActions[0].name}</Button>
             <AdminActionMenu label="批量操作" items={batchActions.slice(1)}>更多</AdminActionMenu>
@@ -1615,7 +1625,10 @@ export function ModelFileDeploymentDrawer({ fileId, state, dispatch, can, infras
     submitting.current=true;
     setBusy(true);
     try { return await saveDeploymentOperation(state,dispatch,can,operation,data,id,quiet); }
-    catch (issue) { reportError(issue.message); return null; }
+    catch (issue) {
+      if (!approvalSubmissionHandled(issue)) reportError(issue.message);
+      return null;
+    }
     finally { submitting.current=false; setBusy(false); }
   };
   return <>
@@ -1636,7 +1649,7 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
   const [refreshing,setRefreshing] = useState(false);
   const [importOpen,setImportOpen] = useState(false);
   const [historyId,setHistoryId] = useState(null);
-  const [instanceLog,setInstanceLog] = useState(null);
+  const [instanceLogTarget,setInstanceLogTarget] = useState(null);
   const [access,setAccess] = useState(null);
   const [yamlId,setYamlId] = useState(null);
   const dirty = useRef(false);
@@ -1714,7 +1727,7 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
       setError('');
       return next;
     } catch (issue) {
-      (reportError || setError)(issue.message);
+      if (!approvalSubmissionHandled(issue)) (reportError || setError)(issue.message);
       return null;
     } finally {
       pending.current=false;
@@ -1792,9 +1805,12 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
     canBenchmark,
     openHistory:item=>setHistoryId(item.id), openImport:()=>{setImportOpen(true);setError('');},
     askBatch:(rows,operation,done)=>{setConfirm({ rows,operation,done });setError('');},
-    instanceProps:{ onLogs:setInstanceLog,onRestart:row=>ask(row.deployment,'restartInstance',{instance:row.ordinal,instanceId:row.id,instanceName:row.name}),
+    instanceProps:{ onLogs:row=>setInstanceLogTarget({ deploymentId:row.deployment.id, id:row.id }),
+      onRestart:row=>ask(row.deployment,'restartInstance',{instance:row.ordinal,instanceId:row.id,instanceName:row.name}),
       onBenchmark,canBenchmark },
   };
+  const logDeployment = state.deployments.find(row => row.id === instanceLogTarget?.deploymentId && !row.retiredAt);
+  const instanceLog = logDeployment && deploymentInstances([logDeployment], infrastructure).find(row => row.id === instanceLogTarget.id);
 
   let content;
   if (view === 'playground') {
@@ -1843,6 +1859,7 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
       : await run(operation,{revision:confirm.revision,instance:confirm.instance,instanceId:confirm.instanceId},current?.id);
     if (!result) return;
     closeConfirm();
+    if (result.approval) return;
     confirm.done?.();
     if (operation==='delete' && selected?.id===current?.id) go({deployment:null,tab:null,view:null},true);
   };
@@ -1862,7 +1879,8 @@ export default function ModelDeployments({ state, dispatch, conflict, onNavigate
     {historyItem && <DeploymentHistoryPanel key={historyItem.id} item={historyItem} can={can} close={()=>setHistoryId(null)}
       rollback={revision=>{setHistoryId(null);ask(historyItem,'rollback',{revision});}}/>}
     {yamlItem && <DeploymentYamlDialog key={yamlItem.id} item={yamlItem} state={state} infrastructure={infrastructure} close={()=>setYamlId(null)}/>}
-    {instanceLog && <DeploymentLogPanel key={instanceLog.id} row={instanceLog} close={()=>setInstanceLog(null)}/>}
+    {instanceLog && <DeploymentLogPanel key={instanceLog.id} row={instanceLog} refresh={refreshRead}
+      close={()=>setInstanceLogTarget(null)}/>}
     {access && <Modal visible title="API 访问信息" width="min(620px, calc(100vw - 32px))"
       closeOnEsc onCancel={()=>setAccess(null)} footer={<Button onClick={()=>setAccess(null)}>关闭</Button>}>
       <div className="admin-analytics-fields">

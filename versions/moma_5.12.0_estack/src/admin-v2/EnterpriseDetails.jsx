@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { UserRound } from 'lucide-react';
 import { useChannelText } from './channel-language';
-import { Banner, Button, Card, Tabs, Typography } from './xa24/HaloUI.jsx';
-import { IconLayers, IconPlus, IconShield } from './xa24/HaloIcons.jsx';
+import { Banner, Button, Card, Typography } from './xa24/HaloUI.jsx';
+import { IconPlus } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES } from '../components/FilterControls';
 import { EnterpriseTable } from './EnterpriseUI';
 import { enterpriseAdmins, enterpriseDisplayValue } from './enterprise';
 import { TenantServiceSettings } from './TenantServiceSettings';
 import TenantResources from './TenantResources';
+import profileIcon from './xa29-organization/file.svg';
+import membersIcon from './xa29-organization/members.svg';
 
-const tabs = [
-  ['admins', '单位管理员', UserRound],
-  ['organization', '组织及成员', IconLayers],
-  ['models', '模型授权', IconShield],
+const detailSections = [
+  ['organization', '组织及成员', 'Organization and members'],
+  ['admins', '单位管理员', 'Unit administrators'],
+  ['models', '模型授权', 'Model authorization'],
 ];
 const time = value => value ? new Date(value).toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour12:false }) : '—';
 
@@ -50,41 +51,63 @@ function UnitAdministrators({ state, tenant, canWrite, onAddAdmin, onRemoveAdmin
   </>;
 }
 
-export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, projects, onEdit, onAddAdmin, onRemoveAdmin }) {
+export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, projects, onEdit, onAddAdmin, onRemoveAdmin, onDelete, modelApprovalEnabled }) {
   const t = useChannelText();
   const canManageResources = state.currentRole === '平台管理员' && tenant.status !== '停用';
+  const canShowMembers = canManageResources && tenant.type !== '个人';
   const requested = params.get('tab');
   const audit = params.get('organizationView') === 'audit';
-  const tab = tabs.some(([key]) => key === requested) ? requested : 'admins';
+  const defaultSection = canShowMembers ? detailSections[0] : detailSections[1];
+  const section = detailSections.find(([key]) => key === requested) || defaultSection;
+  const administratorNames = enterpriseAdmins(state, tenant).filter(member => member.status === '正常')
+    .map(member => {
+      const user = state.users.find(row => row.id === member.userId);
+      return enterpriseDisplayValue('adminName', user?.name || member.name);
+    }).filter(Boolean).join('、');
   const facts = [
-    ['单位名称', tenant.name], ['单位 ID', tenant.id], ['创建时间',time(tenant.createdAt)],
-    ['最近更新',time(tenant.updatedAt)], ['备注',tenant.notes?.trim() || '—'],
+    ['组织名称', 'Organization name', tenant.name],
+    ['组织管理员', 'Organization administrator', administratorNames || '—'],
+    ['创建时间', 'Created at', time(tenant.createdAt)],
+    ['最近更新', 'Last updated', time(tenant.updatedAt)],
   ];
   return <>
     <Card padding={20} className="unit-basic-card">
-      <div className="unit-basic-heading">
-        <Typography.Title heading={5} component="h1">{t('基本资料')}</Typography.Title>
-        <Button disabled={!canWrite} onClick={onEdit}>{t('编辑')}</Button>
+      <div className="unit-panel-heading">
+        <Typography.Title heading={5} component="h2"><img src={profileIcon} alt=""/>{t('基本资料')}</Typography.Title>
+        <div className="unit-panel-actions">
+          <Button disabled={!canWrite} onClick={onEdit}>{t('编辑')}</Button>
+          {onDelete && <Button type="danger" theme="borderless" onClick={onDelete}>{t('删除')}</Button>}
+        </div>
       </div>
-      <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt>
-        <dd className={label === '单位 ID' ? 'unit-detail-id' : undefined} title={label === '单位 ID' ? value : undefined}>{value}</dd>
-      </div>)}</dl>
+      <dl>{facts.map(([label, english, value]) => <div key={label}>
+        <dt>{t(label, english)}</dt><dd>{value}</dd>
+      </div>)}
+        <div className="unit-remark"><dt>{t('备注')}</dt><dd>{tenant.notes?.trim() || '—'}</dd></div>
+      </dl>
     </Card>
-    <Card padding={0} bodyStyle={{ padding:'6px 20px 20px' }} className="unit-tabs-card">
+    <Card padding={20} className="unit-sections-card">
       {projects || (audit && canManageResources ? <TenantResources tenantId={tenant.id} tab="audit" embedded/> :
-      <Tabs className="unit-detail-tabs" activeKey={tab} keepDOM={false} aria-label={t('组织管理')}
-        onChange={value => navigate({tab:value === 'admins' ? '' : value, organizationView:''})}>
-        {tabs.map(([key, label, Icon]) => <Tabs.TabPane key={key} itemKey={key}
-          tab={<span className="unit-tab-label"><Icon size={14} aria-hidden="true"/>{t(label)}</span>}>
-          {key === 'admins' && <UnitAdministrators state={state} tenant={tenant} canWrite={canWrite}
-            onAddAdmin={onAddAdmin} onRemoveAdmin={onRemoveAdmin}/>}
-          {key === 'organization' && (canManageResources && tenant.type !== '个人'
-            ? <TenantResources tenantId={tenant.id} tab="members" embedded organizationView/>
-            : <Banner type="info" closeIcon={null} description={t('当前单位无可管理的组织成员。', 'There are no organization members to manage for this unit.')}/>)}
-          {key === 'models' && <TenantServiceSettings state={state} tenant={tenant} section="models"
-            canWrite={canWrite && canManageResources} transact={transact} organizationView/>}
-        </Tabs.TabPane>)}
-      </Tabs>)}
+      <>
+        <div className="unit-panel-heading">
+          <Typography.Title heading={5} component="h2"><img src={membersIcon} alt=""/>{t(section[1], section[2])}</Typography.Title>
+          <div className="unit-panel-actions">
+            {detailSections.filter(([key]) => section[0] !== key).map(([key, label, english]) =>
+              <Button key={key} size="small" theme="borderless" onClick={() => navigate({
+                tab:key === defaultSection[0] ? '' : key, organizationView:'',
+              })}>{t(label, english)}</Button>)}
+          </div>
+        </div>
+        {section[0] === 'admins' && <>
+          <p className="unit-id">{t('单位 ID', 'Unit ID')} · {tenant.id}</p>
+          <UnitAdministrators state={state} tenant={tenant} canWrite={canWrite}
+            onAddAdmin={onAddAdmin} onRemoveAdmin={onRemoveAdmin}/>
+        </>}
+        {section[0] === 'organization' && (canShowMembers
+          ? <TenantResources tenantId={tenant.id} tab="members" embedded organizationView/>
+          : <Banner type="info" closeIcon={null} description={t('当前单位无可管理的组织成员。', 'There are no organization members to manage for this unit.')}/>)}
+        {section[0] === 'models' && <TenantServiceSettings state={state} tenant={tenant} section="models"
+          canWrite={canWrite && canManageResources} transact={transact} modelApprovalEnabled={modelApprovalEnabled} organizationView/>}
+      </>)}
     </Card>
   </>;
 }

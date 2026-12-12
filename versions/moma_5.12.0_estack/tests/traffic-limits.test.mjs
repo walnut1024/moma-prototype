@@ -1,40 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAdminSeed, parseAdminState, serializeAdminState, STORAGE_KEY } from '../src/admin-v2/store.js';
-import { commitAdminState } from '../src/admin-v2/state-transaction.js';
 import { accountTraffic, effectiveTraffic, trafficAccounts, trafficProjects } from '../src/admin-v2/traffic-limits.js';
 import { parseTrafficRate, trafficRateText } from '../src/admin-v2/traffic-rates.js';
-import { emptyAuthState, persistAuthState, registerAuthAccount } from '../src/auth-state.mjs';
-import { withAdminSession } from './admin-session-fixture.mjs';
 
 const pair = rpm => ({ rpm, tpm: rpm * 1000 });
-
-test('personal signup and enterprise onboarding use the current global default', () => {
-  let state = withAdminSession(createAdminSeed());
-  const owner = state.users.find(user => user.status === '正常');
-  state = commitAdminState(state, {
-    type: 'enterprise', operation: 'create', ids: { tenant: 'traffic-test-company', member: 'traffic-test-member', organization: 'traffic-test-org' },
-    data: { accountMode: 'existing', userId: owner.id, phone: '13800000000', companyName: '测试企业', taxId: 'TEST2026',
-      countryRegion: '中国', province: '江苏省', contactName: '测试联系人', contactPhone: '13800000000', type: '企业' },
-  });
-  const values = new Map([[STORAGE_KEY, serializeAdminState(state)]]);
-  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
-  const auth = emptyAuthState();
-  const registered = persistAuthState(auth, registerAuthAccount(auth, { phone: '13800001234' }), storage);
-  state = parseAdminState(storage.getItem(STORAGE_KEY));
-  const personal = state.tenants.find(tenant => tenant.id === 'personal:' + registered.currentUserId);
-  const accounts = trafficAccounts(state);
-  assert.ok(accounts.find(user => user.id === owner.id).tenants.some(tenant => tenant.id === 'traffic-test-company'));
-  assert.ok(accounts.find(user => user.id === personal.ownerId).tenants.some(tenant => tenant.id === personal.id));
-  const accountIds = [owner.id, personal.ownerId];
-  for (const id of accountIds) {
-    assert.ok(trafficAccounts(state).some(account => account.id === id));
-    const policy = accountTraffic({ rules: [] }, id);
-    assert.equal(policy.limit, null);
-    assert.equal(effectiveTraffic({ global: pair(10), rules: [] }, policy).hit.limit.rpm, 10);
-    assert.equal(effectiveTraffic({ global: pair(15), rules: [] }, policy).hit.limit.rpm, 15);
-  }
-});
 
 test('members of one tenant have independent limits and a user in two tenants appears once', () => {
   const state = {

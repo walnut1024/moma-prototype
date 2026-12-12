@@ -396,11 +396,11 @@ function ModelCallTest({ state, provider, endpointId, associationIds, ops, close
 
 const directoryModes = [['http', 'HTTP 连通性探测'], ['model', '模型调用测试']];
 
-function DirectoryTest({ title, ...props }) {
+function DirectoryTest({ title, initialMode = 'http', ...props }) {
   const translateLabel = useChannelText();
   const { state, endpointId, provider, ops } = props;
   const endpoint = state.endpoints.find(row => row.id === endpointId);
-  const [mode, setMode] = useState('http');
+  const [mode, setMode] = useState(initialMode);
   const [probe, setProbe] = useState('');
   const urls = channelHttpProbeAddresses(endpoint);
   const [selectedUrl, setSelectedUrl] = useState('');

@@ -6,30 +6,18 @@ import {serviceModelSources} from './supply-models.js';
 import { MODEL_SUMMARY_MAX_LENGTH, normalizeModelProfile, requireModelBasics, normalizeServiceModel, serviceMetadataReady } from './model-profile.js';
 import { activeModelSalePrice, activeProviderPrice, providerServices, providerServiceId, serviceSourceIds, serviceNameInUse, DUPLICATE_SERVICE_NAME } from './service-workspace.js';
 import { routingChannels, routingStatus } from './service-routing.js';
-import { addCatalogueExamples } from './model-catalogue-examples.js';
-import { catalogueMetadata } from './real-model-catalogue.js';
-import { connectionFingerprint, connectionTestPassed, connectionBlockReason } from './connection-state.js';
+import { connectionTestPassed, connectionBlockReason } from './connection-state.js';
 import { providerCataloguePrice } from './moma-catalogue-prices.js';
 import { cataloguePurchasePrice, billingItemKey, parseSaleAmount } from './provider-catalogue-pricing.js';
 import { activeChannelProcurement } from './channel-change-management.js';
 import { requireModelSlug, modelMaterial, MODEL_CATALOGUE_TYPES } from './model-library.js';
 import { priceItems } from './model-price-items.js';
 import { platformPublicationCheck, platformPublicationFingerprint } from './platform-publication-state.js';
-import { MODEL_TASK_LABELS as MODEL_TYPES, MODEL_TYPE_LABELS, modelCategory } from '../model-types.mjs';
+import { MODEL_TASK_LABELS as MODEL_TYPES, modelCategory } from '../model-types.mjs';
 
 export { MODEL_TYPES };
 export { hasOutputPrice, priceItems, priceUnits } from './model-price-items.js';
 export const SERVICE_MODEL_TYPES = MODEL_CATALOGUE_TYPES;
-export const MODEL_CATEGORIES = MODEL_TYPE_LABELS;
-export const MODEL_CATEGORY_DESCRIPTIONS = {
-  text: '以对话、写作和推理为主，也可理解图片、视频。',
-  multimodal: '以图片、视频分析为主，如识图、图表解读和视频问答。',
-  visual: '生成或编辑图片、视频。',
-  audio: '将语音转成文字，或将文字转成语音。',
-  embedding: '将内容转成向量，用于查找相似内容。',
-  rerank: '按相关程度重新排列检索结果。',
-  other: '用于分类、审核、翻译或 3D 生成等专用任务。',
-};
 export { modelCategory };
 export const modelCode = model => model.modelId;
 export function supplyModelUrl(supply, model) {
@@ -46,19 +34,6 @@ export function parseFloorDiscount(value) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(text) || Number(text) > 100) throw new Error('底线折扣须为 0–100 的百分比，最多两位小数');
   return Math.round(Number(text) * 100);
 }
-export const floorDiscountDisplay = price => Number.isInteger(price?.floorDiscountBps) && price.floorDiscountBps >= 0 && price.floorDiscountBps <= 10000 ? `${price.floorDiscountBps / 100}%` : '—';
-export function modelSupplierRows(model, supplies) {
-  const groups = new Map();
-  for (const supply of supplies) {
-    const provider = supply.provider, key = provider?.id || supply.endpointId;
-    if (groups.has(key)) continue;
-    const keyCode = provider?.id.replace(/^(catalog-provider-|provider-)/, '');
-    const code = provider?.code || keyCode;
-    groups.set(key, { key, name: provider?.name || '服务商不可用', code, callId: code ? `${code}/${modelCode(model)}` : null });
-  }
-  return [...groups.values()];
-}
-export const MODEL_TABS = { basic: '基本信息', supplies: '服务商', pricing: '价格配置', publication: '上架配置', history: '变更记录' };
 const add = (collection, record) => ({ type: 'add', collection, record });
 const update = (collection, id, changes) => ({ type: 'update', collection, id, changes });
 const timestamp = () => new Date().toISOString();
@@ -133,45 +108,6 @@ export function publicationChecks(state, model, { technical = false, serviceId }
       platformPublicationCheck(state,model),
     ];
   }
-}
-export function supplyState(state, model) {
-  if (!modelSupplies(state, model.id).length) return '未接入';
-  if (!availableSupplies(state, model.id).length) return '不可用';
-  return availableSupplies(state, model.id, model.capabilities).length ? '正常' : '部分能力不可用';
-}
-
-export function modelManagementSeed(models, endpoints, supplyPrices, providers) {
-  const at = timestamp();
-  const glm = { ...catalogueMetadata('model-glm53'), status: '运行中', visibility: '公开', listingStatus: '已上架', callsEnabled: true, defaultVersionId: 'version-glm53', createdAt: at, updatedAt: at };
-  models.push(glm);
-  const modelSupplies = endpoints.flatMap(endpoint => endpoint.modelIds.map(modelId => ({ id: `supply-${endpoint.id}-${modelId}`, modelId, endpointId: endpoint.id, upstreamModelId: models.find(model => model.id === modelId).modelId, capabilities: { ...models.find(model => model.id === modelId).capabilities }, status: endpoint.id === 'endpoint-kimi' ? '已停用' : '已启用', validationStatus: endpoint.id === 'endpoint-kimi' ? '待验证' : '通过', validationCases: ['协议兼容', '基础推理', '流式响应'].map(name => ({ name, passed: endpoint.id !== 'endpoint-kimi' })), verifiedAt: at, createdAt: at, updatedAt: at })));
-  endpoints.forEach((endpoint, index) => {
-    endpoint.modelIds = [...endpoint.modelIds, glm.id];
-    modelSupplies.push({ id: `supply-glm53-${index + 1}`, modelId: glm.id, endpointId: endpoint.id, upstreamModelId: 'glm-5.3', capabilities: { ...glm.capabilities, tools: index === 0 }, status: index === 2 ? '已停用' : '已启用', validationStatus: index === 2 ? '待验证' : '通过', validationCases: ['协议兼容', '基础推理', '流式响应', ...(index === 0 ? ['工具调用'] : [])].map(name => ({ name, passed: index !== 2 })), verifiedAt: index === 2 ? null : at, createdAt: at, updatedAt: at });
-  });
-  supplyPrices.forEach(price => { price.supplyId = modelSupplies.find(supply => supply.modelId === price.modelId && endpoints.find(endpoint => endpoint.id === supply.endpointId).providerId === price.providerId)?.id; price.unit = '元/百万 Token'; });
-  modelSupplies.filter(supply => supply.modelId === glm.id && supply.validationStatus === '通过').forEach((supply, index) => supplyPrices.push({ id: `procurement-glm53-${index}`, priceId: `procurement-glm53-${index}`, supplyId: supply.id, modelId: glm.id, providerId: endpoints.find(endpoint => endpoint.id === supply.endpointId).providerId, inputPrice: index ? 1500000 : 1000000, outputPrice: index ? 6000000 : 5000000, cachedPrice: null, unit: '元/百万 Token', effectiveAt: at, status: '生效中', createdAt: at, updatedAt: at }));
-  const modelSalePrices = [models[0], models[1], glm].map(model => ({ id: `sale-${model.id}-v1`, modelId: model.id, version: 1, inputPrice: model.id === glm.id ? 2000000 : 1000000, outputPrice: model.id === glm.id ? 8000000 : 2000000, cachedPrice: null, cacheWritePrice: null, unit: '元/百万 Token', effectiveAt: at, status: '已发布', createdAt: at, updatedAt: at }));
-  modelSalePrices.push({ ...modelSalePrices.find(price => price.modelId === glm.id), id: 'sale-glm53-self-v2', supplyId: 'supply-glm53-2', version: 2, inputPrice: 2500000, outputPrice: 9000000 });
-  addCatalogueExamples({ models, providers, endpoints, modelSupplies, modelSalePrices, at });
-  // Only fresh fixtures receive explicit simulated checks. Stored configurations are never backfilled.
-  endpoints.filter(endpoint => endpoint.status === '运行中').forEach(endpoint => {
-    endpoint.connectionTest = { result: '通过', message: '服务地址、凭证和协议检查通过', simulated: true, testedAt: at, fingerprint: connectionFingerprint(endpoint) };
-  });
-  const defaults = modelSalePrices.filter(price => !price.supplyId);
-  for (const supply of modelSupplies) {
-    const model = models.find(item => item.id === supply.modelId);
-    const endpoint = endpoints.find(item => item.id === supply.endpointId);
-    const provider = providers.find(item => item.id === endpoint.providerId);
-    supply.callId = provider.code + '/' + modelCode(model);
-    const price = modelSalePrices.find(item => item.supplyId === supply.id) || defaults.find(item => item.modelId === model.id);
-    if (price) {
-      if (!modelSalePrices.some(item => item.supplyId === supply.id)) modelSalePrices.push({ ...price, id: 'sale-' + supply.id, supplyId: supply.id });
-      if (!supplyPrices.some(item => item.supplyId === supply.id)) supplyPrices.push({ ...price, id: 'cost-' + supply.id, supplyId: supply.id, providerId: provider.id, status: '生效中', inputPrice: Math.round(price.inputPrice * 0.8), outputPrice: price.outputPrice == null ? null : Math.round(price.outputPrice * 0.8) });
-    }
-    supply.salesEnabled = Boolean(price && supply.status === '已启用');
-  }
-  return { modelSupplies, modelSalePrices: modelSalePrices.filter(price => price.supplyId) };
 }
 
 function capabilities(value = {}, type, catalogue = false) {

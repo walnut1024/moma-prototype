@@ -35,7 +35,7 @@ test('model sales enforce one stable sale, immutable quotes and real technical p
   await request(salePath, { cookie: observer, status: 403 });
   const service = {
     id: resourceId('model-service'), name: '独立验收服务', callId: 'independent-model-sales-contract',
-    type: 'text', listed: false, channels: [],
+    type: 'text', protocols: ['openai'], listed: false, channels: [],
   };
   const serviceSave = async (row, revision) => (await request('/model-services-new', {
     cookie: admin, body: { action: 'save', id: row.id, row, revision, operationId: resourceId('operation') },
@@ -145,7 +145,7 @@ test('model sales enforce one stable sale, immutable quotes and real technical p
 
   const addService = suffix => serviceSave({
     id: resourceId('model-service'), name: '列表验收服务 ' + suffix, callId: 'visible-model-sales-' + suffix,
-    type: 'text', listed: false, channels: [],
+    type: 'text', protocols: ['openai'], listed: false, channels: [],
   }, 0);
   const discarded = await addService('retired');
   const legacy = await addService('legacy');

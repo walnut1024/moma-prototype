@@ -47,7 +47,7 @@
 3. “验证并上架两个案例”通过现有本地 API 执行连接测试、平台试调用、发布与明确上架；失败保留已完成进度，不跳过校验。也可用业务页面逐项完成。地址为 example.invalid，凭证只有 Mock 掩码及指纹，不请求真实上游。
 4. 前台登录相应 Mock 用户后，核对两张模型卡片、三个服务报价、调用 ID、API 指南与在线体验。GLM 切换 MoMA/智谱，DeepSeek 保持平台统一服务，不展示供应商选择。
 
-配置结构、唯一 ID、主档引用、供应映射、售价单位及路由权重在构建时校验。自动化入口为 [model-data-config.test.mjs](tests/model-data-config.test.mjs) 与 [service-showcase.test.mjs](tests/service-showcase.test.mjs)，涵盖保留性、冲突及前后台闭环。
+配置结构、唯一 ID、主档引用、供应映射、售价单位及路由权重在构建时校验。当时使用的测试为 `model-data-config.test.mjs` 与 `service-showcase.test.mjs`，涵盖保留性、冲突及前后台闭环。
 
 ## 存储与发布边界
 

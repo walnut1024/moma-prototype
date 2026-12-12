@@ -36,9 +36,6 @@ function supplyIdentityKnown(state,row,attempt) {
   if (snapshot || attempt.supplyId || row.supplyId && attempt.endpointId===row.endpointId) return true;
   return (state.modelSupplies || []).some(supply=>supply.modelId===row.modelId && supply.endpointId===attempt.endpointId);
 }
-export function unresolvedSupply(state,rows) {
-  return rows.filter(row=>(row.attempts?.length ? row.attempts : [{endpointId:row.endpointId}]).some(attempt=>upstreamAttempt(attempt) && !supplyIdentityKnown(state,row,attempt)));
-}
 function upstreamOutcome(attempt) {
   if (attempt.status === 'passed' || attempt.httpStatus >= 200 && attempt.httpStatus < 300) return true;
   if (attempt.status === 'failed' || attempt.error || attempt.httpStatus >= 400) return false;
@@ -80,25 +77,6 @@ export function operationBuckets(rows, range, now = Date.now()) {
     if (buckets[index]) buckets[index].rows.push(row);
   }
   return buckets;
-}
-export function supplyChannelGroups(state, rows) {
-  const models = [...new Set(rows.map(row=>row.modelId))];
-  return models.flatMap(modelId=>supplyGroups(state,rows.filter(row=>row.modelId===modelId),true).map(group=>({...group,endpointId:group.id,id:JSON.stringify([modelId,group.id]),modelId,modelName:state.models.find(model=>model.id===modelId)?.name || modelId})));
-}
-export function supplyShareRows(groups, unit) {
-  const rows = groups.map(group=>({id:group.id,name:group.name,value:unit==='Token'?group.total:group.units?.[unit] || 0}));
-  const total = rows.reduce((sum,row)=>sum+row.value,0);
-  return total>0?rows.filter(row=>row.value>0).map(row=>({...row,value:row.value/total*100})).sort((a,b)=>b.value-a.value):[];
-}
-export function supplyShareSlices(groups, unit) {
-  const rows = supplyShareRows(groups,unit).map(row=>({...row,share:row.value,value:unit==='Token'?groups.find(group=>group.id===row.id).total:groups.find(group=>group.id===row.id).units[unit]}));
-  return rows.length>5 ? [...rows.slice(0,5),{id:null,name:'其他',value:rows.slice(5).reduce((sum,row)=>sum+row.value,0),share:rows.slice(5).reduce((sum,row)=>sum+row.share,0)}] : rows;
-}
-export function supplyCoverageRows(groups, bucketGroups) {
-  return [...groups].sort((a,b)=>b.customers-a.customers || b.calls-a.calls).map(group=>({id:group.id,name:group.name,values:bucketGroups.map(rows=>{
-    const daily=rows.find(row=>row.id===group.id);
-    return daily?.rows.some(row=>row.served && !row.tenantId) ? null : daily?.customers ?? 0;
-  })}));
 }
 export function requestPrices(state, row) {
   const snapshot = row.procurementSnapshot;
@@ -145,9 +123,6 @@ export function customerRequest(row) {
   if (diagnosticRequest(row)) return false;
   return row.purpose === 'customer' || row.identityType === 'client' || !!(row.serviceId || row.callId || row.priceSnapshot || row.priceVersionId);
 }
-export function unlinkedUsage(rows) {
-  return rows.filter(row => !row.purpose && !row.identityType && !customerRequest(row));
-}
 export function procurementFacts(state, row) {
   const model = state.models.find(item => item.id === row.modelId) || {id:row.modelId,type:row.modelType};
   const raw = row.attempts?.length ? row.attempts : row.procurementSnapshot && row.endpointId ? [{endpointId:row.endpointId,procurementSnapshot:row.procurementSnapshot}] : [];
@@ -192,38 +167,6 @@ export function businessSummary(rows, currency) {
   const income = target && sales.length ? sumMoney(sales.map(row=>row.sale.amount)) : null, cost = target && knownCosts.length ? sumMoney(knownCosts.map(item=>item.amount)) : null;
   const profit = !pending && income != null && cost != null ? sumMoney([income,-cost]) : null;
   return {calls:selected.length,confirmed:confirmed.length,pending,income,cost,profit,margin:income && profit != null ? profit/income*100 : null,incomePending:selected.length-sales.length,costPending:selected.length-costs.length,coverage:selected.length ? confirmed.length/selected.length*100 : null};
-}
-export function callMarginWaterfall(row) {
-  if (!row.complete || !row.sale?.currency || row.sale.currency!==row.cost?.currency || !Number.isFinite(row.sale.amount) || !Number.isFinite(row.cost.amount)) return null;
-  const income=row.sale.amount,cost=row.cost.amount,profit=sumMoney([income,-cost]);
-  return {currency:row.sale.currency,steps:[{name:'应计收入',value:income,base:0,amount:income},{name:'服务商成本扣减',value:cost,base:profit,amount:-cost},{name:'调用毛利',value:profit,base:0,amount:profit}]};
-}
-export function businessBuckets(rows, gaps, range, now, currency) {
-  const missing=operationBuckets(gaps,range,now);
-  return operationBuckets(rows,range,now).map((bucket,index)=>{
-    const values=bucket.rows.length?businessSummary(bucket.rows,currency):{income:rows.length&&!missing[index]?.rows.length?0:null,cost:rows.length&&!missing[index]?.rows.length?0:null};
-    return {...bucket,income:values.income,cost:values.cost};
-  });
-}
-export function businessGroups(state, rows, dimension = 'serviceId', currency) {
-  const groups = new Map();
-  for (const row of currency ? businessCurrencyRows(rows,currency) : rows) {
-    const key = JSON.stringify([row.serviceId || '__unattributed__', currency || row.currency]);
-    if (!groups.has(key)) groups.set(key,[]);
-    groups.get(key).push(row);
-  }
-  return [...groups].map(([id,facts])=>({id,serviceId:facts[0].serviceId,name:facts[0].serviceName,model:facts[0].modelName,currency:currency || facts[0].currency,customers:new Set(facts.map(row=>row.tenantId).filter(Boolean)).size,...businessSummary(facts,currency || facts[0].currency),rows:facts})).sort((a,b)=>(b.income ?? -Infinity)-(a.income ?? -Infinity));
-}
-export function procurementGroups(rows, currency) {
-  const groups = new Map();
-  for (const row of rows) for (const purchase of row.purchases || []) {
-    if (purchase.cost?.currency && purchase.cost.currency!==currency) continue;
-    const key=purchase.providerId || '__unknown__';
-    if (!groups.has(key)) groups.set(key,{id:key,name:purchase.provider,cost:0,confirmed:0,pending:0,attemptsCount:0,rows:[]});
-    const group=groups.get(key);group.attemptsCount++;group.rows.push(purchase);
-    if (purchase.cost) {group.cost=sumMoney([group.cost,purchase.cost.amount]);group.confirmed++;} else group.pending++;
-  }
-  return [...groups.values()].map(group=>({...group,cost:group.confirmed ? group.cost : null})).sort((a,b)=>(b.cost ?? -1)-(a.cost ?? -1));
 }
 export function analysisCsv(headers, rows) {
   const escape = value => {

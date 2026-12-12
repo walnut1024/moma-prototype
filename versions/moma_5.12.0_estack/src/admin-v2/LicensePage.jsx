@@ -1,8 +1,9 @@
 import { useChannelText } from './channel-language';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconShield } from './xa24/HaloIcons.jsx';
 import { Banner, Button, Card, Tag, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
 import { cacheLicense, LICENSE_NAMES } from '../deployment-license.mjs';
+import { resourceId } from '../resource-id.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import AdminStatus from './AdminStatus';
 import { AdminModal } from './AdminOverlay';
@@ -18,7 +19,7 @@ const dateTime = new Intl.DateTimeFormat('sv-SE', {
 });
 const showTime = value => value ? dateTime.format(new Date(value)) : '—';
 
-export default function LicensePage({ license }) {
+export default function LicensePage({ license, approvalEnabled = false }) {
   const translateLabel = useChannelText();
   const [details, setDetails] = useState(null);
   const [open, setOpen] = useState(false);
@@ -26,11 +27,15 @@ export default function LicensePage({ license }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [confirmReduction, setConfirmReduction] = useState(false);
+  const operationId = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
-    cloudAdminRequest(detailPath,{ signal:controller.signal }).then(snapshot => setDetails(current => current ?? snapshot)).catch(() => {});
+    cloudAdminRequest(detailPath, { signal:controller.signal }).then(snapshot => {
+      if (!controller.signal.aborted) setDetails(current => current ?? snapshot);
+    }).catch(() => {});
     return () => controller.abort();
   }, []);
+  useEffect(() => { if (details) cacheLicense(details.license); }, [details]);
 
   const unavailable = license.status === 'unavailable';
   const status = license.managed || unavailable ? labels[license.status] : '使用默认配置';
@@ -49,8 +54,8 @@ export default function LicensePage({ license }) {
     ['授权编号', details.licenseId],
   );
 
-  const close = () => {
-    if (saving) return;
+  const resetForm = () => {
+    operationId.current = null;
     setOpen(false);
     setDraft('');
     setError('');
@@ -62,33 +67,35 @@ export default function LicensePage({ license }) {
     setError('');
     try {
       const snapshot = details ?? await cloudAdminRequest(detailPath);
+      operationId.current ??= resourceId('operation');
       const next = await cloudAdminRequest('/deployment/license', {
         method:'POST', body:{ license:draft.trim(), expectedRevision:snapshot.revision, confirmReduction },
+        operationId:operationId.current,
       });
       setDetails(next);
-      cacheLicense(next.license);
-      setOpen(false);
-      setDraft('');
-      setConfirmReduction(false);
+      resetForm();
       Toast.success('License 已启用');
     } catch (failure) {
+      if (failure.code === 'APPROVAL_SUBMITTED') {
+        resetForm();
+        return;
+      }
+      if (failure.code === 'APPROVAL_CANCELLED') return;
+      if (['LICENSE_SCOPE_REDUCTION', 'REVISION_CONFLICT'].includes(failure.code)) operationId.current = null;
       if (failure.code === 'LICENSE_SCOPE_REDUCTION') setConfirmReduction(true);
       else {
         setError(failure.code ? failure.message : '无法提交 License，请稍后重试。');
         if (failure.code === 'REVISION_CONFLICT') {
           setDetails(null);
           setConfirmReduction(false);
-          cloudAdminRequest(detailPath).then(snapshot => {
-            setDetails(snapshot);
-            cacheLicense(snapshot.license);
-          }).catch(() => {});
+          cloudAdminRequest(detailPath).then(setDetails).catch(() => {});
         }
       }
     } finally { setSaving(false); }
   };
 
   return <div className="admin-page-stack license-page">
-    <AdminPageHeading title={translateLabel("授权管理")}>
+    <AdminPageHeading title={translateLabel("软件授权")}>
       <Button id="edit-deployment-license" theme="solid" onClick={() => setOpen(true)}>{action}</Button>
     </AdminPageHeading>
     <Card className="license-card" bodyStyle={{ padding:0 }}>
@@ -112,8 +119,8 @@ export default function LicensePage({ license }) {
     {license.status === 'expired' && <Banner type="warning" closeIcon={null} title="授权已到期"
       description={license.edition === 'commercial' ? '商业运营历史记录仍可查看，经营配置暂不可变更。' : undefined}/>}
     <AdminModal title={action} visible={open} width="min(536px, calc(100vw - 32px))" className="license-dialog"
-      onOk={apply} onCancel={close} confirmLoading={saving} closable={!saving} closeOnEsc={!saving}
-      okText={confirmReduction ? '确认替换' : '校验并启用'}
+      onOk={apply} onCancel={() => { if (!saving) resetForm(); }} confirmLoading={saving} closable={!saving} closeOnEsc={!saving}
+      okText={approvalEnabled ? (confirmReduction ? '确认并提审' : '校验并提审') : (confirmReduction ? '确认替换' : '校验并启用')}
       okButtonProps={{ disabled:!draft.trim() }} cancelButtonProps={{ disabled:saving }}
       afterClose={() => document.getElementById('edit-deployment-license')?.focus()}>
       <div className="license-form">
@@ -122,6 +129,7 @@ export default function LicensePage({ license }) {
           disabled={saving} aria-required="true" aria-invalid={Boolean(error)}
           aria-describedby={error ? 'deployment-license-error' : undefined} validateStatus={error ? 'error' : 'default'}
           placeholder="粘贴完整的 License 内容" onChange={value => {
+            operationId.current = null;
             setDraft(value);
             setError('');
             setConfirmReduction(false);

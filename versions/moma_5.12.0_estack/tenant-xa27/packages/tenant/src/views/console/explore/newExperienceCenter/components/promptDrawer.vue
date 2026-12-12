@@ -226,7 +226,7 @@
 <script setup>
 import { originUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
-import { ref, reactive, computed, watch, onMounted, defineProps, defineEmits, defineExpose } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

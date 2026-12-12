@@ -34,7 +34,7 @@ export const modelColumns = [
   col('总 Token 量（亿 Token）', 'tokens', 140), col('Token 占比', 'tokenShare', 96),
   col('P50 TTFT (ms)', 'p50', 112), col('P90 TTFT (ms)', 'p90', 112), col('P99 TTFT (ms)', 'p99', 112),
   col('前 3 区间分布', 'distribution', 142, (value, row) => <div className="ca-distribution" role="img"
-    aria-label={'演示区间占比 ' + value.join('%、') + '%'}>
+    aria-label={'样例数据各区间占比 ' + value.join('%、') + '%'}>
     {value.map((width, i) => <i key={i} style={{ width: width + '%', backgroundColor: (distributionColors[row.model] ?? distributionColors[idb])[i] }}/>)}
   </div>),
 ];

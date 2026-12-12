@@ -5,8 +5,6 @@ import { startLocalBackend } from '../database/local-runtime.js';
 import { API_PREFIX } from '../api-path.js';
 import { domainModelWorkspace } from '../src/mock/model-fields.js';
 import { providerRemovalPlan } from '../src/admin-v2/provider-removal.js';
-import { channelManagementDirectory, supplierModelChannelRows } from '../src/admin-v2/supplier-model-channel-table.js';
-import { costRecords, supplyCostTableRows } from '../src/admin-v2/model-pricing-workspace.js';
 import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
 import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
 import { resourceId } from '../src/resource-id.mjs';
@@ -29,14 +27,7 @@ test('HTTP/D1 upstream removal retains registration and commercial history while
   const read = async () => { const response = await request('/model-operations'); assert.equal(response.status, 200); return domainModelWorkspace(response.data); };
   const body = (state, operation, data) => ({ operationId: crypto.randomUUID(), expectedRevision: state.revision, action: { type: 'modelOperations', operation, data } });
   const history = async () => Object.fromEntries(await Promise.all(['materials', 'price_versions', 'price_items', 'route_versions', 'route_members', 'model_price_records'].map(async table => [table, (await local.db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).results])));
-  const checkViews = state => {
-    const directory = channelManagementDirectory(state, state.providers), groups = [...directory.byProvider.values()].flat();
-    const left = groups.flatMap(group => supplierModelChannelRows(state, [group]));
-    const right = supplyCostTableRows(directory.models, costRecords(state, groups));
-    assert.deepEqual(left.map(r => r.channel.id).sort(), right.map(r => r.channel.id).sort());
-    assert(groups.every(g => !g.modelId || g.channels.length > 0));
-    return directory;
-  };
+  const connections = (state,providerId) => connectionDirectoryRows(state,state.providers.filter(row=>row.id===providerId));
   try {
     assert.equal((await request('/model-operations')).status, 401);
     cookie = (await request('/auth/login', { accountId: 'admin-001', accessCode: code })).cookie;
@@ -63,14 +54,18 @@ test('HTTP/D1 upstream removal retains registration and commercial history while
     assert.deepEqual(state.supplyRelations, saved.data.supplyRelations);
     assert(state.supplyRelations.models.some(r => r.id === registration.id));
     assert(!state.supplyRelations.channels.some(r => r.supplierModelId === registration.id));
-    assert(!checkViews(state).byProvider.get(owner.id).some(g => g.id === registration.materialId));
+    const remaining = connections(state,owner.id);
+    for (const channel of channels) {
+      const endpoint = remaining.find(row=>row.id===channel.endpointId);
+      assert(endpoint);
+      assert(!endpoint.models.some(row=>row.association.id===channel.associationId));
+    }
     assert.equal(await local.db.prepare('SELECT removed_at FROM supplier_models WHERE id=?').bind(registration.id).first('removed_at'), null);
     for (const c of channels) assert((await local.db.prepare('SELECT removed_at FROM channel_models WHERE id=?').bind(c.id).first('removed_at')) > 0);
     assert.deepEqual(await history(), preserved);
     assert.deepEqual(state.providers.filter(p => p.id !== owner.id), otherProviders);
     for (const audit of existingAudits) assert.equal(await local.db.prepare('SELECT record_json FROM audit_events WHERE id=?').bind(audit.id).first('record_json'), audit.record_json);
     assert.equal((await local.db.prepare('PRAGMA foreign_key_check').all()).results.length, 0);
-    assert(channels.every(channel => state.endpoints.some(endpoint => endpoint.id === channel.endpointId)));
     assert.equal((await request('/model-operations/commands', body(state, 'supplierModelsRegister', { providerId: owner.id, libraryIds: ['builtin-pp-ocrv6'] }))).status, 200);
     state = await read();
     const orphan = state.supplyRelations.models.find(r => r.providerId === owner.id && r.materialId === 'builtin-pp-ocrv6');
@@ -85,10 +80,7 @@ test('HTTP/D1 upstream removal retains registration and commercial history while
       c.supplierModelId === r.id && usable.some(candidate => candidate.id === c.associationId)));
     const liveChannels = state.supplyRelations.channels.filter(row => row.supplierModelId === live.id);
     const upstream = usable.find(row => liveChannels.some(channel => channel.associationId === row.id));
-    const supplierConnection = workspace => {
-      const provider = workspace.providers.find(row => row.id === owner.id);
-      return connectionDirectoryRows(workspace, [provider]).find(row => row.id === upstream.endpointId);
-    };
+    const supplierConnection = workspace => connections(workspace,owner.id).find(row=>row.id===upstream.endpointId);
     const supplierCandidate = workspace => channelModelCandidates(workspace, supplierConnection(workspace)).find(row => row.id === live.materialId);
     const material = modelMaterial(state, live.materialId);
     const connection = supplierConnection(state);
@@ -112,7 +104,12 @@ test('HTTP/D1 upstream removal retains registration and commercial history while
     state = await read();
     assert.deepEqual(state.supplyRelations.channels.filter(row => row.supplierModelId === live.id), liveChannels);
     assert.equal(supplierCandidate(state), undefined);
-    assert.equal(checkViews(state).byProvider.get(owner.id).find(group => group.id === live.materialId).channels.length, liveChannels.length);
+    const retained = connections(state,owner.id);
+    for (const channel of liveChannels) {
+      const endpoint = retained.find(row=>row.id===channel.endpointId);
+      assert(endpoint.models.some(row=>row.association.id===channel.associationId
+        && row.association.upstreamModelId===channel.upstreamModelId));
+    }
     assert.equal((await request('/model-operations/commands', body(state, 'templateDelete', { id: live.materialId, confirmed: true }))).status, 200);
     state = await read();
     const candidate = registeredServiceUpstreams(state).find(row => row.id === upstream.id);
@@ -124,7 +121,7 @@ test('HTTP/D1 upstream removal retains registration and commercial history while
       operationId: resourceId('operation'), action: 'save', id: row.id, row, revision,
     });
     const created = await saveService({ id: resourceId('model-service'), name: '移除来源资料后的模型服务',
-      callId: 'retained-upstream-service', modelId: '', type: candidate.type, listed: false, channels: [] }, 0);
+      callId: 'retained-upstream-service', modelId: '', type: candidate.type, protocols: ['openai'], listed: false, channels: [] }, 0);
     assert.equal(created.status, 200, JSON.stringify(created.data));
     const associated = await saveService({ ...created.data.row, channels: [{ id: resourceId('service-channel'), channelId: candidate.id,
       name: candidate.name, provider: owner.name, upstreamId: candidate.upstreamModelId, fingerprint: channelFingerprint(candidate),

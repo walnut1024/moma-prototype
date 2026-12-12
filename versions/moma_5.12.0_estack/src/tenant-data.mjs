@@ -1,68 +1,7 @@
 import { resourceId } from './resource-id.mjs';
-import { changeTenantRoute, visibleProjectRoutes } from './tenant-routing.mjs';
 import { assertProjectAdministratorsPreserved, assertProjectDepartmentsPreserved } from './project-access.mjs';
-import { changeProjectKeys, maskedProjectKeys } from './project-keys.mjs';
 import {descendantIds,existingMemberRoles,roles,statuses,memberPhoneError,normalizeMemberPhone} from './organization-data.mjs';
-import { AUTH_DATA_KEY, ADMIN_DATA_KEY, resolveUserIdentity, notifyLinkedState, serviceReferences, lifecycleAccess } from './service-access.mjs';
-import { loadAdminState, serializeAdminState } from './admin-v2/store.js';
-import { trackUserConfiguration } from './mock/application-data.js';
-import {sharedRequests} from './business-facts.mjs';
-import { directorySnapshot } from './demo-service-directory.mjs';
 
-export function tenantContext(storage = globalThis.localStorage) {
-  const state = loadAdminState(storage);
-  if (state.storageError) throw Error(state.storageError);
-  const auth = JSON.parse(storage.getItem(AUTH_DATA_KEY) || 'null'), identity = resolveUserIdentity(state, auth);
-  const link = auth.identityLinks.find(row => row.authUserId === identity.userId && row.spaceId === identity.spaceId);
-  const member = state.memberships.find(row => row.id === link.backendMembershipId);
-  return { state, identity, link, canManage: identity.spaceId === 'personal' || ['租户管理员','企业管理员'].includes(member?.role) };
-}
-function tenantRoutingServices(state, tenantId, services) {
-  const at = Date.now();
-  const ordered = new Set(state.orders.filter(row => row.tenantId === tenantId && ['已开通', '生效中'].includes(row.status) &&
-    (!row.endAt || Date.parse(row.endAt) > at)).map(row => row.serviceId));
-  const models = new Map(state.models.map(row => [row.id, row.templateId || row.id]));
-  return services.map(row => ({ ...row, modelKey: models.get(row.modelKey) || row.modelKey, serviceModelId: row.modelKey,
-    ordered: ordered.has(row.id), canOrder: row.callable && !ordered.has(row.id), callable: row.callable && ordered.has(row.id) }));
-}
-
-export function tenantData(storage = globalThis.localStorage) {
-  const {state,identity,link,canManage} = tenantContext(storage);
-  const orders = state.orders.filter(row => row.tenantId === identity.tenantId);
-  const plans = orders.filter(row => ['已开通','生效中'].includes(row.status)).map(order => ({ ...order, product: state.products.find(row => row.id === order.productId) })).filter(row => /Plan|预付费|订阅/.test(row.product?.billingMode || row.product?.name));
-  const keys = state.apiKeys.filter(row => row.tenantId === identity.tenantId && (canManage || row.ownerId === link.backendUserId));
-  for(const key of keys){const grant=state.grants.find(row=>row.subjectType==='key'&&row.subjectId===key.id&&row.status==='生效中');key.quota=grant?String(grant.used || 0)+' / '+grant.limit:'不限额度';key.quotaLimit=grant?.limit ?? null;key.quotaType=grant?({day:'日',week:'周',month:'月',total:'总额度'}[grant.period] || '总额度'):'不限额度';key.progress=grant?.limit?Math.min(100,(grant.used || 0)/grant.limit*100):0;}
-  const references = directorySnapshot(storage).models.filter(row=>row.defaultCatalogue!==false);
-  const requests=sharedRequests(state).filter(row=>row.tenantId===identity.tenantId).map(row=>Object.fromEntries(['id','requestId','modelId','publicModelId','serviceId','tenantId','keyId','httpStatus','usage','durationMs','ttftMs','createdAt','billingType','subscriptionId','source','stream'].filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]])));
-  return { revision:state.revision, identity,backendUserId:link.backendUserId, canManage, keys, orders, plans, services: references, projects:state.projects.filter(row=>row.tenantId===identity.tenantId), requests, models:state.models.filter(row=>requests.some(request=>request.modelId===row.id)||references.some(service=>service.modelKey===row.id)).map(({id,modelId,name,type})=>({id,modelId,name,type})), routes:visibleProjectRoutes({state,identity,link}),organization: {...organizationProjection(state,identity.tenantId),...(!canManage ? {audit:[],platformAccounts:undefined} : {})}, error:'' };
-}
-function save(state,next,identity,action,storage,raw) {
-  if (storage.getItem(ADMIN_DATA_KEY)!==raw) throw Error('数据已变化，请刷新后重试');
-  next.revision=state.revision+1;next.updatedAt=new Date().toISOString();
-  next.audits.unshift({id:resourceId('audit-event'),createdAt:next.updatedAt,updatedAt:next.updatedAt,actor:identity.name,actorId:identity.userId,tenantId:identity.tenantId,action,objectId:identity.tenantId,result:'成功'});
-  trackUserConfiguration(state,next);
-  storage.setItem(ADMIN_DATA_KEY,serializeAdminState(next));notifyLinkedState();return next;
-}
-export function saveTenantKeys(rows, { projectId, billing='按量付费', subscriptionId, expectedRevision }, storage=globalThis.localStorage) {
-  const context=tenantContext(storage), {state,identity}=context, raw=storage.getItem(ADMIN_DATA_KEY);
-  if(state.revision!==expectedRevision)throw Error('数据已变化，请刷新后重试');
-  const services=directorySnapshot(storage).models.filter(row=>row.callable);
-  const { next }=changeProjectKeys(context,maskedProjectKeys(rows),{projectId,billing,subscriptionId},services);
-  return save(state,next,identity,'维护 API Key',storage,raw);
-}
-export function orderTenantServices(serviceIds,expectedRevision,storage=globalThis.localStorage) {
-  const {state,identity}=tenantContext(storage),raw=storage.getItem(ADMIN_DATA_KEY);
-  if(state.revision!==expectedRevision)throw Error('数据已变化，请刷新后重试');
-  if(!serviceIds.length || new Set(serviceIds).size!==serviceIds.length)throw Error('请选择有效的模型服务');
-  const next=structuredClone(state),publicRows=directorySnapshot(storage).models;
-  for(const id of serviceIds){const service=serviceReferences(state).find(row=>row.id===id),row=publicRows.find(row=>row.id===id);
-    if(!service || !row?.callable || !lifecycleAccess(state,service,identity.tenantId).allowed)throw Error('模型服务已下架或无权订购');
-    if(state.orders.some(order=>order.tenantId===identity.tenantId&&order.serviceId===id&&['已开通','生效中'].includes(order.status)))throw Error('已订购该模型服务');
-    const productId='service-product:'+id;if(!next.products.some(row=>row.id===productId))next.products.push({id:productId,code:productId,name:service.model.name,billingMode:'按量付费',modelIds:[service.modelId],serviceId:id,status:'已上架'});
-    next.orders.push({id:resourceId('order'),orderNo:'ORD-'+crypto.randomUUID().slice(0,8),tenantId:identity.tenantId,productId,serviceId:id,amount:0,entitlement:0,status:'生效中',priceSnapshot:row.salePrices,createdAt:new Date().toISOString(),timeline:['订单创建','服务开通']});
-  }
-  return save(state,next,identity,'订购模型服务',storage,raw);
-}
 export function organizationProjection(state,tenantId) {
   const root=state.organizations.find(row=>row.tenantId===tenantId&&!row.parentId);
   const id=row=>row===root?.id?'root':row;
@@ -110,11 +49,6 @@ export function addExistingOrganizationMembers({ state, identity, link }, { user
   return { ...state, memberships:[...state.memberships, ...added], identityGeneration:(state.identityGeneration || 0) + 1 };
 }
 
-export function saveTenantOrganization(data,expectedRevision,storage=globalThis.localStorage) {
-  const context=tenantContext(storage), {state,identity}=context, raw=storage.getItem(ADMIN_DATA_KEY);
-  if(state.revision!==expectedRevision)throw Error('数据已变化，请刷新后重试');
-  return save(state,tenantOrganizationChanges(context,data),identity,data.audit[0]?.description || '维护组织成员',storage,raw);
-}
 export function organizationManagementScope({state,identity,link}) {
   const member = state.memberships.find(row=>row.id===link.backendMembershipId && row.tenantId===identity.tenantId && row.status==='正常');
   if (member?.role !== '部门管理员') return null;
@@ -201,19 +135,4 @@ function applyTenantOrganization({state,identity,link}, data) {
   assertProjectDepartmentsPreserved(state, next, identity.tenantId);
   next.identityGeneration=(next.identityGeneration || 0)+1;
   return next;
-}
-export function recordTenantExperience(ticket,httpStatus,storage=globalThis.localStorage) {
-  const {state,identity,link}=tenantContext(storage),raw=storage.getItem(ADMIN_DATA_KEY);
-  if(ticket.owner!==identity.key)throw Error('当前身份已变化，请重新发送');
-  if(state.requests.some(row=>row.requestId===ticket.requestId))return state;
-  const service=serviceReferences(state).find(row=>row.id===ticket.serviceId);if(!service)throw Error('模型服务不存在');
-  const next=structuredClone(state),at=new Date().toISOString();
-  next.requests.push({id:ticket.requestId,requestId:ticket.requestId,tenantId:identity.tenantId,userId:link.backendUserId,modelId:ticket.modelId || service.modelId,serviceId:service.id,publicModelId:ticket.callId || service.callId,createdAt:ticket.startedAt || at,updatedAt:at,httpStatus,source:'网页端调用',resultSource:'mock-ui',billingType:'按量付费',usage:{},meteringStatus:'待确认',durationMs:Math.max(0,Date.now()-Date.parse(ticket.startedAt || at))});
-  return save(state,next,identity,'模型在线体验',storage,raw);
-}
-export function saveTenantRoutes(input, expectedRevision, storage = globalThis.localStorage) {
-  const context = tenantContext(storage), { state, identity } = context, raw = storage.getItem(ADMIN_DATA_KEY);
-  if (state.revision !== expectedRevision) throw Error('数据已变化，请刷新后重试');
-  const services = tenantRoutingServices(state, identity.tenantId, directorySnapshot(storage).models);
-  return save(state, changeTenantRoute(context, input, services, resourceId('route')), identity, '维护智能路由', storage, raw);
 }

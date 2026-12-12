@@ -146,9 +146,15 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
   const unknownDate = await local.runtime.dispatchFetch(url + '/2026-12-07', { headers: { cookie: admin } });
   assert.equal(unknownDate.status, 404);
 
-  for (const cookie of ['', admin]) {
-    const removed = await local.runtime.dispatchFetch(oldUrl, { headers: { cookie } });
+  for (const options of [
+    {},
+    { headers: { cookie: admin } },
+    { method: 'POST', headers: { origin, 'x-moma-request': '1', cookie: admin } },
+  ]) {
+    const removed = await local.runtime.dispatchFetch(oldUrl, options);
     assert.equal(removed.status, 404);
-    assert.equal((await removed.json()).error.code, 'NOT_FOUND');
+    const body = await removed.json();
+    assert.equal(body.error.code, 'NOT_FOUND');
+    assert.equal(Object.hasOwn(body, 'html'), false);
   }
 });

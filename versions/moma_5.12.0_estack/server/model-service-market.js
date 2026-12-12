@@ -14,6 +14,7 @@ import { assertModelVersionAliasTarget } from './model-version-aliases.js';
 import { marketProjectFact, projectChargeWrites, projectFactWrite, readProjectFact } from './project-facts.js';
 import { trafficAdmission } from './traffic-calls.js';
 
+export const TEST_RESPONSE_TEXT = '测试响应已返回。';
 const fail = (status, code, message) => { throw Object.assign(new Error(message), {status, code}); };
 const commitSequence = '(SELECT commit_seq FROM db_state WHERE id=1)';
 const selectServices = `SELECT n.id AS service_id,n.record_json AS service_json,n.revision AS service_revision,
@@ -232,7 +233,6 @@ export async function invokeModelService(db, entry, {
   const workspace = await commerceWorkspace(db,tenant);
   if (alias) assertModelVersionAliasTarget(workspace, service, alias);
   const input = body.messages.map(message => message.content).join('\n');
-  const output = '模拟调用已完成。';
   const inputTokens = mockTextUsage(input,'').input;
   const {authorized,price,prices,routes,stage} = serviceReadiness(workspace,entry,tenant,at,
     {contextTokens:contextRoutingEnabled(service) ? inputTokens : null,runtime:true});
@@ -264,7 +264,7 @@ export async function invokeModelService(db, entry, {
   const supply = selectedRoute(routes), channel = supply.channel;
   const denied = !key && body.simulateDenied;
   const experience = !key && !denied ? await experienceOutput(db,body) : null;
-  const answer = experience?.answer || output;
+  const answer = experience?.answer || TEST_RESPONSE_TEXT;
   const meter = task === 'text' ? mockTextUsage(input,answer) : task === 'image'
     ? {images:body.imageCount || 1} : {seconds:5};
   const actualUsage = task === 'text'

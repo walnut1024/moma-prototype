@@ -9,6 +9,7 @@ import { AdminModal as Modal } from './AdminOverlay';
 import { IconCopy, IconEyeClosed, IconEyeOpened, IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ROLE_DESCRIPTIONS, generateAdminPassword, lastEnabledAdmin, normalizeAdminLogin } from './admin-accounts';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import { maskMemberPhone } from '../organization-data.mjs';
 import './admin-accounts.css';
 
@@ -62,7 +63,8 @@ function AccountEditor({ account, revision, canWrite, transact, close, complete 
       }, revision);
       complete(account ? '后台账号已更新' : '后台账号已新建', password ? { account: login, password, label: '初始密码' } : null);
     } catch (issue) {
-      setError(issue.message);
+      if (issue.approval) close();
+      else if (!approvalSubmissionHandled(issue)) setError(issue.message);
     }
   };
   return (
@@ -168,7 +170,8 @@ export default function AdminAccounts({ state, transact, conflict }) {
       complete(password ? '后台账号密码已重置' : `后台账号已${confirmation.account.status === '已启用' ? '停用' : '启用'}`,
         password ? { account: confirmation.account.account, password, label: '新密码' } : null);
     } catch (issue) {
-      setError(issue.message);
+      if (issue.approval) setConfirmation(null);
+      else if (!approvalSubmissionHandled(issue)) setError(issue.message);
     }
   };
   const askConfirm = (account, operation) => {

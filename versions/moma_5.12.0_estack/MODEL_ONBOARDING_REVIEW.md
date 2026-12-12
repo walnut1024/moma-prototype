@@ -2,7 +2,7 @@
 
 日期：2026-10-31
 
-本文保留首轮走查快照；后续单页、目录外接入和维护简化的最新动作数及实际证据见 [简化记录](ONBOARDING_SIMPLIFICATION.md#8-同口径记录)，对应规则以 [Spec 第 23 节](MODEL_ONBOARDING_SPEC.md#23-目录外接入与日常维护简化2026-10-31) 为准。
+本文保留首轮走查快照；后续单页、目录外接入和维护简化的动作数及当期证据见 [简化记录](ONBOARDING_SIMPLIFICATION.md#8-同口径记录)，当期规则见 [Spec 第 23 节](docs/history/MODEL_ONBOARDING_SPEC.md#23-目录外接入与日常维护简化2026-10-31)。现行规则见[接入与维护](MODEL_ONBOARDING_SPEC.md#当前接入与维护)。
 
 本报告记录本聊天中已实际操作的本地 New API、LiteLLM、旧版 MoMA 和新版 MoMA 页面，说明模型接入流程的变化、已观察到的结果与仍需关注的交互成本。截图与操作记录是本次对照的主要证据；当前官方文档仅作补充。
 
@@ -246,4 +246,4 @@ Test Connect 与 Add Model 分别可见。本次没有点击这两个动作，�
 5. **完整桌面与可访问性矩阵。** 已列出的宽度和两张明确尺寸截图，不等于三种规定尺寸下所有状态、字体放大、长 URL 和键盘操作均已验收。
 6. **真实服务能力。** 竞品的保存和测试没有执行；MoMA 的真实凭证存储、网络访问策略、上游协议解析、实际模型授权、生产并发和客户计费不在本次 mock 交付的验证范围。
 
-自动化测试和构建的最终集成结果另见 [实施进度](MODEL_ONBOARDING_PROGRESS.md) 与 [验收记录](MODEL_ONBOARDING_ACCEPTANCE.md)。本报告记录交互证据，不以测试名称或测试数量替代浏览器行为。
+自动化测试和构建的最终集成结果另见 [实施进度](MODEL_ONBOARDING_PROGRESS.md) 与 [当期验收记录](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#原-62-条验收逐项记录)。本报告记录交互证据，不以测试名称或测试数量替代浏览器行为。

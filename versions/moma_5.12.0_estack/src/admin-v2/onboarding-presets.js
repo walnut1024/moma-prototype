@@ -1,6 +1,5 @@
 import { REAL_PROVIDERS, BAICHUAN_PROVIDER } from './real-provider-catalogue.js';
 import { REAL_MODELS } from './real-model-catalogue.js';
-import { supplierDirectory } from './moma-provider.js';
 import { OFFICIAL_CHANNEL_PRESETS } from './official-channel-presets.js';
 import { requireModelSlug, modelMaterial, modelLibrary, modelCatalogue } from './model-library.js';
 import { MODEL_TYPES } from './model-management.js';
@@ -63,19 +62,6 @@ export function onboardingModelOptions(state) {
     ...records.map(record => ({ ...structuredClone(record), libraryId: record.id, modelPresetId: '', source: 'library', sourceCheckedAt: record.sourceCheckedAt || record.profile?.sourceUpdated || null })),
     ...(state.modelData?.archivedCatalogueIds ? [] : REAL_MODELS).filter(row => !known.has(row.modelId.toLowerCase())).map(row => ({ ...onboardingModelPreset(row.id), id: 'preset:' + row.id, libraryId: '', modelPresetId: row.id, source: 'reference' })),
   ];
-}
-export function officialChannelReferences(state, preset, model) {
-  const [seedId, seedCode] = preset.existingProvider || [];
-  const suppliers = supplierDirectory(state).filter(row => !row.deletedAt && row.sourceType === preset.sourceType);
-  const owners = suppliers.filter(row => row.onboardingPresetId === preset.code || row.code?.toLowerCase() === preset.code);
-  const registered = owners.length === 1 ? owners[0] : owners.length === 0 ? suppliers.find(row => row.id === seedId && row.code === seedCode) : null;
-  const matches = model ? modelLibrary(state).filter(row => row.modelId?.toLowerCase() === model.modelId) : [];
-  const master = matches.length === 1 && ['text', 'multimodal'].includes(matches[0].type) ? matches[0] : null;
-  return {
-    supplier: registered ? { providerId: registered.id } : { providerPresetId: preset.code },
-    model: master ? { libraryId: master.id } : model ? { modelPresetId: model.id } : null,
-    archived: Boolean(master && state.modelData?.archivedCatalogueIds?.includes(master.id)),
-  };
 }
 export function assertOnboardingMetadata(value) {
   if (!value || typeof value !== 'object') return;

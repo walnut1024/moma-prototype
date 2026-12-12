@@ -1,12 +1,8 @@
 import mockConfig from './mock/catalogues.json' with { type: 'json' };
-import { apiKeyOptions } from './api-key-data.mjs';
 import { shanghaiDate } from './call-log-data.mjs';
 import { MODEL_TYPE_LABELS } from './model-types.mjs';
 
 export const usageModels = mockConfig["usage-data.mjs"]["usageModels"];
-
-
-
 
 export const languageMetering = mockConfig["usage-data.mjs"]["languageMetering"];
 export const usageModelGroups = [
@@ -102,9 +98,6 @@ export const usageViews = {
   向量模型: inputOnly,
   重排模型: inputOnly,
 };
-export function usageKeys(billing) {
-  return apiKeyOptions(billing).map(key => key.id);
-}
 export function dateRange(days, now = new Date()) {
   const end = shanghaiDate(now);
   const start = new Date(Date.parse(`${end}T00:00:00+08:00`) - (days - 1) * 86400000);
@@ -116,54 +109,6 @@ export function usagePeriod(preset, now = new Date()) {
   return dateRange(preset === 'yesterday' ? 1 : preset === '7d' ? 7 : 30, previous);
 }
 const empty = () => ({ requests: 0, success: 0, failure: 0, status2: 0, status4: 0, status5: 0, statusOther: 0, duration: 0, observedMinutes: 0, modelNames: new Set(), modelRequests: {}, latencySamples: [] });
-function peakTpm(minuteMaps) {
-  const totals = new Map();
-  for (const minutes of minuteMaps) for (const [minute, tokens] of minutes) totals.set(minute, (totals.get(minute) || 0) + tokens);
-  return [...totals.values()].reduce((peak, tokens) => Math.max(peak, tokens), 0);
-}
-// ponytail: fixed demo proportions; replace with request-level metering facts when connected.
-function splitTokens(total, count) {
-  const weights = count === 2 ? [.84, .16] : [.72, .2, .08];
-  let assigned = 0;
-  return weights.slice(0, count).map((weight, index) => {
-    const amount = index === count - 1 ? total - assigned : Math.floor(total * weight);
-    assigned += amount;
-    return amount;
-  });
-}
-function addLanguageBreakdown(sample, profile) {
-  const cacheTotal = (sample.cache ?? 0) + (sample.cacheRead ?? 0);
-  if (profile.cachedInput && !profile.tiers) {
-    sample.cachedInput = cacheTotal;
-    sample.uncachedInput = sample.input - cacheTotal;
-  }
-  if (!profile.tiers) {
-    if (profile.modes) {
-      sample.thinkingModeOutput = Math.floor(sample.output * .65);
-      sample.plainModeOutput = sample.output - sample.thinkingModeOutput;
-    }
-    return;
-  }
-  const count = profile.tiers.length;
-  const input = splitTokens(sample.input, count);
-  const output = splitTokens(sample.output, count);
-  const cache = cacheTotal ? splitTokens(cacheTotal, count) : [];
-  const created = sample.cacheCreate == null ? [] : splitTokens(sample.cacheCreate, count);
-  const explicit = sample.cacheRead == null ? [] : splitTokens(sample.cacheRead, count);
-  const cachedInput = profile.cachedInput ? splitTokens(profile.explicit ? sample.cache : cacheTotal, count) : [];
-  for (let i = 0; i < count; i++) {
-    sample[`tier${i}Input`] = input[i];
-    sample[`tier${i}Output`] = output[i];
-    if (cache.length) sample[`tier${i}Cache`] = cache[i];
-    if (created.length) sample[`tier${i}Create`] = created[i];
-    if (explicit.length) sample[`tier${i}Explicit`] = explicit[i];
-    if (cachedInput.length) sample[`tier${i}CachedInput`] = cachedInput[i];
-    if (profile.modes) {
-      sample[`tier${i}ThinkingOutput`] = Math.floor(output[i] * .65);
-      sample[`tier${i}PlainOutput`] = output[i] - sample[`tier${i}ThinkingOutput`];
-    }
-  }
-}
 function add(target, sample) {
   for (const [key, value] of Object.entries(sample)) {
     if (key === 'latencySamples') target.latencySamples.push(...value);
@@ -213,139 +158,10 @@ function derived(row) {
   if (result.outputMinute !== undefined) result.outputSecond = result.outputMinute == null ? null : result.outputMinute / 60;
   return result;
 }
-// Deterministic five-minute prototype samples. Coarser graphs aggregate the same samples.
-export function usageData({ billing, type, dimension = 'Model ID', targets = [], modelIds = null, apiKeyIds = null, start, end, minutes = 60, now = new Date(), source = 'standard', apiKeyId = null }) {
-  const begin = Date.parse(`${start}T00:00:00+08:00`);
-  const availableUntil = now.getTime() - (source === 'aicc' ? 3 * 3600000 : 0);
-  const finish = Math.min(Date.parse(`${end}T00:00:00+08:00`) + 86400000, availableUntil);
-  if (!usageModels[type] || ![5, 10, 60, 1440].includes(minutes) || !Number.isFinite(begin) || !Number.isFinite(finish) || begin >= finish || finish - begin > 31 * 86400000) return { buckets: [], summary: derived(empty()), minuteTokens: new Map(), availableUntil };
-  const models = usageModels[type];
-  const keys = usageKeys(billing);
-  const sourceFactor = { 按量付费: 1, 'Token Plan': .61 }[billing] * (source === 'aicc' ? .43 : 1);
-  const buckets = new Map();
-  const modelBuckets = new Map();
-  const minuteTokens = new Map();
-  const summary = empty();
-  for (let time = begin; time + 300000 <= finish; time += 300000) {
-    const row = empty();
-    row.observedMinutes = 5;
-    models.forEach((model, m) => keys.forEach((key, k) => {
-      if (apiKeyId !== null && apiKeyId !== key) return;
-      if (targets.length && !targets.includes(dimension === 'Model ID' ? model : key)) return;
-      if (modelIds !== null && !modelIds.includes(model)) return;
-      if (apiKeyIds !== null && !apiKeyIds.includes(key)) return;
-      const phase = time / 3600000 + m * 2 + k;
-      const weight = (.7 + .3 * Math.sin(phase / 3)) * sourceFactor * (models.length - m) / models.length * (k ? .24 : .76);
-      const requests = Math.max(0, Math.round(30 * weight));
-      if (!requests) return;
-      const failure = Math.floor(time / 300000 + m + k) % 23 === 0 ? 1 : 0;
-      const success = requests - failure, errorType = Math.floor(time / 300000 + m) % 3;
-      const duration = (type === '视频生成' ? 65 : type === '图片生成' ? 8.6 : 2.4) * (.8 + .4 * Math.abs(Math.sin(phase)));
-      const sample = { requests, success, failure, status2: success, status4: errorType === 0 ? failure : 0, status5: errorType === 1 ? failure : 0, statusOther: errorType === 2 ? failure : 0, duration: success * duration, latencySamples: success ? [[duration, success]] : [], modelNames: new Set([model]), modelRequests: { [model]: requests } };
-      if (success) Object.assign(sample, { latencyMin: duration * .7, latencyMax: duration * 1.3 });
-      if (['文本模型', '视觉理解'].includes(type)) {
-        const input = success * 14040, output = success * 160;
-        Object.assign(sample, { input, output, total: input + output, paidInput: Math.floor(input * .95), paidOutput: output, thinking: success * 60, nonThinking: success * 100, ttftDuration: success * duration * .12 });
-        const profile = type === '文本模型' ? languageMetering[model] ?? {} : { cache: true, explicit: true };
-        if (profile.cache) sample.cache = Math.floor(input * .18);
-        if (profile.explicit) {
-          sample.cacheCreate = Math.floor(input * .08);
-          sample.cacheRead = Math.floor(input * .12);
-        }
-        if (type === '文本模型') addLanguageBreakdown(sample, profile);
-        if (success) Object.assign(sample, { ttftMin: duration * .08, ttftMax: duration * .18 });
-      } else if (type === '多模态模型') {
-        Object.assign(sample, { textIn: success * 400, imageIn: success * 240, videoIn: success * 600, audioIn: success * 800, textOut: success * 120, audioOut: success * 360 });
-        sample.input = sample.textIn + sample.imageIn + sample.videoIn + sample.audioIn;
-        sample.output = sample.textOut + sample.audioOut;
-        sample.total = sample.input + sample.output;
-      } else if (type === '视频生成') {
-        Object.assign(sample, { videoNormal: success * 1200, video1080: success * 2400, noVideoNormal: success * 900, noVideo1080: success * 1800 });
-        sample.metered = sample.videoNormal + sample.video1080 + sample.noVideoNormal + sample.noVideo1080;
-      } else if (type === '语音识别') sample.audio = success * 120;
-      else if (type === '语音合成') sample.characters = success * 48;
-      else if (type === '图片生成') sample.images = success * 2;
-      else sample.input = success * 360;
-      const tokenTotal = sample.total ?? sample.metered ?? sample.input;
-      if (tokenTotal !== undefined && success) {
-        const perRequest = tokenTotal / success;
-        for (let minute = 0; minute < 5; minute++) {
-          const count = Math.floor(success / 5) + (minute < success % 5 ? 1 : 0);
-          if (count) minuteTokens.set(time + minute * 60000, (minuteTokens.get(time + minute * 60000) || 0) + count * perRequest);
-        }
-      }
-      add(row, sample);
-      const modelTime = begin + Math.floor((time - begin) / (minutes * 60000)) * minutes * 60000;
-      const byModel = modelBuckets.get(modelTime) || new Map();
-      const modelRow = byModel.get(model) || {};
-      for (const [field, value] of Object.entries(sample)) if (typeof value === 'number') {
-        if (field.endsWith('Min')) modelRow[field] = Math.min(modelRow[field] ?? Infinity, value);
-        else if (field.endsWith('Max')) modelRow[field] = Math.max(modelRow[field] ?? -Infinity, value);
-        else modelRow[field] = (modelRow[field] ?? 0) + value;
-      }
-      byModel.set(model, modelRow);
-      modelBuckets.set(modelTime, byModel);
-    }));
-    add(summary, row);
-    const bucketTime = begin + Math.floor((time - begin) / (minutes * 60000)) * minutes * 60000;
-    const bucket = buckets.get(bucketTime) || { time: bucketTime, ...empty() };
-    add(bucket, row);
-    buckets.set(bucketTime, bucket);
-  }
-  const summaryResult = derived(summary);
-  summaryResult.peakTpm = peakTpm([minuteTokens]);
-  return { buckets: [...buckets.values()].map(bucket => ({ ...derived(bucket), modelUsage: Object.fromEntries([...(modelBuckets.get(bucket.time) || [])].map(([model, row]) => [model, derived({ ...row, observedMinutes: bucket.observedMinutes, modelNames: new Set([model]), latencySamples: [] })])) })), summary: summaryResult, minuteTokens, availableUntil };
-}
 export function selectedUsageTypes(groups, modelIds = null) {
   return usageModelGroups.filter(group => groups === null || groups.includes(group.id))
     .flatMap(group => group.types)
     .filter(type => modelIds === null || usageModels[type].some(id => modelIds.includes(id)));
-}
-function combineSelectedUsage(rows) {
-  const result = { requests: 0, success: 0, failure: 0, models: 0, observedMinutes: 0 };
-  let tokenRequests = 0, inputRequests = 0, outputRequests = 0;
-  for (const row of rows) {
-    for (const key of ['requests', 'success', 'failure', 'models']) result[key] += row[key] || 0;
-    result.observedMinutes = Math.max(result.observedMinutes, row.observedMinutes || 0);
-    const total = row.total ?? row.metered ?? row.input;
-    if (total !== undefined) { result.total = (result.total || 0) + total; tokenRequests += row.requests; }
-    if (row.input !== undefined) inputRequests += row.requests;
-    if (row.output !== undefined) outputRequests += row.requests;
-    for (const key of ['input', 'output', 'paidInput', 'paidOutput', 'cache', 'cacheRead', 'cacheCreate', 'images', 'audio', 'characters', 'cachedInput', 'uncachedInput', 'thinkingModeOutput', 'plainModeOutput'])
-      if (row[key] !== undefined) result[key] = (result[key] || 0) + row[key];
-    for (const [key, value] of Object.entries(row))
-      if (/^tier\d/.test(key)) result[key] = (result[key] || 0) + value;
-  }
-  if (result.total !== undefined) {
-    result.average = tokenRequests ? result.total / tokenRequests : null;
-    result.tpm = result.observedMinutes ? result.total / result.observedMinutes : null;
-  }
-  if (result.input !== undefined) {
-    result.inputMinute = result.observedMinutes ? result.input / result.observedMinutes : null;
-    result.inputPerRequest = inputRequests ? result.input / inputRequests : null;
-  }
-  if (result.output !== undefined) {
-    result.outputMinute = result.observedMinutes ? result.output / result.observedMinutes : null;
-    result.outputPerRequest = outputRequests ? result.output / outputRequests : null;
-  }
-  if (result.cache !== undefined || result.cacheRead !== undefined) {
-    result.cacheReadTotal = (result.cache || 0) + (result.cacheRead || 0);
-    result.cacheReadMinute = result.observedMinutes ? result.cacheReadTotal / result.observedMinutes : null;
-    if (result.cacheCreate !== undefined) result.cacheCreateMinute = result.observedMinutes ? result.cacheCreate / result.observedMinutes : null;
-    if (result.cacheRead !== undefined) result.explicitReadMinute = result.observedMinutes ? result.cacheRead / result.observedMinutes : null;
-  }
-  return result;
-}
-export function selectedUsageData({ groups = ['语言模型'], modelIds = null, ...options }) {
-  const types = selectedUsageTypes(groups, modelIds);
-  const results = types.map(type => usageData({ ...options, type, dimension: 'Model ID', targets: modelIds === null ? [] : usageModels[type].filter(id => modelIds.includes(id)) }));
-  const times = [...new Set(results.flatMap(result => result.buckets.map(row => row.time)))].sort((a, b) => a - b);
-  const summary = combineSelectedUsage(results.map(result => result.summary));
-  summary.peakTpm = peakTpm(results.map(result => result.minuteTokens));
-  return { types, summary, buckets: times.map(time => {
-    const rows = results.flatMap(result => result.buckets.filter(row => row.time === time));
-    return { time, ...combineSelectedUsage(rows), modelUsage: Object.assign({}, ...rows.map(row => row.modelUsage)) };
-  }), availableUntil: results[0]?.availableUntil ?? options.now.getTime() };
 }
 function languageSeries(model, title) {
   const profile = languageMetering[model] ?? {};
@@ -412,31 +228,6 @@ export function usageCSV(data, view, billing, type) {
   return '\ufeff' + [['计费来源', '模型类型', ...(perModel ? ['模型 ID'] : []), '时间（北京时间）', ...columns.map(key => `${labels[key] ?? fields[key]?.[0] ?? key}（${fields[key]?.[1] ?? 'Token'}）`)], ...rows].map(row => row.map(quote).join(',')).join('\n');
 }
 
-export function observationData(options) {
-  const billings = options.billing === '全部' ? ['按量付费', 'Token Plan'] : [options.billing];
-  const results = billings.flatMap(billing => [options.type].map(type => usageData({ ...options, billing, type })));
-  function combine(rows) {
-    const merged = empty();
-    for (const row of rows) {
-      for (const key of ['requests','success','failure','status2','status4','status5','statusOther','duration']) merged[key] += row[key];
-      merged.latencySamples.push(...row.latencySamples);
-      for (const key of ['output','ttftDuration']) if (row[key] != null) merged[key] = (merged[key] ?? 0) + row[key];
-      for (const key of ['ttftMin','ttftMax']) if (row[key] != null) merged[key] = key.endsWith('Min') ? Math.min(merged[key] ?? Infinity,row[key]) : Math.max(merged[key] ?? 0,row[key]);
-      merged.observedMinutes = Math.max(merged.observedMinutes, row.observedMinutes);
-      if (row.latencyMin != null) merged.latencyMin = Math.min(merged.latencyMin ?? Infinity,row.latencyMin);
-      if (row.latencyMax != null) merged.latencyMax = Math.max(merged.latencyMax ?? 0,row.latencyMax);
-    }
-    const result = derived(merged);
-    if (['文本模型', '视觉理解'].includes(options.type)) {
-      result.ttft = merged.success ? merged.ttftDuration / merged.success : null;
-      result.outputMinute = merged.observedMinutes ? merged.output / merged.observedMinutes : null;
-      result.outputSecond = result.outputMinute == null ? null : result.outputMinute / 60;
-    }
-    return result;
-  }
-  const times = [...new Set(results.flatMap(result => result.buckets.map(row => row.time)))];
-  return { summary: combine(results.map(result => result.summary)), buckets: times.map(time => ({ ...combine(results.flatMap(result => result.buckets.filter(row => row.time === time))), time })) };
-}
 export const observationView = { summary: ['requests','successRate','failure','latency','latencyP95'], charts: [calls, ['失败率趋势',['failureRate']], ['响应时延',['latency','latencyP95'],{variants:{'平均 / P95':['latency','latencyP95'],最小:['latencyMin'],最大:['latencyMax']}}], ['请求速率',['rpm']], status] };
 export function meteringView(type) {
   const view = usageViews[type];

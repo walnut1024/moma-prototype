@@ -84,7 +84,7 @@ async function fixedModelIdExists(db, alias) {
   return service.results.length > 0 || offer.results.length > 0;
 }
 
-export async function changeModelVersionAlias(db, actor, command, key) {
+export async function changeModelVersionAlias(db, actor, command, key, { beforeCommit } = {}) {
   const { action, id, revision, operationId, row } = command;
   if (!['save', 'delete'].includes(action) || !isResourceId(id, versionAliasKind) || !isResourceId(operationId, 'operation') || key !== operationId ||
       !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER ||
@@ -130,6 +130,8 @@ export async function changeModelVersionAlias(db, actor, command, key) {
     label = '删除模型别名';
   }
 
+  const queued = await beforeCommit?.({ before, next, label });
+  if (queued) return queued;
   return save(db, actor, { commitSeq: seq }, key, operationId, hash, versionAliasKind + '.' + action,
     { id, row: next ? { ...next, targetAvailable: true } : null }, [write],
     { id: resourceId('audit-event'), objectId: id, action: label, actorName: actor.name, actor: actor.role,

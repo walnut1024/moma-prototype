@@ -1,21 +1,5 @@
-/**
- * 共享层公共 i18n 域（zh-CN）。
- * 仅收两包共用的域：request（请求层错误文案）/ language（语言名）/ common.page（EPage 分页文案）/
- * modelDomain（模型领域类型文案，消费方经 @moma/shared modelDomain.js 注册表引用）。
- * 约定：叶子键归属唯一——同一叶子路径不得再出现在 tenant/admin 的 locale 文件里
- * （pnpm check 强校验）；包内自有文案继续放各自 locales，组合发生在各包 i18n/index.js（deepMerge）。
- */
+// 共享请求、语言和模型领域文案。与租户文案合并时每个叶子键只保留一份。
 export default {
-  common: {
-    page: {
-      total: '共{total}条记录',
-      pageSizePrefix: '每页显示',
-      pageSizeSuffix: '条',
-      goto: '跳至',
-      pageUnit: '页',
-      go: '前往'
-    }
-  },
   request: {
     serverError: '后台服务异常',
     networkError: '后端接口连接异常',

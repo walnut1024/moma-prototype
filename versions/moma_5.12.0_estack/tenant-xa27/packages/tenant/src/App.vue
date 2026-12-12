@@ -117,7 +117,7 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss">
-@import '~@/styles/index.scss';
+@use '~@/styles/index.scss';
 .app-eis {
   padding-top: 50px;
   height: 100%;

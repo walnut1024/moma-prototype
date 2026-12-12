@@ -4,6 +4,7 @@ import { t } from '@/i18n'
 import { accessibleProjects, ownsBusinessKey, projectRole } from './demo'
 import { currentWorkspace as fetchWorkspace, marketRequest } from '../tenant-preview/live.js'
 import { workspaceSnapshot } from './live-data.mjs'
+import { runApprovalCommand } from '../tenant-preview/approvals.js'
 
 export const workspaceState = ref({ projects: [], keys: [], records: [], enabled: {}, assigned: {} })
 export const workspaceSession = ref(null)
@@ -145,8 +146,12 @@ export async function workspaceCommand(action, data, version) {
   if (pendingCommand?.signature !== signature) pendingCommand = { signature, id: crypto.randomUUID() }
   runningCommand = true
   try {
-    const result = await marketRequest('commands', { ...body, operationId: pendingCommand.id })
-    await reloadWorkspace()
+    const operationId = pendingCommand.id
+    const result = await runApprovalCommand(approvalReason => {
+      if (currentWorkspaceVersion().key !== version.key) throw Error('当前使用空间已变化，请重新打开操作')
+      return marketRequest('commands', { ...body, operationId, approvalReason })
+    })
+    if (!result.approval && !result.cancelled) await reloadWorkspace()
     pendingCommand = undefined
     return result
   } catch (error) {
@@ -181,9 +186,9 @@ export function openWorkspaceManagement(view = 'projects', projectId = currentWo
 }
 
 export function workspaceLocation(view, workspaceId = workspaceState.value.lastProject, query = {}) {
-  if (view === 'market' || view === 'routes') {
+  if (view === 'routes') {
     return {
-      name: view === 'market' ? 'modelSquareList' : 'smartRouteList',
+      name: 'smartRouteList',
       query: isEnterprise.value ? { ...query, scope: 'project', workspaceId } : query
     }
   }
@@ -282,6 +287,16 @@ export function registerWorkspaceRoutes(router) {
   const smartRouteList = router.getRoutes().find(record => record.name === 'smartRouteList')
   smartRouteList.meta.previewCanManageSmartRoutes = () => !isEnterprise.value || isTenantAdmin.value
   router.addRoute('consoleIndex', {
+    path: 'approvals',
+    name: 'tenantApprovals',
+    component: () => import('./TenantApprovals.vue')
+  })
+  router.addRoute('consoleIndex', {
+    path: 'systemSettings/approvals',
+    name: 'tenantApprovalSettings',
+    component: () => import('./TenantApprovals.vue')
+  })
+  router.addRoute('consoleIndex', {
     path: 'welcome',
     name: 'welcome',
     component: () => import('./GlobalHome.vue')
@@ -324,6 +339,7 @@ export function registerWorkspaceRoutes(router) {
     }
     const state = workspaceState.value
     if (!isEnterprise.value) {
+      if (['tenantApprovals', 'tenantApprovalSettings'].includes(to.name)) return { name: 'welcome' }
       if (to.name === 'workspace' || to.query.scope === 'global') return { name: 'welcome' }
       if (to.name === 'quotaCreate' && state.keys.some(key => key.id === to.query.id)) return { name: 'quotaList' }
       if (to.query.scope === 'project') {

@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Clock3, LogOut, UserRound } from 'lucide-react';
-import { Button, Checkbox, Input, Popover, RadioGroup, Select, Steps, Toast } from '@douyinfe/semi-ui';
+import { ArrowRight, Clock3 } from 'lucide-react';
+import { Button, Checkbox, Input, RadioGroup, Select, Steps, Toast } from '@douyinfe/semi-ui';
 import { AuthBrand, LoginPage, PasswordLoginForm } from './components/LoginPage';
+import HeaderAccountMenu from './components/HeaderAccountMenu';
 import { LOGIN_BASE, loginReturn, loginDestination, openLogin } from './login-navigation.mjs';
 import { cloudAdminRequest } from './admin-v2/admin-client.mjs';
 import SiteAgreementLinks from './components/SiteAgreementLinks';
@@ -81,44 +82,24 @@ export function CustomerSessionGate({auth,market}) {
 }
 
 export function AuthBanner({ auth, market, onSwitchSpace, demoHref }) {
-  const [open,setOpen]=useState(false), [switching,setSwitching]=useState(false);
   async function switchSpace(id) {
-    if (switching || id===market.tenant.id) return;
-    setSwitching(true);
-    try {
-      const {tenant} = await market.switchSpace(id);
-      setOpen(false);
-      onSwitchSpace?.(tenant);
-    }
-    catch (error) { Toast.error(error.message); }
-    finally { setSwitching(false); }
+    const {tenant} = await market.switchSpace(id);
+    onSwitchSpace?.(tenant);
   }
-  const navigate=route=>{setOpen(false);auth.navigate(route);};
-  const spaceRole = market?.spaces?.find(space=>space.id===market.tenant?.id)?.role;
-  if(market?.tenant)return <div className="auth-banner-actions">
+  async function signOut() {
+    await market.logout();
+    if (auth.route) auth.close();
+  }
+  const tenant = market?.tenant;
+  const spaceRole = market?.spaces?.find(space => space.id === tenant?.id)?.role || tenant?.role;
+  if (tenant) return <div className="auth-banner-actions">
     {demoHref && <a className="role-demo-entry" href={demoHref}>角色演示</a>}
-    <Popover trigger="click" position="bottomRight" visible={open} onVisibleChange={setOpen} showArrow={false}
-      content={({initialFocusRef})=><div className="auth-account-menu" tabIndex={-1} ref={initialFocusRef}>
-      <div className="auth-menu-profile"><b>{market.account?.username}</b><span>{[market.tenant.name,spaceRole].filter(Boolean).join(' · ')}</span></div>
-      {market.spaces?.length > 1 && <div className="auth-space-menu" role="group" aria-label="切换使用空间">
-        <p>切换使用空间</p>
-        {market.spaces.map(space=><Button key={space.id} type="tertiary" theme="borderless" aria-current={space.id===market.tenant.id || undefined}
-          disabled={switching || space.id===market.tenant.id} onClick={()=>void switchSpace(space.id)}>
-          <span>{space.type==='个人' ? '个人空间' : space.name}</span>
-          {space.id===market.tenant.id && <Check aria-hidden="true"/>}
-        </Button>)}
-      </div>}
-      <Button type="tertiary" theme="borderless" icon={<UserRound size={16}/>} onClick={()=>navigate('account')}>账号中心</Button>
-      <Button type="tertiary" theme="borderless" icon={<LogOut size={16}/>} onClick={async()=>{
-        try{await market.logout();setOpen(false);if(auth.route)auth.close();}catch(error){Toast.error(error.message);}
-      }}>退出登录</Button>
-    </div>}>
-      <Button theme="borderless" className="auth-banner-user" aria-label="账号菜单" aria-expanded={open}
-        icon={<UserRound size={16}/>}><span>{market.account?.name || market.tenant.name}</span><ChevronDown size={14}/></Button>
-    </Popover>
+    <HeaderAccountMenu name={market.account?.name || market.account?.username || tenant.name}
+      meta={spaceRole} activeSpace={tenant} spaces={market.spaces}
+      onSwitchSpace={switchSpace} onAccount={() => auth.navigate('account')} onSignOut={signOut} />
   </div>;
   return <div className="auth-banner-actions">
-    <Button theme="borderless" className="auth-banner-login" onClick={()=>navigate('login')}>登录</Button>
+    <Button theme="borderless" className="auth-banner-login" onClick={() => auth.navigate('login')}>登录</Button>
   </div>;
 }
 
@@ -235,7 +216,7 @@ function TenantPassword({auth,market}) {
               onClick={()=>run(async()=>setChallenge(await marketRequest('password-code',{phone})))}>获取验证码</Button>
           </div>
         </FormField>
-        {challenge && <p className="auth-form-note" role="status">演示验证码 {challenge.code}，5 分钟内有效。</p>}
+        {challenge && <p className="auth-form-note" role="status">测试验证码 {challenge.code}，5 分钟内有效。</p>}
       </>:<FormField id="password-current" label="当前密码" name="current" type="password" autoComplete="current-password" required/>}
       <FormField id="password-new" label="新密码" name="password" type="password" autoComplete="new-password" minLength={8} maxLength={64} required/>
       <FormField id="password-confirm" label="确认新密码" name="confirm" type="password" autoComplete="new-password" minLength={8} maxLength={64} required/>

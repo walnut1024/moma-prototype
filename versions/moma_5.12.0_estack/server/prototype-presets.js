@@ -37,7 +37,7 @@ export async function initializePrototypeCatalogue(db, actor) {
   const stamp={ createdAt:now, updatedAt:now, revision:1 };
   const addMaterial=(modelId,name,maker,type,profile) => {
     if (!modelLibrary(after).some(row=>row.modelId===modelId)) after.modelTemplates.push({
-      ...stamp,id:modelId==='deepseek-v4-pro' && !libraryRecord(after,'model-1')?'model-1':'preset-'+modelId,modelId,name,maker,type,description:'用于原型模拟',profile:{ author:maker, ...profile },capabilities:{},
+      ...stamp,id:modelId==='deepseek-v4-pro' && !libraryRecord(after,'model-1')?'model-1':'preset-'+modelId,modelId,name,maker,type,description:profile.tasks.join('、'),profile:{ author:maker, ...profile },capabilities:{},
     });
   };
   const text={ inputModalities:['文本'],outputModalities:['文本'],tasks:['对话','文本生成'] };
@@ -54,11 +54,11 @@ export async function initializePrototypeCatalogue(db, actor) {
     const id=code==='zhipu'?SHOWCASE_ZHIPU_PROVIDER_ID:code==='mobile'?'provider-self':'preset-supplier-'+code;
     const providerCode=code==='zhipu'?'zhipu-direct':'preset-'+code;
     if (after.providers.some(row=>row.id===id || row.name.trim().toLowerCase()===name.toLowerCase() || row.code?.toLowerCase()===providerCode)) continue;
-    const provider={ ...stamp,id,name,code:providerCode,description:'原型模拟服务商',status:'已启用',
+    const provider={ ...stamp,id,name,code:providerCode,description:'预置服务商',status:'已启用',
       sourceType:code==='mobile'?'selfHosted':'thirdParty',onboardingPresetId:'prototype-linkage',catalogModelIds:sources.map(([,slug])=>slug),catalogModels:[],catalogConnections:[],apiKeys:[] };
     for (const [origin, slug] of sources) {
       const match=modelLibrary(after).find(row=>row.modelId===slug), material=match && libraryRecord(after,match.id);
-      if (!material) throw Error('演示连接缺少模型资料：'+slug);
+      if (!material) throw Error('连接缺少模型资料：'+slug);
       const endpointId='preset-connection-'+code+'-'+origin;
       const video=slug==='seedance-2.5';
       const purpose=video?'视频生成':'文本对话';

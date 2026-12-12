@@ -1,7 +1,6 @@
 import { normalizeMemberPhone, memberPhoneError } from './member-phone.mjs';
 export { normalizeMemberPhone, memberPhoneError, maskMemberPhone, displayMemberAccount } from './member-phone.mjs';
 import { workspaceStoragePrefix } from "./workspace-storage.mjs";
-import { initialOrganizationData } from './mock/application-data.js';
 import mockConfig from './mock/catalogues.json' with { type: 'json' };
 export const ORGANIZATION_STORAGE_KEY = workspaceStoragePrefix + 'organization';
 export const roles = ["企业管理员", "部门管理员", "普通成员", "财务审计"];
@@ -12,10 +11,6 @@ export function existingMemberRoles(departmentId) {
   const allowed = ["普通成员"];
   if (departmentId) allowed.push(departmentId === "root" ? "企业管理员" : "部门管理员");
   return allowed;
-}
-
-export function createOrganization() {
-  return initialOrganizationData();
 }
 
 export function descendantIds(departments, id) {

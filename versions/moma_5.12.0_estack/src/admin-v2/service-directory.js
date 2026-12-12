@@ -9,7 +9,6 @@ const platformEndpoints = [
 export const supportsPublicChatCompletions = modelType =>
   platformEndpoints.some(endpoint => endpoint.protocol === 'OpenAI Chat' && endpoint.modelTypes.includes(modelType));
 
-export const callStateLabel = started => started ? '服务中' : '已停服';
 export const matchesCallStatus = (status, started) => status !== 'started' && status !== 'stopped' || started === (status === 'started');
 
 export function serviceReferenceStarted(model, service) {
@@ -41,8 +40,6 @@ function serviceDirectoryReferences(model, state = {}) {
 }
 
 export const modelServiceStarted = model => serviceDirectoryReferences(model).some(service => serviceReferenceStarted(model, service));
-export const hasMatchingCallStatus = (model, status) => serviceDirectoryReferences(model)
-  .some(service => matchesCallStatus(status, serviceReferenceStarted(model, service)));
 
 export function serviceDirectoryRows(models, state, status) {
   const providerNames = new Map(state.providers.map(provider => [provider.id, provider.name]));

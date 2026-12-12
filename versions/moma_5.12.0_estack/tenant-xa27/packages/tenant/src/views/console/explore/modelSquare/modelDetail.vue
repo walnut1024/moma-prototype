@@ -1,5 +1,5 @@
 <template>
-  <consoleComp>
+  <consoleComp class="market-model-detail">
     <template #header>
       <e-breadcrumb
         @backBtnClick="goBack"
@@ -14,13 +14,14 @@
         <div class="model-name-wrap">
           <div class="model-name-left">
             <img
-              v-if="modelIconUrl"
+              v-if="detailIconUrl"
               class="model-icon"
-              :src="modelIconUrl"
+              :src="detailIconUrl"
               alt=""
             />
             <span class="model-name-content xa-page-title">{{ modelInfo.modelName }}</span>
-            <div class="model-company">
+            <e-tag v-if="modelInfo.sample">{{ $t('explore.modelSquare.sampleModel') }}</e-tag>
+            <div v-else class="model-company">
               <!-- <div class="model-company-name">{{ modelInfo.modelPublisher }}</div> -->
               <e-tooltip
                 :content="modelInfo.modelFamily"
@@ -41,11 +42,12 @@
             </div>
           </div>
           <div class="model-name-right">
+            <OrganizationModelApproval :model="modelInfo" />
             <e-button
-              v-if="modelInfo.expSupported && enableModelExperience && (!modelInfo.subscribeRequired || modelInfo.subscribed)"
+              v-if="!modelInfo.sample && modelInfo.expSupported && enableModelExperience && (!modelInfo.subscribeRequired || modelInfo.subscribed)"
               type="primary"
               no-border
-              @click="onGoExp"
+              @click="experienceProjectPicker.open(modelInfo)"
               >{{ $t('workspace.agentApp.card.experienceNow') }}</e-button
             >
           </div>
@@ -59,7 +61,8 @@
             v-for="item in modelConfigList"
             :key="item.name"
           >
-            <div class="model-config-label">{{ item.name }}</div>
+            <div class="model-config-label">{{ modelInfo.sample && item.key === 'updatedTime'
+              ? $t('explore.modelSquare.sampleReleaseDate') : item.name }}</div>
             <div
               v-if="item.key == 'model'"
               class="model-type-icon"
@@ -98,9 +101,13 @@
               >
             </div>
           </div>
+          <div v-if="modelInfo.sample" class="model-config-item">
+            <div class="model-config-label">{{ $t('explore.modelSquare.samplePublisher') }}</div>
+            <a class="sample-source" :href="modelInfo.sampleSource" target="_blank" rel="noopener noreferrer">{{ modelInfo.samplePublisher }}</a>
+          </div>
         </div>
       </div>
-      <div class="model-container xa-surface">
+      <div v-if="!modelInfo.sample" class="model-container xa-surface">
         <div class="model-border">
           <div
             class="item-wrap"
@@ -148,10 +155,14 @@
                   >
                   <span
                     class="order-link"
-                    v-else-if="item.orderType === 'unsubscribed'"
+                    v-else-if="item.orderType === 'unsubscribed' && item.orderable && canPlaceOrder"
                     @click="modelToOrder(item)"
                     >{{ $t('explore.modelSquare.order') }}</span
                   >
+                  <span
+                    v-else-if="item.orderType === 'unsubscribed'"
+                    class="order-disabeld"
+                  >{{ $t('status.notOrdered') }}</span>
                   <span
                     class="order-disabeld"
                     v-else
@@ -223,11 +234,14 @@
         </div>
       </div>
     </div>
+    <ExperienceProjectPicker ref="experienceProjectPicker" />
   </consoleComp>
 </template>
 
 <script setup>
-import { modelExperienceHref } from '@preview/market.js'
+import OrganizationModelApproval from '@workspace/OrganizationModelApproval.vue'
+import { canPlaceOrder } from '@workspace/workspaceNavigation'
+import { marketSampleLogos } from '@preview/market-sample-logos.js'
 import store from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
@@ -235,6 +249,8 @@ import { useI18n } from 'vue-i18n'
 import LineChart from './components/lineChart.vue'
 import SubTitle from './components/subTitle.vue'
 import apiCallDrawer from './components/apiCallDrawer.vue'
+import ExperienceProjectPicker from './components/experienceProjectPicker.vue'
+const experienceProjectPicker = ref(null)
 
 import modelArrowIcon from '@/assets/img/experience/modelArrow.svg'
 import modelTextIcon from '@/assets/img/experience/md-text-icon.svg'
@@ -423,15 +439,6 @@ const toolCallAvgList = ref([])
 
 const onClickBtn = (item) => {}
 
-// 在线体验：跳转逻辑与 modelCard.vue 的 onGoExp 保持一致
-const onGoExp = () => {
-  const href = modelExperienceHref(modelInfo)
-  if (href) window.open(href, '_blank', 'noopener')
-  else proxy.$Message.warning('当前项目没有可体验的模型服务')
-}
-
-
-
 const handleHideOrDisplay = async (item) => {
   item.expended = !item.expended
 }
@@ -447,6 +454,7 @@ const updateExpstatus = async () => {
 }
 
 const modelIconUrl = ref(null)
+const detailIconUrl = computed(() => marketSampleLogos[modelInfo.sampleLogo] || modelIconUrl.value)
 const getIcon = (modelName) => {
   modelName &&
     queryIcon(modelName).then((res) => {
@@ -559,6 +567,7 @@ const queryInfo = () => {
     })
   ])
     .then(async ([modelInfoRes, providerRes]) => {
+      if (!modelInfoRes.sample) getIcon(route.query.modelName)
       Object.assign(modelInfo, {
         ...modelInfoRes,
         tags: [
@@ -566,7 +575,7 @@ const queryInfo = () => {
           ...modelInfoRes.modelLabels.map((label) => ({ text: label, type: 'type' })),
           { text: modelInfoRes.modelFamily || '', type: 'model-series' },
           { text: modelInfoRes.modelParams?.toUpperCase() || '', type: 'params' },
-          { text: modelInfoRes.subscribeRequired ? t('explore.modelSquare.paid') : t('explore.modelSquare.free'), type: 'price' },
+          ...(!modelInfoRes.sample ? [{ text: t(modelInfoRes.subscribeRequired ? 'explore.modelSquare.paid' : 'explore.modelSquare.free'), type: 'price' }] : []),
           { text: modelInfoRes.modelAccuracy || '', type: 'accuracy', label: t('explore.modelSquare.accuracy') },
           { text: getContextSizeKLabel(modelInfoRes.contextSize) || '', type: 'contentSize', label: t('explore.modelSquare.contextLength') }
         ],
@@ -658,7 +667,6 @@ const queryInfo = () => {
 
 onMounted(() => {
   queryInfo()
-  getIcon(route.query.modelName)
   queryCall(route.query.modelName)
   // queryModelProviderDetail({ modelName: route.query.modelName, poolId: route.query.poolId }).then((res) => {
   //   const result = res?.result || res
@@ -681,6 +689,10 @@ onUnmounted(() => {
 <style scoped lang="scss">
 .model-info {
   margin-bottom: var(--xa-card-gap);
+}
+.sample-source {
+  color: #165dff;
+  text-decoration: underline;
 }
 .model-config {
   display: flex;
@@ -1121,6 +1133,91 @@ onUnmounted(() => {
 :deep(.haloe-anchor-link.haloe-anchor-link-active) {
   border-radius: 4px;
   background: rgba(246, 247, 251, 1);
+}
+@media (max-width: 700px) {
+  .market-model-detail :deep(.haloe-breadcrumb),
+  .model-name-content,
+  .model-detail,
+  .model-config-item,
+  .col-price,
+  .provider-name {
+    overflow-wrap: anywhere;
+  }
+
+  .model-name-wrap,
+  .model-name-left,
+  .model-type-icon,
+  .col-price,
+  .col-operate {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .model-name-left {
+    min-inline-size: 0;
+  }
+
+  .model-config {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+    gap: 8px;
+  }
+
+  .model-config-item {
+    width: auto;
+    height: auto;
+    min-height: 60px;
+    padding: 8px 12px;
+  }
+
+  .provider-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .provider-cell .provider-name,
+  .col-operate {
+    min-inline-size: 0;
+  }
+
+  .col-operate {
+    justify-content: flex-start;
+  }
+
+  .col-price .func-item-name,
+  .limit-grid .func-item .func-item-name {
+    white-space: normal;
+  }
+
+  .provider-detail {
+    padding: 12px;
+  }
+
+  .provider-detail .section-title {
+    margin-inline-start: 0;
+  }
+
+  .limit-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+  }
+
+  .limit-grid .func-item,
+  .market-model-detail :deep(.apiCall-inline .model-provider) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .market-model-detail :deep(.apiCall-inline .apiCall-table-body) {
+    padding: 12px;
+  }
+
+  .market-model-detail :deep(.apiCall-inline .stream-toggle) {
+    position: static;
+    flex-wrap: wrap;
+  }
 }
 </style>
 

@@ -1,13 +1,14 @@
 # 模型运营数据契约
 
-适用于模型接入、模型服务、模型广场、模型售价和基础资料的永久 ID、对象引用、维护接口和批量导入导出。
+适用于模型接入、模型服务、模型广场、模型售卖、模型授权和基础资料的永久 ID、对象引用、维护接口和批量导入导出。
 
 ## 必须遵守
 
-- 永久 ID 由保存事务生成并持久化；名称、调用标识、价格、路由和显示文案变化不改写 ID。读取、渲染和导出不生成 ID。
-- 新建和存量对象均按下表前缀加 UUID v4 编号。模型服务统一使用 `model_service-<UUID v4>`，不允许保留 `offer-…` 或历史组合键作为公开永久 ID。存量整改必须备份、原子迁移主键及全库引用，并验证外键、记录数量和业务内容一致；日常操作不重编号。
-- 列表、详情、复制内容、维护文件、关联和计量引用使用同一个完整 ID。省略显示必须能查看和复制完整值；禁止只在界面替换前缀。
-- 导入按已存在的完整 ID 及归属定位，不得接受旧前缀、截取 UUID、用调用值匹配，或把未知 ID 当作新增。首次接入与已有对象维护分开。
+- 接口反馈、复制、导出和导入校验提示执行[正式文案与交互](../../docs/PAGE-SPEC.md#正式文案与交互)。展示调整不改动机器可读字段、错误码、审计原文及导入所需的原始数据。
+- 创建资源时生成永久 ID，首次保存时持久化。改名、调价、修改路由或显示文案不改变 ID。读取、渲染和导出不生成 ID。
+- 新编号按对应对象的前缀和 UUID v4 生成。存量记录保留已有主键及完整引用，不按新编号格式批量重写。
+- 链接、写入、维护文件、关联和计量引用完整内部 ID。模型服务 ID 的展示和复制见[对象和存储映射](#对象和存储映射)，其他标识省略显示时仍可查看和复制完整值。
+- 已有对象的维护导入按完整 ID 和归属定位，不截取 UUID、不替换前缀，不按调用值或名称匹配，不把未知 ID 当作新增。首次接入和浏览器记录导入遵循各自的创建校验。
 - 新增管理字段使用 `snake_case` 引用键，界面名称按[关键概念和字段](MODEL_OPERATIONS_GUIDE_FIELDS.md)。现有物理表、内部 `camelCase` 键、历史数据及审计原文保留，用明确映射衔接；不得再新增含义不明的通用 `modelId` 字段。
 - 模型展示名可重复。模型编码跨服务商统一；平台调用标识、上游调用标识分别维护，均不承担永久外键职责。
 - 稳定模型身份用于对象关联。业务模块从基础资料复制的字段随各自对象保存，读取时使用本对象的已保存值。字段归属遵守[版本约束](AGENTS.md#关键业务约束)。
@@ -22,21 +23,21 @@
 | connection／连接 ID | connection.id | connection_id | connection- | channels.id |
 | channel／上游模型 ID | channel.id | channel_id | channel- | channel_models.id |
 | model／模型档案 ID | model.id | model_id | model- | materials.id |
-| model_service／模型服务 ID | model_service.id | model_service_id | model_service- | offers.record_id |
+| model_service／模型服务 ID | model_service.id | model_service_id | model-service- | new_model_services.id |
 
-保留物理表结构；存量主键按上述专用整改统一，资源映射从 modelData.resourceIds、mappingIds 读取，读取不生成新 ID。模型级服务配置仍保留 services.id；管理导出使用 model_service_config_id 区分这层内部配置。
+独立服务的创建、导入、修改及删除使用 `model-service-<UUID v4>`，见[服务写入校验](server/new-model-services.js)。[模型服务 ID 的展示函数](src/model-identities.mjs)对符合 `model-service-` 或历史 `model_service-` 格式的 ID 仅展示和复制 UUID，其他 ID 保留原值。展示结果不能替代写入所需的完整主键。
 
 连接属于 Provider，上游模型通过 provider_id、connection_id、model_id 明确归属。一个模型可有多个连接及具体对外模型服务；服务在已关联的可用连接内路由。关联不自动发布路由或上架。
 
 管理侧 model.id 是模型内部永久编号。OpenRouter 兼容模型目录中的 Model.id 是调用值；管理维护文件使用 model_service.call_id，兼容目录及推理请求分别投影为 id 和 model。模型编码 canonical_slug 沿用 glm-5.3 等跨服务商形式。
 
-`services.id` 是模型级技术配置的现有键，既有 `service-…` 编号保持原值；它与具体对外入口的 `model_service_id` 分层关联。`offers`、`offer_id` 等现有物理名称不因新增 ID 前缀而改表或改键。
+存量模型级技术配置保留 `services.id`，管理导出用 `model_service_config_id` 区分。旧入口沿用 `offers.record_id`、`offer_id` 及已有的 `modelData.resourceIds`、`mappingIds` 映射。处理历史订单、价格与调用记录时保留原引用，不替换独立服务主键。
 
 ## 字段引用规则
 
 界面字段采用[关键概念和字段](MODEL_OPERATIONS_GUIDE_FIELDS.md)。管理接口中的模型编码使用 `canonical_slug`，模型 ID 使用 `call_id`，上游模型调用标识使用 `upstream_model_id`。模型编码新录入去除首尾空白，允许 1–80 个字符，以小写字母或数字开头，后续可用小写字母、数字及 . _ : / -。
 
-OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA 管理接口按 `model_id` 和 `model_service_id` 定位。接入管理使用 `base_url` 和 `key_group_id` 识别服务地址和密钥组，分别沿用现有物理字段。
+OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA 的 `model_id` 和 `model_service_id` 分别引用模型档案和模型服务。独立服务写入命令使用 `id`，售卖写入命令使用 `serviceId`，两者传同一完整模型服务 ID。接入管理使用 `base_url` 和 `key_group_id` 识别服务地址和密钥组，分别沿用现有物理字段。
 
 既有模型编码、调用值和 ID 不做批量格式修复。旧内部键 `modelTemplates.modelId` 表示模型编码，历史 `models.modelId` 在存量服务中可表示调用值，关联记录的 `modelId` 可能表示内部引用；必须按对象解析，不能按同名键直接联表。
 
@@ -51,7 +52,8 @@ OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA
 | 模型接入 | provider.id、connection.id、channel.id、model_id | 来源、连接配置、上游调用值、实际能力、采购配置 |
 | 模型服务 | 模型服务 ID、已登记上游模型的稳定关联 ID | 服务名称、模型 ID、类型、路由、故障转移配置及启停 |
 | 模型广场 | 卡片 ID、模型服务 ID | 卡片展示名、介绍、图标、作者、可见范围及展示服务 |
-| 模型销售 | 模型服务 ID、价格版本、计费项／单位／货币 ID | 按服务保存唯一售卖、刊例价版本、售卖状态和销售范围 |
+| 模型售卖 | 模型服务 ID、价格版本、计费项／单位／货币 ID | 每个服务至多一条售卖记录，含刊例价版本、售卖状态和销售范围 |
+| 模型授权 | 模型服务 ID、授权对象 ID | 内用授权范围、模型内部价及价格版本 |
 | 基础资料 → 模型 | 保留既有档案记录与模型身份引用 | 参考名称、类型、规格、能力及来源 |
 
 新建卡片使用 `model-card-` 加 UUID v4 的独立 ID，保存至工作区的 `marketCards`。卡片可独立创建，按模型服务 ID 保存运营确认的关联。已有卡片沿用原键和已保存的展示资料。卡片单独保存展示字段、关联及展示服务 ID、上架状态和可见范围。卡片命令的 `listing_stage` 使用 `withdrawn`、`preview`、`gray`、`formal`，分别对应不可见、预告可见、灰度可见和全部可见。新建存为 `draft`，对客不可见。持久化的 `listed` 通过指定租户和全部用户区分灰度可见与全部可见。新设置的灰度范围保存 `tenantIds`，按有效租户校验，已有组织和项目范围在重新设置前仍按存量规则读取。卡片阶段及展示范围独立写入。展示中的服务拦截停服。取消展示后停服时，生效售卖和服务状态原子提交，售卖变为 `paused`，并保存售卖审计及停服来源。模型服务重新启动后由运营人员重新开售。已有卡片读出历史服务记录的 marketContent 和展示许可，首次通过卡片表单保存后读取卡片配置。模型资料、模型服务、价格、订购和调用保留原身份与数据。
@@ -60,7 +62,7 @@ OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA
 
 卡片命令的可选字段 `logo` 保存到 `profile.logo`，可使用图片数据或资料导入的 HTTP(S) 图片地址。表单上传支持 1 MB 以内的 PNG、JPEG 和 WebP，保存等比缩小后的图标。编辑时省略该字段会保留原图标，提交空字符串会移除图标。
 
-5.12.0 独立服务原型的永久 ID 使用 `model-service-` 加 UUID v4，主键为 `new_model_services.id`。模型销售通过 `/model-service-sales` 读写，`model_service_sales.service_id` 为主键。列表以模型服务为来源，按服务 ID 读取已保存的售卖配置。没有售卖配置的条目显示「未开售」和「待配置」，读取时无需写入售卖记录。首次成功发布刊例价时，同一事务保存售卖记录和 v1。删除模型服务时，用实际保存的售卖记录判断销售配置是否存在。
+模型售卖通过 `/model-service-sales` 读写，`model_service_sales.service_id` 为主键。列表以模型服务为来源，按服务 ID 读取已保存的售卖配置。没有售卖配置的条目显示「未开售」和「待配置」，读取时无需写入售卖记录。首次成功发布刊例价时，同一事务保存售卖记录和 v1。删除模型服务时，用实际保存的售卖记录判断销售配置是否存在。 灰度销售范围由该服务售卖记录的 `grayTenantIds` 保存。内部价格由 `/model-service-prices` 按同一服务 ID 读写 `model_service_prices`，与商业售卖分别维护。
 
 卡片在 `linked` 保存关联服务 ID，在 `shown` 保存展示服务 ID。新订购校验卡片详情权限、展示服务、服务状态与销售范围，`model_service_orders` 按租户和服务保证有效订单唯一，保存原刊例价版本和快照。体验及 API 密钥调用按同一服务 ID 记录请求、价格版本和用量。已生效订单可在停售后继续调用运行中的服务。存量数据按原 ID 和已保存的明确引用读取。
 

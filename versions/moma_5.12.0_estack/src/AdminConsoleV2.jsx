@@ -1,17 +1,17 @@
 import { channelEnglish } from './admin-v2/channel-language';
 import AdminPageLoading from './admin-v2/AdminPageLoading';
 import {
-  Activity as IconActivity, Network as IconApartment, PanelsTopLeft as IconAppCenter, FileText as IconArticle, ArrowLeftRight,
+  Activity as IconActivity, Network as IconApartment, PanelsTopLeft as IconAppCenter, ArrowLeftRight, FileText as IconArticle,
   ChartNoAxesColumn as IconBarChartVStroked, Bell as IconBellStroked, BookOpen as IconBookOpenStroked,
   Book as IconBookStroked, Box as IconBox, Link as IconChainStroked, ListChecks as IconChecklistStroked,
   Component as IconComponentStroked, Workflow as IconFlowChartStroked, LayoutGrid as IconGridStroked, List as IconList,
-  Layers as IconLayers, ChevronRight, LogOut,
+  Layers as IconLayers,
   Menu as IconMenu, CirclePlay as IconPlayCircle, Tag as IconPriceTag, HeartPulse as IconPulse,
   Server as IconServerStroked, Settings as IconSetting, Shield as IconShield, Users as IconUserGroup,
   UserCog as IconUserSetting, UserRound as IconUserStroked,
 } from 'lucide-react';
 import CloudModelOperations from './admin-v2/CloudModelOperations';
-import { XaBanner as Banner, XaButton as Button, XaModal as Modal, XaSelect as Select,
+import { XaBanner as Banner, XaButton as Button, XaModal as Modal,
   XaTabs as Tabs, XaTypography as Typography } from './admin-v2/xa24/HaloComponents.jsx';
 import { XaToastRegion } from './admin-v2/xa24/HaloFeedback.jsx';
 import { adminMenuSections, sections, pages, WORKSPACES, WORKSPACE_HOME, availableWorkspaces, pageWorkspace, canAccessPage, commercialPage, isOrganizationPage, isInfrastructurePage, pageFromHash, channelManagementListRoute } from './admin-v2/navigation.mjs';
@@ -30,7 +30,9 @@ import { LICENSE_UNAVAILABLE } from './deployment-license.mjs';
 import AdminPageBoundary from "./admin-v2/AdminPageBoundary";
 import { adminProjectRouteRedirect, tenantHref } from './admin-v2/access-control.mjs';
 import { AdminUIContext } from "./components/admin-ui-context";
+import HeaderAccountMenu from './components/HeaderAccountMenu';
 import { serviceOperationsUi } from "./admin-v2/ServiceUI";
+import { AdminApprovalEntry, AdminApprovalPrompt, useAdminApprovals } from './admin-v2/AdminApprovalEntry.jsx';
 
 const loadOverview = () => import('./admin-v2/OperationsOverview');
 const OperationsOverview = lazy(loadOverview);
@@ -49,6 +51,7 @@ const BillingTestPage = lazy(() => import('./admin-v2/BillingTestPage'));
 const PackageProduction = lazy(() => import('./admin-v2/PackageProduction'));
 const PackageData = lazy(() => import('./admin-v2/PackageData'));
 const AdminAccounts = lazy(() => import('./admin-v2/AdminAccounts'));
+const AdminApprovalsPage = lazy(() => import('./admin-v2/AdminApprovalsPage.jsx'));
 const AuditLogsPage = lazy(() => import('./admin-v2/AuditLogsPage'));
 const TenantResources = lazy(() => import('./admin-v2/TenantResources'));
 const AdminProjects = lazy(() => import('./admin-v2/AdminProjects'));
@@ -58,11 +61,13 @@ const ClusterManagement = lazy(() => import('./admin-v2/InferencePages').then(mo
 const ModelDeployments = lazy(() => import('./admin-v2/InferencePages').then(module => ({ default: module.ModelDeployments })));
 const InferenceDemo = lazy(() => import('./admin-v2/InferenceDemo'));
 const inferenceDemoPages = new Set([
-  'deployments', 'clusters', 'ops-nodes', 'ops-gpus', 'ops-benchmarks', 'ops-cache-acceleration', 'ops-model-files',
+  'deployments', 'clusters', 'ops-nodes', 'ops-gpus', 'ops-benchmarks', 'ops-cache-acceleration', 'ops-model-files', 'ops-monitoring',
 ]);
 const loadModelConnections = () => import('./admin-v2/ChannelDirectory');
 const ChannelManagementNew = lazy(() => loadModelConnections().then(module => ({ default: module.ChannelManagementNew })));
 const ModelPrices = lazy(() => import('./admin-v2/ModelPrices'));
+const StandaloneMonitoring = lazy(() => import('./admin-v2/StandaloneMonitoring.jsx'));
+const WorkbenchAnalysis = lazy(() => import('./admin-v2/WorkbenchAnalysis.jsx'));
 const GatewayRouteSettings = lazy(() => import('./admin-v2/GatewayRouteSettings.jsx'));
 const CustomerAnalysis = lazy(() => import('./admin-v2/CustomerAnalysis'));
 const TrafficOperations = lazy(() => import('./admin-v2/TrafficOperations'));
@@ -83,6 +88,11 @@ const NAVIGATION_ICONS = {
   usage: IconBarChartVStroked,
   'users-analysis': IconUserGroup,
   'customers-analysis': IconUserStroked,
+  'organization-analysis': IconUserStroked,
+  'provider-analysis': IconServerStroked,
+  'model-analysis': IconBarChartVStroked,
+  'error-analysis': IconPulse,
+  'cost-center': IconPriceTag,
   'channels-reference': IconChainStroked,
   'warehouse-new': IconLayers,
   'smart-routing': IconApartment,
@@ -95,6 +105,7 @@ const NAVIGATION_ICONS = {
   'package-data': IconBarChartVStroked,
   'site-agreements': IconArticle,
   'traffic-limits': IconActivity,
+  'legacy-traffic': IconActivity,
   enterprise: IconApartment,
   'enterprise-model-prices': IconPriceTag,
   projects: IconLayers,
@@ -108,8 +119,10 @@ const NAVIGATION_ICONS = {
   'ops-inference-backends': IconComponentStroked,
   'ops-cache-acceleration': IconPulse,
   'ops-model-files': IconBox,
+  'ops-monitoring': IconActivity,
   license: IconShield,
   accounts: IconUserSetting,
+  'approval-settings': IconChecklistStroked,
   'audit-logs': IconChecklistStroked,
   'global-routing': IconSetting,
   'site-configuration': IconSetting,
@@ -121,13 +134,10 @@ const overviewShortcuts = ['usage-analysis', 'user-analysis', 'listing-new', 'pr
   id, label: id === 'providers-reference' ? pages[id].areaLabel : pages[id].label, Icon: NAVIGATION_ICONS[pages[id].area],
 }));
 
-
-
 export default function AdminConsoleV2(props) {
   const { license } = props;
   const [hash,setHash]=useState(location.hash);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [sidebarGroups, setSidebarGroups] = useState({});
   const [menuPreview, setMenuPreview] = useState(null);
   const { english, changeLanguage } = props;
   useEffect(()=>{const sync=()=>setHash(location.hash);addEventListener('hashchange',sync);return()=>removeEventListener('hashchange',sync);},[]);
@@ -142,9 +152,9 @@ export default function AdminConsoleV2(props) {
   const area = packageWorkspace ? 'packages' : cloud ? 'models' : 'application';
   if (!license) return <AdminPageLoading label="部署授权"/>;
   return <CloudModelOperations key={area} packageWorkspace={packageWorkspace} applicationWorkspace={!cloud && !packageWorkspace}>{store=><AdminConsoleV2View {...props} store={store} license={license} sidebarCollapsed={sidebarCollapsed} setSidebarCollapsed={setSidebarCollapsed} english={english} changeLanguage={changeLanguage}
-    sidebarGroups={sidebarGroups} setSidebarGroups={setSidebarGroups} menuPreview={menuPreview} setMenuPreview={setMenuPreview}/>}</CloudModelOperations>;
+    menuPreview={menuPreview} setMenuPreview={setMenuPreview}/>}</CloudModelOperations>;
 }
-function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sidebarCollapsed,setSidebarCollapsed,sidebarGroups,setSidebarGroups,english,changeLanguage,draftDirty,bannerTarget,menuPreview,setMenuPreview,onSignOut}) {
+function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sidebarCollapsed,setSidebarCollapsed,english,changeLanguage,draftDirty,bannerTarget,menuPreview,setMenuPreview,adminAccount,onSignOut}) {
   const { state: workspaceState, dispatch: persist, transact, transactModel, transactIndividual, transactAdminAccount, reload, refreshRead, conflict } = store;
   const internalSite = !deploymentLicense.commercial || (!deploymentLicense.managed && workspaceState.spacePolicy?.operatingMode==='internal');
   const license = internalSite ? { ...deploymentLicense, commercial:false, commerceWritable:false } : deploymentLicense;
@@ -170,8 +180,6 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const initialPage = pageFromHash(location.hash, state.currentRole);
   const [navOpen, setNavOpen] = useState(false);
   const [leave, setLeave] = useState(null);
-  const [signingOut, setSigningOut] = useState(false);
-  const signOutPending = useRef(false);
   useEffect(() => {
     let accepted = location.hash;
     const sync = () => {
@@ -273,9 +281,6 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       ?? connectionExamplesFor(state.endpoints).find(item => item.id === detailConnectionId)
     : null;
   const activeGroup = page.groupId;
-  useEffect(() => {
-    setSidebarGroups(current => current[activeGroup] === false ? { ...current, [activeGroup]: true } : current);
-  }, [activeGroup, setSidebarGroups]);
   const activeArea = page.area;
   const activeModule = sections.find(group => group.id === page.groupId)?.items.find(item => item.id === page.area);
   const detailTenant = active === 'customer-usage-detail' ? pageState.tenants.find(item => item.id === detailParams.get('customer')) : null;
@@ -297,23 +302,27 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const organizationListIsLast = active === 'tenants' && Boolean(breadcrumbs.at(-1)?.href);
   const backBreadcrumb = organizationListIsLast || active === 'projects' ? null : breadcrumbs.findLast(({ href }) => href);
   const detailBreadcrumbs = active !== 'projects' && breadcrumbs.length > 2 && !breadcrumbs[0].href ? breadcrumbs.slice(1) : breadcrumbs;
-  const detailView = active === 'model-templates'
-    ? ['template', 'templateImport'].includes(detailParams.get('view'))
-    : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members', 'projects'].includes(active)
-      || organizationListIsLast || active === 'tenants' && detailParams.has('create')
-      || breadcrumbs.slice(1, -1).some(({ href }) => href?.split('?')[0] === '#/admin-2/' + active);
+  const tenantWorkspaceDetail = active === 'tenants' && (
+    detailParams.has('create') || detailParams.get('tab') === 'projects' || detailParams.get('organizationView') === 'audit'
+  );
+  const detailView = active === 'tenants' ? tenantWorkspaceDetail
+    : active === 'model-templates' ? ['template', 'templateImport'].includes(detailParams.get('view'))
+      : ['customer-analysis-detail', 'customer-usage-detail', 'organization-members', 'projects'].includes(active)
+        || breadcrumbs.slice(1, -1).some(({ href }) => href?.split('?')[0] === '#/admin-2/' + active);
   const hasAccount = state.admins.some(account => account.id === state.adminSession?.accountId && account.status === '已启用');
   const showPage = hasAccount && canVisit;
+  const approvals = useAdminApprovals(hasAccount && !interactiveDemo ? state.adminSession.accountId : null);
   const channelWorkspace = activeArea === 'channels-reference';
   const resourceWorkspace = activeArea === 'clusters';
-  const moduleTabs = showPage && activeModule?.children.length > 1 && activeModule.id !== 'materials'
+  const renderModuleTabs = counts => showPage && activeModule?.children.length > 1 && activeModule.id !== 'materials'
     && !(active === 'providers-reference' && detailParams.has('connection')) ? (
       <Tabs className={channelWorkspace ? 'channel-management-tabs' : resourceWorkspace ? 'inference-resource-tabs' : 'v2-module-tabs'}
         aria-label={english ? channelEnglish(page.areaLabel) : page.areaLabel}
         activeKey={active}
         onChange={channelWorkspace ? id => navigate(channelManagementListRoute(id, new URLSearchParams(location.hash.split('?')[1]))) : navigate}>
         {activeModule.children.map(([id, label]) => {
-          const text = english ? channelEnglish(label) : label;
+          const name = english ? channelEnglish(label) : label;
+          const text = counts?.[id] != null ? `${name} (${counts[id]})` : name;
           const Icon = resourceWorkspace
             ? { clusters: IconLayers, 'ops-nodes': IconServerStroked, 'ops-gpus': IconBox }[id]
             : id === 'providers-reference' ? IconList : IconActivity;
@@ -323,7 +332,9 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
         })}
       </Tabs>
     ) : null;
+  const moduleTabs = !resourceWorkspace ? renderModuleTabs() : null;
   const workspaceTabs = channelWorkspace ? moduleTabs : null;
+  const renderResourceTabs = resourceWorkspace ? renderModuleTabs : undefined;
   const inferenceDemo = inferenceDemoPages.has(active) && (demoMode === 'inference' || interactiveDemo);
   const renderInferencePage = (inferenceState, demo = false, {
     refresh = refreshRead, interactive = false, infrastructure, dispatch: demoDispatch, changeInfrastructure,
@@ -333,59 +344,63 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       changeDemoInfrastructure: changeInfrastructure };
     if (active === 'clusters') return <ClusterManagement state={inferenceState} params={detailParams}
       dispatch={save} refreshShared={refresh} onNavigate={navigate} dirtyRef={draftDirty}
-      workspaceTabs={resourceWorkspace ? moduleTabs : null} {...demoProps}/>;
+      renderWorkspaceTabs={renderResourceTabs} {...demoProps}/>;
     if (active === 'deployments') return <ModelDeployments state={inferenceState} dispatch={save}
       conflict={!demo && conflict} onNavigate={navigate} refreshRead={refresh} {...demoProps}/>;
+    if (active === 'ops-monitoring') return <StandaloneMonitoring state={inferenceState} params={detailParams}
+      onNavigate={navigate} refresh={refresh} infrastructure={infrastructure}/>;
     return <InfrastructurePage key={active + ':' + detailParams.toString()} pageId={active}
       state={inferenceState} params={detailParams} navigate={navigate} dirtyRef={draftDirty}
-      dispatch={save} conflict={!demo && conflict} workspaceTabs={resourceWorkspace ? moduleTabs : null} {...demoProps}/>;
+      dispatch={save} conflict={!demo && conflict} renderWorkspaceTabs={renderResourceTabs} {...demoProps}/>;
   };
   const canPreviewMenu = hasAccount && !interactiveDemo && canAccessPage(state.currentRole, 'license', license);
   const licenseMenu = license.commercial ? 'commercial' : 'internal';
   const selectedMenu = canPreviewMenu ? menuPreview ?? licenseMenu : licenseMenu;
-  const nextMenu = selectedMenu === 'commercial' ? 'internal' : 'commercial';
-  const nextMenuLabel = nextMenu === 'internal' ? '切换为企业标准模式' : '切换为商业运营模式';
-  const menuSwitchLabel = english ? channelEnglish(nextMenuLabel) : nextMenuLabel;
   const previewingMenu = selectedMenu !== licenseMenu;
-  const menuMode = selectedMenu === 'commercial' ? '商业运营模式' : '企业标准模式';
-  const menuModeText = (english ? channelEnglish(menuMode) : menuMode) +
-    (previewingMenu ? (english ? ' · Preview' : ' · 预览') : '');
+  const nextMenu = selectedMenu === 'commercial' ? 'internal' : 'commercial';
+  const edition = selectedMenu === 'commercial' ? '商业运营版' : '企业标准版';
+  const editionLabel = english ? channelEnglish(edition) : edition;
+  const nextEdition = nextMenu === 'commercial' ? '切换为商业运营版' : '切换为企业标准版';
+  const switchLabel = english ? channelEnglish(nextEdition) : nextEdition;
+  const previewSuffix = previewingMenu ? (english ? ' · Preview' : ' · 预览') : '';
   const menuLicense = previewingMenu ? { commercial: selectedMenu === 'commercial' } : license;
   const menuLabel = previewingMenu ? (english ? 'Workbench Navigation Preview' : '后台导航预览') : '后台导航';
-  const renderMenu = collapsed => <nav aria-label={menuLabel}>{adminMenuSections(currentWorkspace, selectedMenu).map(group => {
-      const items = group.items.filter(item => {
+  const navigationGroups = adminMenuSections(currentWorkspace, selectedMenu).map(group => ({
+    ...group,
+    items: group.items.filter(item => {
         const target = item.children[0][0];
         if (interactiveDemo && !inferenceDemoPages.has(target)) return false;
         return canAccessPage(state.currentRole, target, menuLicense);
-      });
-      if (!items.length) return null;
+    }),
+  }));
+  const renderMenu = collapsed => {
+    const renderGroup = group => {
+      if (!group.items.length) return null;
       const label = english ? channelEnglish(group.title) : group.title;
-      const expanded = sidebarGroups[group.id] ?? true;
       const grouped = !collapsed && !group.direct;
-      const sectionId = 'admin-sidebar-group-' + group.id;
       return <section key={group.id} aria-label={label}>
-        {grouped && <button type="button" className="v2-sidebar-group" aria-expanded={expanded} aria-controls={sectionId}
-          onClick={() => setSidebarGroups(current => ({ ...current, [group.id]: !expanded }))}>
-          <span>{label}</span><ChevronRight size={13} className="v2-sidebar-chevron" aria-hidden="true"/>
-        </button>}
-        <div className="v2-sidebar-children" id={grouped ? sectionId : undefined} hidden={grouped && !expanded}>
-          {items.map(item => {
+        {grouped && <h2 className="v2-sidebar-group">{label}</h2>}
+        <ul className="v2-sidebar-children">
+          {group.items.map(item => {
             const Icon = NAVIGATION_ICONS[item.id];
             const target = item.children[0][0];
             const selected = activeGroup === group.id && activeArea === item.id;
-            const text = english ? channelEnglish(item.label) : item.label;
-            return <button type="button" key={target} className="v2-sidebar-item"
+            const itemLabel = selectedMenu === 'internal' && target === 'user-analysis' ? '员工数据' : item.label;
+            const text = english ? channelEnglish(itemLabel) : itemLabel;
+            return <li key={target}><button type="button" className="v2-sidebar-item"
               aria-current={selected ? 'page' : undefined} aria-label={collapsed ? text : undefined} title={collapsed ? text : undefined} onClick={() => {
                 if (previewingMenu && !canAccessPage(state.currentRole, target, license)) {
-                  setNotice({ type: 'info', text: english ? 'Preview only. This page requires commercial authorization.' : '仅供预览，该入口需要商业运营授权。' });
+                  setNotice({ type: 'info', text: english ? `This page is available only in the ${editionLabel}.` : `仅供预览，该入口仅在${editionLabel}开放。` });
                   return;
                 }
                 navigate(target);
-              }}><AdminNavigationIcon name={item.id} fallback={Icon}/>{!collapsed && <span>{text}</span>}</button>;
+              }}><AdminNavigationIcon name={item.id} fallback={Icon}/>{!collapsed && <span>{text}</span>}</button></li>;
           })}
-        </div>
+        </ul>
       </section>;
-    })}</nav>;
+    };
+    return <nav aria-label={menuLabel}>{navigationGroups.map(renderGroup)}</nav>;
+  };
   const renderNavigation = (collapsed = false) => <>
     <div className="v2-sidebar-workspaces" role="group" aria-label={english ? 'Workbench mode' : '工作台模式'}>
       {allowedWorkspaces.filter(id => !interactiveDemo || id === currentWorkspace).map(id => {
@@ -401,30 +416,24 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   useEffect(() => { const media = matchMedia('(min-width: 901px)'); const close = () => { if (media.matches) setNavOpen(false); }; media.addEventListener('change', close); return () => media.removeEventListener('change', close); }, []);
   const alertCount = state.alerts.filter(item => !["已恢复", "已转事件"].includes(item.status)).length;
   const sidebarToggleLabel = sidebarCollapsed ? '展开侧边栏' : '收起侧边栏';
-  const signOutLabel = english ? 'Sign Out' : '退出登录';
-  const renderSignOut = () => onSignOut && <Button size="small" type="tertiary" theme="borderless"
-    title={signOutLabel} aria-label={signOutLabel} icon={<LogOut size={16} aria-hidden="true"/>}
-    disabled={signingOut}
-    onClick={async () => {
-      if (signOutPending.current) return;
-      signOutPending.current = true;
-      setSigningOut(true);
-      try { await onSignOut(); }
-      catch (error) { setNotice({ type: 'danger', text: error.message }); }
-      finally { signOutPending.current = false; setSigningOut(false); }
-    }}/>;
-  const renderLanguage = () => <Select className="v2-sidebar-language" size="small"
-    placement="top-start" aria-label={english ? 'Language: English' : '语言：简体中文'}
-    value={english ? 'en' : 'zh'} onChange={locale => changeLanguage(locale === 'en')}
-    optionList={[{ value: 'zh', label: '简体中文' }, { value: 'en', label: 'English' }]}/>;
-  const renderMenuMode = announce => canPreviewMenu && <span className="v2-menu-mode"
-    data-mode={selectedMenu} role={announce ? 'status' : undefined}>{menuModeText}</span>;
-  const renderMenuSwitch = ({ collapsed = false, showMode = false } = {}) => canPreviewMenu && <div className="v2-sidebar-mode-control">
-    {showMode && renderMenuMode(true)}
-    <Button block theme="solid" className="v2-sidebar-mode-switch" icon={<ArrowLeftRight size={16} aria-hidden="true"/>}
-      aria-label={collapsed ? menuSwitchLabel : undefined}
-      title={collapsed ? menuSwitchLabel : undefined} onClick={() => setMenuPreview(nextMenu === licenseMenu ? null : nextMenu)}>
-      {collapsed ? null : menuSwitchLabel}
+  const accountRole = adminAccount?.role;
+  const accountRoleLabel = english ? ({
+    平台管理员: 'Platform administrator',
+    运营人员: 'Operations staff',
+    运维人员: 'Maintenance staff',
+  }[accountRole] || accountRole) : accountRole;
+  const languageLabel = english ? '简体中文' : 'English';
+  const renderLanguage = () => <button type="button" className="v2-sidebar-language"
+    aria-label={languageLabel} title={languageLabel} onClick={() => changeLanguage(!english)}/>;
+  const renderEdition = announce => canPreviewMenu && <span className="v2-menu-mode"
+    data-mode={selectedMenu} role={announce ? 'status' : undefined}>{editionLabel}{previewSuffix}</span>;
+  const renderEditionSwitch = (collapsed = false, inDrawer = false) => canPreviewMenu && <div className="v2-sidebar-mode-control">
+    {inDrawer && renderEdition(true)}
+    <Button block theme="solid" className="v2-sidebar-mode-switch"
+      icon={<ArrowLeftRight size={16} aria-hidden="true"/>}
+      aria-label={collapsed ? switchLabel : undefined} title={collapsed ? switchLabel : undefined}
+      onClick={() => setMenuPreview(nextMenu === licenseMenu ? null : nextMenu)}>
+      {!collapsed && switchLabel}
     </Button>
   </div>;
   return <AdminUIContext.Provider value={true}><div className="admin-v2 xa24-shell">
@@ -436,21 +445,24 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       <span className="xa24-alert-count" role="img" aria-label={`${alertCount} 条待处理告警`}>
         <IconBellStroked size={16} aria-hidden="true"/>{alertCount > 0 && <span aria-hidden="true">{alertCount}</span>}
       </span>
-      {renderMenuMode(!navOpen)}
+      <AdminApprovalEntry approvals={approvals.data} active={active === 'approvals'} english={english}
+        open={() => navigate('approvals')}/>
+      {renderEdition(!navOpen)}
+      {adminAccount && <HeaderAccountMenu name={adminAccount.name || adminAccount.id}
+        meta={accountRoleLabel} english={english} onSignOut={onSignOut}/>}
     </>, bannerTarget)}
+    {!interactiveDemo && <AdminApprovalPrompt/>}
     {!navOpen && <aside className="v2-sidebar-desktop xa24-sidebar" data-collapsed={sidebarCollapsed} data-workspace={currentWorkspace}>
       <div id="admin-desktop-navigation" className="v2-sidebar">{renderNavigation(sidebarCollapsed)}</div>
-      {renderMenuSwitch({ collapsed: sidebarCollapsed })}
+      {renderEditionSwitch(sidebarCollapsed)}
       <div className="v2-sidebar-footer">
-        {!sidebarCollapsed && renderLanguage()}
-        {renderSignOut()}
+        {renderLanguage()}
         <button type="button" className="v2-sidebar-toggle"
           title={sidebarToggleLabel}
           aria-label={sidebarToggleLabel} aria-controls="admin-desktop-navigation" aria-expanded={!sidebarCollapsed}
           onClick={() => setSidebarCollapsed(collapsed => !collapsed)}>
           <AdminNavigationIcon name={sidebarCollapsed ? 'expand' : 'collapse'}/>
         </button>
-        {sidebarCollapsed && renderLanguage()}
       </div>
     </aside>}
     <div className="v2-content xa24-main" data-admin-layout={detailView ? 'detail' : 'entry'}>
@@ -482,19 +494,32 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === "requirements-documents" ? <RequirementsDocuments english={english}/>
             : active === "dashboard" ? <OperationsOverview state={factState} workbenchName={workbenchName} onNavigate={navigate}
               shortcuts={overviewShortcuts.filter(({ id }) => canAccessPage(state.currentRole, id, license))}/>
-            : ["usage-analysis", "user-analysis"].includes(active) ? <AnalyticsPages pageId={active} state={factState}/>
+            : ["usage-analysis", "user-analysis"].includes(active) ? <AnalyticsPages pageId={active} state={factState}
+              organizationTenantId={internalSite ? organizationTenant?.id || '' : undefined}/>
+            : ['provider-analysis', 'model-analysis', 'error-analysis', 'cost-center', 'legacy-traffic'].includes(active)
+              ? <WorkbenchAnalysis key={active} page={active} state={factState}/>
             : active === 'model-performance' ? <ModelPerformancePage state={factState}/>
             : ['customer-analysis', 'customer-analysis-detail'].includes(active) ? <CustomerAnalysis key={active + detailParams.toString()} detail={active === 'customer-analysis-detail'} params={detailParams} workspace={factState}/>
+            : active === 'organization-analysis' ? <CustomerAnalysis organization organizationTenant={organizationTenant} params={detailParams} workspace={pageState}/>
             : active === 'customer-usage-detail' ? <CustomerUsageDetail state={pageState}/>
             : active === "admins" ? <AdminAccounts state={state} transact={transactAdminAccount} conflict={conflict}/>
+            : ['approvals', 'approval-settings'].includes(active) ? <AdminApprovalsPage settings={active === 'approval-settings'}
+              approvals={approvals} params={detailParams} onNavigate={navigate} onRefreshWorkspace={refreshRead}
+              canOpen={route => {
+                const [page, query] = route.split('?');
+                return canAccessPage(state.currentRole, page, license, new URLSearchParams(query));
+              }}/>
             : active === 'audit-logs' ? <AuditLogsPage key={state.adminSession.accountId + ':' + detailParams.toString()}
               accountId={state.adminSession.accountId} params={detailParams} tenants={state.tenants} projects={state.projects}/>
-            : active === 'site-configuration' ? <SiteConfiguration key={state.adminSession.accountId} dirtyRef={draftDirty}/>
+            : active === 'site-configuration' ? <SiteConfiguration
+              key={state.adminSession.accountId + ':' + (detailParams.get('tab') || 'brand')}
+              initialTab={detailParams.get('tab')} dirtyRef={draftDirty}/>
             : active === 'announcements' ? <AnnouncementManagement key={state.adminSession.accountId}
               accountId={state.adminSession.accountId} dirtyRef={draftDirty}/>
             : active === 'site-agreements' ? <SiteAgreementsEditor key={state.adminSession.accountId} dirtyRef={draftDirty} readOnly={commerceReadOnly}/>
             : active === 'global-routing' ? <GlobalRouting saved={state.globalRoutingParameters} revision={state.revision} transact={transact} conflict={conflict} dirtyRef={draftDirty}/>
-            : active === 'license' ? <LicensePage license={license}/>
+            : active === 'license' ? <LicensePage license={license}
+              approvalEnabled={approvals.data?.available?.some(rule => rule.id === 'software-license')}/>
             : active === 'business-analysis' ? <CommerceAnalysis state={state}/>
             : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}
               activeTab={detailParams.get('tab')} onNavigate={navigate} examples={<ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/>}/>
@@ -515,7 +540,8 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
             : active === "package-data" ? <PackageData state={state} params={detailParams} refreshRead={refreshRead}/>
             : active === "package-production" ? <PackageProduction state={state} transact={transact} conflict={conflict} params={detailParams} dirty={draftDirty}/>
             : active === 'traffic-limits' ? <TrafficOperations key={state.adminSession.accountId} state={state} dirtyRef={draftDirty}/>
-            : active === "tenants" ? <CustomerPage key={organizationView ? 'organization' : 'customers'} state={pageState} transact={transact} transactIndividual={transactIndividual} reload={reload} conflict={conflict} dirtyRef={draftDirty} internal={organizationView}/>
+            : active === "tenants" ? <CustomerPage key={organizationView ? 'organization' : 'customers'} state={pageState} transact={transact} transactIndividual={transactIndividual} reload={reload} conflict={conflict} dirtyRef={draftDirty} internal={organizationView}
+              modelApprovalEnabled={approvals.data?.available?.some(rule => rule.id === 'organization-grant')}/>
             : active === 'projects' ? <AdminProjects state={pageState} params={detailParams} internal={internalSite}/>
             : active === 'organization-members' ? <TenantResources key={resourceTenant?.id}
               tenantId={resourceTenant?.id} tenantName={resourceTenant?.name} tab={detailParams.get('tab')}
@@ -540,9 +566,10 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       leave();
     } })}
     <Modal title="后台导航" visible={navOpen} footer={navOpen ? <>
-      {renderMenuSwitch({ showMode: true })}
-      <div className="v2-sidebar-footer">{renderLanguage()}{renderSignOut()}</div>
-    </> : null} width="min(320px, calc(100vw - 32px))" closeOnEsc onCancel={() => setNavOpen(false)} bodyStyle={{ maxHeight: '65dvh', overflow: 'auto' }}>
+      {renderEditionSwitch(false, true)}
+      <div className="v2-sidebar-footer">{renderLanguage()}</div>
+    </> : null}
+      width="min(320px, calc(100vw - 32px))" closeOnEsc onCancel={() => setNavOpen(false)} bodyStyle={{ maxHeight: '65dvh', overflow: 'auto' }}>
       {navOpen && <div className="v2-sidebar">{renderNavigation()}</div>}
     </Modal>
   </div></AdminUIContext.Provider>;

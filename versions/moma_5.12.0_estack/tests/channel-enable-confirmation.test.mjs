@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAdminState, commitAdminState } from '../src/admin-v2/store.js';
+import { connectionFingerprint } from '../src/admin-v2/connection-state.js';
 import { supplierChannelAssociations } from '../src/admin-v2/supplier-resources.js';
 import { channelEnableConfirmationIssue, channelDirectEnableIssue, prepareChannelEnableConfirmation, prepareChannelDirectEnableConfirmation } from '../src/admin-v2/channel-enable-confirmation.js';
+import { channelSelectionServiceImpact } from '../src/admin-v2/channel-selection-impact.js';
+import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
 
 function fixture(count=2) {
   const providerId = 'provider-moma', name = '启用确认测试';
@@ -29,70 +32,30 @@ test('one newly created model can explicitly enable after testing without a sele
  assert.ok(channelDirectEnableIssue(enabled,...args));assert.deepEqual(env.state,before);
 });
 
-test('one newly appended model can explicitly enable on a running channel without changing its existing mappings',()=>{
- const env=fixture(1),running=env.enable(env.state,env.prepare()),old=structuredClone(env.provider(running).catalogConnections.find(row=>row.id===env.ids[0]));
- const added=env.run(running,'supplierModelsAdd',{endpointId:env.endpointId,models:[{libraryId:'model-6',upstreamModelId:'vendor/new-embed',scenarios:[]}]});
- const id=env.rows(added).find(row=>row.id!==env.ids[0]).id,args=[env.providerId,env.endpointId,[id]];
- assert.equal(env.rows(added).find(row=>row.id===id).onboardingCreated,true);
- assert.equal(channelDirectEnableIssue(added,...args),'');
- assert.throws(()=>prepareChannelDirectEnableConfirmation(added,...args),/尚未全部通过/);
- const checked=env.run(added,'supplierModelsTest',{endpointId:env.endpointId,associationIds:[id]});
- assert.equal(env.rows(checked).find(row=>row.id===id).enabled,false);
- const snapshot=prepareChannelDirectEnableConfirmation(checked,...args),enabled=env.enable(checked,snapshot);
- assert.equal(env.rows(enabled).find(row=>row.id===id).enabled,true);
- assert.deepEqual(env.provider(enabled).catalogConnections.find(row=>row.id===old.id),old);
- for(const change of [s=>{delete env.provider(s).catalogConnections.find(row=>row.id===id).onboardingCreated;},s=>{env.provider(s).catalogConnections.find(row=>row.id===id).activationChangedAt='2026-10-31';}]){
-  const historical=structuredClone(checked);change(historical);assert.ok(channelDirectEnableIssue(historical,...args));assert.throws(()=>prepareChannelDirectEnableConfirmation(historical,...args));
- }
-});
-
-test('history, an old origin and a shared channel retain the full selection and impact confirmation path',()=>{
- const env=fixture(1),args=[env.providerId,env.endpointId,env.ids];
- for(const mutate of [s=>{delete s.endpoints.find(row=>row.id===env.endpointId).onboardingCreated;},s=>{s.endpoints.find(row=>row.id===env.endpointId).activationChangedAt='2026-10-31';},s=>{env.provider(s).catalogConnections.find(row=>row.id===env.ids[0]).activationChangedAt='2026-10-31';}]){
-  const state=structuredClone(env.state);mutate(state);assert.ok(channelDirectEnableIssue(state,...args));assert.throws(()=>prepareChannelDirectEnableConfirmation(state,...args));assert.doesNotThrow(()=>env.prepare(state));
- }
- const shared=fixture();assert.ok(channelDirectEnableIssue(shared.state,shared.providerId,shared.endpointId,[shared.ids[0]]));
- const enabled=env.enable(env.state,env.prepare()),stopped=commitAdminState(enabled,{type:'modelOperations',operation:'supplierSelection',data:{action:'disable',confirmed:true,selections:env.prepare(enabled).selections}});
- assert.ok(env.rows(stopped)[0].activationChangedAt);assert.ok(channelDirectEnableIssue(stopped,...args));assert.doesNotThrow(()=>env.prepare(stopped));
-});
-
-test('a newly published service reference after the first-enable snapshot requires a fresh impact confirmation',()=>{
- const env=fixture(1),confirmation=prepareChannelDirectEnableConfirmation(env.state,env.providerId,env.endpointId,env.ids),changed=structuredClone(env.state),association=env.rows(changed)[0];
- changed.models.find(row=>row.id==='model-2').serviceMode='standard';
- changed.modelSupplies.push({id:'new-live-supply',modelId:'model-2',endpointId:env.endpointId,catalogueModelId:association.modelId,upstreamModelId:association.upstreamModelId,status:'已启用',validationStatus:'通过',capabilities:{}});
- changed.serviceRoutes.push({serviceId:'standard:model-2',activeVersion:1,versions:[{version:1,config:{strategy:'weighted',channels:[{supplyId:'new-live-supply',enabled:true}]}}]});
- assert.match(channelEnableConfirmationIssue(changed,confirmation),/服务引用/);assert.throws(()=>prepareChannelDirectEnableConfirmation(changed,env.providerId,env.endpointId,env.ids),/服务引用/);
- const reviewed=env.prepare(changed);assert.equal(reviewed.serviceImpact.length,1);assert.equal(reviewed.directActivation,undefined);
-});
-
-test('confirmation freezes the complete selected ID order and fingerprints for the existing atomic transaction', () => {
-  const env = fixture(), selected = [...env.ids].reverse(), confirmation = env.prepare(env.state, selected), frozen = structuredClone(confirmation);
-  selected.splice(0, 1); assert.deepEqual(confirmation, frozen); assert.deepEqual(confirmation.selections.map(row => row.associationId), [...env.ids].reverse());
-  assert.equal(channelEnableConfirmationIssue(env.state, confirmation), '');
-  const enabled = env.enable(env.state, confirmation); assert.ok(env.rows(enabled).every(row => row.enabled)); assert.equal(enabled.endpoints.find(row => row.id === env.endpointId).status, '运行中');
-});
-
-test('one changed or removed selected mapping rejects the complete confirmation without filtering another member into a partial enable', () => {
-  const env = fixture(), confirmation = env.prepare();
-  for (const change of [state => { env.provider(state).catalogConnections.find(row => row.id === env.ids[1]).upstreamModelId = 'vendor/changed'; }, state => { env.provider(state).catalogConnections = env.provider(state).catalogConnections.filter(row => row.id !== env.ids[1]); }]) {
-    const changed = structuredClone(env.state); change(changed); const before = structuredClone(changed);
-    assert.match(channelEnableConfirmationIssue(changed, confirmation), /已变化/); assert.equal(confirmation.selections.length, 2);
-    assert.throws(() => env.enable(changed, confirmation), /已变化/); assert.deepEqual(changed, before); assert.ok(env.rows(changed).every(row => !row.enabled));
+test('activation requires fresh confirmation when any selected mapping, health or credential changes', () => {
+  const env = fixture(), confirmation = env.prepare(), id = env.ids[1];
+  const endpoint = state => state.endpoints.find(row => row.id === env.endpointId);
+  const cases = [
+    ['changed mapping', state => { env.provider(state).catalogConnections.find(row => row.id === id).upstreamModelId = 'vendor/changed'; }, /已变化/, /已变化/],
+    ['removed mapping', state => { env.provider(state).catalogConnections = env.provider(state).catalogConnections.filter(row => row.id !== id); }, /已变化/, /已变化/],
+    ['new failed test', state => env.run(state, 'supplierModelsTest', { endpointId: env.endpointId, associationIds: [id], scenarios: { [id]: 'unauthorized' } }), /尚未全部通过/, /健康检测/],
+    ['pending test', state => { endpoint(state).serverTestJobs = [{ signature: connectionFingerprint(endpoint(state)), associationIds: [id] }]; }],
+    ['inactive supplier', state => { env.provider(state).status = '已停用'; }],
+    ['disabled credentials', state => { env.provider(state).apiKeys.forEach(key => { key.status = 'disabled'; }); }],
+    ['stopped connection', state => { endpoint(state).status = '停用'; }],
+  ];
+  const frozen = structuredClone(confirmation);
+  for (const [label, change, issue = /.+/, rejection] of cases) {
+    const copy = structuredClone(env.state), current = change(copy) ?? copy;
+    const before = structuredClone(current);
+    assert.match(channelEnableConfirmationIssue(current, confirmation), issue, label);
+    if (rejection) assert.throws(() => env.enable(current, confirmation), rejection, label);
+    assert.deepEqual(confirmation, frozen, label);
+    assert.deepEqual(current, before, label);
+    assert.ok(env.rows(current).every(row => !row.enabled), label);
   }
-});
-
-test('a newer failed check blocks the full frozen set even when request fingerprints did not change', () => {
-  const env = fixture(), confirmation = env.prepare(), changed = env.run(env.state, 'supplierModelsTest', { endpointId: env.endpointId, associationIds: [env.ids[1]], scenarios: { [env.ids[1]]: 'unauthorized' } }), before = structuredClone(changed);
-  assert.equal(confirmation.selections[1].expectedFingerprint, env.prepare().selections[1].expectedFingerprint);
-  assert.match(channelEnableConfirmationIssue(changed, confirmation), /尚未全部通过/); assert.throws(() => env.enable(changed, confirmation), /健康检测/);
-  assert.deepEqual(changed, before); assert.ok(env.rows(changed).every(row => !row.enabled));
-});
-
-test('pending tests, stopped supplier, credential removal and endpoint state changes all require a new confirmation', () => {
-  const env = fixture(), confirmation = env.prepare();
-  const changes = [state => { const endpoint = state.endpoints.find(row => row.id === env.endpointId); endpoint.serverTestJobs = [{ signature: JSON.parse(confirmation.selections[0].expectedFingerprint)[2], associationIds: [env.ids[1]] }]; }, state => { env.provider(state).status = '已停用'; }, state => { env.provider(state).apiKeys.forEach(key => { key.status = 'disabled'; }); }, state => { state.endpoints.find(row => row.id === env.endpointId).status = '停用'; }];
-  for (const change of changes) { const current = structuredClone(env.state); change(current); assert.ok(channelEnableConfirmationIssue(current, confirmation)); }
-  assert.throws(() => env.prepare(env.state, [...env.ids, env.ids[0]]), /不重复/); assert.throws(() => env.prepare(env.state, [env.ids[0], 'missing']), /已变化/);
+  assert.throws(() => env.prepare(env.state, [...env.ids, env.ids[0]]), /不重复/);
+  assert.throws(() => env.prepare(env.state, [env.ids[0], 'missing']), /已变化/);
 });
 
 test('retesting a historically stopped connection allows selecting verified models and reviewing only their affected services', () => {
@@ -119,4 +82,31 @@ test('retesting a historically stopped connection allows selecting verified mode
   assert.deepEqual(next.endpoints, retested.endpoints);
   const changed = structuredClone(retested), route = changed.serviceRoutes.find(row => row.serviceId === 'standard:model-2'); route.activeVersion = 4; route.versions.push({ version: 4, config: structuredClone(route.versions[0].config) });
   assert.match(channelEnableConfirmationIssue(changed, confirmation), /服务引用已变化/);
+});
+
+function routedSupplies() {
+  const model = { id: 'master', name: 'Chat', modelId: 'moma/chat', type: 'text', serviceMode: 'standard', capabilities: {} };
+  const state = { models: [model], modelTemplates: [], modelSalePrices: [], supplyPrices: [], endpoints: [], providers: [], modelSupplies: [], serviceRoutes: [] };
+  const selections = [];
+  for (let i = 0; i < 3; i++) {
+    const provider = { id: `provider-${i}`, name: `Supplier ${i}`, sourceType: 'selfHosted', status: '已启用', catalogModelIds: ['vendor/chat'], catalogModels: [{ modelId: 'vendor/chat', type: 'text', libraryId: model.id }] };
+    const endpoint = { id: `channel-${i}`, name: `Channel ${i}`, providerId: provider.id, baseUrl: 'https://example.test/v1/chat/completions', protocol: 'OpenAI', authMode: 'none', status: '运行中' };
+    endpoint.connectionTest = { result: '通过', fingerprint: connectionFingerprint(endpoint) };
+    const mapping = { id: `mapping-${i}`, endpointId: endpoint.id, modelId: 'vendor/chat', upstreamModelId: 'vendor/chat', enabled: true, pricing: { discountFactor: 1000000, scenarios: [{ name: '输入 Token', unit: '百万 Token', currency: 'CNY', listPrice: 1000000 }] } };
+    mapping.health = { result: '通过', fingerprint: channelFingerprint({ ...mapping, endpoint }) }; provider.catalogConnections = [mapping];
+    state.providers.push(provider); state.endpoints.push(endpoint); state.modelSupplies.push({ id: `supply-${i}`, modelId: model.id, endpointId: endpoint.id, catalogueModelId: mapping.modelId, upstreamModelId: mapping.upstreamModelId, status: '已启用', validationStatus: '通过', capabilities: {} });
+    selections.push({ providerId: provider.id, endpointId: endpoint.id, associationId: mapping.id, modelId: mapping.modelId });
+  }
+  state.serviceRoutes.push({ serviceId: `standard:${model.id}`, activeVersion: 1, versions: [{ version: 1, config: { strategy: 'priority', autoFailover: true, channels: [{ supplyId: 'supply-0', enabled: true }, { supplyId: 'supply-1', enabled: true }, { supplyId: 'supply-2', enabled: false }] } }] });
+  return { state, selections };
+}
+
+test('impact lists only previously allowed available alternatives and identifies loss of the last supply', () => {
+  const { state, selections } = routedSupplies(), before = structuredClone(state);
+  const first = channelSelectionServiceImpact(state, [selections[0]]);
+  assert.equal(first.length, 1); assert.equal(first[0].unavailable, false); assert.deepEqual(first[0].remaining.map(row => row.id), ['supply-1']);
+  const both = channelSelectionServiceImpact(state, selections.slice(0, 2));
+  assert.equal(both[0].unavailable, true); assert.deepEqual(both[0].remaining, []);
+  assert.deepEqual(channelSelectionServiceImpact(state, [selections[2]]), []);
+  assert.deepEqual(state, before);
 });

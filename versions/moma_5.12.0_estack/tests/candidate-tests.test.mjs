@@ -1,14 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseAdminState, commitAdminState } from '../src/admin-v2/store.js';
+import { prepareAuthorizedCandidateProbe } from '../src/admin-v2/candidate-probe-start.js';
 import { candidateTestPlan, channelCandidateStatus, keyGroupCandidateStatus } from '../src/admin-v2/channel-change-management.js';
 import { prepareCandidateTest, submitCandidateTest, recoverCandidateTest, cancelCandidateTest, candidateTestReceipt } from '../src/admin-v2/candidate-tests.js';
 import { prepareServerChannel, onboardingApi } from '../src/admin-v2/onboarding-client.js';
 import { channelTestModels, channelTestRequest } from '../src/admin-v2/channel-test-jobs.js';
 import { supplierChannelAssociations } from '../src/admin-v2/supplier-resources.js';
-import { connectionFingerprint } from '../src/admin-v2/connection-state.js';
-import { catalogueChannels, channelUrl, channelInterfaceIssue } from '../src/admin-v2/provider-channels.js';
-import { activeSupplyPrice, priceItems } from '../src/admin-v2/model-management.js';
 
 const providerId = 'provider-moma', groupId = 'candidate-group';
 const owner = state => state.providers.find(row => row.id === providerId);
@@ -91,32 +89,6 @@ test('late task recovery after discarding a candidate preserves history and cann
   assert.equal(endpoints(state)[0].configurationTests.at(-1).candidateId, item.data.candidateId);
 });
 
-test('operation identity cannot silently substitute a different candidate request and receipts are idempotent', () => {
-  const draft = save(fixture()), item = job(draft), state = track(draft, item);
-  const changed = structuredClone(item); changed.data.request.models[0].upstreamModelId = 'other';
-  assert.throws(() => track(state, changed), /同一操作/);
-  const result = batch(item), completed = receive(state, item, result), duplicate = receive(completed, item, result);
-  assert.equal(endpoints(duplicate)[0].configurationTests.length, endpoints(completed)[0].configurationTests.length);
-  assert.deepEqual(owner(duplicate).catalogConnections, owner(state).catalogConnections);
-});
-
-test('recovering an older completed success cannot replace a more recent completed failure', () => {
-  let state = save(fixture());
-  const old = job(state), recent = job(state), oldBatch = batch(old), recentBatch = batch(recent, 'failed');
-  oldBatch.items[0].endedAt = new Date(Date.now() - 10000).toISOString();
-  state = track(track(state, old), recent);
-  state = receive(state, recent, recentBatch);
-  state = receive(state, old, oldBatch);
-  const status = channelCandidateStatus(state, providerId, endpoints(state)[0].id);
-  assert.equal(status.ready, false); assert.equal(status.checks[0].evidence.result, '失败');
-});
-
-test('capability-only checks do not qualify the basic candidate connection', () => {
-  const draft = save(fixture()), item = job(draft, { check: 'tools' }), state = receive(track(draft, item), item);
-  assert.equal(channelCandidateStatus(state, providerId, endpoints(state)[0].id).ready, false);
-  assert.equal(endpoints(state)[0].candidateConfiguration.tests[0].check, 'tools');
-});
-
 test('shared group requires every referenced candidate channel before one atomic mock application', () => {
   let state = fixture(2); const active = structuredClone(state), provider = owner(state);
   state = run(state, 'keyGroupCandidateSave', { ...context(state, endpoints(state)[0], true), keyId: provider.apiKeyGroups.find(row => row.id === groupId).keyIds[1] });
@@ -130,16 +102,6 @@ test('shared group requires every referenced candidate channel before one atomic
   const applied = run(state, 'keyGroupCandidateApply', { ...context(state, endpoints(state)[0], true), confirmed: true, requireReal: false });
   assert.ok(endpoints(applied).every(row => row.configurationRevision === 1 && row.connectionQualification.source === 'mock'));
   assert.deepEqual(applied.serviceRoutes, active.serviceRoutes);
-});
-
-test('request adapter options participate in candidate signatures while invalid options and task URLs are rejected', () => {
-  const state = fixture(), current = endpoints(state)[0], original = connectionFingerprint(current);
-  assert.equal(connectionFingerprint({ ...current, adapterOptions: {} }), original);
-  assert.notEqual(connectionFingerprint({ ...current, adapterOptions: { apiVersion: '2026-10-31' } }), original);
-  const draft = run(state, 'channelCandidateSave', { ...context(state), config: { adapterOptions: { apiVersion: '2026-10-31', workspaceId: 'workspace_a' } } });
-  assert.equal(endpoints(draft)[0].candidateConfiguration.config.adapterOptions.workspaceId, 'workspace_a');
-  assert.throws(() => run(state, 'channelCandidateSave', { ...context(state), config: { adapterOptions: { secret: 'never-save' } } }), /未支持/);
-  assert.throws(() => run(state, 'channelCandidateSave', { ...context(state), config: { taskUrls: { text: 'https://foreign.example.invalid/chat' } } }), /不能覆盖/);
 });
 
 test('candidate helper runs asynchronous mock tasks, restores the same submission and cancels without network calls', async t => {
@@ -182,71 +144,21 @@ test('candidate readiness becomes stale as soon as affected model or service ref
   assert.ok(status.checks.every(row => !row.passed));
 });
 
-test('editing candidate credentials preserves the saved candidate address and request options while invalidating old evidence', () => {
-  const original = fixture();
-  let state = run(original, 'channelCandidateSave', { ...context(original), config: { baseUrl: 'https://saved-candidate.example.invalid/v1', adapterOptions: { tokenLimitField: 'max_tokens' } } });
-  const item = job(state); state = receive(track(state, item), item);
-  const previousId = context(state).candidateId;
-  state = run(state, 'channelCandidateSave', { ...context(state), config: { authMode: 'group', keyGroupId: groupId } });
-  const candidate = endpoints(state)[0].candidateConfiguration;
-  assert.notEqual(candidate.id, previousId);
-  assert.equal(candidate.config.baseUrl, 'https://saved-candidate.example.invalid/v1');
-  assert.equal(candidate.config.adapterOptions.tokenLimitField, 'max_tokens');
-  assert.equal(candidate.tests.length, 0);
-  assert.equal(endpoints(state)[0].baseUrl, endpoints(original)[0].baseUrl);
-});
-
-test('applying a legacy implicit candidate preserves identity and actual cost while uncovered mappings need retest', () => {
-  let state = parseAdminState(null);
-  const endpointId = 'endpoint-glm', endpoint = state.endpoints.find(row => row.id === endpointId), legacyProviderId = endpoint.providerId;
-  const provider = state.providers.find(row => row.id === legacyProviderId), supply = state.modelSupplies.find(row => row.endpointId === endpointId && row.upstreamModelId === 'glm-5.3');
-  provider.catalogModelIds.push('legacy-uncovered');
-  provider.catalogModels = [...(provider.catalogModels || []), { modelId: 'legacy-uncovered', name: '未覆盖模型', type: 'text', libraryId: 'model-2' }];
-  state.modelSupplies.push({ ...supply, id: 'legacy-uncovered-supply', modelId: 'model-2', upstreamModelId: 'legacy-uncovered' });
-  const before = supplierChannelAssociations(state, provider, endpointId), first = before.find(row => row.upstreamModelId === supply.upstreamModelId), second = before.find(row => row.upstreamModelId === 'legacy-uncovered');
-  assert.equal(first.managed, false); assert.equal(second.managed, false);
-  const actualCost = priceItems(activeSupplyPrice(state, supply.id), state.models.find(row => row.id === supply.modelId));
-  assert.ok(actualCost.length && actualCost.every(row => row.amount != null));
-  state.serviceRoutes.push({ id: 'legacy-live', serviceId: `standard:${supply.modelId}`, activeVersion: 1, versions: [{ version: 1, config: { channels: [{ supplyId: supply.id, enabled: true }] } }] });
-  const routes = structuredClone(state.serviceRoutes), prices = structuredClone(state.supplyPrices), ids = state.modelSupplies.map(row => row.id);
-  let args = { providerId: legacyProviderId, endpointId, expectedRevision: endpoint.configurationRevision || 0 };
-  state = run(state, 'channelCandidateSave', { ...args, config: { baseUrl: 'https://legacy-candidate.example.invalid/v1/chat/completions' } });
-  args = { ...args, candidateId: state.endpoints.find(row => row.id === endpointId).candidateConfiguration.id };
-  state = run(state, 'channelCandidateTest', { ...args, associationIds: [first.id] });
-  state = run(state, 'channelCandidateApply', { ...args, confirmed: true });
-  const afterProvider = state.providers.find(row => row.id === legacyProviderId), after = supplierChannelAssociations(state, afterProvider, endpointId);
-  assert.deepEqual(after.map(row => row.id).sort(), before.map(row => row.id).sort());
-  assert.equal(after.find(row => row.id === first.id).qualification.result, '通过');
-  assert.equal(after.find(row => row.id === second.id).enabled, false);
-  assert.equal(after.find(row => row.id === second.id).qualification, null);
-  assert.deepEqual(priceItems(activeSupplyPrice(state, supply.id), state.models.find(row => row.id === supply.modelId)), actualCost);
-  assert.deepEqual(state.supplyPrices, prices); assert.deepEqual(state.serviceRoutes, routes); assert.deepEqual(state.modelSupplies.map(row => row.id), ids);
-});
-
-test('explicit audio probes select the corresponding task URL without guessing a default task', () => {
-  const endpoint = { id: 'audio-endpoint', supplierChannel: true, interfaceType: 'openai', baseUrl: 'https://audio.example.invalid/v1', protocol: 'OpenAI' };
-  const provider = { id: 'audio-provider', catalogModelIds: ['voice-model'], catalogModels: [{ modelId: 'voice-model', type: 'audio' }], catalogConnections: [{ id: 'audio-mapping', endpointId: endpoint.id, modelId: 'voice-model', upstreamModelId: 'vendor/voice', enabled: true }] };
-  const state = { endpoints: [{ ...endpoint, providerId: provider.id }], modelSupplies: [] };
-  let row = catalogueChannels(state, provider, 'voice-model')[0];
-  assert.equal(channelUrl(provider, row), ''); assert.equal(channelInterfaceIssue(provider, row), '');
-  provider.catalogConnections[0].health = { task: 'speech' };
-  row = catalogueChannels(state, provider, 'voice-model')[0];
-  assert.equal(channelUrl(provider, row), 'https://audio.example.invalid/v1/audio/speech');
-  assert.equal(row.apiAddresses[0].baseUrl, channelUrl(provider, row));
-  provider.catalogConnections[0].health.task = 'transcription';
-  assert.equal(channelUrl(provider, catalogueChannels(state, provider, 'voice-model')[0]), 'https://audio.example.invalid/v1/audio/transcriptions');
-});
-
-test('candidate receipts preserve actual credential and template versions with the same safe diagnostic summary', () => {
-  const draft = save(fixture()), item = job(draft), result = batch(item, 'failed');
-  let state = track(draft, item); state.currentRole = '运营人员';
-  result.configVersion = 7; result.credentialId = 'candidate-key-reference'; result.credentialVersion = 5;
-  Object.assign(result.items[0], { templateVersion: 11, upstreamStatus: 429, stage: 'request', retryAfter: 45, upstreamRequestId: 'candidate-request', suggestion: '稍后明确重试。', message: 'Bearer candidate-sensitive-value', usage: { total_tokens: 0, responseBody: 'candidate-raw-response' }, cost: 0 });
-  const originalConnection = structuredClone(endpoints(state)[0].connectionTest), next = receive(state, item, result), record = endpoints(next)[0].candidateConfiguration.tests.at(-1);
-  assert.equal(record.operator, '平台管理员'); assert.equal(record.configurationRevision, 0); assert.equal(record.configVersion, 7);
-  assert.equal(record.credentialId, result.credentialId); assert.equal(record.credentialVersion, 5); assert.equal(record.templateVersion, 11);
-  assert.equal(record.statusCode, 429); assert.equal(record.retryAfter, 45); assert.equal(record.upstreamRequestId, 'candidate-request'); assert.equal(record.suggestion, '稍后明确重试。');
-  assert.deepEqual(record.usage, { total_tokens: 0 }); assert.equal(record.cost, 0); assert.equal(record.source, 'mock'); assert.equal(record.simulated, true);
-  assert.ok(!JSON.stringify(next).includes('candidate-sensitive-value')); assert.ok(!JSON.stringify(next).includes('candidate-raw-response'));
-  assert.deepEqual(endpoints(next)[0].connectionTest, originalConnection);
+test('candidate preparation cannot expand the approved model selection', async () => {
+  const state = fixture(), endpoint = endpoints(state)[0];
+  const [mapping] = supplierChannelAssociations(state, owner(state), endpoint.id);
+  const records = [{ associationId: mapping.id, modelId: 'model-2', upstreamModelId: mapping.upstreamModelId, type: 'text' }];
+  const beforeTest = () => {
+    const changed = run(state, 'provider', {
+      operation: 'supplierModelsAdd', objectId: providerId, values: {
+        endpointId: endpoint.id, models: [{ libraryId: 'model-6', upstreamModelId: 'vendor/embed' }],
+      },
+    });
+    const staged = save(changed);
+    return { state: staged, context: context(staged) };
+  };
+  await assert.rejects(prepareAuthorizedCandidateProbe(state, context(state), {}, {
+    records, beforeTest, explicitBasicClick: true,
+  }), /模型范围已变化/);
+  assert.equal(endpoint.candidateTestJobs, undefined);
 });

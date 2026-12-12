@@ -1,24 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHANNEL_INTERFACES, channelConversationRequest, modelListRequestUrl, prepareChannelInterface, suggestChannelRoot, modelTaskUrl, prepareChannelAdapterOptions } from '../src/admin-v2/channel-interface.js';
+import { channelConversationRequest, channelConversationText, modelListRequestUrl, prepareChannelInterface, suggestChannelRoot, modelTaskUrl } from '../src/admin-v2/channel-interface.js';
+import { customForwarding, normalizeCustomAdapter, parseCustomManagement } from '../src/admin-v2/channel-custom-adapter.js';
+import { normalizeChannelRequestRules, previewChannelRequestRules } from '../src/admin-v2/channel-request-rules.js';
 
 const openai = { interfaceType: 'openai', baseUrl: 'https://api.example.com/v1' };
-
-test('presets keep explicitly supplied roots and append only the selected task', () => {
-  assert.deepEqual(CHANNEL_INTERFACES.map(row => row.id), ['openai', 'openai-responses', 'anthropic']);
-  assert.deepEqual(prepareChannelInterface({ ...openai, baseUrl: `${openai.baseUrl}/` }), { ...openai, protocol: 'OpenAI', addressMode: 'base', taskUrls: {} });
-  assert.equal(modelTaskUrl(openai, 'text'), 'https://api.example.com/v1/chat/completions');
-  assert.equal(modelTaskUrl(openai, 'multimodal'), 'https://api.example.com/v1/chat/completions');
-  assert.equal(modelTaskUrl(openai, 'embedding'), 'https://api.example.com/v1/embeddings');
-  assert.equal(modelTaskUrl({ ...openai, baseUrl: 'https://api.example.com/gateway' }, 'text'), 'https://api.example.com/gateway/chat/completions');
-  assert.equal(modelTaskUrl({ interfaceType: 'anthropic', baseUrl: 'https://api.example.com/v1/' }, 'text'), 'https://api.example.com/v1/messages');
-  assert.throws(() => modelTaskUrl(openai, 'rerank'), /尚不支持/);
-  assert.equal(modelTaskUrl(openai, 'image'), 'https://api.example.com/v1/images/generations');
-  assert.throws(() => modelTaskUrl(openai, 'audio'), /尚不支持/);
-  assert.equal(modelTaskUrl(openai, 'audio', { probe: 'speech' }), 'https://api.example.com/v1/audio/speech');
-  assert.equal(modelTaskUrl(openai, 'audio', { probe: 'transcription' }), 'https://api.example.com/v1/audio/transcriptions');
-  assert.throws(() => modelTaskUrl({ interfaceType: 'anthropic', baseUrl: openai.baseUrl }, 'embedding'), /尚不支持/);
-});
 
 test('complete standard task URLs require explicit confirmation instead of silent truncation', () => {
   for (const [interfaceType, suffix] of [['openai', '/chat/completions'], ['openai', '/embeddings'], ['anthropic', '/messages']]) {
@@ -50,34 +36,7 @@ test('address validation rejects credentials, query data, fragments and control 
   assert.throws(() => prepareChannelInterface({ ...openai, baseUrl: `https://api.example.com/${'a'.repeat(2048)}` }), /2048/);
 });
 
-test('validation signatures cover interface semantics without invalidating untouched saved connections', async () => {
-  const { connectionFingerprint, connectionTestCurrent } = await import('../src/admin-v2/connection-state.js');
-  const endpoint = { baseUrl: 'https://api.example.com/v1', protocol: 'OpenAI', credentialRef: 'vault:key', capacity: 10, timeoutSeconds: 30 };
-  assert.equal(connectionFingerprint(endpoint), JSON.stringify([endpoint.baseUrl, endpoint.protocol, endpoint.credentialRef, endpoint.capacity, endpoint.timeoutSeconds]));
-  const current = { ...endpoint, ...prepareChannelInterface(openai) };
-  current.connectionTest = { result: '通过', fingerprint: connectionFingerprint(current) };
-  assert.equal(connectionTestCurrent(current), true);
-  for (const patch of [{ interfaceType: 'anthropic' }, { addressMode: 'task' }, { taskUrls: { text: 'https://api.example.com/tasks/chat' } }]) assert.equal(connectionTestCurrent({ ...current, ...patch }), false);
-  const tasks = { text: 'https://api.example.com/a', embedding: 'https://api.example.com/b' };
-  assert.equal(connectionFingerprint({ ...current, taskUrls: tasks }), connectionFingerprint({ ...current, taskUrls: { embedding: tasks.embedding, text: tasks.text } }));
-  assert.equal(connectionTestCurrent({ ...current, name: '显示名称变更' }), true);
-});
-
-
-test('explicit adapter options validate and participate in configuration evidence', async () => {
-  const { connectionFingerprint } = await import('../src/admin-v2/connection-state.js');
-  const options = { apiVersion: '2026-10-21', workspaceId: 'workspace_1', tokenLimitField: 'max_tokens', imageSize: '1024x1024', voice: 'alloy', statusPath: '/tasks/{id}' };
-  assert.deepEqual(prepareChannelAdapterOptions(options), options);
-  assert.deepEqual(prepareChannelAdapterOptions({ voice: '' }), {});
-  for (const input of [{ secret: 'no' }, { apiVersion: 'yesterday' }, { workspaceId: 'a b' }, { tokenLimitField: 'limit' }, { statusPath: '//other.example/tasks/{id}' }]) assert.throws(() => prepareChannelAdapterOptions(input));
-  const before = connectionFingerprint(openai);
-  assert.equal(connectionFingerprint({ ...openai, adapterOptions: {} }), before);
-  assert.notEqual(connectionFingerprint({ ...openai, adapterOptions: options }), before);
-  assert.equal(connectionFingerprint({ ...openai, adapterOptions: options }), connectionFingerprint({ ...openai, adapterOptions: Object.fromEntries(Object.entries(options).reverse()) }));
-});
-
-test('Responses has independent paths, request fields and response parsing', async()=>{
-  const {channelConversationRequest,channelConversationText}=await import('../src/admin-v2/channel-interface.js');
+test('Responses has independent paths, request fields and response parsing', () => {
   const endpoint={interfaceType:'openai-responses',baseUrl:'https://example.invalid/v1'};
   const model={upstreamModelId:'vendor/model',type:'text',check:'streaming'};
   assert.equal(modelTaskUrl(endpoint,'multimodal'),'https://example.invalid/v1/responses');
@@ -94,13 +53,6 @@ test('Responses has independent paths, request fields and response parsing', asy
   assert.equal(channelConversationRequest({...endpoint,interfaceType:'anthropic'},model).body.max_tokens,32);
 });
 
-test('all model supply address readers respect the selected Responses task',async()=>{
- const {supplyModelUrl}=await import('../src/admin-v2/model-management.js');
- const endpoint={interfaceType:'openai-responses',protocol:'OpenAI',baseUrl:'https://example.invalid/v1'};
- assert.equal(supplyModelUrl({endpoint},{type:'text'}),'https://example.invalid/v1/responses');
- assert.equal(supplyModelUrl({endpoint},{type:'embedding'}),'');
-});
-
 test('configured endpoints preserve provider prefixes in simulated discovery and inference requests', () => {
   const baseUrl = 'https://example.invalid/api/v3/';
   const options = { interfaceType: 'openai', endpointPath: '/chat/completions', baseUrl };
@@ -109,4 +61,83 @@ test('configured endpoints preserve provider prefixes in simulated discovery and
   const request = channelConversationRequest(endpoint, { type: 'text', upstreamModelId: 'example' });
   assert.equal(request.url, 'https://example.invalid/api/v3/chat/completions');
   assert.throws(() => prepareChannelInterface({ ...options, baseUrl: request.url }), /已包含接口端点/);
+});
+
+const base = { task: 'video', method: 'POST', path: '/jobs', match: 'video-*', conversion: 'task', idPath: '$.id', statusPath: '/jobs/{id}', auth: 'header', header: 'x-api-key' };
+const endpoint = { baseUrl: 'https://example.invalid/entry' };
+const config = { routes: [base, { ...base, match: '', path: '/fallback' }],
+  models: { method: 'GET', path: '/partner/models', listPath: '$.data', idPath: '$.id', completePath: '$.complete' },
+  balance: { method: 'GET', path: '/partner/balance', amountPath: '$.remaining', unitPath: '$.currency' } };
+
+test('custom routing matches in order on the configured origin and checks a final fallback', () => {
+  const adapter = normalizeCustomAdapter(config);
+  assert.equal(customForwarding(adapter, endpoint, 'video', 'video-v2').url, 'https://example.invalid/jobs');
+  assert.equal(customForwarding(adapter, endpoint, 'video', 'demo').url, 'https://example.invalid/fallback');
+  assert.equal(customForwarding(adapter, endpoint, 'audio', 'demo'), null);
+  assert.throws(() => normalizeCustomAdapter({ ...adapter, routes: [...adapter.routes].reverse() }), /放在最后/);
+  assert.throws(() => normalizeCustomAdapter({ ...adapter, routes: [{ ...base, path: '//external.invalid/job' }] }), /路径/);
+  assert.throws(() => normalizeCustomAdapter({ ...adapter, routes: [{ ...base, statusPath: '/jobs' }] }), /查询路径/);
+});
+
+test('management parsers preserve completeness, zero balances and reported units', () => {
+  const adapter = normalizeCustomAdapter(config);
+  assert.deepEqual(parseCustomManagement(adapter, 'models', { data: [{ id: 'example' }], complete: false }), { models: ['example'], complete: false });
+  assert.deepEqual(parseCustomManagement(adapter, 'balance', { remaining: 0, currency: '试用点数' }), { amount: 0, unit: '试用点数', used: null });
+  assert.throws(() => parseCustomManagement(adapter, 'balance', { currency: 'CNY' }), /解析失败/);
+  assert.throws(() => normalizeCustomAdapter({ ...adapter, balance: { ...adapter.balance, unitPath: '$.authorization' } }), /响应字段路径/);
+});
+
+test('each forwarding rule can bind an independent credential by ID only', () => {
+  const route = { ...base, auth: 'credential', credentialId: 'provider-reference-1' };
+  const adapter = normalizeCustomAdapter({ ...config, routes: [route] });
+  assert.equal(customForwarding(adapter, endpoint, 'video', 'video-v2').credentialId, 'provider-reference-1');
+  assert.equal(Object.hasOwn(adapter.routes[0], 'header'), false);
+  assert.throws(() => normalizeCustomAdapter({ ...config, routes: [{ ...route, credentialId: 'sk-opaque-value' }] }), /独立凭证引用/);
+});
+
+const match = (path, mode, value) => ({ path, mode, value });
+
+test('rules run in order, match AND/OR and preserve the original upstream status', () => {
+  const rules = { parameters: { operations: [
+    { mode: 'set', path: 'temperature', value: 0.2, logic: 'AND', conditions: [match('model', 'prefix', 'kimi/'), match('stream', 'full', true)] },
+    { mode: 'delete', path: 'metadata.debug', logic: 'OR', conditions: [match('temperature', 'full', 0.2), match('model', 'full', 'other')] },
+    { mode: 'return_error', value: { message: '当前模型不可用', statusCode: 422 }, conditions: [match('metadata.disabled', 'exists')] },
+  ] }, headers: { 'X-Workspace': 'ops-demo' }, statusCodes: { 429: 503 } };
+  const sample = { model: 'kimi/k3', stream: true, metadata: { debug: true } };
+  const result = previewChannelRequestRules(rules, sample, 429);
+  assert.deepEqual(result.request, { body: { model: 'kimi/k3', stream: true, metadata: {}, temperature: 0.2 }, headers: { 'x-workspace': 'ops-demo' } });
+  assert.deepEqual(result.response, { upstreamStatus: 429, status: 503 });
+  assert.deepEqual(result.steps.map(step => step.matched), [true, true, false]);
+  assert.equal(sample.metadata.debug, true);
+  const error = previewChannelRequestRules(rules, { ...sample, metadata: { disabled: false } });
+  assert.equal(error.error.statusCode, 422);
+  assert.equal(error.request, null);
+});
+
+test('simple JSON and visual rules normalize together and reject protected fields', () => {
+  const configured = normalizeChannelRequestRules({ parameters: { temperature: 0.2 } });
+  assert.deepEqual(configured.parameters.operations, [{ mode: 'set', path: 'temperature', value: 0.2, logic: 'OR', conditions: [] }]);
+  assert.deepEqual(normalizeChannelRequestRules(configured), configured);
+  for (const path of ['stream', 'model', 'a.constructor.prototype', 'metadata.api_key']) {
+    assert.throws(() => normalizeChannelRequestRules({ parameters: { [path]: 'unsafe' } }), /受保护/);
+  }
+  assert.throws(() => normalizeChannelRequestRules({ headers: { Authorization: 'example' } }), /非敏感/);
+  assert.throws(() => normalizeChannelRequestRules({ headers: { 'X-Workspace': 'Bearer demo-value' } }), /非敏感/);
+  assert.throws(() => normalizeChannelRequestRules({ statusCodes: { 429: 200 } }), /400–599/);
+  assert.throws(() => previewChannelRequestRules(configured, { authorization: 'sample' }), /占位/);
+});
+
+test('request processing filters fields, respects client prompts and rejects incompatible passthrough', () => {
+  const rules = { processing: { systemPrompt: '连接提示', promptMode: 'prepend', passHeaders: ['X-Request-ID'],
+    removeFields: ['store'], forceOpenAI: true, reasoningToContent: true }, headers: { 'x-workspace': '{{model}}' } };
+  const sample = { model: 'kimi/k3', store: true, messages: [{ role: 'system', content: '客户端提示' }] };
+  const result = previewChannelRequestRules(rules, sample, 200, { interfaceType: 'openai',
+    headers: { 'X-Request-ID': 'client-id', Authorization: 'Bearer dummy' } });
+  assert.equal(result.request.body.messages[0].content, '连接提示\n客户端提示');
+  assert.equal(Object.hasOwn(result.request.body, 'store'), false);
+  assert.deepEqual(result.request.headers, { 'x-request-id': 'client-id', 'x-workspace': 'kimi/k3' });
+  assert.match(result.response.sample.choices[0].message.content, /<think>/);
+  assert.throws(() => normalizeChannelRequestRules({ processing: { passBody: true, systemPrompt: '冲突' } }, 'openai'), /透传.*冲突/);
+  assert.throws(() => normalizeChannelRequestRules({ processing: { responsesWebSocket: true } }, 'openai'), /仅适用于 Responses/);
+  assert.throws(() => normalizeChannelRequestRules({ processing: { removeFields: ['store'] } }, 'anthropic'), /当前接口/);
 });

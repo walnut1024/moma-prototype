@@ -220,27 +220,25 @@
         </div>
       </div>
     </div>
+    <ExperienceProjectPicker ref="experienceProjectPicker" />
   </div>
 </template>
 
 <script setup>
 import { originUrl, pageUrl } from '@moma/shared'
-import { EMessage } from '@cmss-bfs/haloe'
-import { modelExperienceHref } from '@preview/market.js'
 import { opLink } from '@/utils/opLink'
 import { useAppConfig } from '@/utils/appConfig'
 import { onMounted, ref, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { getMaasGroup } from '@/api/modelSquare'
 import PoolPop from './poolPop.vue'
+import ExperienceProjectPicker from './experienceProjectPicker.vue'
 import store from '@/store'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 
-const { t } = useI18n()
 const config = useAppConfig()
 const { userInfo } = store.userStore
 const route = useRoute()
-const router = useRouter()
+const experienceProjectPicker = ref(null)
 const props = defineProps({
   modelInfo: Object,
   enableApiCall: Boolean,
@@ -299,9 +297,7 @@ const getDisabled = (model = props.modelInfo) => {
 }
 
 const onGoExp = (item, enableSearch = false) => {
-  const href = modelExperienceHref(item, { enableSearch })
-  if (href) window.open(href, '_blank', 'noopener')
-  else if (!getDisabled()) EMessage.warning(t('xaActivity.noModels'))
+  experienceProjectPicker.value.open(item, { enableSearch })
 }
 
 const onToHelp = (url) => {

@@ -223,7 +223,6 @@
               >{{ $t('explore.statisticsCenter.query') }}
             </e-button>
             <e-button
-              type="default"
               @click="onClickReset"
               >{{ $t('explore.statisticsCenter.reset') }}</e-button
             >

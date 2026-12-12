@@ -35,7 +35,7 @@ function serviceColumns(t, simulated = false, compact = false) {
     </span>,
   }];
   const idHelp = simulated
-    ? t('模拟行显示模型目录中的 ID，用于展示档位配置。', 'Sample rows show catalogue model IDs to illustrate the tier configuration.')
+    ? t('样例中的模型 ID 来自模型目录，未加入当前档位。', 'Sample model IDs come from the catalog and are not assigned to this tier.')
     : t(callLogFieldHelp.callId, 'The value callers send in the model field of a MoMA API request.');
   return [
     { title: t('模型服务名称', 'Model Service Name'), width: 170, render: (_, row) => name(row) },

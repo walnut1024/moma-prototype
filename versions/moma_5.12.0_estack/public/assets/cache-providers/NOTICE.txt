@@ -1,0 +1,4 @@
+lmcache-appicon.svg is the unmodified LMCache app icon from the official logo kit.
+Source: https://lmcache.ai/en/logo-usage/
+Artwork: Apache License 2.0. LMCache and its logo are trademarks of Tensormesh.
+The bundled LICENSE-LMCache.txt contains the artwork license.

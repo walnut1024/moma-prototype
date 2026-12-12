@@ -1,7 +1,7 @@
 import { enterpriseGrant } from './enterprise.js';
 import { activeCustomer, offerGrayTenants, offerStage, providerOffer, offerKey, salesCustomer, serviceCallsEnabled, serviceReferences } from '../service-access.mjs';
 import { tenantQuotaEnabled } from '../tenant-service-policy.mjs';
-import { internalSpace } from '../operating-space.mjs';
+import { allowsSpace, internalSpace } from '../operating-space.mjs';
 
 export const TENANT_SERVICE_LEVELS = ['L0','L1','L2','L3','L4','L5'];
 export const tenantModelHasTpm = model => ['text','multimodal','embedding','rerank'].includes(model?.type);
@@ -38,6 +38,50 @@ export function tenantModelRules(state, tenant, catalogue) {
     ? (grant.status==='生效中' ? grant.modelIds : [])
     : [...catalogue].filter(([,model])=>model.availability && !model.service).map(([id])=>id);
   return [...new Set(ids)].map(modelId=>({modelId,rpm:null,tpm:null}));
+}
+
+export function modelAuthorizationOrganizations(state) {
+  return state.tenants.filter(tenant => tenant.type !== '个人' && allowsSpace(state.spacePolicy, tenant));
+}
+
+export function modelAuthorizationScopes(state) {
+  const scopes = new Map();
+  for (const tenant of modelAuthorizationOrganizations(state)) {
+    const rules = tenantModelRules(state, tenant, tenantModelCatalogue(state, tenant.id));
+    for (const { modelId } of rules) {
+      const organizations = scopes.get(modelId) || [];
+      organizations.push(tenant);
+      scopes.set(modelId, organizations);
+    }
+  }
+  return scopes;
+}
+
+export function modelAuthorizationTransaction(state, { serviceId, organizationIds }, at, grantor) {
+  const service = state.marketModelServices.find(row => row.id === serviceId);
+  if (!service) throw Error('未找到模型服务');
+  const organizations = modelAuthorizationOrganizations(state);
+  const byId = new Map(organizations.map(tenant => [tenant.id, tenant]));
+  const selected = new Set(organizationIds);
+  if (selected.size !== organizationIds.length || organizationIds.some(id => byId.get(id)?.status !== '正常')) {
+    throw Error('请选择状态正常的组织，每个组织仅可选择一次。');
+  }
+  const changes = [];
+  for (const tenant of organizations.filter(tenant => tenant.status === '正常')) {
+    const rules = tenantModelRules(state, tenant, tenantModelCatalogue(state, tenant.id));
+    const present = rules.some(rule => rule.modelId === serviceId);
+    if (present === selected.has(tenant.id)) continue;
+    if (!present && (!service.listed || !service.independentService)) {
+      throw Error(service.independentService ? '模型服务启动后才可新增授权对象。' : '该模型服务由原授权方式管理。');
+    }
+    const modelAuthorizationAudit = { ...tenant.modelAuthorizationAudit };
+    if (present) delete modelAuthorizationAudit[serviceId];
+    else modelAuthorizationAudit[serviceId] = { grantedAt: new Date(at).toISOString(), grantedBy: grantor };
+    const modelRules = present ? rules.filter(rule => rule.modelId !== serviceId)
+      : [{ modelId: serviceId, rpm: null, tpm: null }, ...rules];
+    changes.push({ type: 'update', collection: 'tenants', id: tenant.id, changes: { modelRules, modelAuthorizationAudit } });
+  }
+  return changes.length ? { label: '配置模型授权', changes } : null;
 }
 
 export function tenantServiceTransaction(state, action, at = Date.now(), grantor) {

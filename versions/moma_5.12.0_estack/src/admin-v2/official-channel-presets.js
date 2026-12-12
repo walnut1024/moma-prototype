@@ -1,5 +1,4 @@
 import { MOMA_PROVIDER } from './moma-provider.js';
-import momaReferences from '../data/moma-channel-references.json' with { type: 'json' };
 
 const checkedAt = '2026-11-12';
 
@@ -55,13 +54,3 @@ export const OFFICIAL_CHANNEL_PRESETS = [
       chat('deepseek-flash', 'DeepSeek-V4.1-Flash-1017', ['图片'], 393216, { tools: true }),
     ], { existingProvider: ['provider-deepseek-official', 'deepseek-official'] }),
 ];
-
-export const MOMA_BUILTIN_MODELS = [
-  ...OFFICIAL_CHANNEL_PRESETS.find(row => row.code === MOMA_PROVIDER.code).models,
-  ...momaReferences.map(row => ({
-    ...row,
-    id: `official-${MOMA_PROVIDER.code}-${(row.upstreamModelId || row.modelId).toLowerCase()}`,
-    sourceCheckedAt: '2026-11-13',
-    profile: { documentation: momaDocumentation(row.name) },
-  })),
-].sort((a, b) => b.listedAt.localeCompare(a.listedAt));

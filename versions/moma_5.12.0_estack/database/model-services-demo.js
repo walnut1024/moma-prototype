@@ -76,7 +76,7 @@ export async function initializeModelServicesDemo(db, now = Date.now()) {
   const stamp = { createdAt:timestamp, updatedAt:timestamp, revision:1 };
   const health = { result:'通过', source:'local-preview', testedAt:timestamp, operator:'模型运营' };
   const provider = { ...stamp, id:providerId, code:providerId, name:providerName, status:'已启用', sourceType:'selfHosted',
-    description:'本地预览专用模型连接', apiKeys:[], catalogModelIds:[], catalogModels:[], catalogConnections:[] };
+    description:'用于模型服务测试的连接', apiKeys:[], catalogModelIds:[], catalogModels:[], catalogConnections:[] };
   const entries = pending.map(row => JSON.parse(row.sample));
   const endpoints = new Map([...new Set(entries.map(row => row.group))].map(group => {
     const id = 'preview-model-endpoint-' + group;

@@ -3,6 +3,7 @@ import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { MODEL_TYPES, SERVICE_MODEL_TYPES } from '../src/admin-v2/model-management.js';
 import { GROUP_UPSTREAM_MODEL_LIMIT, MAX_BATCH_MODEL_SERVICES, MAX_GROUP_UPSTREAM_MODELS, MAX_SERVICE_PRIORITY_GROUPS, MODEL_ID_LOCKED,
   SERVICE_PRIORITY_GROUP_LIMIT, servicePriorityGroups } from '../src/admin-v2/model-services-new.js';
+import { compatibleServiceProtocols, modelServiceProtocolIssue, serviceProtocolCoverage } from '../src/admin-v2/model-service-protocols.js';
 import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
 import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
 import { modelCategory } from '../src/model-types.mjs';
@@ -24,6 +25,8 @@ const conflict = () => fail(409, 'REVISION_CONFLICT', '其他页面已更新模�
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
 const validCallId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value);
+const sameProtocols = (a, b) => Array.isArray(a) && Array.isArray(b)
+  && a.length === b.length && b.every(protocol => a.includes(protocol));
 const exposedRow = row => {
   const { modelId: _modelId, modelName: _modelName, modelDetails: _modelDetails, ...service } = JSON.parse(row.record_json);
   return { ...service, revision: row.revision };
@@ -148,7 +151,7 @@ export async function inspectNewModelService(db, id) {
   return { revision: row.revision, marketLinked, marketListed, stopIssue, deleteIssue, sale };
 }
 
-export async function changeNewModelService(db, actor, command, key) {
+export async function changeNewModelService(db, actor, command, key, { beforeCommit } = {}) {
   const { action, id, revision, row, operationId, expectedSale = null } = command;
   if (!['save', 'import', 'delete'].includes(action) || !isResourceId(id, 'model-service')
     || !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER
@@ -204,6 +207,15 @@ export async function changeNewModelService(db, actor, command, key) {
       || (config.type && config.type !== 'other' && !Object.hasOwn(types, config.type)) || !Array.isArray(row.channels)
       || typeof row.listed !== 'boolean' || (row.contextPaused !== undefined && typeof row.contextPaused !== 'boolean')) invalid('模型服务基本信息无效');
     if (before && config.callId !== before.callId) invalid(MODEL_ID_LOCKED);
+    const protocols = before ? before.protocols : imported ? undefined : row.protocols;
+    if (before && row.protocols !== undefined && !sameProtocols(row.protocols, protocols)) {
+      invalid('服务协议创建后不可修改');
+    }
+    const protocolService = { protocols, type: config.type ?? before?.type };
+    if (!imported && (!before || protocols !== undefined)) {
+      const issue = modelServiceProtocolIssue(protocols, protocolService.type);
+      if (issue) invalid(issue);
+    }
     if (!before) {
       const collision = await db.prepare(`SELECT 1 FROM new_model_services WHERE call_id=?
         UNION ALL SELECT 1 FROM offers WHERE id=? LIMIT 1`).bind(config.callId,config.callId).first();
@@ -278,24 +290,36 @@ export async function changeNewModelService(db, actor, command, key) {
       }
     }
     const previousChannels = new Map(before?.channels.map(channel => [channel.id, channel]));
+    const protocolTypeChanged = protocols && before && modelCategory(protocolService.type) !== modelCategory(before.type);
     const verify = channels.filter(channel => {
       const saved = previousChannels.get(channel.id);
       return !saved || saved.channelId !== channel.channelId || saved.fingerprint !== channel.fingerprint
-        || saved.simulated !== channel.simulated || !saved.enabled && channel.enabled;
+        || saved.simulated !== channel.simulated || channel.enabled && (!saved.enabled || protocolTypeChanged);
     });
-    const releaseChanged = row.listed && (!before?.listed || JSON.stringify(channels) !== JSON.stringify(before.channels));
+    const releaseChanged = row.listed && (!before?.listed || protocolTypeChanged || JSON.stringify(channels) !== JSON.stringify(before.channels));
     if (releaseChanged || (!imported && verify.length)) {
       const workspace = await loadModelWorkspace(db, actor, { simulation: false });
-      const candidates = registeredServiceUpstreams(workspace);
-      const usable = channel => !channel.simulated && candidates.some(candidate =>
-        candidate.id === channel.channelId && !candidate.reason && channelFingerprint(candidate) === channel.fingerprint);
+      const candidates = new Map(registeredServiceUpstreams(workspace).map(candidate => [candidate.id, candidate]));
+      const usableSource = channel => {
+        const candidate = candidates.get(channel.channelId);
+        return !channel.simulated && candidate && !candidate.reason && channelFingerprint(candidate) === channel.fingerprint ? candidate : null;
+      };
       for (const channel of imported ? [] : verify) {
         if (channel.simulated) {
+          if (protocols) invalid('请关联与服务协议匹配的已登记上游模型');
           if (!['1', '2', '3'].some(index => channel.channelId === 'mock-service-channel:' + id + ':' + index)
-            || channel.fingerprint !== channel.channelId) invalid('模拟连接无效');
-        } else if (!usable(channel)) invalid('上游模型不可用，请更新连接配置');
+            || channel.fingerprint !== channel.channelId) invalid('连接无效，请重新选择连接');
+        } else {
+          const source = usableSource(channel);
+          if (!source) invalid('上游模型不可用，请更新连接配置');
+          if (protocols && !compatibleServiceProtocols(protocolService, source).length) invalid('上游模型与服务协议不匹配');
+        }
       }
-      if (releaseChanged && !channels.some(channel => channel.enabled && usable(channel))) invalid('请先关联并启用测试通过的上游模型');
+      if (releaseChanged) {
+        const sources = channels.filter(channel => channel.enabled).map(usableSource).filter(Boolean);
+        if (!sources.length) invalid('请先关联并启用测试通过的上游模型');
+        if (protocols && !serviceProtocolCoverage(protocolService, sources)) invalid('请为每种服务协议关联并启用测试通过的上游模型');
+      }
     }
     if (imported && (!Number.isFinite(Date.parse(row.createdAt)) || typeof row.createdBy !== 'string' || !row.createdBy
       || (row.grants !== undefined && (!Array.isArray(row.grants) || row.grants.some(grant => !object(grant) || typeof grant.tenantId !== 'string')))
@@ -303,6 +327,7 @@ export async function changeNewModelService(db, actor, command, key) {
       || (row.batch != null && !object(row.batch)))) invalid('浏览器原有记录格式无效');
     const history = imported ? row : before;
     next = { id, ...config, listed: row.listed, channels,
+      ...(protocols !== undefined && { protocols, ...(config.type === undefined && before?.type !== undefined && { type: before.type }) }),
       ...(priorities !== undefined && { priorityGroups: groups }),
       ...(before?.controlledOfferId && { controlledOfferId:before.controlledOfferId }),
       routingCustom, failoverCustom, ...(failover && { failover: failoverValues(failover) }),
@@ -320,6 +345,8 @@ export async function changeNewModelService(db, actor, command, key) {
   }
 
   const response = { id, row: next ? exposedRow({ record_json:JSON.stringify(next), revision:revision+1 }) : null };
+  const queued = await beforeCommit?.({ before, next, label, autoPauseSale: cascade.length > 0 });
+  if (queued) return queued;
   try {
     await db.batch([
       db.prepare('INSERT INTO operations(id,actor_id,session_id,idempotency_key,command,request_hash,expected_commit_seq,http_status,response_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
@@ -328,7 +355,8 @@ export async function changeNewModelService(db, actor, command, key) {
       ...cascade,
       db.prepare('INSERT INTO audit_events(id,operation_id,entity_type,entity_id,action,diff_json,created_at,record_json) VALUES(?,?,?,?,?,?,?,?)')
         .bind(resourceId('audit-event'), operationId, 'new-model-service', id, label,
-          JSON.stringify({ before: revision || null, after: next ? revision + 1 : null }), at, JSON.stringify(serviceAudit(before, next, actor, label))),
+          JSON.stringify({ before: revision || null, after: next ? revision + 1 : null,
+            ...(!before && next?.protocols && { protocols: next.protocols }) }), at, JSON.stringify(serviceAudit(before, next, actor, label))),
     ]);
   } catch (error) {
     if (String(error).includes('session_invalid')) fail(401, 'SESSION_EXPIRED', '会话已失效');
@@ -343,7 +371,7 @@ export async function changeNewModelService(db, actor, command, key) {
   return response;
 }
 
-export async function batchCreateNewModelServices(db, actor, command, key) {
+export async function batchCreateNewModelServices(db, actor, command, key, { beforeCommit } = {}) {
   const { operationId, rows } = command;
   if (!Array.isArray(rows) || !rows.length || rows.length > MAX_BATCH_MODEL_SERVICES) {
     invalid(`每批请选择 1–${MAX_BATCH_MODEL_SERVICES} 个上游模型`);
@@ -371,7 +399,7 @@ export async function batchCreateNewModelServices(db, actor, command, key) {
   const upstreams = new Map(registeredServiceUpstreams(workspace).map(source => [source.id, source]));
   const connections = new Set();
   const at = Date.now();
-  const records = rows.map(({ id, name, callId, sourceId, fingerprint, type, note, description }) => {
+  const records = rows.map(({ id, name, callId, sourceId, fingerprint, type, note, description, protocols }) => {
     const source = upstreams.get(sourceId);
     if (!source || source.reason || channelFingerprint(source) !== fingerprint) {
       fail(409, 'REVISION_CONFLICT', `模型 ID「${callId}」关联的上游模型不可用或配置已变更，请重新核对`);
@@ -384,13 +412,18 @@ export async function batchCreateNewModelServices(db, actor, command, key) {
       description: typeof description === 'string' ? description.trim() : description,
     }, { type: editable.type, note: editable.note, description: editable.description });
     if (config.type && !Object.hasOwn(types, config.type)) invalid('请选择有效的模型类型');
+    const modelType = config.type ?? (Object.hasOwn(types, sourceType) ? sourceType : '');
+    const issue = modelServiceProtocolIssue(protocols, modelType);
+    if (issue) invalid(`模型 ID「${callId}」：${issue}`);
+    if (!sameProtocols(protocols, rows[0].protocols)) invalid('本批模型服务请选择相同的服务协议');
+    if (!serviceProtocolCoverage({ protocols, type: modelType }, [source])) invalid(`模型 ID「${callId}」关联的上游模型与服务协议不匹配`);
     const channel = readFields({
       id: resourceId('service-channel'), channelId: source.id,
       name: source.sourceName || source.name || source.endpoint.name,
       provider: source.provider.name, upstreamId: source.upstreamModelId, fingerprint,
     }, channelText);
     return {
-      id, name, callId, type: config.type ?? (Object.hasOwn(types, sourceType) ? sourceType : ''),
+      id, name, callId, type: modelType, protocols,
       note: config.note ?? '', description: config.description ?? '',
       listed: false, channels: [{ ...channel, enabled: true, priority: 0, weight: 100 }],
       priorityGroups: [0], routingCustom: false, failoverCustom: false,
@@ -412,9 +445,11 @@ export async function batchCreateNewModelServices(db, actor, command, key) {
   }
 
   const response = { rows: records.map(row => ({ ...row, revision: 1 })) };
-  const label = '创建模型服务';
+  const label = '批量创建模型服务';
+  const queued = await beforeCommit?.({ before: [], next: records, label });
+  if (queued) return queued;
   const audits = records.map(row => ({
-    id: resourceId('audit-event'), serviceId: row.id, ...serviceAudit(null, row, actor, label),
+    id: resourceId('audit-event'), serviceId: row.id, protocols: row.protocols, ...serviceAudit(null, row, actor, label),
   }));
   try {
     await db.batch([
@@ -424,7 +459,8 @@ export async function batchCreateNewModelServices(db, actor, command, key) {
         SELECT json_extract(value,'$.id'),json_extract(value,'$.callId'),1,value,?,0 FROM json_each(?)`)
         .bind(at, JSON.stringify(records)),
       db.prepare(`INSERT INTO audit_events(id,operation_id,entity_type,entity_id,action,diff_json,created_at,record_json)
-        SELECT json_extract(value,'$.id'),?,'new-model-service',json_extract(value,'$.serviceId'),?,'{"before":null,"after":1}',?,value FROM json_each(?)`)
+        SELECT json_extract(value,'$.id'),?,'new-model-service',json_extract(value,'$.serviceId'),?,
+          json_object('before',null,'after',1,'protocols',json_extract(value,'$.protocols')),?,json_remove(value,'$.protocols') FROM json_each(?)`)
         .bind(operationId, label, at, JSON.stringify(audits)),
     ]);
   } catch (error) {

@@ -41,7 +41,7 @@
       </section>
       <div class="budget-footer">
         <p v-if="budgetError" class="form-error" role="alert">{{ budgetError }}</p>
-        <e-button type="primary" :disabled="saving" @click="saveBudget">保存预算</e-button>
+        <e-button type="primary" :disabled="saving" @click="saveBudget">{{ budgetNeedsApproval ? '提交审批' : '保存预算' }}</e-button>
       </div>
     </e-form>
     <e-form v-else-if="canEditBudget" class="budget-form" label-position="top" @submit.prevent="saveBudget">
@@ -76,6 +76,7 @@
 
 <script setup>
 import { computed, getCurrentInstance, reactive, ref, watch } from 'vue'
+import { limitIncreased, tenantApprovalApplies } from '../tenant-preview/approvals.js'
 import ProjectBudgetStatus from './ProjectBudgetStatus.vue'
 import { budgetSummary, canManage, DEFAULT_BUDGET_THRESHOLD, money } from './demo'
 import { PROJECT_BUDGET_PERIODS as periods, millionTokens, projectTokenBudget } from '../../src/project-token-budget.mjs'
@@ -99,6 +100,17 @@ const budget = computed(() => props.project ? budgetSummary(props.state, props.p
 const tokenBudget = computed(() => Object.hasOwn(props.project || {}, 'tokenBudget') || !props.project?.spendBudget)
 const usedTokens = computed(() => props.state.projectBudgets?.[props.project.id]?.tokens)
 const tokenFields = reactive({ limit: '', period: 'total', tpm: '', rpm: '', dailyBatchLimit: '' })
+const budgetNeedsApproval = computed(() => {
+  if (!canEditBudget.value || !tokenBudget.value || !tenantApprovalApplies('project-budget', props.project?.id)) return false
+  const current = props.project.tokenBudget
+  try {
+    const next = projectTokenBudget(tokenFields)
+    return (current?.period || 'total') !== (next?.period || 'total') ||
+      ['limit', 'tpm', 'rpm', 'dailyBatchLimit'].some(field => limitIncreased(current?.[field], next?.[field]))
+  } catch {
+    return false
+  }
+})
 const saving = ref(false)
 let version, initial
 const budgetDraft = () => JSON.stringify(tokenBudget.value ? tokenFields : [budgetEnabled.value, budgetAmount.value, stopAt.value, hardStop.value])
@@ -165,7 +177,13 @@ async function applyBudget(project, type, next) {
   saving.value = true
   budgetError.value = ''
   try {
-    await updateWorkspaceProject(project.id, type, next, version)
+    const result = await updateWorkspaceProject(project.id, type, next, version)
+    if (result.cancelled) return
+    if (result.approval) {
+      loadDraft()
+      proxy.$Message.success('预算变更已提交审批')
+      return
+    }
     version = currentWorkspaceVersion()
     initial = budgetDraft()
     proxy.$Message.success('预算已保存')

@@ -50,7 +50,6 @@ function assertNoSecrets(value) {
   }
 }
 export const channelDrafts = state => state.modelOnboardings.filter(row => row.kind === 'supplier-channel' && row.status === '配置中');
-export const channelDraftReferences = draft => draft.kind === 'supplier-channel' && draft.status === '配置中' ? draft.rows.map(row => row.libraryId).filter(Boolean) : [];
 export function channelDraftIssue(state, draft) {
   let provider;
   try {
@@ -144,7 +143,6 @@ export function directoryDiscoveryReceipt(result) {
   });
   return { models, source: 'mock', complete: result.complete };
 }
-
 
 export function channelOnboardingTransaction(state, { operation, data = {} }) {
   const now = new Date().toISOString(), finish = (label, objectId, changes) => ({ type: 'batch', label, objectId, changes });
@@ -275,7 +273,7 @@ export function channelOnboardingTransaction(state, { operation, data = {} }) {
       return finish('跟踪接入测试任务', operationId, [update('endpoints', endpoint.id, { serverTestJobs: [...jobs.filter(row => row.operationId !== operationId && (!batchId || row.batchId !== batchId)), record] })]);
     }
     const batch = data.batch, job = jobs.find(row => row.batchId === batch?.id);
-    if (batch?.source !== 'mock') throw new Error('此原型仅接收内置测试任务结果');
+    if (batch?.source !== 'mock') throw new Error('仅支持内置测试任务的结果');
     if (!job || batch.channelId !== job.serverChannelId || batch.providerId !== provider.id || !Array.isArray(batch.items) || !['completed', 'cancelled', 'interrupted'].includes(batch.status)) throw new Error('请选择已完成的已知测试任务');
     if (job.receivedAt) return finish('接入测试结果已记录', batch.id, []);
     if (batch.items.length !== job.associationIds.length || new Set(batch.items.map(item => item.model?.associationId)).size !== batch.items.length) throw new Error('测试回执模型集合与原提交不一致');

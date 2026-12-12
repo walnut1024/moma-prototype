@@ -18,6 +18,14 @@ const navigationPaths = {
   'logs': 'M4 1.5h5.5l3.7 3.7v7.6a1.7 1.7 0 0 1-1.7 1.7H4a1.7 1.7 0 0 1-1.7-1.7V3.2A1.7 1.7 0 0 1 4 1.5Zm5.25 1.4v2.55h2.55L9.25 2.9ZM4.6 7.1v1.2h6.3V7.1H4.6Zm0 2.8v1.2h4.8V9.9H4.6Z',
   'gateway': 'M3 5.5h2.1a1 1 0 0 1 1 1v.8h1.1V4h2.9V2.7a1 1 0 0 1 1-1H13a1 1 0 0 1 1 1v2.6a1 1 0 0 1-1 1h-1.9a1 1 0 0 1-1-1H8.6v5.4h1.5a1 1 0 0 1 1-1H13a1 1 0 0 1 1 1v2.6a1 1 0 0 1-1 1h-1.9a1 1 0 0 1-1-1V12H7.2V8.7H6.1v.8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z',
   'global-routing': 'M6.6 1.3h2.8l.35 1.6 1.1.63 1.56-.48 1.4 2.43-1.2 1.1v1.27l1.2 1.12-1.4 2.42-1.56-.48-1.1.63-.35 1.6H6.6l-.35-1.6-1.1-.63-1.56.48-1.4-2.42 1.2-1.12V6.58l-1.2-1.1 1.4-2.43 1.56.48 1.1-.63zM8 5.15a2.15 2.15 0 1 0 0 4.3 2.15 2.15 0 1 0 0-4.3Z',
+  'organization-analysis': 'M2.2 4.3h3.2V2h5.2v2.3h3.2V14H2.2V4.3Zm1.5 2v1.3h1.6V6.3H3.7Zm0 3v1.3h1.6V9.3H3.7Zm7-3v1.3h1.6V6.3h-1.6Zm0 3v1.3h1.6V9.3h-1.6ZM7 11v3h2v-3H7Z',
+  'provider-analysis': 'M2 3.2c0-.7.5-1.2 1.2-1.2h9.6c.7 0 1.2.5 1.2 1.2v3.4c0 .7-.5 1.2-1.2 1.2H3.2C2.5 7.8 2 7.3 2 6.6V3.2Zm2.2 1v1.4h1.4V4.2H4.2Zm3 0v1.4h4.6V4.2H7.2ZM2 9h12v3.8c0 .7-.5 1.2-1.2 1.2H3.2c-.7 0-1.2-.5-1.2-1.2V9Zm2.2 1.7v1.4h1.4v-1.4H4.2Zm3 0v1.4h4.6v-1.4H7.2Z',
+  'model-analysis': 'M2.8 8h2a.8.8 0 0 1 .8.8v4.4a.8.8 0 0 1-.8.8h-2a.8.8 0 0 1-.8-.8V8.8a.8.8 0 0 1 .8-.8Zm4.2-6h2a.8.8 0 0 1 .8.8v10.4a.8.8 0 0 1-.8.8H7a.8.8 0 0 1-.8-.8V2.8A.8.8 0 0 1 7 2Zm4.2 3h2a.8.8 0 0 1 .8.8v7.4a.8.8 0 0 1-.8.8h-2a.8.8 0 0 1-.8-.8V5.8a.8.8 0 0 1 .8-.8Z',
+  'enterprise-model-prices': 'M8 1.4c2.1 1.3 4 1.9 5.5 2.2v4.1c0 3.2-2.1 5.5-5.5 6.9-3.4-1.4-5.5-3.7-5.5-6.9V3.6C4 3.3 5.9 2.7 8 1.4Zm2.2 4.5L7.3 8.8 5.8 7.3l-1 1 2.5 2.5 3.9-3.9-1-1Z',
+  'cost-center': 'M3.5 4 11 2.2a1 1 0 0 1 1.2 1V4H3.5Zm0 1h8.8A1.7 1.7 0 0 1 14 6.7v.7h-3.1a2 2 0 0 0 0 4H14v.9a1.7 1.7 0 0 1-1.7 1.7H3.5A1.5 1.5 0 0 1 2 12.5v-6A1.5 1.5 0 0 1 3.5 5ZM11 8.5h3v1.8h-3a.9.9 0 0 1 0-1.8Z',
+  'error-analysis': 'M7 2.2a1.2 1.2 0 0 1 2 0l5.6 9.6c.5.8-.1 1.8-1.1 1.8h-11c-1 0-1.6-1-1.1-1.8L7 2.2Zm.25 3.2v4.1h1.5V5.4h-1.5ZM8 10.45a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z',
+  'ops-monitoring': 'M2 2.5h12v8.7H8.8v1.3H12V14H4v-1.5h3.2v-1.3H2V2.5Zm2.3 5.8 1.1 1L7 7.4l1.7 1.2L12 5.5l-1.1-1L8.6 6.7 6.8 5.5 4.3 8.3Z',
+  'legacy-traffic': 'M2 3.3h3V2h2v1.3h7v1.4H7V6H5V4.7H2V3.3Zm0 4h7V6h2v1.3h3v1.4h-3V10H9V8.7H2V7.3Zm0 4h4V10h2v1.3h6v1.4H8V14H6v-1.3H2v-1.4Z',
 };
 
 const demoNavigationPaths = {
@@ -37,11 +45,11 @@ const controlPaths = {
 
 export default function AdminNavigationIcon({ name, fallback: Fallback }) {
   const control = controlPaths[name];
-  const path = control || (demoNavigationPaths[name]) || navigationPaths[name];
+  const path = control || demoNavigationPaths[name] || navigationPaths[name];
   if (!path) return <Fallback size={16} aria-hidden="true"/>;
   return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"
     fill={control ? 'none' : 'currentColor'} stroke={control ? 'currentColor' : 'none'}
     fillRule="evenodd" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path}/>
+    <path d={path} vectorEffect="non-scaling-stroke"/>
   </svg>;
 }

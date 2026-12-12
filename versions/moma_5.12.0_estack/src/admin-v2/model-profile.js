@@ -3,11 +3,9 @@ const field = (key, label, kind = 'text', placeholder = '待确认') => ({ key, 
 export const MODEL_SUMMARY_MAX_LENGTH = 5000;
 export const ARCHITECTURE_OPTIONS = [['Dense', 'Dense（稠密）'], ['MoE', 'MoE（混合专家）'], ['Diffusion', 'Diffusion（扩散）'], ['Autoregressive', 'Autoregressive（自回归）'], ['Hybrid', 'Hybrid（混合架构）'], ['Other', '其他架构']];
 export const LICENSE_OPTIONS = [['Apache-2.0', 'Apache 2.0'], ['MIT', 'MIT'], ['BSD-3-Clause', 'BSD 3-Clause'], ['CC-BY-4.0', 'CC BY 4.0'], ['CC-BY-NC-4.0', 'CC BY-NC 4.0'], ['Proprietary', '专有协议'], ['Custom', '服务商自定义协议']];
-export const LANGUAGE_OPTIONS = ['中文', '中文繁体', '英文', '日文', '韩文', '法文', '德文', '西班牙文', '葡萄牙文', '俄文', '阿拉伯文', '印地文', '越南文', '泰文', '印尼文', '粤语'];
 export const INPUT_MODALITY_OPTIONS = ['文本', '图片', '音频', '视频'];
 export const OUTPUT_MODALITY_OPTIONS = INPUT_MODALITY_OPTIONS;
 export const RESULT_TYPE_OPTIONS = ['生成文本', '结构化数据', '向量', '相关性分数', '排序结果'];
-export const SCENARIO_OPTIONS = ['客服', '办公', '编程', '知识检索', '内容创作', '教育', '数据分析'];
 export const TASK_OPTIONS = {
   text: ['对话', '文本生成', '代码生成', '文本理解与提取', '翻译', '图像理解', '视频理解'],
   multimodal: ['图像理解', '视频理解', '对话', '文本生成', '代码生成'],
@@ -196,15 +194,4 @@ export function normalizeServiceModel(state, data, existing, allowIncompleteProf
   const context=amount ? Number(amount) * (data.contextUnit==='M'?1048576:1024) : null;
   if(amount && (!/^\d+(?:\.\d+)?$/.test(amount) || !Number.isSafeInteger(context) || context<=0)) throw new Error('上下文须为正数，换算后的 Token 数必须为有效整数');
   return {name,modelId,type:data.type,maker:author,description:text(data.description,'模型简介',1000,!allowIncompleteProfile),usageUnit:existing?.usageUnit,profile:{...existing?.profile,...(data.tasks?{tasks: [...new Set(data.tasks)]}:{}),author,releaseDate,inputModalities,outputModalities:outputs.filter(value=>INPUT_MODALITY_OPTIONS.includes(value)),resultTypes:outputs.filter(value=>!INPUT_MODALITY_OPTIONS.includes(value))},capabilities:{...existing?.capabilities,context}};
-}
-
-export function modelKeySpecs(model) {
-  const profile = modelProfileDraft(model), specs = [];
-  const add = (label, value, unit = '') => { if (value != null && value !== '') specs.push({ label, value: String(value), unit }); };
-  if (['text', 'multimodal'].includes(model.type)) { add('上下文', model.capabilities?.context, 'Token'); add('最大输出', model.capabilities?.output, 'Token'); }
-  if (['image', 'video'].includes(model.type)) { add('分辨率', profile.resolutions); if (model.type === 'video') add('最长生成', profile.maxDuration, '秒'); else add('单次生成', profile.imageLimit, '张'); }
-  if (model.type === 'audio') { add('语言', profile.languages?.join('、')); add('音色', profile.voices); add('音频上限', profile.maxDuration, '秒'); add('文本上限', profile.maxCharacters, '字符'); }
-  if (model.type === 'embedding') { add('向量维度', profile.dimensions); add('最大输入', profile.maxInput, 'Token'); }
-  if (model.type === 'rerank') { add('候选文档', profile.documentLimit, '篇'); add('单篇文档', profile.documentTokens, 'Token'); }
-  return specs.slice(0, 2);
 }

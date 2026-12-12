@@ -20,6 +20,7 @@ import { canMutate } from './state-transaction';
 import { isInfrastructurePage } from './navigation.mjs';
 import { changeInfrastructure, INFRASTRUCTURE_STORAGE, infrastructurePages, readInfrastructure } from './infrastructure-state';
 import { readInferenceDemoInfrastructure } from './inference-demo-infrastructure.js';
+import { monitoringRoute } from './standalone-monitoring.mjs';
 import resourceArtwork from './xa28-artwork/inference-resources.png';
 import backendArtwork from './xa28-artwork/inference-backends.png';
 import benchmarkArtwork from './xa27-artwork/modelObservationRealtimePerformance.png';
@@ -245,7 +246,7 @@ function saveFile({ name, content, type }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function InfrastructurePage({ pageId, state, params, navigate, dirtyRef, dispatch, conflict, workspaceTabs,
+export default function InfrastructurePage({ pageId, state, params, navigate, dirtyRef, dispatch, conflict, renderWorkspaceTabs,
   inferenceDemo = false, interactiveDemo = false, demoInfrastructure, changeDemoInfrastructure }) {
   const t = useChannelText();
   const headingId = useId();
@@ -332,6 +333,9 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     actorName: state.admins.find(account => account.id === state.adminSession?.accountId)?.name,
   };
   const records = { ...shared, ...(source ?? emptyRecords) };
+  const workspaceTabs = renderWorkspaceTabs?.({
+    clusters: state.clusters.length, 'ops-nodes': source?.['ops-nodes']?.length, 'ops-gpus': source?.['ops-gpus']?.length,
+  });
   const rows = records[pageId] ?? [];
   const tabs = page.tabs ?? [];
   const activeTab = tabs[tab];
@@ -490,6 +494,17 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
   };
   const runAction = (action, row, opener) => {
     if (readOnlyDemo && changesInfrastructure(action)) return;
+    if (action.panel === 'monitor' && pageId === 'ops-cache-acceleration') {
+      navigate(monitoringRoute('cache', { clusterId: row.clusterId, cacheId: row.id }));
+      return;
+    }
+    if (action.panel === 'metrics' && (pageId === 'ops-nodes' || pageId === 'ops-gpus')) {
+      navigate(monitoringRoute('worker', {
+        clusterId: row.clusterId, workerId: pageId === 'ops-nodes' ? row.id : row.nodeId,
+        gpuId: pageId === 'ops-gpus' ? row.id : undefined,
+      }));
+      return;
+    }
     if (action.deployModelFile) {
       if (canDeployFile) setFileDeployment({ id:row.id, opener, left:window.scrollX, top:window.scrollY });
       return;
@@ -698,8 +713,9 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     onClick: () => runBatch(action), type: action.danger ? 'danger' : undefined }));
 
   return <div className={`admin-page-stack infra-page${backendLayout ? ' xa28-inference-backends' : ''}${benchmarkLayout ? ' xa28-inference-benchmark' : ''}${modelFilesLayout ? ' xa28-inference-files' : ''}`}>
-    <AdminPageHeading title={<span id={headingId}>{standalone && selectedDetail ? labelOf(selectedDetail) : t(page.title)}</span>}
-      description={description} artwork={presentation?.artwork}>
+    <AdminPageHeading title={<span id={headingId}>{standalone && selectedDetail ? labelOf(selectedDetail) : workspaceTabs ? t('资源管理', 'Resource Management') : t(page.title)}</span>}
+      description={workspaceTabs && !standalone ? t('管理集群、节点和 GPU。', 'Manage clusters, nodes, and GPUs.') : description}
+      artwork={presentation?.artwork}>
       {standalone ? <Button onClick={closeDetail}>{t('返回列表')}</Button> : !page.actionsInToolbar && !benchmarkLayout && pageActions}
     </AdminPageHeading>
     {storageError && <Banner type="danger" closeIcon={null} description={t(storageError)}/>}

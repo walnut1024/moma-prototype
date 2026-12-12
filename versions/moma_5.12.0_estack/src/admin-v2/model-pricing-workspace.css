@@ -31,12 +31,83 @@
   font-size: 12px;
 }
 .sp-sale-items { padding: 12px 18px; }
-.sp-detail-header h1 { margin: 0; color: var(--xa24-title); font-size: 16px; line-height: 24px; font-weight: 600; }
-.sp-detail-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sp-sale-row-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.sp-commercial-sale-row-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  justify-items: start;
+  gap: 12px;
+}
+.sp-commercial-sale-row-actions > :nth-child(3) { justify-self: end; }
+.sp-detail-facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .sp-detail-facts dt { font-size: 12px; line-height: 18px; }
 @media (max-width: 1100px) { .sp-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .sp-detail-facts { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) { .sp-filters > :is(.haloe-input-wrapper, span:has(> .haloe-input-wrapper)) { flex-basis: 100%; } }
+
+.sp-listing-dialog { display: grid; gap: 16px; }
+.sp-listing-dialog p { margin: 0; }
+.sp-listing-service {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f6f8fb;
+  color: #3e3f43;
+  overflow-wrap: anywhere;
+}
+.sp-listing-service strong { color: #0f0f10; font-size: 16px; line-height: 24px; }
+.sp-listing-scope { display: grid; gap: 6px; }
+.sp-listing-scope strong {
+  justify-self: start;
+  padding: 4px 12px;
+  border: 1px solid #e1e5ee;
+  border-radius: 4px;
+  background: #f6f8fb;
+  font-weight: 500;
+}
+.sp-listing-checks { padding: 12px 16px; border: 1px solid #e1e5ee; border-radius: 8px; }
+.sp-listing-checks h3 { margin: 0 0 4px; color: #0f0f10; font-size: 14px; line-height: 20px; font-weight: 600; }
+.sp-listing-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.sp-authorization-filters {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.sp-authorization-filters > :has(.haloe-input) { width: min(255px, 100%); }
+.sp-authorization-filters .xa24-select-host { width: min(168px, 100%); }
+.sp-listing-check-error { color: #e63a2e; overflow-wrap: anywhere; }
+.sp-authorization-empty { color: #7d7e87; }
+.sp-listing-cost {
+  padding: 4px 16px;
+  border-inline-start: 2px solid #f2a005;
+  border-radius: 4px;
+  background: #f6f8fb;
+  color: #3e3f43;
+}
+.sp-internal-price-fields, .sp-price-history-version { display: grid; gap: 12px; min-width: 0; }
+.sp-internal-price-item, .sp-price-history-version {
+  padding: 16px;
+  border: 1px solid #e7e9ef;
+  border-radius: 8px;
+}
+.sp-internal-price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.sp-internal-price-grid > .admin-form-field { padding: 0; }
+.sp-internal-price-grid > :last-child { grid-column: 1 / -1; }
+.sp-internal-price-grid .xa24-select-host { width: 100%; }
+@media (max-width: 560px) {
+  .sp-internal-price-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 .ss-change-form { display: grid; gap: 16px; min-width: 0; }
 .ss-change-time-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

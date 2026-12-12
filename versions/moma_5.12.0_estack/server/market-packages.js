@@ -45,7 +45,7 @@ export async function addPackageOrders(db,state,tenant,operationId,items,availab
       billingType:product.coding?'coding':'plan',modelIds:[...new Set(eligible.map(row=>row.serviceModelId))],
       factorSnapshot:Object.fromEntries(product.modelIds.map(modelId=>[modelId,factors.get(modelId).rules])),
       amount:Number(config.price),entitlement:Number(config.quota)*10000,quotaUnit:'Token',used:0,status:'生效中',
-      createdAt,expiresAt:packageExpiry(config,now),timeline:['模拟订单创建','权益发放'],
+      createdAt,expiresAt:packageExpiry(config,now),timeline:['订单创建','权益发放'],
     };
   });
   return {...state,orders:[...orders,...state.orders],ledger:[...orders.map(order=>({

@@ -5,7 +5,7 @@ import { AdminModal } from './AdminOverlay';
 import AdminPageHeading from './AdminPageHeading';
 import { openLogin } from '../login-navigation.mjs';
 import { useSiteConfigSnapshot } from '../useSiteConfig';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { AgreementContent } from '../components/SiteAgreementLinks';
 import { agreementHref } from '../agreement-route.mjs';
 import { agreementWithDefault, defaultAgreement } from '../default-site-terms.mjs';
@@ -83,14 +83,17 @@ export default function SiteAgreementsEditor({ dirtyRef, readOnly }) {
     setError(null);
     try {
       const saved = await cloudAdminRequest('/site-agreements', {
-        method: 'POST', signal: controller.signal, body: { expectedRevision: published.revision, agreements: changes },
+        method: 'POST', operationId: crypto.randomUUID(), signal: controller.signal,
+        body: { expectedRevision: published.revision, agreements: changes },
       });
       if (controller.signal.aborted) return;
       setPublished(saved);
       setDraft(null);
       Toast.success('协议已保存');
     } catch (issue) {
-      if (!controller.signal.aborted) setError(issue);
+      if (controller.signal.aborted) return;
+      if (issue.code === 'APPROVAL_SUBMITTED') setDraft(null);
+      else if (!approvalSubmissionHandled(issue)) setError(issue);
     } finally {
       operation.current = null;
       if (!controller.signal.aborted) setBusy(false);

@@ -30,7 +30,7 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
   const control = (key, heading, children) => <div className="ua-statistics-field" data-filter={key}>
     <span className="ua-statistics-field-label" id={id + key}>{t(heading)}</span>{children}
   </div>;
-  return <Card className="ua-statistics-filters" padding={16}>
+  const formPanel = <Card className="ua-statistics-filters" padding={16}>
     <form onSubmit={event => { event.preventDefault(); if (days) onApply(draft); }}>
       {live ? <div className="ua-statistics-live">
         <span>数据截至 {new Date(clock).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}（北京时间）</span>
@@ -78,18 +78,21 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
             onChange={project => change({ scope: { ...draft.scope, project } })}/>)}
         </>}
       </div>}
-      <div className="ua-statistics-actions">
-        <div className="ua-statistics-actions-start">
-          {views}
-          {!live && <Button size="small" theme="borderless" aria-expanded={context}
-            icon={<ChevronDown size={14} aria-hidden="true"/>} onClick={() => setContext(value => !value)}>{t('组织与项目')}</Button>}
-          {details}
-        </div>
-        {!live && <div className="ua-statistics-actions-end">
+      {!live && <div className="ua-statistics-actions">
+        <div className="ua-statistics-actions-end">
           <Button htmlType="submit" type="primary" theme="solid" disabled={!days}>{t('查询')}</Button>
           <Button onClick={() => setDraft(onReset())}>{t('重置')}</Button>
-        </div>}
-      </div>
+        </div>
+      </div>}
     </form>
   </Card>;
+  return <>
+    {formPanel}
+    <div className="ua-statistics-adjacent">
+      {views}
+      {!live && <Button size="small" theme="borderless" aria-expanded={context}
+        icon={<ChevronDown size={14} aria-hidden="true"/>} onClick={() => setContext(value => !value)}>{t('组织与项目')}</Button>}
+      {details}
+    </div>
+  </>;
 }

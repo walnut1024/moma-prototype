@@ -5,17 +5,6 @@ const textInterfaces = new Map([
 ]);
 const chatPath = '/v1/chat/completions';
 
-export function publicRouteAddress(path, baseUrl = import.meta.env?.VITE_MOMA_API_BASE_URL ?? 'http://xxxx') {
-  if (!baseUrl || !path.startsWith('/v1/')) return '';
-  try {
-    const url = new URL(baseUrl.trim());
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return '';
-    return url.href.replace(/\/+$/, '').replace(/\/v1$/, '') + path;
-  } catch {
-    return '';
-  }
-}
-
 export function forwardingInterfaces(model, nativeRoutes) {
   return ['text', 'multimodal'].includes(model.type)
     ? [...textInterfaces].map(([path, label]) => ({path, label}))
@@ -28,13 +17,6 @@ export function forwardingDirection(path, upstreamPath) {
     return textInterfaces.get(path) + ' → ' + textInterfaces.get(upstreamPath);
   }
   return '';
-}
-
-export function forwardingChoices(path, targets) {
-  return [path, ...(path !== chatPath && textInterfaces.has(path) ? [chatPath] : [])].map(upstreamPath => ({
-    upstreamPath, label: forwardingDirection(path, upstreamPath),
-    target: targets.find(row => row.path === upstreamPath),
-  }));
 }
 
 export function normalizeForwarding(rows) {

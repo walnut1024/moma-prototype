@@ -1,138 +1,9 @@
 <template>
-  <div
-    ref="modelSquareRef"
+  <main
     class="model-square"
+    :aria-label="$t('explore.modelSquare.title')"
     @scroll="onScroll"
   >
-    <div class="model-top">
-      <div class="page-content">
-        <div class="top-title">
-          <h1 class="market-title">{{ $t('explore.modelSquare.title') }}</h1>
-          <div class="featured-controls">
-            <button
-              type="button"
-              class="show-guide-wrap"
-              :aria-expanded="!hideStatus"
-              aria-controls="market-featured-models"
-              @click="handleHideOrDisplay"
-            >
-              <e-icon :type="hideStatus ? 'chevron-down' : 'chevron-up'" />
-              {{ showHideModelTips }}
-            </button>
-            <div
-              v-show="!hideStatus"
-              class="featured-pagination"
-            >
-              <button
-                type="button"
-                class="featured-arrow"
-                :aria-label="$t('explore.modelSquare.previousFeaturedModel')"
-                :disabled="!canCarouselPrev"
-                @click="onCarouselPrev"
-              >
-                <e-icon type="chevron-left" />
-              </button>
-              <button
-                type="button"
-                class="featured-arrow"
-                :aria-label="$t('explore.modelSquare.nextFeaturedModel')"
-                :disabled="!canCarouselNext"
-                @click="onCarouselNext"
-              >
-                <e-icon type="chevron-right" />
-              </button>
-            </div>
-          </div>
-        </div>
-        <div
-          v-show="!hideStatus"
-          id="market-featured-models"
-          class="selected-model-section"
-        >
-          <div class="selected-model-wrap">
-            <div
-              class="selected-model-track"
-              :style="carouselTrackStyle"
-            >
-              <div
-                v-for="(item, index) in selectedModelList"
-                :key="item.name"
-                class="selected-model-item"
-                :style="{ flex: `0 0 ${carouselItemWidth}%` }"
-              >
-                <button
-                  type="button"
-                  class="selected-model-card"
-                  :tabindex="index >= carouselIndex && index < carouselIndex + visibleCount ? 0 : -1"
-                  @click="onClickGoDetail(item)"
-                >
-                  <img
-                    :src="item.img2x"
-                    alt=""
-                  />
-                  <span class="selected-model-copy">
-                    <strong class="selected-model-name">{{ item.name }}</strong>
-                    <span
-                      v-if="modelTypeGenerateMap[item.type]"
-                      class="selected-model-type"
-                    >
-                      {{ modelTypeGenerateMap[item.type] }}
-                    </span>
-                    <span class="selected-model-link">
-                      {{ $t('explore.modelSquare.viewDetail') }}
-                      <span aria-hidden="true">↗</span>
-                    </span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- <div class="label-list">
-          class="filter-item"
-          v-for="item in leftFilterList"
-          :key="item.label"
-        >
-          <div class="filter-title">
-            <e-tooltip
-              v-if="item.label === 'operate'"
-              :max-width="330"
-              theme="light"
-              placement="top-start"
-            >
-              <template #content>
-                Function Call：{{ $t('explore.modelSquare.functionCallTooltip1') }}<br />
-                {{ $t('explore.modelSquare.webSearch') }}：{{ $t('explore.modelSquare.webSearchTooltip') }}
-              </template>
-              <div class="title dashed">{{ item.title }}</div>
-            </e-tooltip>
-            <div
-              v-else
-              class="title"
-            >
-              {{ item.title }}
-            </div>
-          </div>
-          <div class="tag">
-            <div
-              :class="`tag-item ${selectedFilterList.some((tag) => tag.type === item.label) ? '' : 'selected'}`"
-              @click="onClearLabelTag(item.label)"
-            >
-              {{ $t('explore.modelSquare.all') }}
-            </div>
-            <div
-              :class="`tag-item ${item.label} ${tag.selected ? 'selected' : ''}`"
-              v-for="(tag, index) in item.tags"
-              :key="index"
-              @click="onClickTag(tag)"
-            >
-              {{ tag.name }}
-            </div>
-          </div>
-        </div>
-      </div> -->
-      </div>
-    </div>
     <div class="page-content card-operate">
       <div class="market-filters">
         <button
@@ -536,9 +407,9 @@
             v-if="modelList.length"
           >
             <div
-              v-for="(item, index) in modelList"
+              v-for="item in modelList"
               class="model-item"
-              :key="index"
+              :key="item.modelId || item.name"
             >
               <ModelCard
                 :model-item="item"
@@ -554,7 +425,6 @@
                 @openMarketModal="openMarketModal"
                 @openForbiddenModal="openForbiddenModal"
                 @apiCall="onApiCall(item)"
-                @model-enabled="onModelEnabled"
               />
             </div>
           </div>
@@ -614,11 +484,11 @@
       ref="apiMoveModalRef"
       @updateKnown="updateKnown"
     />
-  </div>
+  </main>
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref, computed, nextTick } from 'vue'
+import { onMounted, reactive, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getDomainTypeLabel } from '@moma/shared'
 
@@ -642,8 +512,7 @@ import {
   queryTokenRemain,
   queryExperienceStatus,
   closeForbiddenRemind,
-  queryAudioExperienceStatus,
-  queryHotModel
+  queryAudioExperienceStatus
 } from '@/api/experience'
 import MarketingInstructionModal from '../newExperienceCenter/components/marketingInstruction.vue'
 import ForbiddenReasonModal from '../newExperienceCenter/components/ForbiddenModal.vue'
@@ -660,16 +529,6 @@ import modelInputIcon from '@/assets/img/experience/modelInput.svg'
 import modelOutputIcon from '@/assets/img/experience/modelOutput.svg'
 import modelProviderIcon from '@/assets/img/experience/modelProvider.svg'
 import modelFuncIcon from '@/assets/img/experience/modelFunc.svg'
-import firstBgIcon from '@/assets/img/experience/firstBg.png'
-import firstBg2xIcon from '@/assets/img/experience/firstBg2x.png'
-import firstBg3xIcon from '@/assets/img/experience/firstBg3x.png'
-import secondBgIcon from '@/assets/img/experience/secondBg.png'
-import secondBg2xIcon from '@/assets/img/experience/secondBg2x.png'
-import secondBg3xIcon from '@/assets/img/experience/secondBg3x.png'
-import thirdBgIcon from '@/assets/img/experience/thirdBg.png'
-import thirdBg2xIcon from '@/assets/img/experience/thirdBg2x.png'
-import thirdBg3xIcon from '@/assets/img/experience/thirdBg3x.png'
-import forthBgIcon from '@/assets/img/experience/forthBg.png'
 import filterIcon from '@/assets/img/modelSquare/filter.png'
 
 const route = useRoute()
@@ -721,77 +580,6 @@ const leftFilterList = ref([
   //   ]
   // }
 ])
-// 生成类型映射（模型能力维度，与领域类型 domainType 不同源）；领域类型回显走 @moma/shared modelDomain 注册表
-const modelTypeGenerateMap = {
-  TEXT: t('explore.modelSquare.textGeneration'),
-  IMAGE: t('explore.modelSquare.imageGeneration'),
-  AUDIO: t('explore.modelSquare.audioGeneration'),
-  VIDEO: t('explore.modelSquare.videoGeneration'),
-  MULTIMODEL: t('explore.modelSquare.multimodalGeneration')
-}
-
-// 精选模型背景图：按返回顺序依次使用，超出预设数量则回退到最后一张
-const modelBgList = [
-  { imgIcon: firstBgIcon, img2x: firstBg2xIcon, img3x: firstBg3xIcon },
-  { imgIcon: secondBgIcon, img2x: secondBg2xIcon, img3x: secondBg3xIcon },
-  { imgIcon: thirdBgIcon, img2x: thirdBg2xIcon, img3x: thirdBg3xIcon },
-  { imgIcon: forthBgIcon, img2x: forthBgIcon, img3x: forthBgIcon } // forthBg 暂无 2x/3x 变体，回退 1x
-]
-// 精选模型卡片：初始为空，接口返回后按实际数量动态填充
-const selectedModelList = ref([])
-
-// ===== 精选模型轮播 =====
-// 宽屏显示 3 个，窄屏减少列数，保持卡片文字可读
-const carouselIndex = ref(0)
-const visibleCount = ref(3) // 当前可见数量
-// 总数为响应式：接口返回后 selectedModelList 长度变化时自动重算
-const modelTotalCount = computed(() => selectedModelList.value.length)
-
-const computeVisibleCount = () => {
-  const width = modelSquareRef.value?.clientWidth ?? 0
-  visibleCount.value = width < 620 ? 1 : width < 960 ? 2 : 3
-  // 重置越界的 index
-  if (carouselIndex.value > carouselMaxIndex.value) {
-    carouselIndex.value = carouselMaxIndex.value
-  }
-}
-// 最大可偏移数：可见数 ≥ 总数时为 0（按钮全置灰），否则为「总数 - 可见数」向上取整
-const carouselMaxIndex = computed(() => {
-  if (visibleCount.value >= modelTotalCount.value) return 0
-  return Math.ceil(modelTotalCount.value - visibleCount.value)
-})
-const canCarouselPrev = computed(() => carouselIndex.value > 0)
-const canCarouselNext = computed(() => carouselIndex.value < carouselMaxIndex.value)
-// 每张卡片占轨道宽度的百分比
-const carouselItemWidth = computed(() => 100 / visibleCount.value)
-// 轨道位移百分比
-const carouselTrackStyle = computed(() => ({
-  transform: `translateX(-${carouselIndex.value * carouselItemWidth.value}%)`
-}))
-const onCarouselPrev = () => {
-  if (!canCarouselPrev.value) return
-  carouselIndex.value--
-}
-const onCarouselNext = () => {
-  if (!canCarouselNext.value) return
-  carouselIndex.value++
-}
-let onWinResize = null
-onMounted(() => {
-  nextTick(() => {
-    computeVisibleCount()
-  })
-  onWinResize = () => computeVisibleCount()
-  window.addEventListener('resize', onWinResize)
-})
-onBeforeUnmount(() => {
-  if (onWinResize) {
-    window.removeEventListener('resize', onWinResize)
-    onWinResize = null
-  }
-})
-
-const modelSquareRef = ref(null)
 const filterContainer = ref(null)
 const selectedFilterList = ref([])
 const modelList = ref([])
@@ -831,7 +619,6 @@ const enableApiCall = ref(false)
 const tokenNum = ref(0)
 const showApiHelp = ref(false)
 const searchKey = ref('')
-const hideStatus = ref(true)
 const filterVisible = ref(false)
 const selectedFilterText = ref(t('explore.modelSquare.recentlyUpdated'))
 
@@ -864,10 +651,6 @@ const paramsDropdownListRef = computed(() => {
   }
   return result
 })
-const showHideModelTips = computed(() =>
-  hideStatus.value ? t('explore.modelSquare.showFeaturedModels') : t('explore.modelSquare.hideFeaturedModels')
-)
-
 const isVoice = ref(false)
 const keywordSearched = ref('')
 // 判断列表是否有过滤条件，用于展示推荐模型卡片
@@ -894,11 +677,6 @@ const onApiCall = (modelItem) => {
       scrollToApiCall: '1'
     }
   })
-}
-// 项目管理员开通/关闭后仅更新对应卡片状态，保留当前筛选、搜索与滚动位置。
-const onModelEnabled = ({ name, enabled }) => {
-  const target = modelList.value.find((item) => item.modelName === name || item.name === name)
-  if (target) target.previewEnabled = enabled
 }
 const onPageChange = (page) => {
   pageInfo.offset = page
@@ -964,11 +742,6 @@ const onReleaseFilter = () => {
 const onWelcomeFilter = () => {
   sortType.value = 'hot'
   onRefresh()
-}
-
-// show or hide model tips
-const handleHideOrDisplay = () => {
-  hideStatus.value = !hideStatus.value
 }
 
 const onClickDropdownItem = (action) => {
@@ -1184,7 +957,7 @@ const queryList = (type) => {
             ...vendorTags,
             { text: item.modelFamily || '', type: 'model-series' },
             { text: item.modelParams?.toUpperCase() || '', type: 'params' },
-            { text: item.subscribeRequired ? t('explore.modelSquare.paid') : t('explore.modelSquare.free'), type: 'price' },
+            ...(!item.sample ? [{ text: t(item.subscribeRequired ? 'explore.modelSquare.paid' : 'explore.modelSquare.free'), type: 'price' }] : []),
             // { text: item.modelAccuracy || '', type: 'accuracy' },
             { text: getContextSizeKLabel(item.contextSize) || '', type: 'contentSize' }
           ],
@@ -1346,51 +1119,7 @@ const onScroll = (event) => {
   }
 }
 
-const onClickGoDetail = (item) => {
-  router.push({
-    name: 'modelDetail',
-    query: {
-      modelName: item.name,
-      modelId: item.modelIds?.[0] || '',
-      poolId: route.query.poolId // ← 补上这个
-    }
-  })
-}
-
 onMounted(() => {
-  const body = {
-    pageNo: 1,
-    pageSize: 4,
-    keyword: '',
-    labels: [],
-    domainTypes: [],
-    modelFamilies: [],
-    modelParams: [],
-    heatSortOrder: 'DESC',
-    modelDateSortOrder: null,
-    // modelAccuracies: getFilterNames('accuracy'),
-    contextSizeMin: null,
-    contextSizeMax: null,
-    // 模型输入/输出/服务商：tag.name 为展示名，需取 tag.value（接口实际值）
-    inputFormats: [],
-    outputFormats: [],
-    providerNames: [],
-    subscribeRequired: null
-  }
-  queryHotModel('GLOBAL', body).then((res) => {
-    // 按接口返回的实际数量动态填充卡片，返回几个展示几个
-    const rows = res?.dataRows || []
-    selectedModelList.value = rows.map((row, index) => {
-      const bg = modelBgList[index] || modelBgList[modelBgList.length - 1]
-      return {
-        ...bg,
-        name: row.modelName || '',
-        type: row.domainType || ''
-      }
-    })
-    // 数据更新后总数可能变小，重置 index 避免越界
-    carouselIndex.value = 0
-  })
   queryModelFamilies().then((res) => {
     const priorityLabels = ['DeepSeek', '豆包', 'Kimi', 'MiniMax', 'GLM', '腾讯混元']
     const priorityItems = []
@@ -1503,7 +1232,7 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .model-square {
-  height: calc(100vh - 50px);
+  height: 100%;
   overflow-y: auto;
   position: relative;
   isolation: isolate;
@@ -1535,71 +1264,6 @@ onMounted(() => {
     padding: 0 24px;
     box-sizing: border-box;
     width: 100%;
-  }
-  .model-top {
-    padding-top: 24px;
-    .top-title {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      min-height: 36px;
-      margin-bottom: 20px;
-    }
-    .market-title {
-      margin: 0;
-      color: #1f1f21;
-      font-size: 24px;
-      font-weight: 600;
-      line-height: 32px;
-    }
-    .top-tip {
-      font-size: 14px;
-      color: #3e3f43;
-      margin-bottom: 24px;
-    }
-    .label-list {
-      .filter-item {
-        display: flex;
-        margin-bottom: 10px;
-        margin-top: 16px;
-      }
-      .filter-title {
-        min-width: 82px;
-        text-align: left;
-        font-size: 14px;
-        .title {
-          color: #7d7e87;
-        }
-      }
-      .dashed {
-        border-bottom: 1px dashed #7d7e87;
-      }
-      .tag {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        width: fit-content;
-        word-break: break-all;
-
-        .tag-item {
-          padding: 4px 8px;
-          width: fit-content;
-          border-radius: 4px;
-          cursor: pointer;
-          color: #3e3f43;
-          &:hover {
-            color: #4787ff;
-          }
-          &.selected {
-            font-weight: 500;
-            color: #1a6aff;
-            background: #dce8ff;
-          }
-        }
-      }
-    }
   }
   .model-sort {
     &.sticky {
@@ -2030,11 +1694,6 @@ onMounted(() => {
 }
 @media (min-width: 1660px) {
   .model-square {
-    .model-top {
-      .label-list {
-        max-width: 1440px;
-      }
-    }
     .model-sort {
       max-width: 1440px;
       padding: 0;
@@ -2138,13 +1797,12 @@ onMounted(() => {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  padding-block-start: 24px;
   margin-bottom: 16px;
 }
 
 .market-filters,
-.market-search,
-.featured-controls,
-.featured-pagination {
+.market-search {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2165,15 +1823,19 @@ onMounted(() => {
   }
 }
 
+@media (max-width: 560px) {
+  .model-square .page-content { padding-inline: 16px; }
+  .market-search { flex-basis: 100%; }
+  .market-search-input { min-inline-size: 0; }
+}
+
 .market-count {
   color: #626d81;
   font-size: 12px;
   white-space: nowrap;
 }
 
-.market-control,
-.show-guide-wrap,
-.featured-arrow {
+.market-control {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2189,9 +1851,7 @@ onMounted(() => {
   cursor: pointer;
 }
 
-.market-control:hover,
-.show-guide-wrap:hover,
-.featured-arrow:not(:disabled):hover {
+.market-control:hover {
   background: #f3f5f9;
 }
 
@@ -2200,115 +1860,6 @@ onMounted(() => {
   background: #eff1f7;
 }
 
-.show-guide-wrap {
-  border-color: transparent;
-}
-
-.featured-arrow {
-  width: 32px;
-  min-height: 32px;
-  padding: 0;
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-}
-
-.selected-model-section {
-  margin-bottom: 20px;
-}
-
-.selected-model-wrap {
-  overflow: hidden;
-  margin-inline: -10px;
-}
-
-.selected-model-track {
-  display: flex;
-  transition: transform 0.3s ease;
-}
-
-.selected-model-item {
-  box-sizing: border-box;
-  min-width: 0;
-  padding-inline: 10px;
-}
-
-.selected-model-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: 160px;
-  padding: 16px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 16px;
-  background: #26324f;
-  color: #fff;
-  text-align: start;
-  cursor: pointer;
-
-  &::before {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(90deg, rgba(16, 22, 52, 0.66), rgba(16, 22, 52, 0.18));
-    content: '';
-  }
-
-  &:hover {
-    box-shadow: 0 8px 28px rgba(33, 72, 145, 0.12);
-  }
-
-  &:focus-visible {
-    outline-offset: -3px;
-  }
-
-  img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.selected-model-copy {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  width: 100%;
-}
-
-.selected-model-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.selected-model-type {
-  padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 12px;
-  background: rgba(16, 22, 52, 0.22);
-  font-size: 12px;
-  line-height: 19px;
-}
-
-.selected-model-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
 </style>
 
 <style lang="scss">

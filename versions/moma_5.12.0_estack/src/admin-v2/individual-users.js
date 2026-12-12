@@ -1,5 +1,4 @@
 import { normalizeMemberPhone, memberPhoneError } from '../organization-data.mjs';
-import { initialPersonalData } from '../mock/application-data.js';
 import { enterpriseDisplayValue, validateDemoAdminCode } from './enterprise.js';
 import { accountDataSource, isManagedCustomerAccount } from './account-data-source.js';
 
@@ -16,11 +15,6 @@ export function filterIndividualAccounts(state, { q = '', status = '', source = 
     return (!status || account.tenant.status === status) && (!source || accountDataSource(account.tenant) === source) &&
       [account.tenant.id, account.tenant.ownerId, account.user?.phone, individualName(account)].some(value => String(value || '').toLowerCase().includes(query));
   }).sort((a, b) => String(b.user?.registeredAt || '').localeCompare(String(a.user?.registeredAt || '')) || a.tenant.id.localeCompare(b.tenant.id));
-}
-
-// Explicit browser-local phone-registration fixtures; these are not real identities.
-export function individualSeed() {
-  return initialPersonalData();
 }
 
 export function individualTransaction(state, command, actor = state.currentRole) {
@@ -78,6 +72,5 @@ export function individualTransaction(state, command, actor = state.currentRole)
   } else throw new Error('不支持的个人组织操作');
   return { type: 'batch', objectId: tenant.id, label: operation === 'edit' ? '编辑个人组织资料' : data.status === '停用' ? '冻结个人组织' : '解冻个人组织', changes };
 }
-
 
 export const individualFreezeScope = ids => 'individual:batch-freeze:' + [...ids].sort().join(',');

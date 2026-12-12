@@ -1,7 +1,8 @@
 <template>
   <aside v-if="route.name !== 'welcome' || !isEnterprise" class="tenant-rail" :class="{ collapsed }">
     <div v-if="!collapsed" class="tenant-rail-title">{{ $t('xaSidebar.console') }}</div>
-    <ProjectNav :collapsed="collapsed" />
+    <GlobalNav v-if="route.name === 'tenantApprovalSettings'" :collapsed="collapsed" />
+    <ProjectNav v-else :collapsed="collapsed" />
     <div class="tenant-rail-footer">
       <e-tooltip v-if="langSwitchEnabled" :content="languageLabel" theme="light" placement="top-start" transfer>
         <button type="button" class="tenant-rail-control" :aria-label="languageLabel" @click="toggleLanguage">
@@ -24,11 +25,13 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { EMessage } from '@cmss-bfs/haloe'
 import LangSwitch from '@moma/shared/src/components/LangSwitch.vue'
 import { getCurrentLocale, setLocale, t } from '@/i18n'
 import { useAppConfig } from '@/utils/appConfig'
 import { useRoute } from 'vue-router'
 import ProjectNav from '@workspace/ProjectNav.vue'
+import GlobalNav from '@workspace/GlobalNav.vue'
 import { isEnterprise } from '@workspace/workspaceNavigation'
 
 const collapseStorageKey = `moma:xa27:${import.meta.env.BASE_URL}:nav-collapsed`
@@ -37,9 +40,14 @@ const collapseLabel = computed(() => t(collapsed.value ? 'xaSidebar.expand' : 'x
 const languageLabel = computed(() => t('xaSidebar.switchLanguage'))
 const langSwitchEnabled = computed(() => useAppConfig().features?.enableLanguageSwitch !== false)
 
-function toggleLanguage() {
+async function toggleLanguage() {
   const next = getCurrentLocale() === 'en-US' ? 'zh-CN' : 'en-US'
-  setLocale(next)
+  try {
+    if (!await setLocale(next)) return
+  } catch {
+    EMessage.error(t('request.networkError'))
+    return
+  }
   const url = new URL(window.location.href)
   if (url.protocol === 'file:') {
     localStorage.setItem('xa25-preview-language', next)

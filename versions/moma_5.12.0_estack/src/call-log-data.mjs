@@ -1,6 +1,5 @@
 import { shanghaiDate } from './shanghai-date.mjs';
 export { shanghaiDate } from './shanghai-date.mjs';
-import mockConfig from './mock/catalogues.json' with {type:'json'};
 import { usagePreset } from "./admin-v2/usage-analysis.js";
 import { maskApiKey } from './api-key-utils.mjs';
 import { modelTypeLabel } from './model-types.mjs';
@@ -12,12 +11,6 @@ export const logStatuses = {
   500: ['服务异常', 'Service.InternalError', '建议稍后重试；若持续失败，请将 Request ID 提供给管理员排查。'],
   504: ['上游超时', 'Service.UpstreamTimeout', '请稍后重试，或将 Request ID 提供给管理员排查上游响应。'],
 };
-
-// Prototype records are dated relative to the preview day so recent-date filters remain useful.
-export function createLogRecords(today = shanghaiDate()) {
-  const config=mockConfig['call-log-data.mjs'],shift=Date.parse(today)-Date.parse(config.anchorDate);
-  return structuredClone(config.initialRecords).map(row=>({...row,time:shanghaiDate(new Date(Date.parse(row.time.slice(0,10)+'T00:00:00+08:00')+shift))+row.time.slice(10)}));
-}
 
 export function logPeriod(range, today = shanghaiDate()) {
   return usagePreset({ '1': 'today', yesterday:'yesterday', '7':'7d', '30':'30d' }[range], Date.parse(`${today}T12:00:00+08:00`));

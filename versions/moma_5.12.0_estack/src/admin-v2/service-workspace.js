@@ -1,7 +1,7 @@
 import { offerKey, providerOffer } from '../service-access.mjs';
 import { modelOperationsView } from '../mock/model-data.js';
-import { modelSupplies, activeSupplyPrice, activeSupplySalePrice, priceItems, supplyModelUrl, publicationChecks } from './model-management.js';
-import { catalogueChannels, channelUrl, channelBlockReason, channelFingerprint } from './provider-channels.js';
+import { priceItems } from './model-management.js';
+import { catalogueChannels, channelBlockReason } from './provider-channels.js';
 import { MOMA_PROVIDER } from './moma-provider.js';
 import { cataloguePurchasePrice } from './provider-catalogue-pricing.js';
 import { activeChannelProcurement } from './channel-change-management.js';
@@ -27,11 +27,6 @@ export function serviceNameInUse(state, name, currentId) {
     !model.deletedAt && model.id !== currentId && serviceDisplayName(model)?.trim().toLowerCase() === key));
 }
 
-export function serviceConfiguration(state,model) {
-  const issues=publicationChecks(state,model,{technical:true}).filter(check=>!check.passed),setupIssues=issues.filter(check=>check.tab!=='platform');
-  return {label:!model.serviceMode?'未配置':setupIssues.length?'待配置':issues.length?'待验证':model.callsEnabled?'已启用':'可启用',issues,setupIssues};
-}
-
 export function serviceConfigurationTarget(model,check) {
   if (check.tab==='basic') return {page:'model-templates',view:'template',template:model.templateId || model.id,materialMode:'edit'};
   if (check.tab==='pricing' && (model.serviceMode!=='provider' || providerOffer(model,check.providerId)?.callId)) {
@@ -39,18 +34,10 @@ export function serviceConfigurationTarget(model,check) {
   }
   return null;
 }
-export function serviceSupplyRows(state, model) {
-  if (!['standard','provider'].includes(model.serviceMode)) return [];
-  return modelSupplies(state, model.id).map(supply => {
-    const channel = supply.provider && catalogueChannels(state, supply.provider, supply.catalogueModelId || supply.upstreamModelId).find(item => item.endpointId === supply.endpointId && item.upstreamModelId === supply.upstreamModelId);
-    return { ...supply, channelId: channel ? serviceChannelId(channel) : supply.channelId || supply.endpointId, channelName: channel?.name || supply.endpoint?.name || '连接待配置', url: channel ? channelUrl(supply.provider, channel) : supplyModelUrl(supply, model), cost: channel?.managed ? {items:serviceChannelCosts(channel)} : activeSupplyPrice(state, supply.id), sale: activeSupplySalePrice(state, model.id, supply.id) };
-  }).sort((a,b) => String(a.provider?.name).localeCompare(String(b.provider?.name), 'zh-CN'));
-}
 export function availableServiceChannels(state, provider, catalogueModelId) {
   if (!provider || provider.deletedAt) return [];
   return catalogueChannels(state, provider, catalogueModelId).map(channel => ({ ...channel, reason: channelBlockReason(provider, channel) }));
 }
-export const serviceChannelRevision = channel => JSON.stringify([channelFingerprint(channel), channel.pricing, channel.enabled, channel.health]);
 export const serviceChannelId = channel => channel.managed ? channel.id : channel.endpoint.endpointId || channel.endpointId;
 export function serviceChannelCosts(channel, at = Date.now()) {
   const version = activeChannelProcurement(channel, at), pricing = version === undefined ? channel.pricing : version?.pricing;

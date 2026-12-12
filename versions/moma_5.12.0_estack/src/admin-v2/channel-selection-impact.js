@@ -1,16 +1,6 @@
 import { activeRouteVersion, routingChannels, routingServices, serviceRoute } from './service-routing.js';
 import { catalogueChannels } from './provider-channels.js';
 
-export function channelSelectionGroups(selections) {
-  const groups = new Map();
-  for (const selection of selections) {
-    const key = JSON.stringify([selection.providerId, selection.endpointId]);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ ...selection });
-  }
-  return [...groups.values()].flatMap(rows => Array.from({ length: Math.ceil(rows.length / 50) }, (_, index) => ({ providerId: rows[0].providerId, endpointId: rows[0].endpointId, selections: rows.slice(index * 50, (index + 1) * 50) })));
-}
-
 export function channelSelectionServiceImpact(state, selections) {
   const selectedSupplyIds = new Set(selections.flatMap(selection => {
     const provider = state.providers.find(row => row.id === selection.providerId);

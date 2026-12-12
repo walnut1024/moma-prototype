@@ -232,7 +232,7 @@ export default function CustomerFlow({ snapshot, focus, onFocus, onDetails, runn
   const connections = cluster?.connections ?? [];
   const showConnections = cluster?.kind === 'third-party' ||
     (!cluster && snapshot.clusters.some(item => item.kind === 'third-party') && !snapshot.clusters.some(item => item.registered));
-  const destinationDetails = showConnections ? '上游连接' : '实例';
+  const destinationDetails = '实例 / 上游模型';
   const edges = useMemo(() => snapshot.edges.filter(edge =>
     !snapshot.clusters.some(item => item.id === edge.from) || edge.from === focus.cluster,
   ).map(edge => ({
@@ -254,12 +254,13 @@ export default function CustomerFlow({ snapshot, focus, onFocus, onDetails, runn
     <div className="ca-flow-grid" ref={board}>
       <FlowLines board={board} edges={edges} running={running}/>
       <section className="ca-flow-column" aria-label="网关">
-        <Text type="secondary" size="small">网关</Text>
+        <h3 className="ca-flow-column-heading">网关</h3>
         {snapshot.gateways.map(item => <GatewayCard key={item.id} item={item} total={snapshot.tpm}
           dimmed={Boolean(focus.gateway && focus.gateway !== item.id)}
           selected={focus.gateway === item.id} onSelect={() => selectGateway(item.id)}/>)}
       </section>
-      <div className="ca-flow-column">
+      <section className="ca-flow-column" aria-label="集群 / 连接">
+        <h3 className="ca-flow-column-heading">集群 / 连接</h3>
         {groups.map(([title, clusters]) => clusters.length > 0 && (
           <section className="ca-flow-clusters" key={title} aria-label={title}>
             <Text type="secondary" size="small">{title}</Text>
@@ -269,9 +270,9 @@ export default function CustomerFlow({ snapshot, focus, onFocus, onDetails, runn
               onDetails={() => onDetails(item.id)}/>)}
           </section>
         ))}
-      </div>
+      </section>
       <section className="ca-flow-column" aria-label={destinationDetails}>
-        <Text type="secondary" size="small">{destinationDetails}</Text>
+        <h3 className="ca-flow-column-heading">{destinationDetails}</h3>
         {showConnections ? (connections.length
           ? connections.map(item => <ConnectionCard key={item.id} connection={item}/>)
           : <p className="ca-instance-empty">点击流量去向查看上游连接</p>) : instances.map(item => <article className="ca-flow-instance" data-flow-id={item.id} key={item.id}>

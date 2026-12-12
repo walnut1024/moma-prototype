@@ -42,12 +42,6 @@ export function activeSupplierListPrice(entry, at = Date.now()) {
     .sort((a, b) => Date.parse(b.effectiveAt) - Date.parse(a.effectiveAt) || b.version - a.version)[0];
   return !latest || latest.expiresAt && Date.parse(latest.expiresAt) <= at ? null : latest;
 }
-export function listPriceStatus(entry) {
-  if (activeSupplierListPrice(entry)) return '已生效';
-  const versions = entry?.listPriceVersions || [];
-  if (versions.some(row => row.status === '已发布' && Date.parse(row.effectiveAt) > Date.now())) return '待生效';
-  return versions.some(row => row.status === '已发布') ? '已到期' : '未配置';
-}
 export function supplierListPriceDraft(data, modelId) {
   if (!Array.isArray(data.scenarios) || data.scenarios.some(row => !row || typeof row !== 'object')) throw new Error('请配置刊例价计费项');
   const pricing = normalizeCataloguePrice({ modelId, discountFactor: '1', scenarios: data.scenarios?.map(row => ({ name: row.name, unit: row.unit, currency: row.currency, condition: row.condition, listPrice: row.listPrice })) });

@@ -72,7 +72,7 @@ function modelServicesClient(request, admin, association) {
   async function makeService(suffix) {
     const id = resourceId('model-service');
     const created = ok(await serviceCommand({id,name:'B-14 服务 '+suffix,callId:'b14-independent-'+suffix,
-      type:'text',listed:false,channels:[]})).row;
+      type:'text',protocols:['openai'],listed:false,channels:[]})).row;
     const configured = ok(await serviceCommand({...created,channels:[association]},created.revision)).row;
     const row = ok(await serviceCommand({...configured,listed:true},configured.revision)).row;
     assert.equal(Object.hasOwn(row,'modelId'),false);
@@ -149,6 +149,8 @@ test('independent services retain separate sale, order, price and call identitie
   const webRequest = resourceId('request'), web = await invokeWeb(a.callId,webRequest);
   assert.equal(ok(web).model,a.callId);
   assert.equal(web.data.source,'mock');
+  assert.equal(web.data.experience.answer,'测试响应已返回。');
+  assert.equal(web.data.choices[0].message.content,web.data.experience.answer);
   assert.deepEqual(ok(await invokeWeb(a.callId,webRequest)),web.data);
 
   const secret = 'sk-'+randomBytes(16).toString('hex'), keyId = resourceId('api-key');
@@ -161,6 +163,8 @@ test('independent services retain separate sale, order, price and call identitie
   const apiRequest = resourceId('request');
   const api = await invokeAPI(a.callId,apiRequest);
   assert.equal(ok(api).model,a.callId);
+  assert.equal(api.data.choices[0].message.content,web.data.experience.answer);
+  assert.equal(api.data.usage.completion_tokens,6);
   assert.deepEqual(ok(await invokeAPI(a.callId,apiRequest)),api.data);
   assert.equal((await invokeAPI(a.callId,webRequest)).data.error.code,'REQUEST_ID_CONFLICT');
 

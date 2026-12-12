@@ -44,8 +44,25 @@ function comparison(current, previous, period) {
   return `较${comparisonLabel[period]} ${prefix}${formatUsageNumber(diff)}（${rate}）`;
 }
 
-export default function UserAnalysisPage({ state }) {
+export default function UserAnalysisPage({ state:workspace, organizationTenantId }) {
   const t = useChannelText();
+  const employees = organizationTenantId !== undefined;
+  const state = useMemo(() => {
+    if (organizationTenantId === undefined) return workspace;
+    const scoped = row => Boolean(organizationTenantId) && row.tenantId === organizationTenantId;
+    const memberIds = new Set(workspace.memberships.filter(scoped).map(row => row.userId));
+    return {
+      ...workspace,
+      tenants:workspace.tenants.filter(row => row.id === organizationTenantId),
+      users:workspace.users.filter(row => memberIds.has(row.id)),
+      projects:workspace.projects.filter(scoped),
+      requests:workspace.requests.filter(row => scoped(row) && memberIds.has(row.userId)),
+      apiKeys:workspace.apiKeys.filter(scoped),
+      identityEvents:(workspace.identityEvents ?? []).filter(row => memberIds.has(row.userId)),
+    };
+  }, [workspace, organizationTenantId]);
+  const pageTitle = employees ? t('员工数据', 'Employee data') : t('用户数据');
+  const nameLabel = employees ? t('员工名称', 'Employee name') : t('用户名');
   const nameId = useId();
   const detailsId = useId();
   const [clock, setClock] = useState(() => Date.now());
@@ -96,14 +113,14 @@ export default function UserAnalysisPage({ state }) {
     setDetailDraft(detail);
   };
   const timeGroup = { label: '时间', text: `${usagePresets.find(([id]) => id === period)?.[1] || '自定义'}（${range.start} — ${range.end}）`, scope: '全页' };
-  const nameGroup = { label: '用户名', text: keyword || '全部用户', scope: '仅用户调用表' };
+  const nameGroup = { label: nameLabel, text: keyword || (employees ? '全部员工' : '全部用户'), scope: employees ? '仅员工调用表' : '仅用户调用表' };
   const detailGroups = [
     { label: '模型', text: detailFilter.model || '全部模型', scope: '仅调用明细' },
     { label: '组织', text: state.tenants.find(item => item.id === detailFilter.customer)?.name || detailFilter.customer || '全部组织', scope: '仅调用明细' },
   ];
   const columns = [
-    { title: '用户 ID', dataIndex: 'id', width: 150, ellipsis: true },
-    { title: '用户名称', dataIndex: 'name', width: 165, ellipsis: true },
+    { title: employees ? t('员工 ID', 'Employee ID') : '用户 ID', dataIndex: 'id', width: 150, ellipsis: true },
+    { title: employees ? nameLabel : '用户名称', dataIndex: 'name', width: 165, ellipsis: true },
     { title: '调用总量', dataIndex: 'calls', width: 120, render: formatNumber },
     { title: '输入 Token 数', dataIndex: 'input', width: 130, render: formatNumber },
     { title: '输出 Token 数', dataIndex: 'output', width: 130, render: formatNumber },
@@ -116,17 +133,18 @@ export default function UserAnalysisPage({ state }) {
   return <div className="admin-page-stack xa24-page user-analysis-page">
     <div className="xa24-entry-header">
       <div>
-        <h1>{t('用户数据')}</h1>
-        <p>{t('查看各用户的模型用量和调用情况。')}</p>
+        <h1>{pageTitle}</h1>
+        <p>{employees ? t('查看各员工的模型用量和调用情况。', 'View model usage and calls for each employee.') : t('查看各用户的模型用量和调用情况。')}</p>
       </div>
       <img alt="" className="xa24-entry-art" src={heroArt} width="80" height="80"/>
     </div>
     <Card className="xa24-page-card user-analysis-overview" padding={16}>
-      <form className="user-analysis-query" aria-label={t('用户数据查询')}
+      <form className="user-analysis-query" aria-label={employees ? t('员工数据查询', 'Search employee data') : t('用户数据查询')}
         onSubmit={event => { event.preventDefault(); applyQuery(draft); }}>
         <div className="user-analysis-field">
-          <label htmlFor={nameId}>{t('用户名')}</label>
-          <Input id={nameId} aria-label={t('用户名')} placeholder={t('请输入用户名')} value={draft.keyword} maxLength={120}
+          <label htmlFor={nameId}>{nameLabel}</label>
+          <Input id={nameId} aria-label={nameLabel} placeholder={employees ? t('请输入员工名称', 'Enter employee name') : t('请输入用户名')}
+            value={draft.keyword} maxLength={120} showClear
             className="user-analysis-name" onChange={value => setDraft(current => ({ ...current, keyword: value ?? '' }))}/>
         </div>
         <div className="user-analysis-field user-analysis-date">
@@ -148,16 +166,16 @@ export default function UserAnalysisPage({ state }) {
           <dt title={t(description)}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
               strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{overviewIcons[key]}</svg>
-            {t(label)}
+            {t(employees ? label.replace('用户', '员工') : label)}
           </dt>
           <dd title={comparison(metrics?.current[key], metrics?.previous[key], period)}>
             {formatUsageNumber(metrics?.current[key])}
           </dd>
         </div>)}
       </dl>
-      <Table aria-label={t('用户调用数据')} columns={columns} dataSource={displayedUsers} scroll={{ x: 950 }}
+      <Table aria-label={employees ? t('员工调用数据', 'Employee call data') : t('用户调用数据')} columns={columns} dataSource={displayedUsers} scroll={{ x: 950 }}
         pagination={{ pageSize: 10, pageSizeOpts: [10, 20, 50, 100], showSizeChanger: true, showTotal: true }}
-        empty={keyword ? '暂无匹配用户' : '所选范围暂无注册用户'}/>
+        empty={employees ? (keyword ? '暂无匹配员工' : '所选范围暂无注册员工') : (keyword ? '暂无匹配用户' : '所选范围暂无注册用户')}/>
     </Card>
     <div className="user-analysis-more">
       <Button theme="borderless" aria-expanded={detailsOpen} aria-controls={detailsId}

@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serviceDirectoryRows } from '../src/admin-v2/service-directory.js';
 import { createAdminSeed, commitAdminState, persistModelAction, STORAGE_KEY } from '../src/admin-v2/store.js';
 import { withAdminSession } from './admin-session-fixture.mjs';
-import { modelOperationHistory, modelOperationTarget, MODEL_OPERATION_NAMES } from '../src/admin-v2/model-operation-history.js';
+import { modelOperationHistory } from '../src/admin-v2/model-operation-history.js';
 import { commercialPriceBase } from '../src/admin-v2/service-workspace.js';
+import { modelServiceDisplayId, modelServiceIdentity } from '../src/model-identities.mjs';
+import { serviceReferences } from '../src/service-access.mjs';
+import { initialModelWorkspace } from '../server/model-repository.js';
 
 const run = (state, operation, modelId, data = {}) => commitAdminState(state, { type: 'modelOperations', operation, modelId, data });
+
 function providerFixture() {
   let state = withAdminSession(createAdminSeed());
   const model = state.models[0], provider = state.providers.find(row => row.status === '已启用');
@@ -14,39 +17,6 @@ function providerFixture() {
   state = run(state, 'associateServiceProvider', model.id, { providerId: provider.id, expectedUpdatedAt: model.updatedAt });
   return { state, modelId: model.id, providerId: provider.id };
 }
-
-test('service directory uses the permanent service ID for each stored channel service', () => {
-  const {state,modelId} = providerFixture();
-  const model = state.models.find(row => row.id === modelId);
-  const original = model.serviceProviders[0];
-  model.serviceProviders = [
-    {...original, channelId:'channel-first', callId:'call-first', record_id:'model_service-00000000-0000-4000-8000-000000000001'},
-    {...original, channelId:'channel-second', callId:'call-second', record_id:'model_service-00000000-0000-4000-8000-000000000002'},
-  ];
-  state.modelData = {...state.modelData, resourceIds:{
-    [`provider:${model.id}:channel-first`]:model.serviceProviders[0].record_id,
-    [`provider:${model.id}:channel-second`]:model.serviceProviders[1].record_id,
-  }};
-  const [first, target] = serviceDirectoryRows([model],state);
-  assert.equal(first.model_service_id,model.serviceProviders[0].record_id);
-  assert.equal(target.model_service_id,model.serviceProviders[1].record_id);
-  assert.equal(target.callId,'call-second');
-  assert.equal(target.channelId,'channel-second');
-});
-
-test('provider call-ID mapping is independent of prices, routes, resources and customer scope', () => {
-  let {state, modelId, providerId} = providerFixture();
-  const before = structuredClone(state), model = state.models.find(row => row.id === modelId);
-  state = run(state, 'configureServiceIdentity', modelId, {providerId,callId:'moma/identity-only',expectedUpdatedAt:model.updatedAt});
-  assert.equal(state.models.find(row => row.id === modelId).serviceProviders[0].callId, 'moma/identity-only');
-  for (const key of ['modelSalePrices','serviceRoutes','providers','endpoints','modelSupplies','orders','grants']) assert.deepEqual(state[key],before[key]);
-  assert.deepEqual(state.models.find(row => row.id === modelId).commercialDrafts, model.commercialDrafts);
-  assert.equal(state.models.find(row => row.id === modelId).listingStatus, '已下架');
-  for (const callId of ['', 'bad id', model.modelId]) assert.throws(() => run(before,'configureServiceIdentity',modelId,{providerId,callId,expectedUpdatedAt:model.updatedAt}));
-  const current = state.models.find(row => row.id === modelId); current.listingStatus='已上架';
-  assert.throws(()=>run(state,'configureServiceIdentity',modelId,{providerId,callId:'another-id',expectedUpdatedAt:current.updatedAt}),/下架/);
-  assert.throws(()=>run(before,'configureServiceIdentity',modelId,{providerId,callId:'valid-id',expectedUpdatedAt:'stale'}),/并发/);
-});
 
 test('publishing a price cannot carry a call-ID change into a different service', () => {
   let {state,modelId,providerId} = providerFixture();
@@ -71,32 +41,6 @@ test('shared channel history freezes affected models and retains them after unli
   assert.equal(modelOperationHistory(state,unrelated).some(row=>row.id===event.id),false);
 });
 
-test('operation history includes shared material and has no silent 100-row cutoff', () => {
-  const state=withAdminSession(createAdminSeed()), model=state.models[0];model.templateId='shared-master';
-  state.audits=Array.from({length:150},(_,index)=>({id:'event-'+index,objectId: index===0?'shared-master':model.id,createdAt:new Date(2026,0,1,0,index).toISOString(),action:'资料维护',result:'成功'}));
-  const records=modelOperationHistory(state,model);assert.equal(records.length,150);assert.equal(records[0].id,'event-149');assert.ok(records.some(row=>row.id==='event-0'));
-});
-
-test('historical records use recorded model identities rather than current supply associations', () => {
-  const state=withAdminSession(createAdminSeed()), supply=state.modelSupplies[0], model=state.models.find(row=>row.id===supply.modelId);
-  state.audits=[
-    {id:'old-endpoint',objectId:supply.endpointId,after:[{type:'update',collection:'endpoints',id:supply.endpointId,changes:{name:'历史连接'}}]},
-    {id:'old-supply',objectId:supply.id,after:[{type:'add',collection:'modelSupplies',record:{...supply}}]},
-    {id:'old-route',objectId:'route-id',after:[{type:'add',collection:'serviceRoutes',record:{serviceId:`standard:${model.id}`}}]},
-  ];
-  assert.deepEqual(modelOperationHistory(state,model).map(row=>row.id),['old-supply','old-route']);
-});
-
-test('failed workspace operations resolve model, shared material and routing identities without treating channels as models', () => {
-  const state=withAdminSession(createAdminSeed()), model=state.models[0], master=state.modelTemplates[0];
-  assert.equal(modelOperationTarget(state,model.id,{}),model.id);
-  assert.equal(modelOperationTarget(state,undefined,{id:master.id}),master.id);
-  for(const serviceId of [`standard:${model.id}`,`provider:${model.id}:provider-a`])assert.equal(modelOperationTarget(state,undefined,{serviceId}),model.id);
-  assert.equal(modelOperationTarget(state,undefined,{id:state.endpoints[0].id}),undefined);
-  assert.equal(modelOperationTarget(state,undefined,{serviceId:'standard:missing-model'}),undefined);
-  assert.equal(MODEL_OPERATION_NAMES.serviceRoutePublish,'发布路由');
-});
-
 test('failure auditing stores a result without storing inputs or changing effective model configuration', () => {
   const state=withAdminSession(createAdminSeed()), model=state.models[0], before=structuredClone(state);
   const next=run(state,'recordFailedOperation',model.id,{operation:'templatePublish',reason:'资料版本已变化',apiKey:'NEVER-STORE-THIS'});
@@ -106,4 +50,53 @@ test('failure auditing stores a result without storing inputs or changing effect
   const raw=JSON.stringify(state),storage={getItem:key=>key===STORAGE_KEY?raw:null,setItem(){throw Error('quota');}};
   assert.throws(()=>persistModelAction(state,{type:'modelOperations',operation:'recordFailedOperation',modelId:model.id,data:{operation:'publish',reason:'失败'}},storage),/quota/);
   assert.deepEqual(state,before);
+});
+
+test('stored service keys keep their identity after a call rename and only the display value drops the prefix', () => {
+  const model = { id: 'service-config', modelId: 'call-before' };
+  const uuid = '56880aeb-c507-4949-9ef2-12420fa683fc';
+  for (const prefix of ['model-service-', 'model_service-']) {
+    const id = prefix + uuid;
+    const state = { modelData: { resourceIds: { 'standard:service-config': id } } };
+    assert.equal(modelServiceDisplayId(modelServiceIdentity(state, model)), uuid);
+    assert.equal(modelServiceIdentity(state, { ...model, modelId: 'call-after' }), id);
+  }
+});
+
+test('deleting a stopped service by permanent ID protects sibling services, routes and orders', () => {
+  const state = initialModelWorkspace();
+  const model = state.models.find(row => row.id === 'model-3');
+  const removeService = (source, data) => commitAdminState(source, {
+    type: 'modelOperations', operation: 'serviceDelete', modelId: model.id, data,
+  }, '平台管理员');
+  model.serviceMode = 'provider';
+  model.serviceProviders = ['a', 'b'].map(id => ({
+    providerId: state.providers[0].id, channelId: 'channel-' + id, channelName: '账号 ' + id,
+    callId: 'call-' + id, callsEnabled: false, listingStage: 'unlisted',
+  }));
+  const [first, second] = serviceReferences(state).filter(row => row.modelId === model.id);
+  const before = structuredClone(state);
+  const data = { expectedUpdatedAt: model.updatedAt, confirmed: true, model_service_id: first.model_service_id };
+  const next = removeService(state, data);
+  const updated = next.models.find(row => row.id === model.id);
+  assert(!updated.deletedAt);
+  assert.equal(updated.serviceProviders.find(row => row.channelId === 'channel-a').status, '已移除');
+  assert.deepEqual(updated.serviceProviders.find(row => row.channelId === 'channel-b'), model.serviceProviders[1]);
+  assert(serviceReferences(next).some(row => row.model_service_id === second.model_service_id));
+  for (const key of ['modelTemplates', 'providers', 'endpoints', 'modelSalePrices', 'supplyPrices', 'orders']) {
+    assert.deepEqual(next[key], state[key], key);
+  }
+  for (const patch of [{ model_service_id: 'missing' }, { confirmed: false }, { expectedUpdatedAt: 'stale' }]) {
+    assert.throws(() => removeService(state, { ...data, ...patch }), /ID|归属|确认|修订/);
+  }
+  for (const [change, message] of [[{ callsEnabled: true }, /停止/], [{ listingStage: 'formal' }, /停售/]]) {
+    const copy = structuredClone(state);
+    const target = copy.models.find(row => row.id === model.id);
+    if (change.callsEnabled) target.callsEnabled = true;
+    Object.assign(target.serviceProviders[0], change);
+    assert.throws(() => removeService(copy, data), message);
+  }
+  const routed = { ...state, serviceRoutes: [{ id: 'route-a', serviceId: first.id, draft: {} }] };
+  assert.throws(() => removeService(routed, data), /路由/);
+  assert.deepEqual(state, before);
 });

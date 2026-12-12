@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Banner, Button, Card, Input, InputNumber, Radio, RadioGroup, Space, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
+import { Copy, Download, RotateCw } from 'lucide-react';
 import { dump, loadAll } from 'js-yaml';
 import AdminActionMenu from './AdminActionMenu';
 import AdminCollapsePanel from './AdminCollapsePanel';
@@ -15,6 +16,7 @@ import { TimeSeriesChart } from '../components/AnalyticsCharts';
 import { canRecreateInstance, deploymentConfig, deploymentHistory, deploymentImportPlan, deploymentInstances, deploymentTablePage, instanceFilterStates } from './deployments';
 import { deploymentYamlText, readDeploymentYaml } from './deployment-gpustack-yaml';
 import { deploymentCallTimeline, deploymentEndpointCalls, deploymentHardwareTimeline, deploymentLatencyStatistics } from './deployment-monitoring';
+import './deployment-logs.css';
 
 export function downloadText(name, text, type = 'text/plain;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -193,7 +195,7 @@ export function DeploymentInstancesTable({ rows, state, can, onDetail, onLogs, o
         onClick:()=>onBenchmark(row.deployment,row)},
       {node:'item',name:'删除并重建',type:'danger',disabled:detail || !can || !canRecreateInstance(row),onClick:()=>onRestart(row)},
     ];
-    return <AdminActionMenu label={`${row.name} ${t('操作')}`} items={entries}>{t('操作')}</AdminActionMenu>;
+    return <AdminActionMenu label={`${row.name} ${t('操作')}`} items={entries} transfer>{t('更多')}</AdminActionMenu>;
   };
   const columns = [
       {title:'名称',dataIndex:'name',width:218,sorter:(a,b)=>a.name.localeCompare(b.name),render:(name,row)=><div className="admin-table-record">
@@ -224,22 +226,65 @@ export function DeploymentInstancesTable({ rows, state, can, onDetail, onLogs, o
     columns={pagination ? columns.map(column=>column.sorter ? { ...column,sorter:true,sortOrder:sort?.dataIndex===column.dataIndex ? sort.sortOrder : false } : column) : columns}/>;
 }
 
+function instanceLogEntries(row) {
+  return (row.deployment.events ?? []).filter(event => event.instanceId === row.id || !event.instanceId && event.instanceOrdinal === row.ordinal);
+}
+
+const formatInstanceLogLine = event => `${event.at} [${event.level}] ${event.message}`;
+
 function instanceLog(row) {
-  const entries = (row.deployment.events ?? []).filter(event => event.instanceId===row.id || !event.instanceId && event.instanceOrdinal===row.ordinal)
-    .map(event => `${event.at} [${event.level}] ${event.message}`);
+  const entries = instanceLogEntries(row).map(formatInstanceLogLine);
   return entries.length ? ['实例演示日志', ...entries].join('\n') : '暂无已采集日志';
 }
 
-export function DeploymentLogPanel({ row, close }) {
+export function DeploymentLogPanel({ row, close, refresh }) {
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [notice, setNotice] = useState('');
+  const entries = instanceLogEntries(row);
   const log = instanceLog(row);
-  return <AdminSideSheet title={`${row.name} · 日志`} visible width="min(760px, 100vw)" onCancel={close} closeOnEsc footer={
-    <Button onClick={()=>downloadText(`${row.name}.log`,log)}>下载日志</Button>}>
-    <div className="admin-analytics-fields">
+  const lines = entries.map((event, index) => ({ index, level: event.level, text: formatInstanceLogLine(event) }))
+    .filter(line => line.text.toLowerCase().includes(query.toLowerCase()));
+  const count = entries.length ? `共 ${entries.length} 行` : '暂无日志';
+  async function copyLog() {
+    try {
+      await navigator.clipboard.writeText(log);
+      setNotice('日志已复制');
+    } catch {
+      setNotice('复制失败，请手动选择日志内容');
+    }
+  }
+  async function refreshLog() {
+    setRefreshing(true);
+    setNotice('');
+    try {
+      await refresh();
+    } catch {
+      setNotice('日志刷新失败');
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  return <AdminModal title={`${row.name} · 日志`} visible width="min(960px, calc(100vw - 32px))" className="deployment-log-dialog"
+    onCancel={close} closeOnEsc headerActions={<>
+      <Typography.Text type="tertiary" size="small">{count}</Typography.Text>
+      {refresh && <Button size="small" theme="borderless" icon={<RotateCw size={14}/>} loading={refreshing} onClick={refreshLog}>刷新</Button>}
+      <Button size="small" theme="borderless" icon={<Copy size={14}/>} disabled={!entries.length} onClick={copyLog}>复制</Button>
+      <Button size="small" theme="borderless" icon={<Download size={14}/>} disabled={!entries.length}
+        onClick={() => downloadText(`${row.name}.log`, log)}>下载</Button>
+    </>} footer={<div className="deployment-log-footer">
+      <Typography.Text type="tertiary" size="small" role="status">{notice || count}</Typography.Text>
+      <Button size="small" onClick={close}>关闭</Button>
+    </div>}>
+    <div className="deployment-log-viewer">
       <Input aria-label="搜索日志" showClear placeholder="搜索日志" value={query} onChange={setQuery}/>
-      <pre className="infra-detail-value">{log.split('\n').filter(line=>line.toLowerCase().includes(query.toLowerCase())).join('\n') || '没有匹配日志'}</pre>
+      <div className="deployment-log-frame" role="region" aria-label="实例日志" tabIndex={0} aria-busy={refreshing}>
+        {lines.length ? <ol>{lines.map(line => <li key={line.index} data-level={line.level}>
+          <span aria-hidden="true">{line.index + 1}</span><code>{line.text}</code>
+        </li>)}</ol> : <p>{entries.length ? '没有匹配日志' : count}</p>}
+      </div>
     </div>
-  </AdminSideSheet>;
+  </AdminModal>;
 }
 
 function MonitoringCharts({ report, noData }) {

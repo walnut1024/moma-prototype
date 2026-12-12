@@ -342,9 +342,9 @@ API 密钥池改为名称在前、短 ID 在后，增加组内相邻上移／下
 以下为历史实施记录；其中后台草稿流程由本轮直接提交要求替代。
 
 
-当前 UX v1.0：P0—P3 本地实施及 P4 技术集成验证已完成；真人新人试用按用户要求保留待验收，整体用户验收未完成。模型工作区已重组为模型资料、路由及映射、售价管理、操作记录；本轮全量回归 735 项中 733 通过、2 项既有失败，未部署，见[四页签重组证据](#model-workspace-four-tabs-20261101)。此前[展示资料与前台同步](#model-presentation-fields-20261101)、[零页面经验教程](#beginner-guide-20261101)及其他日期记录保留各自范围。见 [当前验收](MODEL_ONBOARDING_ACCEPTANCE.md)、[分阶段计划](MODEL_OPERATIONS_UX_IMPLEMENTATION_PLAN.md)、[UX 实施证据](#ux-v1-p2-p4)及[Mock 数据证据](#mock-data-20261101)。
+UX v1.0 当时已完成 P0—P3 本地实施及 P4 技术集成验证；真人新人试用按用户要求保留待验收，整体用户验收未完成。模型工作区已重组为模型资料、路由及映射、售价管理、操作记录；本轮全量回归 735 项中 733 通过、2 项既有失败，未部署，见[四页签重组证据](#model-workspace-four-tabs-20261101)。此前[展示资料与前台同步](#model-presentation-fields-20261101)、[零页面经验教程](#beginner-guide-20261101)及其他日期记录保留各自范围。见 [当期验收](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#历史-ux-v10-验收)、[分阶段计划](MODEL_OPERATIONS_UX_IMPLEMENTATION_PLAN.md)、[UX 实施证据](#ux-v1-p2-p4)及[Mock 数据证据](#mock-data-20261101)。
 
-日期：2026-10-31。依据：[完整规格快照](MODEL_ONBOARDING_SPEC.md)；逐项证据见 [原 AC01–62 与 v1.1 AC63–74 验收矩阵](MODEL_ONBOARDING_ACCEPTANCE.md)。前文为原 A／B／C 历史台账，本轮目录外接入和维护简化见末尾新增章节。
+日期：2026-10-31。依据：[当期规格](docs/history/MODEL_ONBOARDING_SPEC.md)；逐项证据见 [原 AC01–62](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#原-62-条验收逐项记录) 与 [v1.1 AC63–74 验收矩阵](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#ac6374-实施矩阵)。前文为原 A／B／C 历史台账，本轮目录外接入和维护简化见末尾新增章节。
 
 ## 交付范围与回退
 
@@ -413,7 +413,7 @@ API 密钥池改为名称在前、短 ID 在后，增加组内相邻上移／下
 
 ## v1.1 目录外接入、维护与专属 Key 轮换（2026-10-31）
 
-用户要求按竞品重计数结论继续实施：重点减少目录外模型接入和日常维护动作，修复专属 Key 轮换，同步 spec 与研发须知。权威增量为 [Spec 第 23 节](MODEL_ONBOARDING_SPEC.md#23-目录外接入与日常维护简化2026-10-31)，新增 [AC63–74 实施矩阵](MODEL_ONBOARDING_ACCEPTANCE.md#v11-目录外接入与维护简化验收ac6374)。此前原 A／B／C 数量和截图保留为历史，不能替代本轮回归。
+用户要求按竞品重计数结论继续实施：重点减少目录外模型接入和日常维护动作，修复专属 Key 轮换，同步 spec 与研发须知。当时的增量见 [Spec 第 23 节](docs/history/MODEL_ONBOARDING_SPEC.md#23-目录外接入与日常维护简化2026-10-31)，新增 [AC63–74 实施矩阵](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#v11-目录外接入与维护简化验收ac6374)。此前原 A／B／C 数量和截图保留为历史，不能替代本轮回归。
 
 ### 基线与数据保护
 
@@ -451,12 +451,12 @@ API 密钥池改为名称在前、短 ID 在后，增加组内相邻上移／下
 
 | 测试文件 | 主要边界 | 对应 AC |
 | --- | --- | --- |
-| [custom-channel-onboarding.test.mjs](tests/custom-channel-onboarding.test.mjs) | 最低身份、未知能力、正式服务门槛、新增／追加原子性、安全草稿、冲突、权限、存储失败 | AC63–66、AC71、AC74 |
-| [candidate-probe-start.test.mjs](tests/candidate-probe-start.test.mjs) | 明确用量点击准备候选并测试，当前配置保持、任务不重复派发 | AC67、AC74 |
+| `custom-channel-onboarding.test.mjs` | 最低身份、未知能力、正式服务门槛、新增／追加原子性、安全草稿、冲突、权限、存储失败 | AC63–66、AC71、AC74 |
+| `candidate-probe-start.test.mjs` | 明确用量点击准备候选并测试，当前配置保持、任务不重复派发 | AC67、AC74 |
 | [credential-rotation-prepare.test.mjs](tests/credential-rotation-prepare.test.mjs) | 新 Key 候选准备、凭证边界、原子性与旧 Key 保留 | AC69、AC70 |
-| [credential-rotation-scope.test.mjs](tests/credential-rotation-scope.test.mjs) | 专属、组及混合引用的准确目标集合 | AC69、AC70 |
-| [candidate-frozen-scope.test.mjs](tests/candidate-frozen-scope.test.mjs) | 候选测试派发与应用的配置、映射、渠道及服务引用快照 | AC68、AC70 |
-| [unused-credential-replacement.test.mjs](tests/unused-credential-replacement.test.mjs) | 无引用 Key 的直接替换边界，不误用组／渠道候选路径 | AC69、AC70 |
+| `credential-rotation-scope.test.mjs` | 专属、组及混合引用的准确目标集合 | AC69、AC70 |
+| `candidate-frozen-scope.test.mjs` | 候选测试派发与应用的配置、映射、渠道及服务引用快照 | AC68、AC70 |
+| `unused-credential-replacement.test.mjs` | 无引用 Key 的直接替换边界，不误用组／渠道候选路径 | AC69、AC70 |
 | [channel-enable-confirmation.test.mjs](tests/channel-enable-confirmation.test.mjs) | 新追加单映射启用、历史恢复和固定范围复核 | AC71、AC72 |
 
 上述文件均包含在下表最终全量运行中，不把测试名称直接当作全部手工路径通过。
@@ -478,7 +478,7 @@ API 密钥池改为名称在前、短 ID 在后，增加组内相邻上移／下
 
 已实现下架停止全部客户调用、缓存重放前检查、共享目录／选择／体验准入、在途任务身份与访问代次冻结、按用户／客户隔离草稿历史，以及三个后台角色＋政企 A/B＋个人 P 六账号的显式映射。管理账号采用现有 account/accountType/email 字段，角色取有效后台会话，操作审计记录账号 ID。所有入口仍为本地 mock；无推送或部署。
 
-详细规则见 [SPEC 第 25 节](MODEL_ONBOARDING_SPEC.md#25-服务下架与前后台身份联动2026-10-31)，逐项证据见 [本轮验收矩阵](MODEL_ONBOARDING_ACCEPTANCE.md#服务下架与两面身份联动验收2026-10-31)。
+详细规则见 [SPEC 第 25 节](docs/history/MODEL_ONBOARDING_SPEC.md#25-服务下架与前后台身份联动2026-10-31)，逐项证据见 [本轮验收矩阵](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#服务下架与两面身份联动验收2026-10-31)。
 
 | 检查 | 实际结果 | 日志 |
 | --- | --- | --- |
@@ -637,7 +637,7 @@ API 密钥池改为名称在前、短 ID 在后，增加组内相邻上移／下
 
 ### 停点与剩余验收
 
-P1—P3 本地实现及 P4 技术集成检查已完成；[UX01—UX12](MODEL_ONBOARDING_ACCEPTANCE.md#当前验收ux-v10)标明具体证据范围。真人新人试用由用户安排，使用[试用记录表](MODEL_OPERATIONS_NEWCOMER_TRIAL.md)登记完成、误选、求助、回退、生效判断、输入丢失和实际耗时；未取得该证据前不宣称整体用户验收通过。
+P1—P3 本地实现及 P4 技术集成检查已完成；[UX01—UX12](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#历史-ux-v10-验收)标明具体证据范围。真人新人试用由用户安排，使用[试用记录表](MODEL_OPERATIONS_NEWCOMER_TRIAL.md)登记完成、误选、求助、回退、生效判断、输入丢失和实际耗时；未取得该证据前不宣称整体用户验收通过。
 
 保留两项既有回归失败、4 条既有 lint 警告和大 chunk 提示。未逐一手工复跑所有媒体、共享 Key、错误、键盘组合；未做多浏览器、真实上游、真实认证/扣费或生产验收。没有部署、Git 提交/推送、新依赖、数据重置或其他版本源码改造。
 
@@ -1196,7 +1196,7 @@ Chrome独立内存D1走查：GLM分供应商开放范围改为江苏政务云、
 
 ## 2026-11-15 字段规范与运营交互修正（发布准备）
 
-新建具体模型服务永久 ID 使用 model_service-UUID，存量 offer-UUID、历史组合 ID、数据及物理表保持原值。核对五模块及共用表单，修正 Provider ID、连接 ID／连接编码、目录标识、模型展示名／编码、调用值、资料参考内容与广场维护权等混用；XLSX 模板同步。字段、永久关联、OpenRouter 对应与 MoMA 自有字段规则写入 [字段与身份规范](MODEL_OPERATIONS_IDENTITIES.md)，AGENTS 仅增加必读索引。
+新建具体模型服务永久 ID 使用 model_service-UUID，存量 offer-UUID、历史组合 ID、数据及物理表保持原值。核对五模块及共用表单，修正 Provider ID、连接 ID／连接编码、目录标识、模型展示名／编码、调用值、资料参考内容与广场维护权等混用；XLSX 模板同步。字段、永久关联、OpenRouter 对应与 MoMA 自有字段规则写入 [字段与身份规范](docs/history/MODEL_OPERATIONS_IDENTITIES.md)，AGENTS 仅增加必读索引。
 
 补充模式 tooltip、多选折叠及数量、列表首列固定，服务侧收敛为选择已有渠道。四模块维护改为宽抽屉中的完整 JSON 查看／复制、粘贴、格式化和校验预览；保留永久 ID、修订、原子保存、未保存保护及旧预览失效。服务商录入对齐默认／命名 API 密钥组和组内优先级，保存仍只提交脱敏元数据。
 

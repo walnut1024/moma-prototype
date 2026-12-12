@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS approval_rules (scope TEXT NOT NULL CHECK(scope IN ('admin','tenant')),owner_id TEXT NOT NULL,rule_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0),record_json TEXT NOT NULL CHECK(json_valid(record_json)),PRIMARY KEY(scope,owner_id,rule_id));
+CREATE TABLE IF NOT EXISTS approval_records (id TEXT PRIMARY KEY NOT NULL,scope TEXT NOT NULL CHECK(scope IN ('admin','tenant','cross')),owner_id TEXT NOT NULL,request_key TEXT NOT NULL,model_target TEXT,active INTEGER NOT NULL CHECK(active IN (0,1)),revision INTEGER NOT NULL CHECK(revision>0),updated_at INTEGER NOT NULL,record_json TEXT NOT NULL CHECK(json_valid(record_json)),UNIQUE(scope,owner_id,request_key));
+CREATE UNIQUE INDEX IF NOT EXISTS approval_cross_pending ON approval_records(owner_id,model_target) WHERE scope='cross' AND active=1;
+CREATE INDEX IF NOT EXISTS approval_records_by_scope ON approval_records(scope,owner_id,updated_at DESC);
+CREATE TABLE IF NOT EXISTS approval_rule_events (id TEXT PRIMARY KEY NOT NULL,scope TEXT NOT NULL,owner_id TEXT NOT NULL,rule_id TEXT NOT NULL,actor_id TEXT NOT NULL,created_at INTEGER NOT NULL,record_json TEXT NOT NULL CHECK(json_valid(record_json)));
+UPDATE db_state SET schema_version=21 WHERE id=1 AND schema_version=20;

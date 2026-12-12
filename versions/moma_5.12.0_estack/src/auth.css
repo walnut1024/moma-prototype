@@ -1,14 +1,5 @@
 .auth-banner-actions { display: flex; align-items: center; gap: 10px; }
-.auth-banner-actions .auth-banner-login,
-.auth-banner-actions .auth-banner-user { color: #e8edf6; background: transparent; font-size: 12px; }
-.auth-account-menu { --primary: #2168ed; width: 248px; gap: 3px; }
-.auth-account-menu > button, .auth-space-menu > button { justify-content: flex-start; min-height: 34px; }
-.auth-menu-profile { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px 12px; border-bottom: 1px solid #e8edf3; margin-bottom: 4px; }
-.auth-menu-profile span, .auth-space-menu > p { font-size: 12px; color: #617086; }
-.auth-space-menu { display: grid; gap: 3px; border-bottom: 1px solid #e8edf3; padding-bottom: 4px; margin-bottom: 4px; }
-.auth-space-menu > p { padding: 4px 8px; margin: 0; }
-.auth-space-menu > button { justify-content: space-between; height: auto; padding: 9px 10px; }
-.auth-space-menu > button > span { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.auth-banner-actions .auth-banner-login { color: #e8edf6; background: transparent; font-size: 12px; }
 body:has(.auth-shell) { min-width: 0; }
 .app-shell.auth-shell { background: #f5f7fb; }
 .app-shell.auth-shell > main { padding: 48px 0 0; min-width: 0; }
@@ -124,7 +115,6 @@ body:has(.auth-shell) { min-width: 0; }
   .auth-shell > header { padding: 0 12px; gap: 8px; }
   .auth-shell .version-switch { display: none; }
   .auth-banner-actions { gap: 5px; }
-  .auth-banner-actions .auth-banner-user { max-width: 120px; overflow: hidden; }
   .auth-company-grid { grid-template-columns: 1fr; }
   .auth-page-top > span { font-size: 11px; }
   .auth-centered .auth-layout { padding: 22px 0; }
@@ -241,13 +231,6 @@ body:has(.auth-shell) { min-width: 0; }
 .auth-verification-code { color: #087f5b; }
 @media (max-width:1024px) { .auth-identity-page .auth-layout { display: block; width: min(460px, 100%); } }
 
-.auth-banner-user .semi-button-content { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.auth-banner-user .semi-button-content > span { overflow: hidden; text-overflow: ellipsis; }
-.auth-banner-user .semi-button-content > svg { flex: none; }
-.auth-account-menu { display: grid; }
-.auth-space-menu > button .semi-button-content { display: flex; gap: 8px; align-items: center; width: 100%; justify-content: space-between; }
-.auth-space-menu > button .semi-button-content > span { white-space: normal; overflow-wrap: anywhere; text-align: left; }
-.auth-space-menu > button svg { flex: none; width: 14px; height: 14px; }
 .auth-account-workbench > .semi-card { margin-bottom: 12px; }
 .auth-code-row { display: flex; align-items: center; gap: 8px; }
 .auth-code-row .semi-input-wrapper { flex: 1; min-width: 0; }
@@ -265,28 +248,23 @@ body:has(.auth-shell) { min-width: 0; }
   min-height: 100dvh;
 }
 .app-shell.auth-shell > .auth-portal-header {
+  box-sizing: border-box;
   position: static;
   height: auto;
-  min-height: 70px;
+  min-height: var(--moma-header-height);
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 10px max(clamp(20px, 4.45vw, 76px), calc((100% - 1680px) / 2));
+  gap: 10px;
+  padding: 0 var(--moma-header-gutter);
   border-bottom: 1px solid #e7edf7;
   background: #fff;
   color: #13243d;
 }
-.auth-portal-brand, .auth-portal-actions {
+.auth-portal-actions {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-inline-start: auto;
 }
-.auth-portal-brand { min-width: 0; }
-.auth-portal-brand img { flex: none; width: 40px; height: 28px; object-fit: contain; }
-.auth-portal-brand span { display: grid; gap: 2px; overflow-wrap: anywhere; }
-.auth-portal-brand strong { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.auth-portal-brand small { color: #4e6078; font-size: 11px; line-height: 1.3; }
-.auth-portal-actions { margin-inline-start: auto; }
 .auth-portal-actions > a {
   display: inline-flex;
   align-items: center;
@@ -339,8 +317,10 @@ body:has(.auth-shell) { min-width: 0; }
 .auth-login-page :is(.auth-login-actions, .auth-result-actions) > .semi-button { min-height: 44px; border-radius: 10px; }
 .auth-login-page .auth-forgot { min-height: 36px; margin-top: 4px; padding: 0; }
 @media (max-width: 1024px) { .auth-login-page .auth-layout { width: min(460px, 100%); } }
+@media (max-width: 1160px) {
+  .app-shell.auth-shell > .auth-portal-header { min-height: calc(var(--moma-header-brand-row) + 1px); }
+}
 @media (max-width: 600px) {
-  .app-shell.auth-shell > .auth-portal-header { padding: 12px 20px; }
   .auth-portal-actions > a { min-height: 36px; }
   .auth-login-page .auth-layout { margin-block: 24px auto; }
   .auth-login-page .auth-form-panel { padding: 24px; }

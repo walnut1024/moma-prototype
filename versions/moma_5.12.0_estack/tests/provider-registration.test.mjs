@@ -1,65 +1,106 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAdminSeed, commitAdminState, parseAdminState } from '../src/admin-v2/store.js';
-import { providerConnectionDraft } from '../src/admin-v2/provider-management.js';
-import { connectionCredentialsReady, connectionTestPassed } from '../src/admin-v2/connection-state.js';
-const run = (state, operation, data) => commitAdminState(state, { type: 'modelOperations', operation, data });
-const provider = { name: '多连接服务商', code: 'multi-connection', sourceType: 'thirdParty', contact: '', contactInfo: '', description: '' };
-const connection = async (baseUrl = 'https://provider.example.invalid/v1', inputs = ['sk-fixture-alpha-0001']) => providerConnectionDraft({ name: '服务连接', protocol: 'OpenAI', baseUrl, timeoutSeconds: 60, capacity: '', apiKeys: [], keyInputs: inputs.map(value => ({ value })) });
+import { initialModelWorkspace } from '../server/model-repository.js';
+import { commitAdminState } from '../src/admin-v2/state-transaction.js';
+import { providerApiKeysDraft, providerApiKeyRows } from '../src/admin-v2/provider-management.js';
+import { supplierChannelResources } from '../src/admin-v2/supplier-resources.js';
+import { providerMaterialModels } from '../src/admin-v2/provider-materials.js';
+import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
+import { referenceWorkspace } from '../src/mock/reference-workspace.js';
 
-test('multiple connections and their keys persist atomically without plaintext or model catalogue imports', async () => {
-  const seed = createAdminSeed(), before = JSON.stringify(seed);
-  const connections = [await connection(), { ...await connection('https://other.example.invalid/api', ['sk-fixture-beta-0002', 'sk-fixture-beta-0003']), protocol: '其他' }];
-  const state = run(seed, 'providerRegistration', { provider: { ...provider, contact: '联系人', contactInfo: 'contact@example.invalid', description: '备'.repeat(140) }, connections });
-  const saved = state.providers.find(item => item.code === provider.code), endpoints = state.endpoints.filter(item => item.providerId === saved.id).sort((a, b) => a.name.localeCompare(b.name));
-  assert.equal(endpoints.length, 2);
-  assert.deepEqual(endpoints.map(item => item.apiKeys.length), [1, 2]);
-  assert.equal(endpoints[1].protocol, '其他');
-  assert.ok(endpoints.every(item => item.status === '停用' && !connectionTestPassed(item) && connectionCredentialsReady(item, saved)));
-  assert.equal(saved.contactInfo, 'contact@example.invalid');
-  assert.deepEqual(saved.catalogModelIds, []);
-  assert.deepEqual(state.models, seed.models);
-  assert.deepEqual(state.modelSupplies, seed.modelSupplies);
-  const serialized = JSON.stringify(state);
-  for (const key of ['sk-fixture-alpha-0001', 'sk-fixture-beta-0002', 'sk-fixture-beta-0003']) assert.ok(!serialized.includes(key));
-  assert.deepEqual(parseAdminState(serialized).endpoints, state.endpoints);
-  assert.equal(JSON.stringify(seed), before);
-  assert.throws(() => run(seed, 'providerRegistration', { provider, connections: [connections[0], { ...connections[1], baseUrl: 'invalid' }] }), /服务地址/);
-  assert.equal(JSON.stringify(seed), before);
+const profile = { name: '多地址密钥服务商', code: 'multi-address-keys', sourceType: 'thirdParty',
+  website: 'https://example.invalid', description: '描'.repeat(300), logo: 'https://example.invalid/logo.png' };
+const owner = state => state.providers.find(row => row.code === profile.code);
+const run = (state, operation, values, role = '平台管理员') => commitAdminState(state, {
+  type: 'modelOperations', operation: 'provider', data: { operation, objectId: owner(state)?.id, values },
+}, role);
+
+test('provider and connection commands save two URLs, masked keys and profile fields without creating services', async () => {
+  const state = initialModelWorkspace(), before = structuredClone(state);
+  const secrets = ['fixture-first-secret-123456', 'fixture-second-secret-654321'];
+  const { apiKeys } = await providerApiKeysDraft(secrets);
+  let next = run(state, 'create', profile);
+  next = run(next, 'addApiKeys', { apiKeys, standalone: true });
+  const provider = owner(next);
+  const urls = ['https://api1.example.invalid/v1', 'https://api2.example.invalid/v1'];
+  for (const [index, baseUrl] of urls.entries()) {
+    next = run(next, 'supplierChannelSave', {
+      name: '连接 ' + index, protocol: 'OpenAI', interfaceType: 'openai', baseUrl,
+      authMode: 'specific', apiKeyId: provider.apiKeys[0].id,
+    });
+  }
+  assert.deepEqual(supplierChannelResources(next, provider).map(row => row.baseUrl).sort(), urls);
+  assert.equal(providerApiKeyRows(next, provider).length, 2);
+  assert.equal(provider.defaultApiKeyId || '', '');
+  assert.ok(provider.apiKeys.every(key => key.standalone));
+  assert.ok(supplierChannelResources(next, provider).every(row =>
+    row.authMode === 'specific' && row.apiKeyId === provider.apiKeys[0].id && !row.keyGroupId));
+  assert.deepEqual([provider.website, provider.logo, provider.description], [profile.website, profile.logo, profile.description]);
+  for (const secret of secrets) assert(!JSON.stringify(next).includes(secret));
+  for (const key of ['models', 'modelTemplates', 'modelSupplies', 'modelSalePrices']) assert.deepEqual(next[key], before[key]);
+  assert.deepEqual(state, before);
 });
 
-test('third-party keys are mandatory per connection; self-hosted HTTP may omit keys', async () => {
-  const seed = createAdminSeed(), empty = await connection('http://self.example.invalid/v1', []);
-  assert.throws(() => run(seed, 'providerRegistration', { provider, connections: [{ ...empty, baseUrl: 'https://third.example.invalid/v1' }] }), /每个连接至少/);
-  const state = run(seed, 'providerRegistration', { provider: { ...provider, sourceType: 'selfHosted' }, connections: [empty] });
-  const saved = state.providers.find(item => item.code === provider.code), endpoint = state.endpoints.find(item => item.providerId === saved.id);
-  assert.equal(endpoint.credentialRef, '');
-  assert.deepEqual(endpoint.apiKeys, []);
-  assert.equal(connectionCredentialsReady(endpoint, saved), true);
-  const checked = run(state, 'checkConnection', { endpointId: endpoint.id });
-  assert.ok(connectionTestPassed(checked.endpoints.find(item => item.id === endpoint.id)));
-  for (const invalid of [{ ...empty, protocol: 'invalid' }, { ...empty, baseUrl: 'https://user:pass@example.invalid/v1' }]) assert.throws(() => run(seed, 'providerRegistration', { provider: { ...provider, sourceType: 'selfHosted' }, connections: [invalid] }));
+test('provider, connection and key commands reject invalid edits without changing their input state', async () => {
+  const state = initialModelWorkspace(), before = structuredClone(state), { apiKeys } = await providerApiKeysDraft(['fixture-first-secret-123456']);
+  assert.throws(() => run(state, 'create', { ...profile, description: profile.description + '超' }), /300 字/);
+  for (const sourceType of ['other', undefined]) {
+    assert.throws(() => run(state, 'create', { ...profile, sourceType }), /供给类型/);
+  }
+  assert.throws(() => run(state, 'create', profile, '只读观察员'), /无权/);
+  assert.deepEqual(state, before);
+
+  const saved = run(state, 'create', profile), unchanged = structuredClone(saved), provider = owner(saved);
+  for (const keys of [[...apiKeys, ...apiKeys], [{ fingerprint: 'x', maskedKey: 'bad' }], Array(21).fill(apiKeys[0])]) {
+    assert.throws(() => run(saved, 'addApiKeys', { apiKeys: keys }), /API 密钥/);
+  }
+  for (const operation of ['summary', 'profile']) {
+    assert.throws(() => run(saved, operation, { ...provider, expectedUpdatedAt: provider.updatedAt, code: 'changed-code' }), /不可修改/);
+  }
+  assert.throws(() => run(saved, 'supplierChannelSave', {
+    name: '非法连接', protocol: 'OpenAI', interfaceType: 'openai', authMode: 'inherit',
+    baseUrl: 'https://user:secret@example.invalid/v1',
+  }), /地址/);
+  assert.deepEqual(saved, unchanged);
 });
 
-test('required identity, source, connections and optional minimum-length notes are checked on save', async () => {
-  const seed = createAdminSeed(), connections = [await connection()];
-  for (const [patch, message] of [[{ name: '' }, /服务商名称/], [{ code: '' }, /英文编码/], [{ sourceType: '' }, /供给类型/], [{ description: '备'.repeat(301) }, /最多 300/]]) assert.throws(() => run(seed, 'providerRegistration', { provider: { ...provider, ...patch }, connections }), message);
-  for (const missing of [undefined, []]) assert.throws(() => run(seed, 'providerRegistration', { provider, connections: missing }), /至少添加/);
-  await assert.rejects(() => connection(undefined, ['duplicate-key-0001', 'duplicate-key-0001']), /相同/);
-  await assert.rejects(() => connection(undefined, ['short']), /12–512/);
+test('saving supplier offers matches canonical codes and preserves distinct identities with the same display name', () => {
+  const state = referenceWorkspace(), before = structuredClone(state), provider = state.providers[0], master = state.modelTemplates[0];
+  const input = { code: 'another-model-version', name: master.name, type: master.type,
+    bindings: [{ upstream: 'vendor/model-version', protocol: 'OpenAI Chat Completions', url: 'https://example.invalid/v1/chat/completions' }] };
+  const save = (current, offer) => commitAdminState(current, { type: 'modelOperations', operation: 'supplierOffersSave',
+    data: { providerId: provider.id, offers: [offer] } }, '平台管理员');
+  const created = save(state, input);
+  const added = created.modelTemplates.find(row => row.modelId === input.code);
+  assert.equal(added.name, master.name);
+  assert.notEqual(added.id, master.id);
+  assert.equal(created.modelTemplates.length, state.modelTemplates.length + 1);
+  assert.deepEqual(created.modelTemplates.filter(row => row.id !== added.id), before.modelTemplates);
+  const newRegistration = created.providers[0].catalogModels.find(row => row.modelId === input.code);
+  assert.equal(newRegistration.libraryId, added.id);
+  const repeated = save(created, { ...input, name: '新的展示名' });
+  assert.deepEqual(repeated.modelTemplates, created.modelTemplates);
+  assert.equal(repeated.providers[0].catalogModels.filter(row => row.modelId === input.code).length, 1);
+  const updated = repeated.providers[0].catalogModels.find(row => row.modelId === input.code);
+  assert.equal(updated.id, newRegistration.id);
+  assert.equal(updated.offerFields.name, '新的展示名');
+  const reused = save(state, { ...input, code: master.modelId, name: '另一个展示名' });
+  assert.equal(reused.providers[0].catalogModels.find(row => row.modelId === master.modelId).libraryId, master.id);
+  assert.deepEqual(reused.modelTemplates, before.modelTemplates);
+  assert.deepEqual(state, before);
 });
 
-test('editing connection keys invalidates dependent checks and keeps other connections and catalogue', async () => {
-  let state = run(createAdminSeed(), 'providerRegistration', { provider, connections: [await connection(), await connection('https://second.example.invalid/v1')] });
-  const saved = state.providers.find(item => item.code === provider.code), endpoints = state.endpoints.filter(item => item.providerId === saved.id), endpoint = endpoints[0];
-  state = run(state, 'checkConnection', { endpointId: endpoint.id });
-  const checked = state.endpoints.find(item => item.id === endpoint.id);
-  const draft = await providerConnectionDraft({ ...checked, keyInputs: [{ value: 'sk-replaced-fixture-0002' }] });
-  state = run(state, 'provider', { operation: 'connection', objectId: endpoint.id, values: { ...draft, providerId: saved.id } });
-  const edited = state.endpoints.find(item => item.id === endpoint.id);
-  assert.equal(edited.apiKeys.length, 2);
-  assert.equal(edited.status, '停用');
-  assert.equal(edited.connectionTest, null);
-  assert.deepEqual(state.endpoints.find(item => item.id === endpoints[1].id), endpoints[1]);
-  assert.deepEqual(state.providers.find(item => item.id === saved.id).catalogModelIds, []);
+test('archiving material hides it from registration choices without detaching configured upstreams', () => {
+  const state = initialModelWorkspace();
+  const provider = state.providers.find(row => row.id === 'provider-moma');
+  const group = providerMaterialModels(state,provider).find(row => row.channels.length > 1);
+  const ids = new Set(group.channels.map(row => row.id));
+  const linked = () => connectionDirectoryRows(state,[provider]).flatMap(row => row.models)
+    .filter(row => ids.has(row.association.id))
+    .map(row => [row.association.id,row.association.endpointId,row.association.upstreamModelId]);
+  const before = linked();
+  assert.equal(before.length,ids.size);
+  state.modelData.archivedCatalogueIds.push(group.id);
+  assert(!providerMaterialModels(state,provider).some(row => row.id === group.id));
+  assert.deepEqual(linked(),before);
 });

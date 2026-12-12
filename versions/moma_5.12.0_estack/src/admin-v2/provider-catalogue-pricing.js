@@ -54,10 +54,6 @@ export function cataloguePurchasePrice(listPrice, discountFactor, purchasePrice)
   return Number((BigInt(listPrice) * BigInt(discountFactor) + 500000n) / 1000000n);
 }
 
-export function cataloguePurchasePriceInput(item, discountFactor) {
-  return item.purchasePrice ?? catalogueAmountInput(cataloguePurchasePrice(decimal(item.listPrice, '服务商目录价'), normalizeCatalogueDiscount(discountFactor)));
-}
-
 export const billingItemKey = item => JSON.stringify([item.name, item.condition || "", item.unit, item.currency || "CNY"]);
 
 export function validateQuoteTariffs(state, rows, previous = []) {
@@ -77,24 +73,3 @@ export function validateQuoteTariffs(state, rows, previous = []) {
   }
 }
 export const parseSaleAmount = (value, required = true) => { const amount = decimal(value, "对外售价"); if (required && amount == null) throw new Error("适用售价必填；免费请填写 0"); return amount; };
-
-export const saleItemsDraft = (cost, current = []) => cost.map(item => ({ name: item.name, condition: item.condition || '', unit: item.unit, currency: item.currency || 'CNY', amount: catalogueAmountInput(current.find(row => billingItemKey(row) === billingItemKey(item))?.amount) }));
-export function markedUpItems(cost, percentage) {
-  const ratio = decimal(percentage, '加价比例', 10000 * scale);
-  if (ratio == null) throw new Error('请填写加价比例');
-  if (!cost.length || cost.some(item => item.amount == null)) throw new Error('服务商成本价缺失，不能按零成本计算');
-  return cost.map(item => {
-    const amount = (BigInt(item.amount) * (100000000n + BigInt(ratio)) + 50000000n) / 100000000n;
-    if (amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('加价后的售价超出范围');
-    return { ...item, amount: catalogueAmountInput(Number(amount)) };
-  });
-}
-export function saleChange(current, draft) {
-  if (current == null || draft == null || draft === '') return '—';
-  try {
-    const next = parseSaleAmount(draft);
-    if (current === 0) return next === 0 ? '0.00%' : '免费 → 收费';
-    const ratio = (next - current) / current * 100;
-    return `${ratio > 0 ? '+' : ''}${ratio.toFixed(2)}%`;
-  } catch { return '—'; }
-}

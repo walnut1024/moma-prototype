@@ -1,7 +1,6 @@
 import { AUTH_DATA_KEY } from './workspace-storage.mjs';
 import { resourceId } from './resource-id.mjs';
 import {APPLICATION_CONFIG} from './mock/application-data.js';
-import mockConfig from './mock/catalogues.json' with {type:'json'};
 import {authBusinessSnapshot} from './auth-link-sync.mjs';
 import {ADMIN_DATA_KEY} from './service-access.mjs';
 import { notifyLinkedState } from './service-access.mjs';
@@ -10,7 +9,6 @@ import { normalizeAdminLogin } from './admin-v2/admin-accounts.js';
 
 // Browser-local interaction state; never authorizes backend or gateway access.
 export const AUTH_STORAGE_KEY = AUTH_DATA_KEY;
-export const AUTH_INVITE = mockConfig["auth-state.mjs"]["AUTH_INVITE"];
 export const emptyAuthState = () => structuredClone(APPLICATION_CONFIG.auth);
 export const authRoute = hash => /^#\/auth\/(login|account|enterprise|invite|password)(?:\?|$)/.exec(hash)?.[1] || null;
 export const currentAuthUser = state => state.accounts.find(account => account.id === state.currentUserId) || null;
@@ -32,15 +30,6 @@ export function normalizeAuthLogin(value, userType, policy = AUTH_ENTERPRISE_LOG
   const type = policy.length === 1 ? policy[0] : String(value).includes('@') ? 'email' : 'phone';
   if (!policy.includes(type)) throw new Error('当前项目不支持此登录方式');
   return normalizeAdminLogin(value, type);
-}
-
-export function verifyAuthCode(challenge, { identity, type = 'phone', code, purpose, now = Date.now() }) {
-  if (!challenge) throw new Error('请先获取验证码');
-  if (challenge.identity !== normalizeAdminLogin(identity, type) || challenge.type !== type || challenge.purpose !== purpose) throw new Error('联系方式或验证用途已变化，请重新获取验证码');
-  if (now < challenge.issuedAt || now >= challenge.issuedAt + 300000) throw new Error('验证码已过期，请重新获取');
-  if (challenge.attempts >= 5) throw new Error('验证次数过多，请重新获取验证码');
-  if (!/^\d{6}$/.test(code) || code !== challenge.code) throw new Error('验证码错误，请核对后重试');
-  return true;
 }
 
 export function registerAuthAccount(state, { phone, name = '' }, allowExisting = false) {
@@ -79,18 +68,6 @@ export function availableAuthSpaces(state) {
   return [...(user.phone && user.userType !== 'enterprise' && !user.personalFrozen ? [{ id: 'personal', name: '个人用户', role: '个人用户' }] : []), ...state.memberships.filter(member => member.userId === user.id && member.status === '已加入' && !member.enterpriseFrozen).map(member => ({ id: member.enterpriseId, name: member.enterprise, role: member.role }))];
 }
 
-export function acceptAuthInvite(state, token, now = Date.now()) {
-  const user = currentAuthUser(state);
-  if (!user || user.status !== '正常' || user.activation) throw new Error('请先登录有效账号');
-  if (token !== AUTH_INVITE.id) throw new Error('邀请不存在或已撤销，请联系邀请人');
-  if (now >= Date.parse(AUTH_INVITE.expiresAt)) throw new Error('邀请已过期，请联系邀请人重新邀请');
-  if (user.phone !== AUTH_INVITE.phone) throw new Error('当前账号与受邀手机号不一致，请切换账号');
-  const existing = state.memberships.find(member => member.userId === user.id && member.enterpriseId === AUTH_INVITE.enterpriseId);
-  if (existing && existing.status !== '已加入') throw new Error('企业成员关系已停用，请联系企业管理员');
-  if (existing?.enterpriseFrozen) throw new Error('该企业已冻结，请联系企业管理员');
-  return { ...state, memberships: existing ? state.memberships : [...state.memberships, { ...AUTH_INVITE, userId: user.id, status: '已加入', joinedAt: new Date(now).toISOString() }], activeSpace: AUTH_INVITE.enterpriseId };
-}
-
 export function applicationErrors(data, step = 3, policy = AUTH_ENTERPRISE_LOGIN) {
   const errors = {};
   if (step !== 2) {
@@ -106,24 +83,6 @@ export function applicationErrors(data, step = 3, policy = AUTH_ENTERPRISE_LOGIN
     try { normalizeAuthLogin(data.contactIdentity, 'enterprise', [data.contactType]); } catch (error) { errors.contactIdentity = error.message; }
   }
   return errors;
-}
-
-export function submitAuthApplication(state, data, verification, applicationId = null) {
-  const errors = applicationErrors(data);
-  if (Object.keys(errors).length) throw new Error(Object.values(errors)[0]);
-  verifyAuthCode(verification.challenge, { ...verification, identity: data.contactIdentity, type: data.contactType, purpose: 'enterprise' });
-  const previous = applicationId && state.applications.find(item => item.id === applicationId);
-  if (applicationId && (!previous || previous.status !== '需补充' || previous.contactType !== data.contactType || previous.contactIdentity !== normalizeAdminLogin(data.contactIdentity, data.contactType))) throw new Error('申请状态或联系人已变化，请重新查询申请进度');
-  const values = Object.fromEntries(Object.entries(data).map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value]));
-  values.taxId = values.taxId.toUpperCase();
-  values.contactIdentity = normalizeAdminLogin(values.contactIdentity, values.contactType);
-  values.adminName = values.contactName;
-  values.adminType = values.contactType;
-  values.adminIdentity = values.contactIdentity;
-  if (state.applications.some(item => item.id !== applicationId && item.taxId === values.taxId && item.status !== '已关闭')) throw new Error('该主体已有开通申请，请查看申请进度');
-  const application = { ...previous, ...values, countryRegion: '中国', id: previous?.id || resourceId('enterprise-application'), status: '待处理', createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
-  // Application intake never creates an identity, session, subject or membership.
-  return { ...state, applications: previous ? state.applications.map(item => item.id === applicationId ? application : item) : [...state.applications, application] };
 }
 
 export function realNameErrors({ name = '', idNumber = '', consent = false }) {
@@ -169,31 +128,6 @@ export function submitEnterpriseCertification(state, data, applicationId = null)
   if (state.applications.some(item => item.id !== applicationId && item.taxId === values.taxId && item.status !== '已关闭')) throw new Error('该主体已有认证申请，请查看认证记录');
   const record = { ...previous, ...values, authorized: true, applicantUserId: user.id, purpose: 'enterprise-certification', countryRegion: '中国', id: previous?.id || resourceId('enterprise-application'), status: '待处理', createdAt: previous?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
   return { ...state, applications: previous ? state.applications.map(item => item.id === previous.id ? record : item) : [...state.applications, record] };
-}
-
-export function queryAuthApplication(state, id, verification) {
-  verifyAuthCode(verification.challenge, { ...verification, purpose: 'application' });
-  const contactIdentity = normalizeAdminLogin(verification.identity, verification.type);
-  const result = state.applications.find(item => item.id.toLowerCase() === id.trim().toLowerCase() && item.contactType === verification.type && item.contactIdentity === contactIdentity);
-  if (!result) throw new Error('申请编号与联系人不匹配，请核对后重试');
-  return result;
-}
-
-export function activationAccount(state, token, now = Date.now()) {
-  const matches = state.accounts.filter(item => item.activation?.token === token && token);
-  const user = matches.length === 1 ? matches[0] : null;
-  if (!user || user.credential || !Number.isFinite(Date.parse(user.activation.expiresAt)) || now >= Date.parse(user.activation.expiresAt)) throw new Error('激活链接无效或已过期，请联系平台工作人员');
-  if (user.status !== '正常' || !state.memberships.some(item => item.userId === user.id && item.enterpriseId === user.activation.enterpriseId && item.status === '已加入' && !item.enterpriseFrozen && item.role === '企业管理员')) throw new Error('政企空间或管理员身份不可用，请联系平台工作人员');
-  return user;
-}
-
-export async function activateAuthAccount(state, token, verification, password) {
-  const user = activationAccount(state, token);
-  const type = user.activation.type;
-  const identity = normalizeAuthLogin(user[type], 'enterprise', [type]);
-  verifyAuthCode(verification.challenge, { ...verification, identity, type, purpose: 'activate' });
-  const credential = await encodeAuthPassword(password);
-  return { ...state, accounts: state.accounts.map(item => item.id === user.id ? { ...item, credential, activation: null } : item) };
 }
 
 export async function encodeAuthPassword(password, salt = crypto.randomUUID()) {

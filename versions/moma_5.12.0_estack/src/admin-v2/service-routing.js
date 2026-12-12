@@ -13,7 +13,6 @@ export const ROUTING_STRATEGIES = { fixed:'固定', random:'随机分流', prior
 const GROUP_STRATEGIES=['fixed','random','weighted','latency','load','tpm'];
 export const ROUTE_ADVANCED_DEFAULTS={timeoutSeconds:60,maxRetries:0,failureThreshold:3,recoverySeconds:30,latencyWindowSeconds:60};
 export const ROUTE_RETRY_REASONS = [['timeout', '上游超时'], ['429', '上游限流（429）'], ['5xx', '上游服务异常（5xx）']];
-export const ROUTE_RETRY_DEFAULTS = { withinGroup: 0, acrossGroups: 0, maxAttempts: 1, reasons: [] };
 // shortcut: these service-level prototype versions do not execute gateway traffic; production needs a server-side publisher.
 
 function costRevision(price) {

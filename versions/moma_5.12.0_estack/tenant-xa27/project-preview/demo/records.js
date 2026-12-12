@@ -82,7 +82,7 @@ export async function simulate(state, { projectId, mode, keyId, secret, modelId,
     } else {
       key = state.keys.find(item => item.id === keyId && item.projectId === projectId)
     }
-    if (!key) return { error: '模拟 API Key 无效。请使用本原型创建的 API Key。' }
+    if (!key) return { error: 'API Key 无效。请使用在本平台创建的 API Key。' }
   }
 
   const owner = key?.projectId || projectId

@@ -21,7 +21,7 @@ import { mockTextUsage, projectAccessError, projectCallError, projectCallErrors 
 import { marketProjectFact, projectCallContext, projectChargeWrites, projectFactWrite, readProjectFact } from './project-facts.js';
 import { trafficAdmission } from './traffic-calls.js';
 import { catalogueModelServices, invokeModelService, marketModelService, marketModelServiceOrders,
-  modelServiceOrders, prepareModelServiceOrders } from './model-service-market.js';
+  modelServiceOrders, prepareModelServiceOrders, TEST_RESPONSE_TEXT } from './model-service-market.js';
 import { activeTenantVersion, isTenantRouteCall, routeTargets, tenantRouteVisible } from '../src/tenant-routing.mjs';
 
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
@@ -336,10 +336,11 @@ export async function experienceOptions(db,task){
 }
 
 async function experienceOutput(db,{task,imageCount=1,speechMode}) {
-  if(!task)return {answer:'模拟调用已完成。'};
+  if(!task)return {answer:TEST_RESPONSE_TEXT};
   const record=await db.prepare('SELECT result_json FROM experience_settings WHERE task=?').bind(task).first('result_json');
   if(!record)fail(503,'EXPERIENCE_UNAVAILABLE','体验配置尚未初始化');
   const result=JSON.parse(record);
+  if(task==='text' && result.answer==='模拟调用已完成。')result.answer=TEST_RESPONSE_TEXT;
   if(task==='image' || task==='video'){
     return {artifacts:Array.from({length:task==='image'?imageCount:1},()=>({url:result.asset}))};
   }
@@ -491,7 +492,7 @@ export async function marketCompletion(db, session, body) {
   usage.userId=session.user.id;
   if (tenant.internal) Object.assign(usage,{settlement:'internal',priceSnapshot:null,saleTrial:null});
   usage.publicAtCall=!tenant.internal && row.listing_stage==='formal' && Boolean(row.market_visible) && model.marketVisible!==false;
-  response.choices[0].message.content='模拟调用已完成。';
+  response.choices[0].message.content=TEST_RESPONSE_TEXT;
   if (body.simulateDenied) {
     Object.assign(usage,{ status:'failed',code:'Model.AccessDenied',usage:null,attempts:[],cost:null,saleTrial:null,billingStatus:'not_billable' });
     Object.assign(response,{ choices:[],usage:null,httpStatus:403,experience:null,

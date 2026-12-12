@@ -10,6 +10,7 @@ import InferenceBackendSource from './InferenceBackendSource';
 import InferenceBackendYamlInput from './InferenceBackendYamlInput';
 import { Choice, serviceOperationsUi } from './ServiceUI';
 import { useChannelText } from './channel-language';
+import { backendLogo } from './inference-backend-logos';
 import {
   backendAvailableVersions, backendCommandPresets, backendEditableVersionName, backendFormFrameworks, backendFrameworkIndex,
   backendVersionRuntime, backendVersions, backendYaml, backendYamlEditorDraft, backendYamlFieldHints,
@@ -24,7 +25,6 @@ const parameterFormats = [{ value: 'space', label: '空格分隔 (--key value)' 
 const blankVersion = () => ({ version: '', image: '', framework: '', entrypoint: '', command: '', env: [] });
 const nameWithoutSuffix = name => name.replace(/-custom$/, '');
 const sourceColor = { 内置: 'blue', 社区: 'cyan', 自定义: 'purple' };
-const frameworkColor = { CUDA: 'green', ROCm: 'red', CANN: 'orange', DTK: 'pink', MUSA: 'cyan', CoreX: 'purple', MACA: 'blue', Neuware: 'yellow' };
 const featuredFrameworks = ['CUDA', 'ROCm', 'CANN', 'MUSA', 'CPU'];
 
 function BackendMarket({ records, commit, busy, writable, empty }) {
@@ -56,36 +56,31 @@ function BackendCard({ row, actions, openDetail }) {
   const index = backendFrameworkIndex(row, backendAvailableVersions(row));
   const open = () => openDetail(row, 'versions');
   const name = row.source === '自定义' ? nameWithoutSuffix(row.name) : row.name;
+  const logo = backendLogo(name);
   const frameworks = Object.entries(index);
   const orderedFrameworks = [...featuredFrameworks.filter(framework => Object.hasOwn(index, framework)).map(framework => [framework, index[framework]]),
       ...frameworks.filter(([framework]) => !featuredFrameworks.includes(framework))];
-  const shownFrameworks = orderedFrameworks.slice(0, 4);
-  const remainingFrameworks = frameworks.length - shownFrameworks.length;
-  const frameworkTags = shownFrameworks.map(([framework, versions]) => <Tooltip key={framework} content={versions.join('、')}>
-    <Tag size="small" color={frameworkColor[framework]}>{framework}</Tag>
+  const frameworkTags = orderedFrameworks.map(([framework, versions]) => <Tooltip key={framework} content={versions.join('、')}>
+    <Tag size="small" className="inference-backend-framework-tag">{framework}</Tag>
   </Tooltip>);
   const tone = row.source === '社区' ? 'green' : sourceColor[row.source];
   const openCard = event => {
     if (!event.target.closest('button, a, [role="menuitem"]')) open();
   };
-  return <Card className="inference-backend-card" onClick={openCard} style={{ cursor: 'pointer' }} padding={16}>
+  return <Card className="inference-backend-card" onClick={openCard} padding={14}>
     <div className="inference-backend-card-heading">
-      <span className="inference-backend-mark" data-source={row.source} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
-      <div>{actions}</div>
-    </div>
-    <div className="inference-backend-card-name">
-      <Button theme="borderless" onClick={event => { event.stopPropagation(); open(); }}>
-        {name}
-      </Button>
+      {logo ? <img className="inference-backend-logo" src={logo.src} title={logo.brand} alt="" width="28" height="28" loading="lazy"/>
+        : <span className="inference-backend-mark" data-source={row.source} aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+      <div className="inference-backend-card-name">
+        <Button theme="borderless" onClick={event => { event.stopPropagation(); open(); }}>{name}</Button>
+      </div>
       <Tag size="small" color={tone}>{t(row.source)}</Tag>
     </div>
     {frameworks.length > 0 && <div className="inference-backend-frameworks">
       <Text size="small" type="tertiary">{t('支持框架')}</Text>
-      <div className="inference-backend-framework-tags">{frameworkTags}
-        {remainingFrameworks > 0 && <Button size="small" theme="borderless" aria-label={t('查看全部支持框架', 'View all supported frameworks')}
-          onClick={event => { event.stopPropagation(); open(); }}>+{remainingFrameworks}</Button>}
-      </div>
+      <div className="inference-backend-framework-tags">{frameworkTags}</div>
     </div>}
+    <div className="inference-backend-card-actions">{actions}</div>
   </Card>;
 }
 

@@ -23,7 +23,7 @@
 | 采购参考价与采购价 | 目录 `listPrice` 是折扣前基准，采购覆盖单价是 `purchasePrice`；分别标采购参考价、采购价。直接关联输入固定系数 1，其输入值称采购价 | [provider-management](src/admin-v2/provider-management.js)、[supplier-resources](src/admin-v2/supplier-resources.js)、`supplier-listing.js` |
 | 输出模态与结果类型 | 服务输出选择同时包含图片／音频与向量／分数／排序结果；表单、详情和错误消息明确“输出模态 / 结果类型”，没有把结果类型伪称内容模态 | `ServiceModelForm`、`ServiceManagementWorkspace`、[model-profile](src/admin-v2/model-profile.js) |
 | 上架与生效路由 | 平台试调用“当前服务”实际显示上架状态，“已发布渠道”取当前生效路由中的参与渠道；改“上架状态／生效路由渠道” | 旧 `ServicePlatformTrial` |
-| 导入模板 | CSV 首两列“模型ID／模型展示名称”统一为“模型编码／模型名称”；生成模板、导入校验和现有合同同步。旧表头会被拒绝，需重新下载模板 | [model-import](src/admin-v2/model-import.js)、[ModelBatchImport](src/admin-v2/ModelBatchImport.jsx)、[导入合同](tests/model-categories.test.mjs) |
+| 导入模板 | CSV 首两列“模型ID／模型展示名称”统一为“模型编码／模型名称”；生成模板、导入校验和现有合同同步。旧表头会被拒绝，需重新下载模板 | [model-import](src/admin-v2/model-import.js)、[ModelBatchImport](src/admin-v2/ModelBatchImport.jsx)、当时的导入测试 `model-categories.test.mjs` |
 
 ## 已解释的实际差异
 

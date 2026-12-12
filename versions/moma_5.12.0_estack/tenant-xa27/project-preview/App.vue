@@ -112,7 +112,7 @@
         </section>
 
         <section v-else>
-          <e-alert show-icon>{{ keysGlobalScope ? '以下为筛选范围内各项目的系统托管 API Key（演示数据），按项目汇总，完整 API Key 不展示。' : '在线体验由系统自动使用当前项目的托管 API Key，完整 API Key 不展示。' }}</e-alert>
+          <e-alert show-icon>{{ keysGlobalScope ? '按项目汇总筛选范围内的系统托管 API Key，不展示完整密钥。' : '在线体验由系统自动使用当前项目的托管 API Key，完整 API Key 不展示。' }}</e-alert>
           <e-table :columns="managedKeyColumns" :data="managedKeys" size="default">
             <template #project="{ row }"><span :title="row.project">{{ row.project }}</span></template>
             <template #keyId="{ row }">
@@ -195,7 +195,7 @@
         </template>
         <template v-else>
           <e-button :disabled="keyBusy" @click="keyModal = false">取消</e-button>
-          <e-button type="primary" :loading="keyBusy" @click="submitKey">{{ editingKeyId ? '保存' : '创建 API Key' }}</e-button>
+          <e-button type="primary" :loading="keyBusy" @click="submitKey">{{ editingKeyId ? keyNeedsApproval ? '提交审批' : '保存' : '创建 API Key' }}</e-button>
         </template>
       </template>
     </e-modal>
@@ -222,6 +222,7 @@ import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { currentWorkspaceVersion, enterWorkspace, filteredProjects, isEnterprise, managementViews, openWorkspaceManagement, updateWorkspaceProject,
   useWorkspaceDraft, workspaceCommand, workspaceLocation, workspacePanel, workspaceState } from './workspaceNavigation'
+import { limitIncreased, tenantApprovalApplies } from '../tenant-preview/approvals.js'
 import { projectKeyInput } from './live-data.mjs'
 import { maskApiKey } from '../../src/api-key-utils.mjs'
 import ConsoleComp from '@/views/console/components/global/consoleComp.vue'
@@ -322,7 +323,7 @@ const scopedProjectIds = computed(() => new Set(scopedProjects.value.map(item =>
 const keysCreatable = computed(() => !keysGlobalScope.value && project.value?.canEdit)
 const keys = computed(() => state.value.keys.filter(key => scopedProjectIds.value.has(key.projectId)))
 const records = computed(() => project.value ? projectRecords(state.value, project.value, state.value.records) : [])
-// 体验托管 API Key：一级按筛选范围逐项目生成（演示数据），二级仅当前项目单条；完整 Key 不展示。
+// 从所选项目的调用密钥中筛选系统托管项，仅展示脱敏值。
 const managedKeys = computed(() => {
   const source = keysGlobalScope.value
     ? scopedProjects.value
@@ -349,6 +350,13 @@ const editingSubscription = computed(() => keys.value.find(item => item.id === e
 const keyFormProjectName = computed(() => projectOf(keyProjectId.value)?.name)
 const keyRpm = ref('')
 const keyTpm = ref('')
+const keyNeedsApproval = computed(() => {
+  const key = keys.value.find(item => item.id === editingKeyId.value)
+  if (!key || !tenantApprovalApplies('project-key', key.projectId, key.id)) return false
+  const rpm = keyRpm.value.trim() ? Number(keyRpm.value) : null
+  const tpm = keyTpm.value.trim() ? Number(keyTpm.value) : null
+  return limitIncreased(key.rpm, rpm) || limitIncreased(key.tpm, tpm)
+})
 const keyExpiration = ref('')
 const keyExpirationField = ref(null)
 const keyBudget = ref('')
@@ -376,7 +384,7 @@ useWorkspaceDraft(() => (keyModal.value && !revealed.value && keyDraft() !== ini
   (limitOpen.value && limitDraft() !== initialLimit))
 
 function go(target, params = {}, projectId = project.value?.id) {
-  if (target === 'overview' && projectId) {
+  if (target === 'models' || (target === 'overview' && projectId)) {
     workspacePanel.value = null
     return enterWorkspace(router, projectId, target, params)
   }
@@ -384,11 +392,11 @@ function go(target, params = {}, projectId = project.value?.id) {
     emit('navigate', target, params, projectId)
     return
   }
-  if (globalScope.value && (managementViews.includes(target) || target === 'models')) {
+  if (globalScope.value && managementViews.includes(target)) {
     const location = workspaceLocation(target, projectId, params)
     return router.push({ ...location, query: { ...(location.query || {}), scope: 'global' } })
   }
-  if (managementViews.includes(target) || target === 'models') {
+  if (managementViews.includes(target)) {
     openWorkspaceManagement(target, projectId, params)
     return
   }
@@ -465,8 +473,8 @@ async function applyConfirmation() {
   modelOrKeyBusy.value = true
   confirmationError.value = ''
   try {
-    await confirmation.value.apply()
-    confirmOpen.value = false
+    const result = await confirmation.value.apply()
+    if (result !== false) confirmOpen.value = false
   } catch (error) {
     confirmationError.value = error.message
   } finally {
@@ -491,7 +499,7 @@ async function persistKey(projectId, row, version, remove = false) {
   const scoped = state.value.keys.filter(item => item.projectId === projectId &&
     (item.billingType || '按量付费') === billing && (item.subscriptionId || '') === (subscriptionId || '') && item.id !== row.id)
   const rows = remove ? scoped : [...scoped, row]
-  await workspaceCommand('keys', { projectId, billing, ...(subscriptionId && { subscriptionId }),
+  return workspaceCommand('keys', { projectId, billing, ...(subscriptionId && { subscriptionId }),
     rows: rows.map(projectKeyInput) }, version)
 }
 
@@ -541,18 +549,21 @@ function changeModel(model, open) {
   if (open && !isAssigned(model.id)) return
   const projectId = project.value.id
   const version = currentWorkspaceVersion()
+  const requiresApproval = open && tenantApprovalApplies('project-models', projectId)
   confirmationError.value = ''
   confirmation.value = {
     title: (open ? '启用' : '停用') + '模型',
-    body: open ? '启用 ' + model.name + ' 后，可在该项目中体验并通过 API 调用。' : '停用 ' + model.name + ' 后，该项目发起的新调用将被拒绝。',
-    label: open ? '确认启用' : '确认停用',
+    body: requiresApproval ? '提交 ' + model.name + ' 的项目开通申请。' :
+      open ? '启用 ' + model.name + ' 后，可在该项目中体验并通过 API 调用。' : '停用 ' + model.name + ' 后，该项目发起的新调用将被拒绝。',
+    label: requiresApproval ? '提交审批' : open ? '确认启用' : '确认停用',
     async apply() {
       if (!administrable.value || !project.value || project.value.id !== projectId) return
       if (open && !isAssigned(model.id)) return
       const list = modelPermissions(project.value).filter(entry => entry.modelId !== model.id)
       if (open) list.push({ modelId: model.id, ...modelLimit(project.value, model) })
-      await updateWorkspaceProject(projectId, 'models', list, version)
-      proxy.$Message.success(model.name + (open ? ' 已启用' : ' 已停用'))
+      const result = await updateWorkspaceProject(projectId, 'models', list, version)
+      if (result.cancelled) return false
+      proxy.$Message.success(result.approval ? '项目模型开通已提交审批' : model.name + (open ? ' 已启用' : ' 已停用'))
     }
   }
   confirmOpen.value = true
@@ -676,9 +687,10 @@ async function submitKey() {
   try {
     if (existing) {
       if (!canEditKey(existing)) return
-      await persistKey(projectId, { ...existing, name, ...settings }, keyVersion)
+      const result = await persistKey(projectId, { ...existing, name, ...settings }, keyVersion)
+      if (result.cancelled) return
       keyModal.value = false
-      proxy.$Message.success('API Key 已保存')
+      proxy.$Message.success(result.approval ? 'API Key 变更已提交审批' : 'API Key 已保存')
     } else {
       if (!newKeyDraft) {
         const secret = 'sk-' + crypto.randomUUID().replaceAll('-', '')

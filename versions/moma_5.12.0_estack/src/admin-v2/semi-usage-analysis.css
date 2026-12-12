@@ -1,5 +1,5 @@
 .ua-native-usage {
-  --usage-scroll-offset: 68px;
+  --usage-scroll-offset: calc(var(--xa24-top-height) + 18px);
   grid-template-columns: minmax(0, 1fr);
   container: usage-statistics / inline-size;
 }
@@ -158,6 +158,13 @@
   padding: 20px 24px;
 }
 .xa28-admin .ua-native-usage .ua-statistics-actions { margin-block-start: 19px; }
+.ua-native-usage .ua-statistics-adjacent {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
 .xa28-admin .ua-native-usage .ua-statistics-filter-grid .ua-statistics-pills { gap: 4px; }
 .xa28-admin .ua-native-usage .ua-statistics-filter-grid .ua-statistics-pills .haloe-btn { block-size: 28px; min-block-size: 28px; }
 .xa28-admin .ua-native-usage .ua-statistics-filter-grid { row-gap: 20px; }
@@ -292,7 +299,7 @@
   .xa28-admin .ua-native-usage .ua-statistics-filters > .haloe-card-body:has(.ua-statistics-filter-grid) { min-block-size: 191px; }
   .xa28-admin .ua-native-usage .ua-statistics-filters form:has(> .ua-statistics-filter-grid) {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     align-items: center;
     gap: 20px 24px;
   }
@@ -302,7 +309,7 @@
   .xa28-admin .ua-native-usage :is(.ua-statistics-field, .ua-statistics-scale, .ua-statistics-actions-start, .ua-statistics-actions-end) {
     grid-column: span 2;
   }
-  .xa28-admin .ua-native-usage .ua-statistics-filter-grid > .ua-statistics-field:first-child { grid-column: span 4; }
+  .xa28-admin .ua-native-usage .ua-statistics-filter-grid > .ua-statistics-field:first-child { grid-column: span 6; }
   .xa28-admin .ua-native-usage .ua-statistics-field:nth-child(even) { justify-content: start; }
   .xa28-admin .ua-native-usage .ua-statistics-field[data-filter="-provider"] { justify-content: center; }
   .xa28-admin .ua-native-usage .ua-statistics-field[data-filter="-model"] { justify-content: end; }
@@ -363,7 +370,7 @@
 .ua-native-supply-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .ua-native-supply-children { display: grid; gap: 4px; padding-inline-start: 28px; }
 @media (max-width: 850px) {
-  .ua-native-usage { --usage-scroll-offset: 64px; }
+  .ua-native-usage { --usage-scroll-offset: calc(var(--xa24-top-height) + 14px); }
   .ua-native-nav { position: static; }
   .ua-native-layout, .ua-native-layout[data-nav-open="false"] { grid-template-areas: "nav" "sections"; grid-template-columns: minmax(0, 1fr); }
   .ua-native-nav nav { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }

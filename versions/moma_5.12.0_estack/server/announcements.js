@@ -66,7 +66,7 @@ function draftFields(body, now) {
   return { title: title.trim(), body: content.trim(), scope: 'all', startsAt, endsAt };
 }
 
-export async function changeAnnouncement(db, actor, body, idempotencyKey) {
+export async function changeAnnouncement(db, actor, body, idempotencyKey, { beforeCommit } = {}) {
   if (!['draft', 'publish', 'withdraw'].includes(body.action) || body.id !== undefined && !validId(body.id) ||
       (body.id === undefined ? body.revision !== undefined && body.revision !== 0 :
         !Number.isSafeInteger(body.revision) || body.revision < 0) ||
@@ -106,6 +106,8 @@ export async function changeAnnouncement(db, actor, body, idempotencyKey) {
     objectId: record.id, objectLabel: record.title, actorName: actor.name, actorRole: actor.role, result:'成功',
     before: previousStatus, after: statusOf(record, now), audience: record.scope,
     startsAt: record.startsAt, endsAt: record.endsAt };
+  const queued = await beforeCommit?.({ before:current, next:record, beforeStatus:previousStatus, afterStatus:event.after, label:event.action });
+  if (queued) return queued;
   const statement = db.prepare(`UPDATE model_workspace SET reference_json=json_set(reference_json,'$.announcements',json(?)),
     application_revision=application_revision+? WHERE id=1`).bind(serialized, Number(state.applicationRevision > 0));
   return save(db, actor, state, key, operationId, digest, 'announcement.' + body.action,

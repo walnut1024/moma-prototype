@@ -282,7 +282,7 @@ export function usageReportCSV(report, { filters, range, now, demo, models }) {
     return '"' + String(safe).replaceAll('"', '""') + '"';
   };
   const rows = report.buckets.flatMap(bucket => [...bucket.models].map(([id, group]) => [
-    demo ? '模拟数据' : '当前空间', range.start, range.end, stamp(now), stamp(bucket.time), bucket.minutes,
+    demo ? '示例数据' : '当前空间', range.start, range.end, stamp(now), stamp(bucket.time), bucket.minutes,
     filters.billing, overview ? tenantUsageCategory(modelById.get(id)?.type) || '未归类' : filters.category,
     modelById.get(id)?.modelId || id,
     filters.projectId ?? '全部', filters.keyId ?? '全部', filters.userId ?? '全部',

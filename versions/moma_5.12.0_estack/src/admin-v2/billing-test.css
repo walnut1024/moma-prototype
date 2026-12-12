@@ -25,7 +25,7 @@
 }
 
 .billing-test-details tr {
-  scroll-margin-block-start: 70px;
+  scroll-margin-block-start: calc(var(--xa24-top-height) + 20px);
 }
 
 .billing-test-details .billing-test-difference td {
@@ -171,7 +171,7 @@
 }
 
 .billing-test-details {
-  scroll-margin-block-start: 70px;
+  scroll-margin-block-start: calc(var(--xa24-top-height) + 20px);
 }
 
 .billing-test-model-locator {

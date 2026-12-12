@@ -63,7 +63,7 @@ Collapse.Panel = () => null;
 const placements = { bottomLeft: 'bottom-start', bottomRight: 'bottom-end', topLeft: 'top-start', topRight: 'top-end' };
 const enabledItems = menu => [...menu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
 
-export function Dropdown({ children, menu, render, visible, onVisibleChange, position = 'bottomRight', clickToHide = true }) {
+export function Dropdown({ children, menu, render, visible, onVisibleChange, position = 'bottomRight', clickToHide = true, transfer }) {
   const id = useId();
   const triggerId = children.props.id ?? id + '-trigger';
   const [draft, setDraft] = useState(false);
@@ -158,7 +158,7 @@ export function Dropdown({ children, menu, render, visible, onVisibleChange, pos
     (target ?? list).focus();
     pendingFocus.current = null;
   };
-  return <XaPopover open={open} onChange={changeOpen} placement={placements[position] ?? position} content={content}>
+  return <XaPopover open={open} onChange={changeOpen} placement={placements[position] ?? position} content={content} transfer={transfer}>
     <span onKeyDown={handleTriggerKey}>
       {cloneElement(children, {
         id: triggerId, 'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? id : undefined,

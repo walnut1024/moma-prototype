@@ -1,5 +1,5 @@
 <template>
-  <consoleComp>
+  <consoleComp class="market-catalogue-detail">
     <template #header>
       <e-breadcrumb
         @backBtnClick="goBack"
@@ -17,6 +17,7 @@
         :model-info="modelInfo"
         @onChangePool="onChangePool"
       />
+      <OrganizationModelApproval :model="modelInfo" />
       <ModelAgreementInfo
         v-if="modelInfo.modelProtocol"
         :model-info="modelInfo"
@@ -86,19 +87,11 @@
       ref="apiMoveModalRef"
       @updateKnown="updateKnown"
     />
-    <apiCallDrawer
-      ref="apiCallModalRef"
-      :is-init="hasInit"
-      :token-num="tokenNum"
-      :exp-end="isExpEnd"
-      :session-obj="sessionObj"
-      @goModelToken="onModelToken"
-      @updateExpstatus="updateExpstatus"
-    />
   </consoleComp>
 </template>
 
 <script setup>
+import OrganizationModelApproval from '@workspace/OrganizationModelApproval.vue'
 import { originUrl, pageUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
 import store from '@/store'
@@ -120,7 +113,6 @@ import MarketingInstructionModal from '../newExperienceCenter/components/marketi
 import ForbiddenReasonModal from '../newExperienceCenter/components/ForbiddenModal.vue'
 import FeedBackInfo from '@/views/console/components/feedBackInfo'
 import apiMoveModal from './components/apiMoveModal.vue'
-import apiCallDrawer from '../newExperienceCenter/components/apiCallDrawer.vue'
 import {
   queryTunesDict,
   queryModelInfo,
@@ -132,7 +124,6 @@ import {
 } from '@/api/modelSquare'
 import { useProxy } from '@/utils/vueApis'
 import { getContextSizeLabel, getModelParams, getContextSizeKLabel } from '@/utils'
-import { useModelToken } from '@/utils/useModelToken'
 import { queryIsEnableApiCall, queryTokenRemain, queryExperienceStatus, closeForbiddenRemind, queryAudioExperienceStatus } from '@/api/experience'
 
 const config = useAppConfig()
@@ -203,6 +194,7 @@ const queryInfo = () => {
   pageLoading.value = true
   queryModelInfo(route.query.modelName, 'GLOBAL')
     .then((res) => {
+      if (res.sample) return router.replace({ name: 'modelDetail', query: route.query })
       Object.assign(modelInfo, {
         ...res,
         tags: [
@@ -227,30 +219,16 @@ const queryInfo = () => {
     })
 }
 
-const sessionObj = ref({})
-const apiCallModalRef = ref(null)
 const onApiCall = (modelItem) => {
-  const selectedService = modelItem.inferenceIds.find(inference =>
-    inference.inferenceId && (inference.creditSubscribed || inference.planSubscribed)) || modelItem.inferenceIds[0]
-  sessionObj.value = {
-    inferenceId: selectedService?.inferenceId,
-    publicChatCompletions: selectedService?.publicChatCompletions === true && selectedService.apiEnable === true,
-    inferenceName: modelItem.modelName,
-    apiExample: modelItem.apiExample,
-    subscribeRequired: modelItem.subscribeRequired,
-    subscribed: modelItem.subscribed,
-    apiExamplePython: modelItem.apiExamplePython,
-    apiExampleJava: modelItem.apiExampleJava,
-    apiExampleGolang: modelItem.apiExampleGolang,
-    apiExampleCurl: modelItem.apiExampleCurl,
-    agentSupported: modelItem.agentSupported
-  }
-  apiCallModalRef.value.apiCallVisible = true
-}
-const { onModelToken } = useModelToken()
-const updateExpstatus = async () => {
-  apiCallModalRef.value.apiCallVisible = false
-  marketingModalRef.value.isModalVisible = true
+  router.push({
+    name: 'modelDetail',
+    query: {
+      modelId: modelItem.modelId || route.query.modelId,
+      modelName: modelItem.modelName || route.query.modelName,
+      poolId: route.query.poolId,
+      scrollToApiCall: '1'
+    }
+  })
 }
 
 const onClickFile = (poolId, modelIds) => {
@@ -537,5 +515,41 @@ onMounted(() => {
   border-radius: 10px;
   background: rgb(232, 240, 255);
   margin-bottom: 20px;
+}
+
+@media (max-width: 700px) {
+  .market-catalogue-detail :deep(.haloe-breadcrumb),
+  .square-details :deep(.details-card) {
+    overflow-wrap: anywhere;
+  }
+
+  .square-details :deep(.details-card .card-desc) {
+    width: auto;
+  }
+
+  .square-details :deep(.details-card .tag-item) {
+    max-inline-size: 100%;
+  }
+
+  .square-details :deep(.capability-card .card-container) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+  }
+
+  .square-details :deep(.capability-card .card-item) {
+    min-height: 52px;
+    height: auto;
+    gap: 8px;
+  }
+
+  .square-details :deep(:is(.card-tags, .card-footer, .price-desc, .token-desc)) {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .square-details :deep(:is(.price-label, .price-value, .token-label)) {
+    width: auto;
+    margin-inline-end: 0;
+  }
 }
 </style>

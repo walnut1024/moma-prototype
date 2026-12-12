@@ -968,14 +968,3 @@ export const gpuStackCatalogue = [
     ],
   },
 ];
-
-export const gpuStackDraftRecipes = [
-  {"name":"Qwen3-8B-EAGLE3","algorithm":"eagle3","source":"huggingface","huggingface_repo_id":"Tengyunw/qwen3_8b_eagle3"},
-  {"name":"Qwen3-30B-A3B-EAGLE3","algorithm":"eagle3","source":"huggingface","huggingface_repo_id":"Tengyunw/qwen3_30b_moe_eagle3"},
-  {"name":"Qwen3-235B-A22B-EAGLE3","algorithm":"eagle3","source":"huggingface","huggingface_repo_id":"lmsys/Qwen3-235B-A22B-EAGLE3"},
-  {"name":"gpt-oss-120b-EAGLE3","algorithm":"eagle3","source":"huggingface","huggingface_repo_id":"lmsys/EAGLE3-gpt-oss-120b-bf16"},
-  {"name":"Qwen3-8B-EAGLE3","algorithm":"eagle3","source":"model_scope","model_scope_model_id":"gpustack/qwen3_8b_eagle3"},
-  {"name":"Qwen3-30B-A3B-EAGLE3","algorithm":"eagle3","source":"model_scope","model_scope_model_id":"gpustack/qwen3_30b_moe_eagle3"},
-  {"name":"Qwen3-235B-A22B-EAGLE3","algorithm":"eagle3","source":"model_scope","model_scope_model_id":"gpustack/Qwen3-235B-A22B-EAGLE3"},
-  {"name":"gpt-oss-120b-EAGLE3","algorithm":"eagle3","source":"model_scope","model_scope_model_id":"gpustack/EAGLE3-gpt-oss-120b-bf16"},
-];

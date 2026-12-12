@@ -24,7 +24,7 @@
   --xa24-card-radius: 8px;
   --xa24-page-radius: 12px;
   --xa24-page-gap: 20px;
-  --xa24-top-height: 50px;
+  --xa24-top-height: var(--moma-header-height);
   --xa24-nav-width: 180px;
   --xa24-control-height: 32px;
   --xa24-table-head-height: 42px;
@@ -45,9 +45,6 @@
   color: var(--xa24-text);
 }
 .app-shell.xa24-admin > .xa24-topbar {
-  block-size: var(--xa24-top-height);
-  gap: 16px;
-  padding-inline: var(--xa24-page-gap);
   border-block-end: 1px solid var(--xa24-divider);
   background: var(--xa24-surface);
   color: var(--xa24-title);
@@ -445,16 +442,16 @@
 }
 .xa24-admin .xa24-drawer-main { min-block-size: 0; overflow: auto; padding: 16px; }
 
-/* Override component scrollbar styling, including portals, while the workbench is mounted. */
-:root:has(.app-shell.xa24-admin .admin-v2.xa24-shell),
-:root:has(.app-shell.xa24-admin .admin-v2.xa24-shell) * {
-  scrollbar-width: none !important;
-}
-
-@supports not (scrollbar-width: none) {
+@supports selector(::-webkit-scrollbar) {
   :root:has(.app-shell.xa24-admin .admin-v2.xa24-shell)::-webkit-scrollbar,
-  :root:has(.app-shell.xa24-admin .admin-v2.xa24-shell) *::-webkit-scrollbar {
-    display: none !important;
+  .xa24-admin :is(.v2-sidebar, .v2-sidebar nav, .xa24-table-scroll, .haloe-modal-body, .xa24-drawer-main)::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  :root:has(.app-shell.xa24-admin .admin-v2.xa24-shell)::-webkit-scrollbar-thumb,
+  .xa24-admin :is(.v2-sidebar, .v2-sidebar nav, .xa24-table-scroll, .haloe-modal-body, .xa24-drawer-main)::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: #cdd3e3;
   }
 }
 
@@ -610,7 +607,6 @@
 .xa24-admin .channel-management-facts dt { color: var(--xa24-muted); }
 
 @media (max-width: 900px) {
-  .app-shell.xa24-admin > .xa24-topbar { block-size: auto; min-block-size: var(--xa24-top-height); gap: 8px; }
   .app-shell.xa24-admin > .xa24-topbar + .admin-main { padding-block-start: 0; }
   .xa24-admin .xa24-mobile-nav { display: inline-flex; }
 }

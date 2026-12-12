@@ -1,17 +1,4 @@
-/**
- * 共享层公共 i18n 域（zh-HK）。域范围与键集约定见 zh-CN.js 头注。
- */
 export default {
-  common: {
-    page: {
-      total: '共{total}條記錄',
-      pageSizePrefix: '每頁顯示',
-      pageSizeSuffix: '條',
-      goto: '跳至',
-      pageUnit: '頁',
-      go: '前往'
-    }
-  },
   request: {
     serverError: '後台服務異常',
     networkError: '後端接口連接異常',

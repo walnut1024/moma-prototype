@@ -21,5 +21,3 @@ export function authBusinessSnapshot(previous,auth,storage) {
   if(JSON.stringify(state)===JSON.stringify(next))return null;
   next.revision++;next.updatedAt=at;trackUserConfiguration(state,next);return {raw,encoded:JSON.stringify(next)};
 }
-
-export function authDisplayUser(auth,user,storage=globalThis.localStorage){if(!user)return user;try{const state=JSON.parse(storage.getItem(ADMIN_DATA_KEY)||'null'),link=auth.identityLinks?.find(row=>row.authUserId===user.id&&row.spaceId===auth.activeSpace),backend=state?.users?.find(row=>row.id===link?.backendUserId);return backend?{...user,name:backend.name || user.name}:user;}catch{return user;}}

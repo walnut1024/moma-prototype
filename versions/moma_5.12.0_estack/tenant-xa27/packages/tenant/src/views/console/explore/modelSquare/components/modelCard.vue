@@ -1,39 +1,21 @@
 <template>
   <div
     class="model-card xa-surface"
-    @click="onClickGoDetail(modelItem)"
+    :class="{ 'sample-card': modelItem.sample }"
+    @click="router.push(detailLocation(modelItem))"
   >
-    <div
-      class="top-right-img"
-      v-if="modelItem.hot"
-    >
-      <img
-        :src="hotIconSrc"
-        alt="hot"
-      />
-    </div>
-    <div
-      class="top-right-img"
-      v-else-if="isUnavailableModel"
-    >
-      <img
-        :src="comingIconSrc"
-        :alt="$t('explore.modelSquare.modelNotAvailableTips')"
-      />
-    </div>
-    <div
-      class="top-right-hot"
-      v-else
-    >
-      <img
-        src="@/assets/img/hotIcon.svg"
-        height="14"
-        width="14"
-        alt="tuneDeploy"
-        style="margin-right: 3px"
-      />
-      {{ modelItem.hotNum }}
-    </div>
+    <template v-if="!modelItem.sample">
+      <div v-if="modelItem.hot" class="top-right-img">
+        <img :src="hotIconSrc" alt="hot" />
+      </div>
+      <div v-else-if="isUnavailableModel" class="top-right-img">
+        <img :src="comingIconSrc" :alt="$t('explore.modelSquare.modelNotAvailableTips')" />
+      </div>
+      <div v-else class="top-right-hot">
+        <img src="@/assets/img/hotIcon.svg" height="14" width="14" alt="tuneDeploy" style="margin-right: 3px" />
+        {{ modelItem.hotNum }}
+      </div>
+    </template>
     <div class="card-title xa-card-title">
       <!-- icon 返回前渲染灰色占位块（替代原先 visibility:hidden 的留白），接口返回后响应式切换为真实图标 -->
       <div
@@ -44,10 +26,11 @@
         v-else
         class="model-icon"
         :src="iconUrl"
+        alt=""
         loading="lazy"
         @error="onIconError"
       />
-      <div class="model-name">
+      <RouterLink class="model-name" :to="detailLocation(modelItem)" @click.stop>
         <CheckEllipsis
           :content="modelItem.name"
           text-color="#1f1f21"
@@ -58,7 +41,7 @@
             text-color="rgba(125, 126, 135, 1)"
           />
         </div> -->
-      </div>
+      </RouterLink>
     </div>
     <!-- <div
       class="card-warning"
@@ -86,7 +69,7 @@
     </div>
     <div class="card-providers">
       <CheckEllipsis
-        :content="$t('explore.modelSquare.providerLabel') + '：' + providerDisplayNames.join('、')"
+        :content="providerSummary"
         text-color="rgba(125, 126, 135, 1)"
       />
     </div>
@@ -127,27 +110,21 @@
       <div>{{ modelItem.operate }}</div>
     </div> -->
     <div
+      v-if="!modelItem.sample"
       class="card-btns"
       @click.stop
     >
       <e-button
-        v-if="isProjectAdminPreview"
-        no-border
-        :loading="projectSaving"
-        @click="onToggleProjectModel($event)"
-        >{{ previewEnabled ? previewText('close') : previewText('open') }}</e-button
-      >
-      <e-button
         v-if="showOrderButton"
         no-border
         @click="onClickOrder($event)"
-        >{{ hasPreviewState ? previewText('order') : $t('explore.modelSquare.subscribeNow') }}</e-button
+        >{{ $t('explore.modelSquare.subscribeNow') }}</e-button
       >
       <e-button
         v-if="showExperienceButton"
         class="exp-btn"
         type="primary"
-        @click="onGoExp($event, modelItem)"
+        @click="experienceProjectPicker.open(modelItem)"
         >{{ $t('workspace.agentApp.card.experienceNow') }}</e-button
       >
       <e-button
@@ -155,12 +132,6 @@
         no-border
         @click="onApiCall($event)"
         >{{ $t('explore.modelSquare.apiCall') }}</e-button
-      >
-      <e-button
-        v-if="showMemberLockedButton"
-        no-border
-        @click="onMemberLocked($event)"
-        >{{ previewText('notOpenedShort') }}</e-button
       >
       <e-button
         no-border
@@ -198,6 +169,7 @@
       :model-id="currentModelId"
       :pool-id="currentPoolId"
     />
+    <ExperienceProjectPicker ref="experienceProjectPicker" />
   </div>
 </template>
 <script>
@@ -208,16 +180,17 @@ const modelIconCache = new Map()
 </script>
 
 <script setup>
-import { modelExperienceHref } from '@preview/market.js'
 import { computed, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { EMessage } from '@cmss-bfs/haloe'
+import { canPlaceOrder } from '@workspace/workspaceNavigation'
+import { marketSampleLogos } from '@preview/market-sample-logos.js'
 import useConfigStore from '@/store/modules/config'
 import { useRoute, useRouter } from 'vue-router'
 import { useProxy } from '@/utils/vueApis'
 import { getCurrentLocale } from '@/i18n'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
 import ProjectModal from './projectModal.vue'
+import ExperienceProjectPicker from './experienceProjectPicker.vue'
 import PoolPop from './poolPop.vue'
 import { modelTagColorMap } from '@/utils/common'
 import { getIcpPlatformStatus, queryAllProject, queryModelIds, queryDefaultPool, queryIcon } from '@/api/modelSquare'
@@ -233,16 +206,16 @@ import modelAudioIcon from '@/assets/img/experience/modelAudio.svg'
 import modelVideoIcon from '@/assets/img/experience/modelVideo.svg'
 import modelImageIcon from '@/assets/img/experience/modelImage.svg'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
-import { toggleProjectModel } from './modelEnable.js'
 
 const { t } = useI18n()
-const emit = defineEmits(['openForbiddenModal', 'openMarketModal', 'apiCall', 'model-enabled'])
+const emit = defineEmits(['openForbiddenModal', 'openMarketModal', 'apiCall'])
 const { config } = useConfigStore()
 const useUser = useUserStore()
 const { userInfo } = useUser
 const router = useRouter()
 const route = useRoute()
 const proxy = useProxy()
+const experienceProjectPicker = ref(null)
 const props = defineProps({
   modelItem: Object,
   enableApiCall: Boolean,
@@ -265,101 +238,27 @@ const enableModelExperience = computed(() => {
   return val === undefined || val === null ? true : [true, 1, '1', 'true'].includes(val)
 })
 
-// 预览环境随列表行下发的项目/身份态；正式后端不返回 previewRole 时完全沿用原有订购与体验逻辑。
-const previewCopy = {
-  'zh-CN': {
-    open: '开启',
-    close: '关闭',
-    notOpened: '该模型暂未开通，请联系项目管理员',
-    notOpenedShort: '未开通',
-    order: '前往订购',
-    openSuccess: '已开通 {name}',
-    closeSuccess: '已关闭 {name}',
-    toggleFailed: '操作失败，请稍后重试'
-  },
-  'zh-HK': {
-    open: '開啟',
-    close: '關閉',
-    notOpened: '該模型暫未開通，請聯繫項目管理員',
-    notOpenedShort: '未開通',
-    order: '前往訂購',
-    openSuccess: '已開通 {name}',
-    closeSuccess: '已關閉 {name}',
-    toggleFailed: '操作失敗，請稍後重試'
-  },
-  'en-US': {
-    open: 'Enable',
-    close: 'Disable',
-    notOpened: 'This model is not enabled. Please contact the project administrator.',
-    notOpenedShort: 'Not enabled',
-    order: 'Subscribe',
-    openSuccess: '{name} enabled',
-    closeSuccess: '{name} disabled',
-    toggleFailed: 'Operation failed. Please try again later.'
-  }
-}
-const previewText = (key) => (previewCopy[getCurrentLocale()] || previewCopy['zh-CN'])[key]
-const previewRole = computed(() => props.modelItem?.previewRole || '')
-const hasPreviewState = computed(() => !!previewRole.value)
-const previewEnabled = computed(() => props.modelItem?.previewEnabled === true)
-const isProjectAdminPreview = computed(() => previewRole.value === 'project-admin')
-const isMemberPreview = computed(() => previewRole.value === 'member')
-const isProjectScopedPreview = computed(() => isProjectAdminPreview.value || isMemberPreview.value)
-const isPlatformViewerPreview = computed(() => ['tenant-admin', 'personal'].includes(previewRole.value))
-const projectSaving = ref(false)
-
-const showOrderButton = computed(() => {
-  if (isUnavailableModel.value) return false
-  if (!props.modelItem.subscribeRequired || props.modelItem.subscribed) return false
-  return !hasPreviewState.value || isPlatformViewerPreview.value
-})
-const showExperienceButton = computed(() => {
-  if (!enableModelExperience.value) return false
-  if (isProjectScopedPreview.value) return previewEnabled.value
-  return props.modelItem.expSupported && (!props.modelItem.subscribeRequired || props.modelItem.subscribed)
-})
-const showApiButton = computed(() => {
-  if (!props.modelItem.apiSupported || !props.enableApiCall) return false
-  if (isProjectScopedPreview.value) return previewEnabled.value
-  return !props.modelItem.subscribeRequired || props.modelItem.subscribed
-})
-const showMemberLockedButton = computed(() => isMemberPreview.value && !previewEnabled.value)
-
-const onMemberLocked = (event) => {
-  event?.stopPropagation?.()
-  EMessage.warning({ content: previewText('notOpened'), duration: 3 })
-}
-
-const onToggleProjectModel = async (event) => {
-  event?.stopPropagation?.()
-  if (!isProjectAdminPreview.value || projectSaving.value) return
-  const name = props.modelItem.modelName || props.modelItem.name
-  const next = !previewEnabled.value
-  projectSaving.value = true
-  try {
-    const res = await toggleProjectModel({ modelName: name, enabled: next })
-    if (!res?.result) throw new Error(res?.errorMessage || 'toggle failed')
-    emit('model-enabled', { name, enabled: next })
-    EMessage.success({
-      content: previewText(next ? 'openSuccess' : 'closeSuccess').replace('{name}', name),
-      duration: 3
-    })
-  } catch {
-    EMessage.error({ content: previewText('toggleFailed'), duration: 3 })
-  } finally {
-    projectSaving.value = false
-  }
-}
+const showOrderButton = computed(() =>
+  canPlaceOrder.value && !isUnavailableModel.value && !props.modelItem.subscribed &&
+  props.modelItem.providers?.some(provider => provider.orderable)
+)
+const showExperienceButton = computed(() =>
+  enableModelExperience.value && props.modelItem.expSupported && (!props.modelItem.subscribeRequired || props.modelItem.subscribed)
+)
+const showApiButton = computed(() =>
+  props.modelItem.apiSupported && props.enableApiCall && (!props.modelItem.subscribeRequired || props.modelItem.subscribed)
+)
 
 // 厂商标签：从 modelItem.tags 中提取 vendor 类型
 const vendorTags = computed(() => {
   return (props.modelItem?.tags || []).filter((s) => s.type === 'vendor' && s.text)
 })
-// 模型服务商列表：从 providers 数组提取并映射 displayName
-const providerDisplayNames = computed(() => {
-  const providers = props.modelItem?.providers || []
+const providerSummary = computed(() => {
+  const model = props.modelItem
+  if (model.sample) return `${t('explore.modelSquare.samplePublisher')}：${model.samplePublisher} · ${model.modelDate}`
   const map = props.providerDisplayNameMap || {}
-  return providers.map((p) => map[p.providerName] || p.providerName).filter(Boolean)
+  const names = (model.providers || []).map(p => map[p.providerName] || p.providerName).filter(Boolean)
+  return `${t('explore.modelSquare.providerLabel')}：${names.join('、')}`
 })
 const currentModelId = ref('')
 const currentPoolId = ref('')
@@ -543,15 +442,6 @@ const onGoDeploy = (event, item) => {
   toDeployPage(route.query.poolId || 'GLOBAL', item.modelIds)
 }
 
-const onGoExp = (event, item) => {
-  event.stopPropagation()
-  const href = modelExperienceHref(item)
-  if (href) window.open(href, '_blank', 'noopener')
-  else proxy.$Message.warning('当前项目没有可体验的模型服务')
-}
-
-
-
 const toTunePage = (poolId, modelIds) => {
   if (isLiteEnv.value) {
     queryAllProject(poolId).then((res) => {
@@ -624,24 +514,16 @@ const onChangePool = (poolObj, type, item) => {
   }
 }
 
-const onClickGoDetail = (item) => {
-  if (isMemberPreview.value && !previewEnabled.value) {
-    EMessage.warning({ content: previewText('notOpened'), duration: 3 })
-    return
+const detailLocation = item => ({
+  name: 'modelDetail',
+  query: {
+    modelName: item.modelName || item.name,
+    modelId: item.modelIds?.[0] || '',
+    poolId: route.query.poolId
   }
-  if (!isUnavailableModel.value) {
-    router.push({
-      name: 'modelDetail',
-      query: {
-        modelName: item.name,
-        modelId: item.modelIds[0] || '',
-        poolId: route.query.poolId // ← 补上这个
-      }
-    })
-  }
-}
+})
 
-const iconUrl = ref(null)
+const iconUrl = ref(marketSampleLogos[props.modelItem?.sampleLogo] || null)
 const fetchIcon = (modelName) => {
   if (!modelName) return
   const cached = modelIconCache.get(modelName)
@@ -657,7 +539,7 @@ const fetchIcon = (modelName) => {
     })
     .catch(() => {})
 }
-fetchIcon(props.modelItem?.name)
+if (!props.modelItem?.sample) fetchIcon(props.modelItem?.name)
 const hotIconSrc = computed(() => {
   return getCurrentLocale() === 'en-US' ? hotIconEn : hotIcon
 })
@@ -690,6 +572,10 @@ const onClickOrder = (event) => {
   box-sizing: border-box;
   position: relative;
   transition: 0.25s;
+  &.sample-card .card-title {
+    .model-icon { width: 28px; }
+    .model-name { max-width: none; }
+  }
   .top-right-img {
     position: absolute;
     top: 0;
@@ -735,6 +621,7 @@ const onClickOrder = (event) => {
       min-width: 0;
       max-width: calc(100% - 90px); // 预留右上角热推角标位置
       display: block;
+      text-decoration: none;
       flex-direction: column;
       .model-id {
         color: rgba(125, 126, 135, 1);
@@ -792,7 +679,7 @@ const onClickOrder = (event) => {
     padding-top: 10px;
     border-top: 1px solid #ddd;
   }
-  // hover 操作按钮：默认隐藏，hover 时浮于卡片底部（对齐 ecloud）
+  // 鼠标悬停或键盘聚焦卡片时显示操作。
   .card-btns {
     display: none;
     position: absolute;
@@ -839,7 +726,7 @@ const onClickOrder = (event) => {
       }
     }
   }
-  &:hover {
+  &:is(:hover, :focus-within) {
     transform: translateY(-4px);
     box-shadow: 0px 0px 10px 1px rgba(0, 0, 0, 0.08);
     .card-updateTime {

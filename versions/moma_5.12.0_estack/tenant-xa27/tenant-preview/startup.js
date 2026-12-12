@@ -11,11 +11,17 @@ async function loadConfiguration() {
   return response.json()
 }
 
+async function loadEntry() {
+  const { getCurrentLocale, loadDictionary } = await import('@/i18n')
+  await loadDictionary(getCurrentLocale())
+  return import('./entry.js')
+}
+
 Promise.all([
   loadConfiguration(),
   loadTenant(),
   PRIVATE_SITE ? readPublicSiteSetting(SITE_BRAND_ENDPOINT) : null,
-  import('./entry.js')
+  loadEntry()
 ]).then(([config, initial, site, { mountTenant }]) => {
   mountTenant(config, initial, site?.brand)
 }).catch(error => {

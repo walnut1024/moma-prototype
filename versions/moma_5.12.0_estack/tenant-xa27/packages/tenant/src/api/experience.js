@@ -188,11 +188,6 @@ export function downloadAudio(fileId) {
 // apiKey列表查询（统一走 apikey-manager v2 契约，与 api/apiKey.js 同源）
 export { queryApiKeyList } from './apiKey'
 
-// 热选模型
-export function queryHotModel(poolId, data) {
-  return axiosInstance.post(`${BASE_MODEL_URL}/model-square/query-hot?poolId=${poolId}`, data)
-}
-
 // 浏览器下载音频方法
 export function clickDownloadAudio(blobUrl, fileName) {
   try {

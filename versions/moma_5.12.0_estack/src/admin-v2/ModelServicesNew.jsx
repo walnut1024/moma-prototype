@@ -1,4 +1,5 @@
 import { modelServiceDisplayId } from '../model-identities.mjs';
+import { MODEL_TASK_LABELS, MODEL_TYPE_LABELS } from '../model-types.mjs';
 import { modelServiceExamples } from './model-service-samples.mjs';
 import { useChannelText } from './channel-language';
 import { API_PREFIX } from '../../api-path';
@@ -7,10 +8,10 @@ import TableFieldHelp from '../components/TableFieldHelp';
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Descriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
-import { Banner, Button, Card, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
+import { Banner, Button, Card, CheckboxGroup, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { resourceId } from '../resource-id.mjs';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import AdminPageHeading from './AdminPageHeading';
 import ModelModuleHeading from './ModelModuleHeading';
 import ModelVersionAliases from './ModelVersionAliases';
@@ -25,6 +26,7 @@ import { CHANNEL_LIST_TYPES, channelListType, connectionDirectoryRows, connectio
 import { connectionDisplayName, connectionExamplesFor } from './inference-connection-example.mjs';
 import { supplierDirectory } from './moma-provider';
 import { workbenchProtocolLabel } from './workbench-protocol';
+import { compatibleServiceProtocols, MODEL_SERVICE_PROTOCOLS, modelServiceProtocolIssue, serviceProtocolCoverage, serviceProtocolOptions } from './model-service-protocols';
 import { channelFingerprint } from './provider-channels';
 import { additionalMappingOptions, registeredServiceUpstreams, mappingInterfaces } from './service-model-mappings';
 import { pages } from './navigation.mjs';
@@ -49,8 +51,22 @@ const priorityHelp = <>
   <div><strong>组内选择</strong>　同组上游模型按当前路由策略选择。使用「加权随机」时，按可用上游模型的权重比例分配请求。</div>
 </>;
 const endpointLabel = '接口端点';
-const blank = { name: '', callId: '', type: '', note: '', description: '' };
-const typeOptions = Object.entries(MODEL_SERVICE_TYPES).map(([value, [label]]) => ({ value, label }));
+const supportedEndpointsLabel = '支持的接口端点';
+const supportedEndpointsHelp = '平台用户调用本模型服务时使用的 API 请求路径。关联上游模型时，只显示支持至少一个已选端点的模型。';
+const defaultEndpointByTask = {
+  text: 'openai',
+  multimodal: 'openai',
+  image: 'images',
+  video: 'ark-video',
+  audio: 'transcription',
+  embedding: 'openai-embeddings',
+  rerank: 'rerank',
+};
+const blank = { name: '', callId: '', type: 'text', protocols: [defaultEndpointByTask.text], note: '', description: '' };
+const typeOptions = Object.entries(MODEL_TASK_LABELS).map(([value, label]) => ({ value, label }));
+const protocolLabel = '对外协议';
+const protocolMismatch = '上游模型与服务对外协议或模型类型不匹配';
+const protocolCoverageIssue = '请为每种对外协议关联并启用测试通过的上游模型';
 const pagination = { pageSize: 20, showSizeChanger: true, pageSizeOpts: [10, 20, 50, 100] };
 const typeLabel = type => MODEL_SERVICE_TYPES[modelServiceType(type)]?.[0] || '—';
 const detailHref = (id, tab) => pageHref + '?' + new URLSearchParams({ service: id, ...(tab !== 'basic' && { tab }) });
@@ -68,7 +84,7 @@ function channelKey(row) {
   return row.simulated ? row.id : JSON.stringify([row.provider.id, row.endpointId || row.endpoint.id]);
 }
 
-function BatchChannelFields({ state, candidates, linked, values, change, weighted }) {
+function BatchChannelFields({ state, service, candidates, linked, values, change, remainingSlots }) {
   const t = useChannelText();
   const connections = useMemo(() => {
     const providers = supplierDirectory(state).filter(row => !row.deletedAt);
@@ -89,9 +105,13 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
     ...options.map(row => row.format),
   ])];
   const selectedFormats = values.formats;
-  const availableConnections = options.filter(row => selectedFormats.includes(row.format));
-  const connectionPrompt = !selectedFormats.length ? '请选择接口格式'
-    : availableConnections.length ? '选择连接' : '所选接口格式下暂无连接';
+  const declaredProtocols = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols?.includes(id));
+  const compatibleConnections = new Set(candidates.map(channelKey));
+  const availableConnections = service.protocols
+    ? options.filter(row => compatibleConnections.has(row.value))
+    : options.filter(row => selectedFormats.includes(row.format));
+  const connectionPrompt = availableConnections.length ? '选择连接'
+    : service.protocols ? '暂无匹配服务对外协议的连接' : selectedFormats.length ? '所选接口格式下暂无连接' : '请选择接口格式';
   const models = candidates.filter(row => values.connections.includes(channelKey(row)));
   const reason = row => linked.some(link => link.channelId === row.id) ? '已关联' : row.reason;
   function selectionFor(connections) {
@@ -103,9 +123,11 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
     change({ formats, ...selectionFor(values.connections.filter(id => allowed.includes(id))) });
   }
   return <>
-    <Field label={t('接口格式')} required><Select multiple filter aria-label={t('接口格式')}
+    {service.protocols ? <Field label={protocolLabel}>
+      <Space wrap>{declaredProtocols.map(({ id, label }) => <Tag key={id}>{t(label)}</Tag>)}</Space>
+    </Field> : <Field label={t('接口格式')} required><Select multiple filter aria-label={t('接口格式')}
       placeholder={t('选择接口格式（可多选）')} style={{ width: '100%' }}
-      optionList={formats.map(format => ({ value: format, label: t(format) }))} value={selectedFormats} onChange={changeFormats}/></Field>
+      optionList={formats.map(format => ({ value: format, label: t(format) }))} value={selectedFormats} onChange={changeFormats}/></Field>}
     <Field label={t('连接')} required><Select multiple filter aria-label={t('选择连接')} disabled={!availableConnections.length}
       placeholder={t(connectionPrompt)} emptyContent={t('没有匹配的连接')}
       optionList={availableConnections.map(row => ({ value: row.value, label: row.label + ' - ' + t(row.format), disabled: row.disabled }))}
@@ -117,9 +139,14 @@ function BatchChannelFields({ state, candidates, linked, values, change, weighte
       columns={[
         { title: '连接', render: (_, row) => row.simulated ? row.name : connectionDisplayName(row.endpoint) },
         { title: '上游模型 ID', dataIndex: 'upstreamModelId' },
+        ...(declaredProtocols.length > 1 ? [{ title: protocolLabel, render: (_, row) => {
+          const matching = compatibleServiceProtocols(service, row);
+          return declaredProtocols.filter(({ id }) => matching.includes(id)).map(({ label }) => t(label)).join('、');
+        } }] : []),
         { title: '状态', render: (_, row) => reason(row) || '可添加' },
       ]}/>
-    <Text type="secondary">已选 {values.ids.length} 个上游模型。{!weighted && '添加后组内权重合计为 100。'}</Text>
+    <Text type="secondary">{t('本次已选 {count} / {remaining} 个', '{count} / {remaining} selected')
+      .replace('{count}', values.ids.length).replace('{remaining}', remainingSlots)}</Text>
   </>;
 }
 
@@ -146,16 +173,24 @@ function changedChannelSettings(saved, current) {
   }
 }
 
-function ChannelWeightFields({ rows, values, change, disabled, total, valid, adding = false }) {
+function ChannelWeightFields({ rows, values, change, disabled, total, valid, weighted, adding = false }) {
+  const t = useChannelText();
   const summaryId = useId();
   const draft = rows.filter(row => row.enabled && !row.reason).map(row => ({ ...row, weight: values[row.id] }));
   const shares = draft.every(row => validWeight(row.weight)) ? serviceChannelShares(draft) : new Map();
   const difference = 100 - total;
-  return <>
-    <Text id={summaryId} role="status" aria-live="polite" type={valid ? 'secondary' : 'warning'}>组内权重合计 {total} / 100{
-      difference > 0 ? '，还差 ' + difference : difference < 0 ? '，超出 ' + -difference : !valid ? '，请输入正整数' : ''
-    }</Text>
+  return <section className="new-service-weight-fields">
+    <header className="new-service-weight-heading">
+      <h3>{t('组内权重', 'Group Weights')}</h3>
+      {weighted && <Text id={summaryId} role="status" aria-live="polite" type={valid ? 'secondary' : 'warning'}>
+        {t('权重合计', 'Weight Total')} {total} / 100{
+          difference > 0 ? '，还差 ' + difference : difference < 0 ? '，超出 ' + -difference : !valid ? '，请输入正整数' : ''
+        }
+      </Text>}
+    </header>
+    <p>{t(weighted ? '组内权重须为正整数，合计为 100。' : weightHelp)}</p>
     <Table className="new-service-weight-table" rowKey="id" pagination={false} scroll={{ x: 560 }} dataSource={rows}
+      empty={t('本组暂无上游模型')}
       columns={[
         { title: '连接', width: 162, render: (_, row) => <Space vertical align="start" spacing={2}>
           <Text strong>{row.name}</Text><Text type="secondary">{row.provider}</Text>
@@ -167,16 +202,16 @@ function ChannelWeightFields({ rows, values, change, disabled, total, valid, add
           return <InputNumber size="small" step={1} hideButtons disabled={disabled}
             value={values[row.id] ?? ''} validateStatus={invalid ? 'error' : undefined} aria-invalid={invalid}
             aria-label={[row.provider, row.name, ...(adding ? [row.upstreamId] : [])].join(' · ') + ' 新权重'}
-            aria-describedby={summaryId} onChange={value => change({ [row.id]: numericValue(value) })}/>;
+            aria-describedby={weighted ? summaryId : undefined} onChange={value => change({ [row.id]: numericValue(value) })}/>;
         } },
         { title: '组内分流（预览）', width: 140, render: (_, row) =>
           row.reason ? '不可用' : !row.enabled ? '已停用' : shares.has(row.id) ? shareFormat.format(shares.get(row.id)) : '—' },
       ]}/>
-  </>;
+  </section>;
 }
 
 function GroupPriorityField({ value, onChange, hint }) {
-  return <Field label="组优先级" hint={hint} required>
+  return <Field label={<TableFieldHelp name="组优先级" description={priorityHelp}/>} hint={hint} required>
     <Input aria-label="组优先级" inputMode="numeric" pattern="[0-9]*" placeholder="请输入非负整数"
       value={value == null ? '' : String(value)} onChange={text => {
         if (text === '') onChange(null);
@@ -193,6 +228,11 @@ function NumberField({ label, value, onChange, min = 0, disabled = false }) {
 
 function serviceEndpoints(service, sources) {
   if (service.example) return { supported: new Set(service.endpoints), endpoints: service.endpoints };
+  if (service.protocols) {
+    const available = new Set(sources.flatMap(source => compatibleServiceProtocols(service, source)));
+    const declared = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id));
+    return { endpoints: declared.map(({ path }) => path), supported: new Set(declared.filter(({ id }) => available.has(id)).map(({ path }) => path)) };
+  }
   const supported = new Set();
   for (const source of sources) {
     const descriptor = { type: source.type || service.type, profile: source.profile };
@@ -215,6 +255,8 @@ function BasicInformation({ service, sources }) {
     ['模型服务 ID', <CopyId label="模型服务 ID" value={modelServiceDisplayId(service.id)}/>],
     [MODEL_ID_LABEL, <CopyId label={MODEL_ID_LABEL} value={service.callId}/>],
     ['服务地址', service.example ? 'https://model-gateway.example.invalid' + API_PREFIX : window.location.origin + API_PREFIX],
+    ...(service.protocols ? [[protocolLabel, <Space wrap>{MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id))
+      .map(({ id, label }) => <Tag key={id}>{t(label)}</Tag>)}</Space>]] : []),
     [endpointLabel, endpointList],
     ['服务状态', <AdminStatus value={serviceStatus(service)} label={t(serviceStatus(service))}/>],
     ['标签', service.tags],
@@ -258,42 +300,58 @@ function ChannelModels({ service, rows, canEdit, open }) {
   ];
   return <>
     <div className="new-service-routing-summary">
-      <Space wrap><Text>{t("路由策略")}</Text><Text strong>{ROUTING_STRATEGIES[strategy].label}</Text><Tag>继承全局</Tag></Space>
-      <Space wrap><Text>{t("模型 ID")}</Text><CopyId label={MODEL_ID_LABEL} value={service.callId}/></Space>
+      <Text type="secondary">{t('路由策略')}</Text>
+      <Text>{t(ROUTING_STRATEGIES[strategy].label)}{t('（继承全局）', ' (Inherited from Global)')}</Text>
+      <Text type="secondary" className="new-service-routing-id">{t('模型 ID')}</Text>
+      <CopyId label={MODEL_ID_LABEL} value={service.callId}/>
     </div>
     <div className="new-service-toolbar">
-      <div className="new-service-filters">
-        <Choice label={t('关联上游模型状态')} options={[['all', '全部状态'], ['enabled', '已启用'], ['disabled', '已停用']]} value={status} onChange={setStatus}/>
-        <Input className="new-service-search" prefix={<IconSearch aria-hidden="true"/>} value={input} onChange={setInput}
-          showClear aria-label={t('搜索上游模型')} placeholder={t('搜索连接或模型')}/>
-      </div>
       <Space wrap>
-        <Text type="secondary">{priorities.length} / {MAX_SERVICE_PRIORITY_GROUPS} 个优先级组</Text>
-        <Button disabled={!canEdit || priorities.length >= MAX_SERVICE_PRIORITY_GROUPS} theme="solid" icon={<IconPlus/>}
-          onClick={() => open('newGroup', { priority: Math.max(-1, ...priorities) + 1 })}>添加优先级组</Button>
+        <span title={priorities.length >= MAX_SERVICE_PRIORITY_GROUPS ? SERVICE_PRIORITY_GROUP_LIMIT : undefined}
+          tabIndex={priorities.length >= MAX_SERVICE_PRIORITY_GROUPS ? 0 : undefined}>
+          <Button disabled={!canEdit || priorities.length >= MAX_SERVICE_PRIORITY_GROUPS} theme="solid" icon={<IconPlus/>}
+            onClick={() => open('newGroup', { priority: Math.max(-1, ...priorities) + 1 })}>{t('添加优先级组', 'Add Priority Group')}</Button>
+        </span>
+        <Text type="secondary">{t('优先级组', 'Priority Groups')} {priorities.length} / {MAX_SERVICE_PRIORITY_GROUPS}</Text>
       </Space>
+      <div className="new-service-filters">
+        <Input className="new-service-search" prefix={<IconSearch aria-hidden="true"/>} value={input} onChange={setInput}
+          showClear aria-label={t('搜索关联上游模型', 'Search Linked Provider Models')} placeholder={t('搜索连接或上游模型', 'Search Connection or Provider Model')}/>
+        <Choice label={t('关联上游模型状态')} options={[['all', '全部状态'], ['enabled', '已启用'], ['disabled', '已停用']]} value={status} onChange={setStatus}/>
+      </div>
     </div>
-    {visibleGroups.map(priority => {
+    <div className="new-service-priority-groups">{visibleGroups.map(priority => {
       const matches = matchingGroups.get(priority) || [];
       const group = rows.filter(row => row.priority === priority);
       const total = group.reduce((sum, row) => sum + row.weight, 0);
       return <section key={priority} className="new-service-priority-group">
-        <div className="new-service-toolbar">
-          <Space wrap><h3 className="new-service-group-title"><TableFieldHelp name="优先级" description={priorityHelp}/> {priority}</h3><Text type="secondary">{group.length} / {MAX_GROUP_UPSTREAM_MODELS} 个上游模型</Text>
-            {group.length > 0 && <Text type={total === 100 ? 'secondary' : 'warning'}>组内权重 {total} / 100</Text>}</Space>
+        <header className="new-service-toolbar">
+          <Space wrap spacing={16}>
+            <h3 className="new-service-group-title" data-priority={priority}>{t('优先级', 'Priority')} {priority}</h3>
+            <div className="new-service-group-meta">
+              <span>{t('上游模型', 'Provider Models')} {group.length} / {MAX_GROUP_UPSTREAM_MODELS}</span>
+              {weighted && group.length > 0 && <span>{t('权重合计', 'Weight Total')} {total}</span>}
+            </div>
+          </Space>
           <Space wrap><Button size="small" disabled={!canEdit} onClick={() => open('weights', {
             priority, originalPriority: priority, ...Object.fromEntries(group.map(row => [row.id, row.weight]))
           })}>配置优先级与权重</Button>
-          <Button size="small" disabled={!canEdit || group.length >= MAX_GROUP_UPSTREAM_MODELS} onClick={() => open('addChannels', {
-            ids: [], connections: [], formats: [], priority
-          })}>{t('关联上游模型', 'Link Provider Models')}</Button>
-          {group.length === 0 && <Button size="small" type="danger" disabled={!canEdit}
-            onClick={() => open('removeGroup', { priority })}>{t('移除优先级组', 'Remove Priority Group')}</Button>}</Space>
-        </div>
-        <Table empty="本组暂无上游模型" columns={columns} dataSource={matches} rowKey="id" scroll={{ x: 762 }} pagination={matches.length > pagination.pageSize ? pagination : false}/>
+          <span title={group.length >= MAX_GROUP_UPSTREAM_MODELS ? GROUP_UPSTREAM_MODEL_LIMIT : undefined}
+            tabIndex={group.length >= MAX_GROUP_UPSTREAM_MODELS ? 0 : undefined}>
+            <Button size="small" disabled={!canEdit || group.length >= MAX_GROUP_UPSTREAM_MODELS} onClick={() => open('addChannels', {
+              ids: [], connections: [], formats: [], priority
+            })}>{t('关联上游模型', 'Link Provider Models')}</Button>
+          </span>
+          <span title={group.length ? t('请先移除组内的关联上游模型。', 'Remove the linked provider models from this group first.') : undefined}
+            tabIndex={group.length ? 0 : undefined}>
+            <Button size="small" disabled={!canEdit || group.length > 0}
+              onClick={() => open('removeGroup', { priority })}>{t('移除优先级组', 'Remove Priority Group')}</Button>
+          </span></Space>
+        </header>
+        {group.length > 0 && <Table columns={columns} dataSource={matches} rowKey="id" scroll={{ x: 762 }} pagination={matches.length > pagination.pageSize ? pagination : false}/>}
       </section>;
-    })}
-    {!visibleGroups.length && <Empty description="暂无匹配的上游模型"/>}
+    })}</div>
+    {!visibleGroups.length && <Empty description={t(priorities.length ? '暂无匹配的上游模型' : '暂无优先级组，可点击添加优先级组。')}/>}
     {preview && <div className="new-service-toolbar new-service-route-preview">
       <InputNumber min={1} step={1} hideButtons value={tokens ?? ''} aria-label="预览请求 Token 数"
         placeholder={weighted ? '输入 Token 数预览分流' : '输入 Token 数预览候选上游模型'} onChange={value => {
@@ -371,21 +429,25 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const writable = !sourceConflict && ['平台管理员', '运营人员'].includes(state.currentRole);
   const canEdit = !data.loading && !data.error && writable;
   const registeredChannels = useMemo(() => registeredServiceUpstreams(state), [state]);
-  const simulatedChannels = simulatedServiceChannels(service, registeredChannels);
+  const simulatedChannels = service?.protocols ? [] : simulatedServiceChannels(service, registeredChannels);
   const candidates = [...registeredChannels, ...simulatedChannels];
   const candidatesById = new Map(candidates.map(channel => [channel.id, channel]));
+  const matchesProtocol = (record, source) => !record.protocols || compatibleServiceProtocols(record, source).length > 0;
+  const associationCandidates = service?.protocols ? candidates.filter(source => matchesProtocol(service, source)) : candidates;
   const usableRegisteredSources = record => record.channels.flatMap(row => {
     if (!row.enabled || row.simulated) return [];
     const source = candidatesById.get(row.channelId);
-    return source && !source.simulated && !source.reason && sourceFingerprint(source) === row.fingerprint ? [source] : [];
+    return source && !source.simulated && !source.reason && matchesProtocol(record, source)
+      && sourceFingerprint(source) === row.fingerprint ? [source] : [];
   });
   const channelGroups = Map.groupBy(service?.channels || [], row => row.priority);
   const normalizedWeights = Object.assign({}, ...Array.from(channelGroups.values(), group =>
     group.length <= 100 ? groupWeights(group) : {}));
   const channels = service?.channels.map(row => {
     const source = candidatesById.get(row.channelId);
-    const needsReview = Boolean(source && !source.reason && row.fingerprint !== sourceFingerprint(source));
-    const reason = !source ? '上游模型已不可用' : source.reason || (needsReview ? '连接配置已变更，请重新核对' : '');
+    const incompatible = source && !matchesProtocol(service, source);
+    const needsReview = Boolean(source && !source.reason && !incompatible && row.fingerprint !== sourceFingerprint(source));
+    const reason = !source ? '上游模型已不可用' : incompatible ? protocolMismatch : source.reason || (needsReview ? '连接配置已变更，请重新核对' : '');
     return { ...row, type: source?.type, weight: normalizedWeights[row.id] ?? row.weight, reason, needsReview };
   }) || [];
   const dirty = Boolean(dialog?.dirty);
@@ -431,6 +493,10 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       close();
       Toast.success(action === 'import' ? '已导入' : action === 'delete' ? '已删除' : '已保存');
       return true;
+    } catch (issue) {
+      if (issue.approval) close();
+      if (approvalSubmissionHandled(issue)) return false;
+      throw issue;
     } finally {
       pending.current = false;
       setSaving(false);
@@ -455,6 +521,8 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       return result.rows;
     } catch (issue) {
       if (issue.status && issue.status < 500) batchAttempt.current = null;
+      if (issue.approval) close();
+      if (approvalSubmissionHandled(issue)) return null;
       if (issue.code === 'DUPLICATE_CALL_ID') {
         const latest = await cloudAdminRequest('/model-services-new').catch(() => null);
         if (latest) setData(current => ({ ...current, ...latest }));
@@ -490,7 +558,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         if (issue) throw Error(issue);
         if (kind === 'create') {
           if (values.type && !Object.hasOwn(MODEL_SERVICE_TYPES, modelServiceType(values.type))) throw Error('请选择有效的模型类型');
-          const initial = { ...fields, type: values.type || '', id: values.id, listed: false, channels: [], priorityGroups: [0] };
+          const protocolIssue = modelServiceProtocolIssue(values.protocols, values.type);
+          if (protocolIssue) throw Error(protocolIssue);
+          const initial = { ...fields, type: values.type || '', protocols: values.protocols, id: values.id, listed: false, channels: [], priorityGroups: [0] };
           if (await save(initial)) location.hash = detailHref(initial.id, 'channels');
         } else {
           await save({ ...service, ...fields });
@@ -503,8 +573,10 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         if (kind === 'unlist' && (dialog.check?.revision !== record.revision || dialog.check.stopIssue)) {
           throw Error(dialog.check?.stopIssue || '服务配置已变化，请重新检查');
         }
-        if (kind === 'list' && !usableRegisteredSources(record).length) {
-          throw Error('请先关联并启用测试通过的上游模型');
+        if (kind === 'list') {
+          const sources = usableRegisteredSources(record);
+          if (record.protocols && !serviceProtocolCoverage(record, sources)) throw Error(protocolCoverageIssue);
+          if (!sources.length) throw Error('请先关联并启用测试通过的上游模型');
         }
         next.listed = kind === 'list';
       } else if (kind === 'failover') {
@@ -530,6 +602,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         const links = ids.map(id => {
           const source = candidatesById.get(id);
           if (!source || source.reason) throw Error(source?.reason || '上游模型不可用');
+          if (!matchesProtocol(service, source)) throw Error(protocolMismatch);
           if (service.channels.some(row => row.channelId === id && row.id !== values.id)) throw Error('该上游模型已关联');
           return {
             ...previous, id: previous?.id || resourceId('service-channel'), channelId: source.id,
@@ -590,11 +663,12 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     }
   };
 
-  const endpointValues = row => [...serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row)).supported];
   const endpointColumn = { title: endpointLabel, width: 158, render: (_, row) => {
-    const paths = endpointValues(row);
-    return paths.length ? <div className="new-service-cell">{paths.map(path => <CopyId key={path} label={endpointLabel}
-      value={platformEndpoint(path)} ellipsis copyAtStart={false}/>)}</div> : '—';
+    const { endpoints, supported } = serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row));
+    const paths = row.protocols ? endpoints : [...supported];
+    return paths.length ? <div className="new-service-cell">{paths.map(path => supported.has(path)
+      ? <CopyId key={path} label={endpointLabel} value={platformEndpoint(path)} ellipsis copyAtStart={false}/>
+      : <Text key={path} type="tertiary">{platformEndpoint(path)} · {t('未配置')}</Text>)}</div> : '—';
   } };
   const typeColumn = { title: '模型类型', width: 107, render: (_, row) => {
     const type = MODEL_SERVICE_TYPES[modelServiceType(row.type)];
@@ -650,7 +724,11 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const associationTotal = associationGroup.reduce((sum, row) => sum + (associationWeights[row.id] || 0), 0);
   const associationWeightsValid = associationTotal === 100 && associationGroup.every(row => validWeight(associationWeights[row.id]));
   const associationBlocked = associating && (!values.ids.length || associationGroupTooLarge ||
-    selectedSources.length !== values.ids.length || selectedSources.some(source => source.reason) || (weighted && !associationWeightsValid));
+    selectedSources.length !== values.ids.length || selectedSources.some(source => source.reason || !matchesProtocol(service, source)) ||
+    (weighted && !associationWeightsValid));
+  const protocolError = kind === 'create' ? modelServiceProtocolIssue(values.protocols, values.type) : '';
+  const endpointError = protocolError && dialog.error === protocolError;
+  const endpointErrorId = formId + '-endpoints-error';
   const reviewSource = kind === 'channel' && values.id ? candidatesById.get(values.channelId) : null;
   const target = values?.target ? data.rows.find(row => row.id === values.target) : service;
   const nameDraft = ['create', 'edit', 'editDetails'].includes(kind) ? values.name.trim() : '';
@@ -662,11 +740,15 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const checkBlocked = requiresCheck && (!dialog.check || dialog.check.revision !== target?.revision || Boolean(checkIssue));
   const titles = {
     import: '导入浏览器记录', create: '新建模型服务', edit: '编辑模型服务名称', editDetails: '编辑信息', list: '启动服务', unlist: '停止服务',
-    channel: '核对连接配置', newGroup: '添加优先级组', addChannels: t('关联上游模型至优先级 {priority}').replace('{priority}', values?.priority), startChannel: '启用上游模型', stopChannel: '停用上游模型',
+    channel: '核对连接配置', newGroup: '添加优先级组',
+    addChannels: t('关联上游模型 · 优先级 {priority}', 'Link Provider Models · Priority {priority}').replace('{priority}', values?.priority),
+    startChannel: '启用上游模型', stopChannel: '停用上游模型',
     removeChannel: '移除关联上游模型', removeGroup: t('移除优先级组', 'Remove Priority Group'),
-    weights: '配置优先级与权重', remove: '删除模型服务', failover: '配置故障转移策略',
+    weights: t('配置优先级与权重 · 优先级 {priority}', 'Configure Priority and Weights · Priority {priority}').replace('{priority}', values?.originalPriority),
+    remove: '删除模型服务', failover: '配置故障转移策略',
   };
-  const useEditorSheet = ['create', 'edit', 'editDetails'].includes(kind);
+  const editorWidth = kind === 'weights' ? 640 : kind === 'addChannels' ? 680 : 740;
+  const useEditorSheet = ['create', 'edit', 'editDetails', 'weights', 'addChannels'].includes(kind);
   const ServiceEditor = useEditorSheet ? AdminSideSheet : Modal;
   const dismissEditor = () => {
     if (saving) return;
@@ -719,7 +801,12 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       <Card><BasicInformation service={example} sources={[]}/></Card>
     </> : service ? <>
       <AdminPageHeading title={service.name}>
-        {activeTab === 'basic' && <Button disabled={!canEdit} onClick={() => open('editDetails', service)}>{t("编辑信息")}</Button>}
+        <Button theme={service.listed ? 'solid' : undefined} disabled={!canEdit || Boolean(dialog)}
+          onClick={() => open('editDetails', service)}>{t('编辑信息')}</Button>
+        <Button theme={service.listed ? undefined : 'solid'} disabled={!canEdit || Boolean(dialog)}
+          onClick={() => open(service.listed ? 'unlist' : 'list', { target: service.id })}>
+          {t(service.listed ? '停止服务' : '启动服务')}
+        </Button>
       </AdminPageHeading>
       <Card>
         <Tabs activeKey={activeTab} keepDOM={false} onChange={tab => { location.hash = detailHref(service.id, tab); }}>
@@ -766,8 +853,8 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         }}/>
     </Suspense>}
     {dialog && !['failover', 'batchCreate'].includes(kind) && <ServiceEditor title={t(titles[kind])}
-      {...(useEditorSheet ? { visible: true, placement: 'right', width: 'min(740px, 100vw)', onCancel: dismissEditor }
-        : { wide: kind === 'weights' || kind === 'addChannels', onClose: dismissEditor })}
+      {...(useEditorSheet ? { visible: true, placement: 'right', width: `min(${editorWidth}px, 100vw)`, onCancel: dismissEditor }
+        : { onClose: dismissEditor })}
       maskClosable={false} footer={<>
         <Button disabled={saving} onClick={() => dirty ? setEditState(current => ({ ...current, discard: true })) : close()}>{t("取消")}</Button>
         <Button theme="solid" type={kind === 'removeGroup' ? 'danger' : undefined}
@@ -776,24 +863,43 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
             : kind === 'remove' ? '确认删除' : kind === 'channel' && values.id ? '确认更新关联' : kind === 'newGroup' ? '添加优先级组' : kind === 'addChannels' ? '确认关联' : '保存'
         )}</Button>
       </>}>
-      <form id={formId} className="new-service-form" onSubmit={event => { event.preventDefault(); apply(); }}>
+      <form id={formId} className={kind === 'create' ? 'new-service-form new-service-create' : 'new-service-form'}
+        onSubmit={event => { event.preventDefault(); apply(); }}>
         {['create', 'edit', 'editDetails'].includes(kind) &&
           <Field label="模型服务名称" required hint={duplicateName ? t('已有同名模型服务，请核对名称。', 'A model service already uses this name. Verify the name.') : undefined}>
-            <Input aria-label={t("模型服务名称")} value={values.name} maxLength={120} onChange={value => change({ name: value })}/>
+            <Input aria-label={t("模型服务名称")} placeholder={kind === 'create' ? t('请输入模型服务名称', 'Enter model service name') : undefined}
+              value={values.name} maxLength={120} onChange={value => change({ name: value })}/>
           </Field>
         }
         {['create', 'editDetails'].includes(kind) && <>
           <Field label={<FieldLabel name={MODEL_ID_LABEL} description={t("调用方在 API 请求的 model 字段填写此值。")}/>}
-            hint={kind === 'editDetails' ? MODEL_ID_LOCKED : undefined} required>
-            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} disabled={kind === 'editDetails'} maxLength={128}
+            hint={kind === 'editDetails' ? MODEL_ID_LOCKED : undefined} required={kind === 'create'}>
+            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} readOnly={kind === 'editDetails'} maxLength={128}
+              placeholder={kind === 'create' ? t('请输入模型 ID', 'Enter model ID') : undefined}
               onChange={kind === 'create' ? value => change({ callId: value }) : undefined}/>
           </Field>
-          {kind === 'create' && <Field label="模型类型">
-            <Select showClear value={values.type || undefined} placeholder="选择模型类型"
-              optionList={values.type && modelServiceType(values.type) !== values.type
-                ? typeOptions.map(option => option.value === modelServiceType(values.type) ? { ...option, value: values.type } : option)
-                : typeOptions}
-              onChange={type => change({ type: type || '' })} style={{ width: '100%' }}/>
+          {kind === 'create' && <Field label="模型类型" required>
+            <Select value={values.type} optionList={[
+              ...typeOptions.map(({ value, label }) => ({ value, label: t(label) })),
+              { value: 'other', label: t(MODEL_TYPE_LABELS.other) + t('（暂无接口端点）'), disabled: true },
+            ]}
+              onChange={type => {
+                if (type === values.type) return;
+                const options = serviceProtocolOptions(type);
+                const protocols = values.protocols.filter(id => options.some(option => option.id === id));
+                change({ type, protocols: protocols.length ? protocols : [defaultEndpointByTask[type]] });
+              }} style={{ width: '100%' }}/>
+          </Field>}
+          {kind === 'create' && <Field label={<FieldLabel name={supportedEndpointsLabel} description={supportedEndpointsHelp}/>} required
+            error={endpointError ? <span id={endpointErrorId}>{values.protocols.length
+              ? t(protocolError) : t('请至少勾选一个接口端点', 'Select at least one API endpoint.')}</span> : undefined}>
+            <CheckboxGroup className="new-service-endpoint-options" aria-label={t(supportedEndpointsLabel)}
+              aria-describedby={endpointError ? endpointErrorId : undefined} aria-invalid={endpointError || undefined}
+              value={values.protocols} options={serviceProtocolOptions(values.type).map(({ id, path }) => ({
+                value: id, label: platformEndpoint(path).replace(/^\//, ''),
+                disabled: !values.protocols.includes(id) && Boolean(modelServiceProtocolIssue([...values.protocols, id], values.type)),
+              }))}
+              onChange={protocols => change({ protocols })}/>
           </Field>}
           <Field label="备注"><Input aria-label={t("备注")} value={values.note} maxLength={240} onChange={value => change({ note: value })}/></Field>
           <Field label="服务描述"><TextArea aria-label={t("服务描述")} value={values.description}
@@ -816,18 +922,18 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           { key: t('组内成员数', 'Group Members'), value: groupMembers ?? '—' },
         ]}/>}
         {kind === 'addChannels' && <>
-          <BatchChannelFields state={state} candidates={candidates} linked={channels} values={values} change={change} weighted={weighted}/>
+          <BatchChannelFields state={state} service={service} candidates={associationCandidates} linked={channels} values={values} change={change}
+            remainingSlots={Math.max(0, MAX_GROUP_UPSTREAM_MODELS - existingGroup.length)}/>
           {associationGroupTooLarge ? <Notice error>{GROUP_UPSTREAM_MODEL_LIMIT}</Notice>
-            : associationGroup.length > 0 && <>
-              <Text strong>{t('设置组内权重')}</Text>
+            : associationGroup.length > 0 &&
               <ChannelWeightFields rows={associationGroup} values={associationWeights} total={associationTotal} valid={associationWeightsValid}
                 change={patch => change({ weightEdits: { ...values.weightEdits, ...patch } })}
-                disabled={saving || !canEdit} adding/>
-            </>}
+                disabled={saving || !canEdit} weighted adding/>}
           {contextRoutingEnabled(service) && <NumberField label={t(contextLabel)} min={1} value={values.context} onChange={context => change({ context })}/>}
         </>}
         {kind === 'weights' && <><GroupPriorityField value={values.priority} onChange={priority => change({ priority })}/>
-          {editingGroup.length > 0 && <ChannelWeightFields rows={editingGroup} total={draftTotal} valid={weightsValid} values={values} change={change} disabled={saving || !canEdit || !weighted}/>}</>}
+          <ChannelWeightFields rows={editingGroup} total={draftTotal} valid={weightsValid} values={values} change={change}
+            disabled={saving || !canEdit || !weighted} weighted={weighted}/></>}
         {kind === 'import' && <Text>将「{values.name}」导入共享列表，保留原服务 ID 和创建信息。</Text>}
         {['list', 'unlist', 'remove'].includes(kind) && <Text>{titles[kind] + '「' + target?.name + '」？'}</Text>}
         {requiresCheck && dialog.checking && <Text role="status">正在检查模型广场关联…</Text>}
@@ -843,7 +949,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         </div>}
         {['startChannel', 'stopChannel', 'removeChannel'].includes(kind)
           && <Text>{'确认' + titles[kind] + '「' + values.name + '」？'}</Text>}
-        {dialog.error && <Notice error>{dialog.error}</Notice>}
+        {dialog.error && dialog.error !== protocolError && <Notice error>{dialog.error}</Notice>}
         {dialog.error.includes('其他页面') && <Button onClick={() => {
           reload();
           close();

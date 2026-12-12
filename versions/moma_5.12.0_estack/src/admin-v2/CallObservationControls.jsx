@@ -1,6 +1,6 @@
 import { useChannelText } from './channel-language';
 import { useId, useMemo, useState } from 'react';
-import { Button, Card, Space, Tag, Typography } from './xa24/HaloUI.jsx';
+import { Button, Card, Space, Typography } from './xa24/HaloUI.jsx';
 import { Cascader } from './xa24/HaloUI.jsx';
 import { Select } from './xa24/HaloUI.jsx';
 import { IconCalendar, IconFilter } from './xa24/HaloIcons.jsx';
@@ -82,28 +82,6 @@ export function ObservationFilterGroup({ label, children }) {
     <Typography.Text type="secondary">{label}</Typography.Text>
     <Space wrap>{children}</Space>
   </div>;
-}
-
-export function ObservationConditions({ conditions }) {
-  return conditions.length > 0 && <div role="group" aria-label="已选条件">
-    <Space wrap>{conditions.map(([label, value, clear, id = label]) =>
-      <Tag key={id} closable onClose={clear}>{label}：{value}</Tag>)}</Space>
-  </div>;
-}
-
-export function observationConditions(rows, filters, dimensions, onChange) {
-  return dimensions.flatMap(([dimension, label]) => {
-    const selected = filters[dimension];
-    if (selected == null) return [];
-    const names = new Map(observationOptions(rows, dimension).map(item => [item.id, item.name]));
-    if (selected.length && (dimension === 'user' || dimension === 'key')) {
-      return selected.map(id => [label, names.get(id) || id,
-        () => onChange({ [dimension]: selected.length === 1 ? null : selected.filter(value => value !== id) }),
-        JSON.stringify([dimension, id])]);
-    }
-    const value = selected.map(id => names.get(id) || id).join('、') || '未选择';
-    return [[label, value, () => onChange({ [dimension]: null })]];
-  });
 }
 
 const supplyLabel = '服务商 / 连接';

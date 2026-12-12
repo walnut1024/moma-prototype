@@ -13,7 +13,7 @@ import {
 } from '../site-config.mjs';
 import { applyPublishedBrand, restoreSiteImage, useSiteConfigSnapshot } from '../useSiteConfig';
 import AdminPageHeading from './AdminPageHeading';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import PortalRegionFields from './PortalRegionFields.jsx';
 import { assertSiteImageDimensions, portalArtworkSpec, portalLogoSpec, siteImageSpecs } from './site-image-specs.mjs';
@@ -205,7 +205,9 @@ function useSiteSetting(endpoint, loadError) {
       setRecord(saved);
       return saved;
     } catch (error) {
-      if (!controller.signal.aborted) setIssue(error);
+      if (controller.signal.aborted) return null;
+      if (error.approval) return { approval: error.approval };
+      if (!approvalSubmissionHandled(error)) setIssue(error);
       return null;
     } finally {
       operation.current = null;
@@ -518,9 +520,9 @@ function PortalFields({ setting, value, disabled, siteLogo, siteName, addressErr
   </div>;
 }
 
-export default function SiteConfiguration({ dirtyRef }) {
+export default function SiteConfiguration({ dirtyRef, initialTab }) {
   const t = useChannelText();
-  const [active, setActive] = useState('brand');
+  const [active, setActive] = useState(initialTab === 'portal' ? 'portal' : 'brand');
   const [brandDraft, setBrandDraft] = useState(null);
   const [portalDraft, setPortalDraft] = useState(null);
   const [addressError, setAddressError] = useState('');
@@ -576,8 +578,9 @@ export default function SiteConfiguration({ dirtyRef }) {
       return { brand: { ...next, ...Object.fromEntries(images) } };
     });
     if (!saved) return;
-    applyPublishedBrand(saved);
     setBrandDraft(null);
+    if (saved.approval) return;
+    applyPublishedBrand(saved);
     Toast.success('基础配置已保存');
   }
 
@@ -601,7 +604,7 @@ export default function SiteConfiguration({ dirtyRef }) {
     });
     if (!saved) return;
     setPortalDraft(null);
-    Toast.success('门户配置已保存');
+    if (!saved.approval) Toast.success('门户配置已保存');
   }
 
   return <section className="admin-page-stack">

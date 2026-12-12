@@ -6,7 +6,7 @@ import { prepareMockOnboardingSync } from '../src/admin-v2/mock-onboarding-sync.
 import { assertNewMockPublications } from '../src/admin-v2/mock-publication-gate.js';
 import { modelWorkspacePayload, loadModelWorkspace, loadSimulationWorkspace, modelChanges, simulatorChanges, modelSupplyRelations, channelIndexPlan, channelIndexRepairStatements } from './model-repository.js';
 import { storedModel, domainModel, domainModelWorkspace } from '../src/mock/model-fields.js';
-import { canManagePackages, packageFactorVersion, tokenPackageTransaction } from '../src/admin-v2/token-packages.js';
+import { canManagePackages, packageFactorVersion, packageTypeOptions, tokenPackageTransaction } from '../src/admin-v2/token-packages.js';
 import { validTrafficLimit } from '../src/admin-v2/traffic-rates.js';
 import { auditEvidence } from './audit-evidence.js';
 import { connectionActive, connectionKeys } from '../src/admin-v2/connection-state.js';
@@ -56,7 +56,7 @@ export async function save(db,actor,state,key,id,hash,command,response,statement
     return model || state.modelTemplates.some(row => row.id === id) ? [model?.templateId || id] : [];
   }))];
   if (materialIds.length) write.push(db.prepare('INSERT OR IGNORE INTO audit_models(audit_id,material_id,created_at) SELECT ?,value,? FROM json_each(?)').bind(auditId,time,JSON.stringify(materialIds)));
-  if(write.length>26)issue(413,'SCOPE_TOO_LARGE','本次原子修改范围过大，请减少批量数量');
+  if(write.length>26)issue(413,'SCOPE_TOO_LARGE','本次修改的内容过多，请分批提交');
   try{await db.batch(write);}catch(error){
     if (/SQLITE_TOOBIG|string or blob too big/.test(String(error))) issue(413,'SCOPE_TOO_LARGE','本次完整数据超出单次保存上限，请减少本次录入的模型或连接；文件与输入保留');
     if(String(error).includes('session_invalid'))issue(401,'SESSION_EXPIRED','会话已失效');
@@ -169,7 +169,7 @@ function trafficChanges(current, { operation, id, data }) {
   return changes;
 }
 
-export async function updateTrafficLimits(db, actor, body, key) {
+export async function updateTrafficLimits(db, actor, body, key, { beforeCommit } = {}) {
   const { operationId, expectedRevision, accountId, id } = body;
   if (!validId(key) || !validId(operationId) || !validId(accountId) || !Number.isSafeInteger(expectedRevision)
     || expectedRevision < 1 || (id !== '' && !validId(id))) issue(400, 'INVALID_INPUT', '账号、操作标识或修订号无效');
@@ -204,6 +204,8 @@ export async function updateTrafficLimits(db, actor, body, key) {
   const result = { revision: current.revision + 1, accountId };
   const audit = { id: resourceId('audit-event'), objectId: id || 'traffic-limits', action: changes[0]?.action || '保存限流配置',
     result: '成功', actor: actor.role, actorId: actor.id, actorName: actor.name, createdAt: new Date().toISOString(), trafficChanges: changes };
+  const queued = await beforeCommit?.({ before: current, changes, label: audit.action });
+  if (queued) return queued;
   return save(db, actor, current, key, operationId, hash, 'traffic.update', result, statements, audit, 'traffic-limits');
 }
 
@@ -269,7 +271,7 @@ export async function packageFactorHistory(db, modelId) {
   }) };
 }
 
-export async function packageCommand(db, actor, body, key) {
+export async function packageCommand(db, actor, body, key, { beforeCommit } = {}) {
   const { operationId, expectedRevision, action } = body ?? {};
   if (!validId(key) || !validId(operationId) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0
     || action?.type !== 'tokenPackage' || !['save', 'publishPackage', 'list', 'unlist', 'deletePackage', 'addType', 'deleteType', 'saveFactorDraft', 'publishFactorRules'].includes(action.operation)
@@ -309,11 +311,17 @@ export async function packageCommand(db, actor, body, key) {
     const itemIds = new Set([...before.rules, ...record.rules].map(rule => rule.billingItemId));
     audit.billingItemNames = Object.fromEntries(state.packageBillingItems.filter(item => itemIds.has(item.id)).map(item => [item.id, item.name]));
   }
+  const queued = await beforeCommit?.({ before, next: removing ? null : record, label,
+    modelName: collection === 'tokenPackageFactors' ? state.packageModels.find(model => model.id === record.id)?.name : undefined,
+    modelNames: Object.fromEntries(state.packageModels.map(model => [model.id, model.name])),
+    billingItemNames: audit.billingItemNames, packageTypeNames: Object.fromEntries(packageTypeOptions(state)),
+  });
+  if (queued) return queued;
   const entityTypes = { tokenPackages: 'token-package', tokenPackageTypes: 'token-package-type', tokenPackageFactors: 'token-package-factor' };
   return save(db, actor, state, key, operationId, hash, 'package.' + action.operation, result, [statement], audit, entityTypes[collection]);
 }
 
-export async function modelCommand(db,actor,body,key,license){
+export async function modelCommand(db,actor,body,key,license,{ beforeCommit } = {}){
   if(!['平台管理员','运营人员'].includes(actor.role))issue(403,'FORBIDDEN','当前账号无模型运营修改权限');
   if(!validId(key) || !validId(body?.operationId) || !Number.isSafeInteger(body.expectedRevision) || !body.action || !['modelOperations','modelOperation','providerOperation'].includes(body.action.type) || typeof body.action.operation!=='string')issue(400,'INVALID_INPUT','业务命令、操作标识或修订号无效');
   if(Object.keys(body.action).some(k=>!['type','operation','modelId','data'].includes(k)))issue(400,'INVALID_INPUT','不允许提交身份或底层集合写入');
@@ -409,19 +417,21 @@ export async function modelCommand(db,actor,body,key,license){
   const result={operationId:body.operationId,revision:next.revision,patches:patches(before,next),modelData:next.modelData,supplyRelations:modelSupplyRelations(next),mockState:next.cloudMockState,updatedAt:next.updatedAt};
   const evidence = auditEvidence(before, next, action, actor);
   const audit = next.audits[0];
+  const queued = await beforeCommit?.({ before, next, label: audit?.action, evidence });
+  if (queued) return queued;
   return save(db,actor,before,key,body.operationId,hash,action.operation,result,statements,evidence ? { ...audit, platformAudit: evidence } : audit);
 }
 
 export async function simulationRequest(db,actor,path,method,body,key){
   if(!['平台管理员','运营人员'].includes(actor.role))issue(403,'FORBIDDEN','当前账号无模型运营权限');
-  if(!/^\/(scenario|health|credentials|channels|discover|balance|tests|services|configuration-changes|usage|audits)(\/|\?|$)/.test(path))issue(404,'NOT_FOUND','模拟接口不在管理端范围');
+  if(!/^\/(scenario|health|credentials|channels|discover|balance|tests|services|configuration-changes|usage|audits)(\/|\?|$)/.test(path))issue(404,'NOT_FOUND','管理端不支持此操作');
   rejectSecrets(body);
-  if(method!=='GET' && (!validId(key) || !validId(body?.operationId)))issue(400,'INVALID_INPUT','模拟操作须提供稳定操作标识');
+  if(method!=='GET' && (!validId(key) || !validId(body?.operationId)))issue(400,'INVALID_INPUT','操作标识无效，请重新提交');
   const hash=method==='GET'?null:await digest([path,method,body]),id=body?.operationId;
   if(method!=='GET'){const prior=await receipt(db,actor,key,hash,id);if(prior)return prior;}
   const dispatch=method==='POST' && (/^\/services\/[^/]+\/trial$/.test(path) || path==='/client/completions');
   const state=dispatch?await loadModelWorkspace(db,actor):await loadSimulationWorkspace(db),engine=createMockEngine({initialState:state.cloudMockState,localState:state});engine.setMockRuntimeState(state);
-  if(body?.clientChannelId && !state.endpoints.some(e=>e.providerId===body.providerId && (e.id===body.clientChannelId || body.clientChannelId.startsWith(e.id+'-temporary-'))))issue(422,'BUSINESS_BLOCKED','模拟连接必须关联当前服务商的实际连接');
+  if(body?.clientChannelId && !state.endpoints.some(e=>e.providerId===body.providerId && (e.id===body.clientChannelId || body.clientChannelId.startsWith(e.id+'-temporary-'))))issue(422,'BUSINESS_BLOCKED','请选择当前服务商已登记的连接');
   if(method==='GET' && path.startsWith('/tests?operationId=')){const operationId=new URL('https://simulation.test'+path).searchParams.get('operationId'),prior=await db.prepare('SELECT response_json FROM operations WHERE actor_id=? AND id=?').bind(actor.id,operationId).first();if(!prior)issue(404,'submission_not_found','未找到此操作 ID 的测试提交');const batchId=JSON.parse(prior.response_json).result?.id;if(!batchId)issue(404,'submission_not_found','未找到此操作 ID 的测试提交');path='/tests/'+batchId;}
   let result;
   try{if(path==='/scenario'){engine.setMockScenario(body.scenario);result={scenario:body.scenario};}else result=engine.invoke(path,{method,body});}catch(error){

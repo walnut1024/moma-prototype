@@ -7,13 +7,10 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, computed, watch, nextTick } from 'vue'
-import { getCurrentLocale } from '@/i18n'
+import { ref, watch, nextTick } from 'vue'
+import { getCurrentLocale, t } from '@/i18n'
 import { pageUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
-import zhCN from './tool-access.zh-CN.html?raw'
-import enUS from './tool-access.en-US.html?raw'
-import zhHK from './tool-access.zh-HK.html?raw'
 import workbuddyLogo from './assets/workbuddy.png'
 import ccSwitchLogo from './assets/ccswitch.png'
 import traeLogo from './assets/trae.png'
@@ -43,9 +40,14 @@ function scopeRules(rules) {
   }
 }
 
-const htmlContent = computed(() => {
-  const locale = getCurrentLocale()
-  const html = locale === 'en-US' ? enUS : locale === 'zh-HK' ? zhHK : zhCN
+const guides = {
+  'zh-CN': () => import('./tool-access.zh-CN.html?raw'),
+  'zh-HK': () => import('./tool-access.zh-HK.html?raw'),
+  'en-US': () => import('./tool-access.en-US.html?raw')
+}
+const htmlContent = ref('')
+
+function renderGuide(html) {
   // raw HTML 的相对图片地址交给 Vite 解析，确保深层路由和不同底座下均能加载。
   const withBundledLogos = html.replace(/src="\.\/assets\/([\w.-]+)"/g, (source, fileName) =>
     Object.hasOwn(toolLogos, fileName) ? `src="${toolLogos[fileName]}"` : source
@@ -57,7 +59,7 @@ const htmlContent = computed(() => {
     scopeRules(sheet.cssRules)
     return '<style>' + Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n') + '</style>'
   })
-})
+}
 
 const rootRef = ref(null)
 let observer = null
@@ -104,28 +106,26 @@ const initPage = () => {
   }
 }
 
-watch(htmlContent, () => {
-  if (observer) {
-    observer.disconnect()
-    observer = null
-  }
-  nextTick(() => {
-    initPage()
+watch(getCurrentLocale, async (locale, _, onCleanup) => {
+  let active = true
+  onCleanup(() => {
+    active = false
+    observer?.disconnect()
   })
-})
-
-onMounted(() => {
-  nextTick(() => {
-    initPage()
-  })
-})
-
-onUnmounted(() => {
-  if (observer) {
-    observer.disconnect()
-    observer = null
+  htmlContent.value = ''
+  try {
+    const { default: html } = await guides[locale]()
+    if (!active) return
+    htmlContent.value = renderGuide(html)
+    await nextTick()
+    if (active) initPage()
+  } catch (error) {
+    if (active) {
+      console.error(error)
+      htmlContent.value = t('request.networkError')
+    }
   }
-})
+}, { immediate: true })
 </script>
 
 <style scoped lang="scss">

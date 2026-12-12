@@ -12,7 +12,7 @@ export default function OperationInputDialog({ title, description, label, initia
       if (await onSubmit(trimmed)) onClose();
       else setError('保存未完成，请检查操作反馈后重试');
     } catch (cause) {
-      setError(cause.message);
+      if (cause.code !== 'APPROVAL_CANCELLED') setError(cause.message);
     }
   };
   return <Modal visible title={title} width="min(480px, calc(100vw - 32px))" closeOnEsc onCancel={onClose}

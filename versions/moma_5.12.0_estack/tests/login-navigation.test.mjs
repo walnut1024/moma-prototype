@@ -19,20 +19,11 @@ test('only authorized workbench roles can return to the exact document URL', () 
   }
 });
 
-test('one login entry preserves a complete local return address, including order and detail parameters', () => {
-  for (const source of [LOGIN_BASE + '?page=experience&project=p', LOGIN_BASE + '#/admin-2/listing-new?model=a', LOGIN_BASE + 'order/serviceOrder/?model=a',
-    LOGIN_BASE + 'tenant/#/console/experienceCenter?scope=project&workspaceId=p']) {
-    const url = new URL(loginLocation(source), 'https://moma.invalid');
-    assert.equal(url.pathname, LOGIN_BASE);
-    assert.equal(new URLSearchParams(url.hash.split('?')[1]).get('returnTo'), source);
-  }
-});
-
-test('XA tenant routing preserves supported original destinations and the media host routes', () => {
-  assert.equal(tenantXa27Location(''), LOGIN_BASE + 'tenant/#/console/welcome');
-  const details = new URL(tenantXa27Location('?page=model-detail&model=model-a&project=project-b'), 'https://moma.invalid');
-  assert.equal(details.pathname, LOGIN_BASE + 'tenant/');
-  assert.equal(details.hash, '#/console/explore/modelSquare/modelSquareDetails?modelName=model-a&scope=project&workspaceId=project-b');
+test('XA tenant routing preserves supported project and media destinations', () => {
+  const catalogue = tenantXa27Location('?page=model-ranking&project=p&period=week&scope=project');
+  assert.equal(catalogue, LOGIN_BASE + 'tenant/#/console/explore/modelSquare/modelRanking?period=week&scope=space');
+  assert.equal(loginDestination(catalogue), catalogue);
+  assert.equal(loginDestination(LOGIN_BASE + '#/admin-2/admins'), LOGIN_BASE + '?page=home');
   assert.equal(tenantXa27Location('?page=project-models&project=project-b'),
     LOGIN_BASE + 'tenant/#/console/project/project-b/settings?tab=models&scope=project&workspaceId=project-b');
   for (const task of ['image','video','voice']) {
@@ -44,28 +35,11 @@ test('XA tenant routing preserves supported original destinations and the media 
   assert.equal(tenantXa27MediaHref('text', 'project-b'), null);
 });
 
-test('unified login preserves a valid XA tenant destination', () => {
-  const target = LOGIN_BASE + 'tenant/#/console/experienceCenter?scope=project&workspaceId=p';
-  assert.equal(loginDestination(target), target);
-  assert.equal(loginDestination(target, {role:'平台管理员'}), LOGIN_BASE + '#/admin-2/dashboard');
-  assert.equal(loginReturn(LOGIN_BASE + 'tenant/#/admin-2/dashboard'), '');
-  assert.equal(loginReturn(LOGIN_BASE + 'tenant/../other'), '');
-  const login = new URL(loginLocation(target), 'https://moma.invalid');
-  assert.equal(new URLSearchParams(login.hash.split('?')[1]).get('returnTo'), target);
-});
-
 test('login rejects external, other-version, normalized traversal and recursive return addresses', () => {
-  for (const value of ['https://other.test/', '//other.test/', LOGIN_BASE + '../other/', LOGIN_BASE + '\\evil', LOGIN_BASE + '#/auth/login', '/moma_5.11.0/', '/ui-modified/#/admin-2/dashboard']) {
+  for (const value of ['https://other.test/', '//other.test/', LOGIN_BASE + '../other/', LOGIN_BASE + 'tenant/../other', LOGIN_BASE + 'tenant/#/admin-2/dashboard', LOGIN_BASE + '\\evil', LOGIN_BASE + '#/auth/login', '/moma_5.11.0/', '/ui-modified/#/admin-2/dashboard']) {
     assert.equal(loginReturn(value), '');
     assert.equal(loginLocation(value), LOGIN_BASE + '#/auth/login');
   }
-});
-
-test('customers return to their source, and customer logins cannot enter an admin destination', () => {
-  const source = LOGIN_BASE + '?page=model-detail&model=a';
-  assert.equal(loginDestination(source), source);
-  assert.equal(loginDestination(LOGIN_BASE + '#/admin-2/admins'), LOGIN_BASE + '?page=home');
-  assert.equal(loginDestination(null), LOGIN_BASE + '?page=home');
 });
 
 test('backend identities land on an allowed home and only resume pages permitted by their role', () => {

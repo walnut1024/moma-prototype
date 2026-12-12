@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { packageClaimDemo } from '../src/admin-v2/package-claim-demo.js';
 import { packageReport } from '../src/admin-v2/package-order-report.js';
 
 const now = Date.parse('2026-11-08T20:50:00+08:00');
@@ -50,27 +49,4 @@ test('single-day report uses hourly labels and leaves historical and missing mea
   assert.equal(incomplete.rows[0].remaining, null);
   assert.deepEqual(packageReport([], [], today, now).totals,
     { individual: 0, enterprise: 0, individualAccounts: 0, enterpriseAccounts: 0, tokens: 0, cost: 0 });
-});
-
-test('the isolated claim fixture covers each tier and adds up from model token usage and demo prices', () => {
-  const { orders, prices } = packageClaimDemo(now);
-  const today = packageReport(orders, [], { start: '2026-11-08', end: '2026-11-08' }, now);
-  assert.deepEqual(today.distribution, [{ label: '个人版-Free', value: 4 }, { label: '团队版-Free', value: 8 }]);
-  assert.equal(today.totals.individualAccounts, 4);
-  assert.equal(today.totals.enterpriseAccounts, 8);
-  assert.equal(today.totals.tokens, 4_400_000_000);
-  assert(today.totals.cost > 0);
-  const extended = packageReport(orders, [], { start: '2026-10-24', end: '2026-11-08' }, now);
-  assert.deepEqual(new Set(extended.distribution.map(tier => tier.label)), new Set(['个人版-Free', '团队版-Free', 'OPC 0元卡']));
-  assert.equal(new Set(orders.map(row => row.id)).size, orders.length);
-  assert(orders.every(row => row.id.startsWith('demo-claim-') && row.used <= row.entitlement));
-  for (const row of orders) {
-    const tokens = row.usage.reduce((total, usage) => total + usage.inputTokens + usage.outputTokens, 0);
-    const cost = row.usage.reduce((total, usage) => {
-      const price = prices.find(item => item.model === usage.model && item.provider === usage.provider);
-      return total + (usage.inputTokens * price.inputRate + usage.outputTokens * price.outputRate) / 1_000_000;
-    }, 0);
-    assert.equal(row.used, tokens);
-    assert.equal(row.cost, cost);
-  }
 });

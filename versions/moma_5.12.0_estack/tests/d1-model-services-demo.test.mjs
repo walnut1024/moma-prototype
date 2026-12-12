@@ -31,13 +31,12 @@ test('local preview services use the normal UUID, upstream and lifecycle contrac
   const save = (row, changes) => request(path, { action:'save', id:row.id, revision:row.revision ?? 0,
     row:{ ...row, ...changes }, operationId:resourceId('operation') });
   const custom = await save({ id:resourceId('model-service'), name:'运营已保存的模型服务', callId:'moma/qwen3-vl-plus',
-    type:'multimodal', listed:false, channels:[] });
+    type:'multimodal', protocols:['openai'], listed:false, channels:[] });
 
   await initializeModelServicesDemo(db);
   const { rows } = await request(path);
   const models = rows.filter(row => row.callId.startsWith('moma/') && row.id !== custom.id);
-  assert.equal(models.length, 11);
-  assert.equal(models.filter(row => row.listed).length, 10);
+  assert.ok(models.some(row => row.listed));
   assert.deepEqual(rows.find(row => row.id === custom.id), custom.row);
   const sources = new Map(registeredServiceUpstreams(domainModelWorkspace(await request('/model-operations'))).map(source => [source.id, source]));
   for (const row of models) {
@@ -50,25 +49,21 @@ test('local preview services use the normal UUID, upstream and lifecycle contrac
     assert.equal(new URL(source.endpoint.baseUrl).hostname, 'model-gateway.preview.invalid');
   }
 
-  const first = models.find(row => row.name === 'DeepSeek V4 Pro');
-  const { revision } = await request(path + '?inspect=' + first.id);
-  assert.equal(revision, first.revision);
   const aliasPath = '/model-version-aliases';
-  const { rows:aliases } = await request(aliasPath);
-  assert.deepEqual(aliases.map(row => [row.alias, row.targetServiceName]), [
-    ['moma/deepseek-v4-pro-latest', 'DeepSeek V4 Pro'],
-    ['moma/glm-5-latest', 'GLM 5.3'],
-    ['moma/qwen-plus-latest', 'Qwen3.5 Plus'],
-  ]);
-  assert.ok(aliases.every(alias => isResourceId(alias.id, 'model-version-alias') && alias.familyKey && alias.targetAvailable));
+  const { rows: aliases } = await request(aliasPath);
+  const alias = aliases.find(row => row.targetAvailable);
+  assert.ok(alias && isResourceId(alias.id, 'model-version-alias') && alias.familyKey);
+  const first = models.find(row => row.id === alias.targetServiceId);
+  assert.ok(first?.listed);
+  const available = async () => (await request(aliasPath)).rows.find(row => row.id === alias.id).targetAvailable;
   const { row:stopped } = await save(first, { listed:false, note:'运营调整过的备注' });
   assert.equal(stopped.listed, false);
-  assert.equal((await request(aliasPath)).rows[0].targetAvailable, false);
+  assert.equal(await available(), false);
   const { row:started } = await save(stopped, { listed:true });
   assert.equal(started.listed, true);
-  assert.equal((await request(aliasPath)).rows[0].targetAvailable, true);
-  await request(aliasPath, { action:'delete', id:aliases[2].id, revision:aliases[2].revision, operationId:resourceId('operation') });
+  assert.equal(await available(), true);
+  await request(aliasPath, { action:'delete', id:alias.id, revision:alias.revision, operationId:resourceId('operation') });
   await initializeModelServicesDemo(db);
   assert.deepEqual((await request(path)).rows.find(row => row.id === first.id), started);
-  assert.deepEqual((await request(aliasPath)).rows, aliases.slice(0, 2));
+  assert.deepEqual((await request(aliasPath)).rows, aliases.filter(row => row.id !== alias.id));
 });

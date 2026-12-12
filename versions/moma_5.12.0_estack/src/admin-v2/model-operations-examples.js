@@ -7,10 +7,10 @@ export const MODEL_OPERATIONS_SUPPLIERS = mockConfig["admin-v2/model-operations-
 
 // Explicit fixture preparation only; replay preserves subsequent edits and removals.
 export function modelOperationsExamplesTransaction(source) {
-  if (source.audits.some(row => row.objectId === MODEL_OPERATIONS_EXAMPLE_ID)) return { type: 'batch', changes: [], objectId: MODEL_OPERATIONS_EXAMPLE_ID, label: '核对模型运营 Mock 数据' };
+  if (source.audits.some(row => row.objectId === MODEL_OPERATIONS_EXAMPLE_ID)) return { type: 'batch', changes: [], objectId: MODEL_OPERATIONS_EXAMPLE_ID, label: '核对模型运营样例数据' };
   const state = structuredClone(source), changes = [], at = new Date().toISOString();
   const add = (collection, record) => {
-    if (state[collection].some(row => row.id === record.id)) throw new Error(`Mock 数据 ID 已被占用：${record.id}`);
+    if (state[collection].some(row => row.id === record.id)) throw new Error(`样例数据 ID 已被占用：${record.id}`);
     state[collection].push(record); changes.push({ type: 'add', collection, record }); return record;
   };
   const update = (collection, row, fields) => {
@@ -23,9 +23,9 @@ export function modelOperationsExamplesTransaction(source) {
     const matches = modelLibrary(state).filter(row => row.modelId?.toLowerCase() === spec.code);
     if (matches.length > 1) throw new Error(`${spec.name} 存在多份同编码模型资料，请先明确身份`);
     let master = matches[0];
-    if (master?.materialDraft) throw new Error(`${spec.name} 存在未发布资料草稿，请先处理后准备 Mock 数据`);
+    if (master?.materialDraft) throw new Error(`${spec.name} 存在未发布资料草稿，请先处理草稿再准备样例数据`);
     const profile = { ...master?.profile, author: spec.author, releaseDate: spec.date, sourceStatus: 'pending', ...(spec.note ? { detailDescription: [master?.profile?.detailDescription, spec.note].filter(Boolean).join('\n') } : {}), ...(spec.parameters ? { parameters: spec.parameters, activeParameters: spec.activeParameters } : {}) };
-    if (profile.detailDescription?.length > 1000) throw new Error(`${spec.name} 的详细介绍过长，请先整理后准备 Mock 数据`);
+    if (profile.detailDescription?.length > 1000) throw new Error(`${spec.name} 的详细介绍超过 1000 字，请先缩短介绍再准备样例数据`);
     if (!master) master = add('modelTemplates', record(`mock-material-${spec.code}`, { modelId: spec.code, name: spec.name, maker: spec.author, type: 'text', description: '', usageUnit: '', capabilities: { context: null, output: null, streaming: null, tools: null }, profile, revision: 1 }));
     else {
       const collection = state.models.some(row => row.id === master.id) ? 'models' : 'modelTemplates';
@@ -66,5 +66,5 @@ export function modelOperationsExamplesTransaction(source) {
     }
     update('providers', provider, { name: spec.name, catalogModelIds: ids, catalogModels: catalogue, catalogConnections: connections });
   }
-  return { type: 'batch', changes, objectId: MODEL_OPERATIONS_EXAMPLE_ID, label: '准备模型运营 Mock 数据' };
+  return { type: 'batch', changes, objectId: MODEL_OPERATIONS_EXAMPLE_ID, label: '准备模型运营样例数据' };
 }

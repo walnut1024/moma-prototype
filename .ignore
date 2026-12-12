@@ -1,0 +1,34 @@
+# Keep past designs, acceptance evidence and release snapshots out of default
+# ripgrep searches. Search an exact file or use --no-ignore for history.
+/usage-statistics-5102-audit.md
+/usage-statistics-5110-billing-audit.md
+/usage-statistics-5110-tooltip-copy-review.md
+/design-qa.md
+/docs/history/
+/docs/tenant-usage-5110.md
+/docs/admin-v2/CALCLOUD-INTEGRATION.md
+/docs/admin-v2/ENTERPRISE-ONBOARDING.md
+/docs/admin-v2/PAGES.md
+/docs/admin-v2/PLAN.md
+/docs/admin-v2/PROGRESS.md
+/docs/admin-v2/SPEC.md
+/docs/admin-v2/USAGE-DESIGN.md
+/docs/admin-v2/channel-directory-53-page-acceptance.md
+/versions/moma_5.12.0_estack/docs/history/
+/versions/moma_5.12.0_estack/docs/account-certification.md
+/versions/moma_5.12.0_estack/docs/model-supply-design.md
+/versions/moma_5.12.0_estack/design-qa.md
+/versions/moma_5.12.0_estack/worker-snapshots/
+/versions/moma_5.12.0_estack/MODEL_ONBOARDING_PROGRESS.md
+/versions/moma_5.12.0_estack/MODEL_ONBOARDING_REVIEW.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_GUIDE.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_GUIDE_REVIEW.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_MOCK_DATA.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_NEWCOMER_TRIAL.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_REORGANIZATION_BASELINE.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_REORGANIZATION_PLAN.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_TERMS_REVIEW.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_UX_DESIGN.md
+/versions/moma_5.12.0_estack/MODEL_OPERATIONS_UX_IMPLEMENTATION_PLAN.md
+/versions/moma_5.12.0_estack/ONBOARDING_SIMPLIFICATION.md
+/versions/moma_5.12.0_estack/STATISTICS-EXPANSION-PLAN.md

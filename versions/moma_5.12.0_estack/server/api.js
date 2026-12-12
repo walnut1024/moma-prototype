@@ -1,3 +1,7 @@
+import { approvalAction, approvalContext, approvalHome, gateApproval } from './approvals.js';
+import { buildOrganizationGrant, describeApprovalMutation } from './approval-business.js';
+import { publishSiteAgreements, publishSiteSetting, sitePublicationReceipt } from './approval-commercial.js';
+import { describeSoftwareLicenseApproval, restoreApprovedSoftwareLicense } from './approval-license.js';
 import { batchCreateNewModelServices, changeNewModelService, inspectNewModelService, newModelServices } from './new-model-services.js';
 import { changeModelVersionAlias, modelVersionAliases } from './model-version-aliases.js';
 import { changeModelServicePrice, changeModelServiceSale, readModelServicePrices, readModelServiceSales } from './model-service-sales.js';
@@ -13,12 +17,12 @@ import { acceptCustomerInvitation, applicationBootstrap, applicationCommand, cus
   adminTenantSession, issueCustomerInvitation, tenantCommand, tenantWorkspace, validCallModel } from './application.js';
 import { API_PREFIX, isApiPath } from '../api-path.js';
 import { commercialModelWrite, deploymentLicense, LICENSE_UNAVAILABLE } from '../src/deployment-license.mjs';
-import { effectiveInstalledLicense, licenseDetails, readInstalledLicense, saveInstalledLicense, verifyDeploymentLicense } from './deployment-license.js';
+import { effectiveInstalledLicense, licenseDetails, readInstalledLicense, verifyDeploymentLicense } from './deployment-license.js';
 import { auditLogDetail, auditLogPage } from './audit-log.js';
 import { adminAnnouncements, changeAnnouncement, tenantAnnouncements } from './announcements.js';
 import { EMPTY_SITE_BRAND, normalizeSiteBrand, PRIVATE_SITE, SITE_BRAND_ENDPOINT } from '../src/site-config.mjs';
 import { isTenantRouteCall, validRouteOptions } from '../src/tenant-routing.mjs';
-import { readPublishedSiteSetting, savePublishedSiteSetting, validateAgreements } from './site-settings.js';
+import { readPublishedSiteSetting } from './site-settings.js';
 import { createCallExampleTemplate, readCallExampleTemplate, readCallExampleTemplates,
   readPublicCallExampleSnippets, saveCallExampleSnippet } from './call-example-templates.js';
 import { callExampleBaseUrl, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName,
@@ -222,9 +226,9 @@ async function workspace(db, id) {
     channelModels: result[3].results.slice(0, 100).map(decode), hasMoreChannels: result[3].results.length > 100 };
 }
 
-async function visibility(request, db, actor, id) {
+async function visibility(request, db, actor, id, approvalInput) {
   if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型运营修改权限');
-  const body = await bodyJson(request);
+  const {body,options} = await approvalInput({actor});
   fields(body, ['operationId','expectedRevision','visible']);
   const key = request.headers.get('idempotency-key');
   if (!identifier(body.operationId) || !identifier(key) || !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1 || typeof body.visible !== 'boolean') fail(400, 'INVALID_INPUT', '操作 ID、修订号或可见状态无效');
@@ -238,6 +242,8 @@ async function visibility(request, db, actor, id) {
   const seq = read[0].results[0].commit_seq, before = read[1].results[0];
   if (!before) fail(404, 'NOT_FOUND', '模型服务不存在');
   if (before.revision !== body.expectedRevision) fail(409, 'REVISION_CONFLICT', '模型服务已变化，请重新核对；当前输入保留');
+  const approval = await options.beforeCommit?.({ before, next:{...before,market_visible:body.visible} });
+  if (approval) return approvalResponse(approval);
   const at = Date.now(), auditId = resourceId('audit-event');
   const response = { operationId: body.operationId, serviceId: id, revision: before.revision + 1, commitSeq: seq + 1, marketVisible: body.visible, effectiveAt: at, invalidate: [`services:${id}`, 'services'] };
   try {
@@ -265,7 +271,9 @@ async function visibility(request, db, actor, id) {
   return json(response);
 }
 
-async function route(request, env, requestId) {
+const approvalResponse = value => json(value, value?.approval ? 202 : 200);
+
+async function route(request, env, requestId, approved = false) {
   const url = new URL(request.url), method = request.method;
   if (!isApiPath(url.pathname)) fail(404, 'NOT_FOUND', 'API 不存在');
   let path;
@@ -295,8 +303,9 @@ async function route(request, env, requestId) {
   const servicePricesPath = path === '/model-service-prices';
   const callTemplatesPath = path === '/call-example-templates';
   const tenantCallTemplatesPath = path === '/market/call-example-templates';
+  const approvalPath = path === '/approvals' || path === '/tenant/approvals';
   const requirementsHtml = workbenchRequirementsHtml[path];
-  const known = requirementsHtml || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || servicePricesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
+  const known = approvalPath || requirementsHtml || path === '/channel-health' || newServices || versionAliases || serviceSalesPath || servicePricesPath || callTemplatesPath || tenantCallTemplatesPath || path===CHAT_COMPLETIONS || announcementPath || agreementPath || portalPath || brandPath || spacePolicyPath || loginField || marketPaths.includes(path) || applicationPaths.includes(path) || tenantResources || trafficPath || trafficHistoryPath || auditPath || credentialPath || packagePath || ['/deployment/license','/auth/logout','/auth/me','/materials','/services','/suppliers','/health','/model-operations','/model-operations/commands','/channels/consistency'].includes(path) || path.startsWith('/simulation/') || resource || dictionary;
   if (!known) fail(404, 'NOT_FOUND', 'API 不存在');
   if (!env.MODEL_OPS_DB) fail(503, 'DATABASE_UNAVAILABLE', '模型运营数据库尚未绑定');
   const db = env.MODEL_OPS_DB;
@@ -323,6 +332,53 @@ async function route(request, env, requestId) {
   const requireCommerce = (write = false) => {
     if (write ? !license.commerceWritable : !license.commercial) fail(403,'LICENSE_REQUIRED',LICENSE_UNAVAILABLE);
   };
+  const idempotencyKey = request.headers.get('idempotency-key');
+  const privateSite = PRIVATE_SITE || env.MOMA_PRIVATE_SITE === '1';
+  async function approvalInput(actorContext, maxBody, describe) {
+    const input = await bodyJson(request,maxBody);
+    if (!input || Array.isArray(input) || typeof input!=='object') fail(400,'INVALID_INPUT','请求字段无效');
+    const {approvalReason, ...body} = input;
+    if (approvalReason!==undefined && (typeof approvalReason!=='string' || approvalReason.trim().length>1000)) {
+      fail(400,'INVALID_INPUT','变更原因最多 1000 字');
+    }
+    const beforeCommit = !approved ? async validation => {
+      const proposal = describe ? await describe(validation) : /^\/services\/[^/]+\/visibility$/.test(path)
+        ? {ruleId:'model-operations',title:'调整模型广场可见性',target:validation.before.name,payload:body,
+          before:{广场可见:Boolean(validation.before.market_visible)},after:{广场可见:body.visible}}
+        : await describeApprovalMutation({db,path,body,license,...actorContext,validation});
+      if (!proposal) return null;
+      const ctx = await approvalContext({db,license,privateSite,...actorContext});
+      return gateApproval(ctx,{path,key:idempotencyKey,reason:approvalReason,proposal});
+    } : undefined;
+    return {body,options:{beforeCommit},approvalReason};
+  }
+  if (approvalPath) {
+    if (approved || !['GET','POST'].includes(method)) fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
+    if (method==='POST' && (request.headers.get('origin')!==url.origin || request.headers.get('x-moma-request')!=='1')) {
+      fail(403,'FORBIDDEN','请求来源无效');
+    }
+    const tenant = path==='/tenant/approvals';
+    const session = tenant ? await marketSession(db,request,license) : null;
+    if (tenant && !session) fail(401,'TENANT_SESSION_REQUIRED','请先登录客户账号');
+    const actor = tenant ? undefined : await authenticate(request,db);
+    const ctx = await approvalContext({db,actor,session,license,privateSite});
+    if (method==='GET') return json(await approvalHome(ctx));
+    return json(await approvalAction(ctx,await bodyJson(request,32768),async (record, rememberPayload) => {
+      let payload = record.payload;
+      if (record.scope==='cross' && !payload?.path) {
+        payload = await buildOrganizationGrant({db,ctx,record,actor,license});
+        if (payload.result) return {status:200,data:payload.result};
+        await rememberPayload(payload);
+      }
+      const headers = new Headers({'content-type':'application/json','idempotency-key':payload.key,'x-moma-request':'1',origin:url.origin});
+      const cookies = request.headers.get('cookie');
+      if (cookies) headers.set('cookie',cookies);
+      const actionRequest = new Request(new URL(API_PREFIX+payload.path,url),{method:'POST',headers,body:JSON.stringify(payload.body)});
+      const response = await route(actionRequest,env,requestId,true);
+      const data = await response.json();
+      return {status:response.status,data,error:response.ok ? undefined : data.error || {message:'未能生效，请核对原业务条件'}};
+    }));
+  }
   if (path === '/deployment/license') {
     if (method === 'GET' && url.searchParams.get('details') !== '1') return json(license);
     if (!['GET','POST'].includes(method)) fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
@@ -332,23 +388,34 @@ async function route(request, env, requestId) {
     if (request.headers.get('origin') !== url.origin || request.headers.get('x-moma-request') !== '1') {
       fail(403,'FORBIDDEN','请求来源无效');
     }
-    const body = await bodyJson(request, 9 * 1024);
-    fields(body,['license','expectedRevision','confirmReduction']);
+    const {body,options,approvalReason} = await approvalInput({actor}, 13 * 1024, ({ before, next }) =>
+      describeSoftwareLicenseApproval({ license, installedLicense:before, verified:next,
+        expectedRevision:body.expectedRevision, confirmReduction:body.confirmReduction, env }));
+    fields(body, approved ? ['expectedRevision','confirmReduction','verifiedGrant','verificationContext'] :
+      ['license','expectedRevision','confirmReduction']);
     const expected = body.expectedRevision;
-    if (!Number.isSafeInteger(expected) || expected < 0 || expected >= Number.MAX_SAFE_INTEGER ||
-        typeof body.license !== 'string' || body.license.length > 8192 ||
+    if (!validSiteRevision(expected) || !approved && (typeof body.license !== 'string' || body.license.length > 8192) ||
         body.confirmReduction !== undefined && typeof body.confirmReduction !== 'boolean') {
       fail(400,'INVALID_INPUT','License 提交内容无效');
     }
-    if (expected !== (installedLicense?.revision ?? 0)) {
-      fail(409,'REVISION_CONFLICT','当前授权已变更，请核对后重试。');
+    const kind = 'deployment-license';
+    if (approved) {
+      const { replay } = await sitePublicationReceipt(db, actor, idempotencyKey, kind, body);
+      if (replay) return json(licenseDetails(effectiveInstalledLicense(body.verifiedGrant), { ...body.verifiedGrant, revision:replay.revision }));
     }
-    const verified = await verifyDeploymentLicense(body.license.trim(), env);
+    const conflictMessage = '当前授权已变更，请核对后重试。';
+    if (expected !== (installedLicense?.revision ?? 0)) fail(409,'REVISION_CONFLICT',conflictMessage);
+    const verified = approved ? await restoreApprovedSoftwareLicense(body, env) : await verifyDeploymentLicense(body.license.trim(), env);
     if (license.commercial && verified.edition === 'internal' && !body.confirmReduction) {
       fail(409,'LICENSE_SCOPE_REDUCTION','当前部署的授权范围将缩小。');
     }
-    const saved = await saveInstalledLicense(db, expected, verified, actor.id);
-    if (!saved) fail(409,'REVISION_CONFLICT','当前授权已变更，请核对后重试。');
+    if (!approved && approvalReason?.includes(body.license.trim())) {
+      fail(422,'APPROVAL_UNSUPPORTED_PAYLOAD','请从审批原因中移除 License 原文');
+    }
+    const next = { ...verified, revision:expected + 1, installedAt:Date.now(), installedBy:actor.id };
+    const saved = await publishSiteSetting(db, actor, idempotencyKey, { kind, recordId:'installed', body, next,
+      label:installedLicense ? '替换软件授权' : '启用软件授权', conflictMessage, ...options });
+    if (saved.approval) return approvalResponse(saved);
     return json(licenseDetails(effectiveInstalledLicense(saved), saved));
   }
   if (path===CHAT_COMPLETIONS) {
@@ -365,7 +432,7 @@ async function route(request, env, requestId) {
         body.messages.some(item=>!item || !['system','user','assistant'].includes(item.role) ||
           typeof item.content!=='string' || !item.content.trim() || Object.keys(item).some(field=>!['role','content'].includes(field))) ||
         body.messages.at(-1).role!=='user' || body.messages.reduce((sum,item)=>sum+item.content.length,0)>6000) {
-      fail(400,'INVALID_INPUT','请填写模型与文本消息，模拟接口仅支持非流式文本请求');
+      fail(400,'INVALID_INPUT','请填写模型调用名和文本消息，当前接口仅支持非流式文本请求');
     }
     return json(await customerInvocation(db,await digest(credential),{...body,requestId},
       request.headers.get('cf-connecting-ip'),PRIVATE_SITE || env.MOMA_PRIVATE_SITE==='1',license));
@@ -387,9 +454,9 @@ async function route(request, env, requestId) {
     const actor = await authenticate(request, db);
     if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可管理公告');
     if (method === 'GET') return json(await adminAnnouncements(db, actor));
-    const body = await bodyJson(request);
+    const {body,options} = await approvalInput({actor});
     fields(body, ['accountId', 'action', 'id', 'revision', 'title', 'body', 'startsAt', 'endsAt']);
-    return json(await changeAnnouncement(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await changeAnnouncement(db, actor, body, idempotencyKey, options));
   }
   if (agreementPath) {
     const key = 'site-agreements';
@@ -398,13 +465,9 @@ async function route(request, env, requestId) {
     const actor = await authenticate(request, db);
     if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅系统管理员可保存站点协议');
     requireCommerce(true);
-    const body = await bodyJson(request);
+    const {body,options} = await approvalInput({actor});
     fields(body, ['expectedRevision', 'agreements']);
-    const next = validateAgreements(body);
-    if (!next) fail(400, 'INVALID_INPUT', '协议正文或链接无效');
-    const saved = await savePublishedSiteSetting(db, key, next);
-    if (!saved) fail(409, 'REVISION_CONFLICT', '协议已更新，请载入当前版本');
-    return json(saved);
+    return approvalResponse(await publishSiteAgreements(db, actor, body, idempotencyKey, options));
   }
   if (portalPath) {
     const key = 'site-portal';
@@ -416,7 +479,7 @@ async function route(request, env, requestId) {
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const actor = await authenticate(request, db);
     if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可保存门户配置');
-    const body = await bodyJson(request, MAX_SITE_SETTING_BODY);
+    const {body,options} = await approvalInput({actor}, MAX_SITE_SETTING_BODY + 4096);
     fields(body, ['expectedRevision', 'url', 'template', 'config']);
     const { expectedRevision, url: value, template = '' } = body;
     const address = portalHomeUrl(value, url.origin);
@@ -428,9 +491,10 @@ async function route(request, env, requestId) {
     }
     const config = normalizePortalConfig(body.config);
     if (!config || (!template && Object.keys(config).length)) fail(400, 'INVALID_INPUT', '门户布局、文案、图片或服务入口无效。');
-    const saved = await savePublishedSiteSetting(db, key, { revision: expectedRevision + 1, url: address, template, config });
-    if (!saved) fail(409, 'REVISION_CONFLICT', '门户配置已更新，请载入已保存配置。');
-    return json(saved);
+    const next = { revision: expectedRevision + 1, url: address, template, config };
+    if (encoder.encode(JSON.stringify(next)).length > MAX_SITE_SETTING_BODY) fail(413, 'SCOPE_TOO_LARGE', '门户配置超出站点存储限制');
+    return approvalResponse(await publishSiteSetting(db, actor, idempotencyKey, { kind:key, body, next,
+      label:'发布门户配置', conflictMessage:'门户配置已更新，请载入已保存配置。', ...options }));
   }
   if (brandPath) {
     const key = 'site-brand';
@@ -441,7 +505,7 @@ async function route(request, env, requestId) {
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const actor = await authenticate(request, db);
     if (actor.role !== '平台管理员') fail(403, 'FORBIDDEN', '仅平台管理员可保存基础配置');
-    const body = await bodyJson(request, MAX_BRAND_REQUEST);
+    const {body,options} = await approvalInput({actor}, MAX_BRAND_REQUEST + 4096);
     fields(body, ['expectedRevision', 'brand']);
     const brand = normalizeSiteBrand(body.brand);
     if (!validSiteRevision(body.expectedRevision) || !brand) fail(400, 'INVALID_INPUT', '站点名称、标题或图片无效。');
@@ -449,23 +513,22 @@ async function route(request, env, requestId) {
     if (encoder.encode(JSON.stringify(next)).length > MAX_SITE_SETTING_BODY) {
       fail(413, 'SCOPE_TOO_LARGE', '上传图片总大小超出站点存储限制，请缩小图片或改用图片链接。');
     }
-    const saved = await savePublishedSiteSetting(db, key, next);
-    if (!saved) fail(409, 'REVISION_CONFLICT', '基础配置已更新，请载入已保存配置。');
-    return json(saved);
+    return approvalResponse(await publishSiteSetting(db, actor, idempotencyKey, { kind:key, body, next,
+      label:'发布站点基础配置', conflictMessage:'基础配置已更新，请载入已保存配置。', ...options }));
   }
   if (spacePolicyPath) {
     const actor = await authenticate(request, db);
     if (actor.role !== '平台管理员') fail(403,'FORBIDDEN','仅系统管理员可配置站点使用空间');
     if (method === 'GET') return json(await readProjectSpacePolicy(db));
     if (method !== 'POST') fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
-    const body = await bodyJson(request,4096);
+    const {body,options} = await approvalInput({actor},8192);
     fields(body,['expectedRevision','personalEnabled','operatingMode','internalTenantId']);
-    if (!Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0 || typeof body.personalEnabled !== 'boolean' ||
+    if (!validSiteRevision(body.expectedRevision) || idempotencyKey && !identifier(idempotencyKey) || typeof body.personalEnabled !== 'boolean' ||
         body.operatingMode!==undefined && !['internal','factory'].includes(body.operatingMode) ||
         body.internalTenantId!==undefined && body.internalTenantId!=='' && !identifier(body.internalTenantId)) fail(400,'INVALID_INPUT','使用空间配置无效');
-    const saved = await saveProjectSpacePolicy(db,body.expectedRevision,body,actor);
+    const saved = await saveProjectSpacePolicy(db,body.expectedRevision,body,actor,{...options,key:idempotencyKey});
     if (!saved) fail(409,'REVISION_CONFLICT','使用空间配置已更新，请刷新');
-    return json(saved);
+    return approvalResponse(saved);
   }
   if(path==='/auth/logout'&&method==='POST') {
     await revokeSessions(request,db);
@@ -561,7 +624,7 @@ async function route(request, env, requestId) {
     }
     if (method !== 'POST' || ['/market/catalogue','/market/workspace','/market/ranking','/market/conversations'].includes(path)) fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
     if(['/market/password-code','/market/password-reset'].includes(path)){
-      if(env.MODEL_OPS_DEMO_OTP!=='1')fail(403,'DEMO_OTP_UNAVAILABLE','当前环境未开启演示验证码');
+      if(env.MODEL_OPS_DEMO_OTP!=='1')fail(403,'DEMO_OTP_UNAVAILABLE','暂时无法获取验证码，请联系管理员');
       const body=await bodyJson(request,4096);
       if(path==='/market/password-code'){
         fields(body,['phone']);
@@ -611,10 +674,10 @@ async function route(request, env, requestId) {
       return json({tenant});
     }
     if (path === '/market/commands') {
-      const body = await bodyJson(request);
+      const {body,options} = await approvalInput({session});
       fields(body,['operationId','tenantId','expectedRevision','action','data']);
       if (body.action === 'subscribe') requireCommerce(true);
-      return json(await tenantCommand(db,session,body));
+      return approvalResponse(await tenantCommand(db,session,body,options));
     }
     const body=await bodyJson(request,path==='/market/completions'?32*1024:8192);
     if (path==='/market/orders') {
@@ -694,14 +757,15 @@ async function route(request, env, requestId) {
       return json(await tenantWorkspace(db,session));
     }
     if (resource === 'workspace' || method !== 'POST') fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
-    const body = await bodyJson(request);
     if (resource === 'invitations') {
+      const body = await bodyJson(request);
       fields(body,['membershipId']);
       return json(await issueCustomerInvitation(db,session,body.membershipId),201);
     }
+    const {body,options} = await approvalInput({actor,organizationSession:session});
     fields(body,['operationId','tenantId','expectedRevision','action','data']);
     if (body.action !== 'organization') fail(403,'FORBIDDEN','后台项目只读，请在用户控制台管理');
-    return json(await tenantCommand(db,session,body));
+    return approvalResponse(await tenantCommand(db,session,body,options));
   }
   if (credentialPath) {
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
@@ -733,9 +797,9 @@ async function route(request, env, requestId) {
       return json(await applicationBootstrap(db,actor,configured));
     }
     if (path === '/application/commands' && method === 'POST') {
-      const body = await bodyJson(request);
+      const {body,options} = await approvalInput({actor});
       fields(body,['operationId','expectedRevision','action']);
-      return json(await applicationCommand(db,actor,body,request.headers.get('idempotency-key'),configured,license));
+      return approvalResponse(await applicationCommand(db,actor,body,idempotencyKey,configured,license,options));
     }
     fail(405,'METHOD_NOT_ALLOWED','请求方法不支持');
   }
@@ -751,23 +815,23 @@ async function route(request, env, requestId) {
       return json(inspect === null ? await newModelServices(db) : await inspectNewModelService(db, inspect));
     }
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
-    const body = await bodyJson(request);
+    const {body,options} = await approvalInput({actor});
     if (body?.action === 'batchCreate') {
       fields(body, ['action', 'operationId', 'rows']);
-      if (Array.isArray(body.rows)) body.rows.forEach(row => fields(row, ['id', 'name', 'callId', 'type', 'note', 'description', 'sourceId', 'fingerprint']));
-      return json(await batchCreateNewModelServices(db, actor, body, request.headers.get('idempotency-key')));
+      if (Array.isArray(body.rows)) body.rows.forEach(row => fields(row, ['id', 'name', 'callId', 'type', 'note', 'description', 'sourceId', 'fingerprint', 'protocols']));
+      return approvalResponse(await batchCreateNewModelServices(db,actor,body,idempotencyKey,options));
     }
     fields(body, ['action', 'id', 'revision', 'row', 'operationId', 'expectedSale']);
-    return json(await changeNewModelService(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await changeNewModelService(db,actor,body,idempotencyKey,options));
   }
   if (versionAliases) {
     if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型别名管理权限');
     if (method === 'GET') return json(await modelVersionAliases(db, actor));
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
-    const body = await bodyJson(request, 2048);
+    const {body,options} = await approvalInput({actor},2048+4096);
     fields(body, ['action', 'id', 'revision', 'operationId', 'row']);
     if (body.row !== undefined) fields(body.row, ['id', 'alias', 'targetServiceId']);
-    return json(await changeModelVersionAlias(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await changeModelVersionAlias(db,actor,body,idempotencyKey,options));
   }
   if (serviceSalesPath) {
     if (!canAccessPage(actor.role, 'model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型销售访问权限');
@@ -778,18 +842,18 @@ async function route(request, env, requestId) {
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型销售写入权限');
     requireCommerce(true);
-    const body = await bodyJson(request);
+    const {body,options} = await approvalInput({actor});
     fields(body, ['action','serviceId','revision','operationId','items','stage','grayTenantIds']);
-    return json(await changeModelServiceSale(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await changeModelServiceSale(db,actor,body,idempotencyKey,options));
   }
   if (servicePricesPath) {
     if (!canAccessPage(actor.role, 'enterprise-model-prices')) fail(403, 'FORBIDDEN', '当前账号无模型价格访问权限');
     if (method === 'GET') return json(await readModelServicePrices(db));
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型价格写入权限');
-    const body = await bodyJson(request);
+    const {body,options} = await approvalInput({actor});
     fields(body, ['action','serviceId','revision','operationId','items']);
-    return json(await changeModelServicePrice(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await changeModelServicePrice(db,actor,body,idempotencyKey,options));
   }
   const pageId = path === '/channel-health' ? 'providers-health' : auditPath ? 'audit-logs' : trafficPath || trafficHistoryPath ? 'traffic-limits' : packagePath ? 'package-production' : dictionary ? 'tariff-dictionary' : path.startsWith('/materials') ? 'model-templates'
     : path.startsWith('/suppliers') || path.startsWith('/channels') ? 'providers-reference' : 'listing-new';
@@ -829,28 +893,31 @@ async function route(request, env, requestId) {
   if (trafficPath) {
     if (method === 'GET') return json(await readTrafficLimits(db, actor));
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
-    const body = await bodyJson(request, 32 * 1024);
+    const {body,options} = await approvalInput({actor},32*1024);
     fields(body, ['operationId', 'expectedRevision', 'accountId', 'operation', 'id', 'data']);
-    return json(await updateTrafficLimits(db, actor, body, request.headers.get('idempotency-key')));
+    return approvalResponse(await updateTrafficLimits(db,actor,body,idempotencyKey,options));
   }
   if (packagePath) requireCommerce(path === '/package-management/commands');
   if (path === '/package-management' && method === 'GET') return json(await packageBootstrap(db, actor));
   if (path === '/package-management/factor-history' && method === 'GET') return json(await packageFactorHistory(db, url.searchParams.get('model')));
-  if (path === '/package-management/commands' && method === 'POST') return json(await packageCommand(db, actor, await bodyJson(request, 16 * 1024), request.headers.get('idempotency-key')));
+  if (path === '/package-management/commands' && method === 'POST') {
+    const {body,options} = await approvalInput({actor},16 * 1024);
+    return approvalResponse(await packageCommand(db, actor, body, idempotencyKey, options));
+  }
   if(path==='/model-operations' && method==='GET')return new Response(await modelBootstrap(db,actor),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
   if (path === '/channels/consistency') {
     if (method !== 'GET') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     return json(await channelIndexCheck(db, actor));
   }
   if (path === '/model-operations/commands' && method === 'POST') {
-    const body = await bodyJson(request,10*1024*1024+65536);
+    const {body,options} = await approvalInput({actor},10*1024*1024+65536);
     if (commercialModelWrite(body.action)) requireCommerce(true);
     if (!license.commercial && body.action?.operation === 'marketCardSetStatus' && body.action.data?.listing_stage === 'gray') {
       const tenantIds = body.action.data?.scope?.tenantIds;
       const { internalTenantId } = await readProjectSpacePolicy(db);
       if (Array.isArray(tenantIds) && tenantIds.some(id => id !== internalTenantId)) requireCommerce();
     }
-    return json(await modelCommand(db,actor,body,request.headers.get('idempotency-key'),license));
+    return approvalResponse(await modelCommand(db,actor,body,idempotencyKey,license,options));
   }
   if(path.startsWith('/simulation/')){const result=await simulationRequest(db,actor,path.slice('/simulation'.length)+url.search,method,method==='GET'?{}:await bodyJson(request),request.headers.get('idempotency-key'));return json(result,result.error?422:200);}
   if (['/materials','/services','/suppliers'].includes(path) && method === 'GET') return json(await list(db, url, path.slice(1)));
@@ -861,7 +928,7 @@ async function route(request, env, requestId) {
   }
   if (resource) {
     const [, kind, id, action] = resource;
-    if (kind === 'services' && action === 'visibility' && method === 'POST') return visibility(request, db, actor, id);
+    if (kind === 'services' && action === 'visibility' && method === 'POST') return visibility(request,db,actor,id,approvalInput);
     if (kind === 'services' && action === 'workspace' && method === 'GET') return json(await workspace(db, id));
     if (kind === 'materials' && !action && method === 'GET') {
       const row = await db.prepare('SELECT * FROM materials WHERE id=? AND deleted_at IS NULL').bind(id).first();
@@ -888,11 +955,11 @@ async function route(request, env, requestId) {
         db.prepare('SELECT * FROM channel_models WHERE channel_id=? AND removed_at IS NULL AND id>? ORDER BY id LIMIT ?').bind(id, p.after, p.limit + 1),
       ]);
       if (!result[0].results.length) fail(404, 'NOT_FOUND', '连接不存在');
-      if (action) fail(404, 'NOT_FOUND', '此动作尚未接入');
+      if (action) fail(404, 'NOT_FOUND', '此连接不支持该操作');
       return json({ channel: decode(result[0].results[0]), models: page(result[1].results, p.limit) });
     }
   }
-  fail(404, 'NOT_FOUND', 'API 不存在或此动作尚未接入');
+  fail(404, 'NOT_FOUND', '接口不存在或不支持该操作，请检查请求地址和方法');
 }
 
 export async function handleModelOperations(request, env) {
@@ -903,7 +970,7 @@ export async function handleModelOperations(request, env) {
     const known=error instanceof ApiError || Number.isInteger(error.status) && typeof error.code==='string';
     const status=known?error.status:503;
     if (!known) console.error(JSON.stringify({ requestId, code: 'DATABASE_UNAVAILABLE', reason:String(error.cause?.message || error.message).slice(0,300) }));
-    return json({ error: { code: known ? error.code : 'DATABASE_UNAVAILABLE', message: known ? error.message : '数据库暂不可用，请稍后核对原操作结果', requestId } }, status, { 'X-Request-Id': requestId });
+    return json({ error: { code: known ? error.code : 'DATABASE_UNAVAILABLE', message: known ? error.message : '数据库暂不可用，请稍后核对原操作结果', requestId, ...(known && error.details ? {details:error.details} : {}) } }, status, { 'X-Request-Id': requestId });
   }
 }
 import { canAccessPage } from '../src/admin-v2/navigation.mjs';

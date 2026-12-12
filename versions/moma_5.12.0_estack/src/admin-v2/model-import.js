@@ -1,5 +1,3 @@
-import mockConfig from '../mock/catalogues.json' with {type:'json'};
-import { parseDelimitedCells } from '../tabular-import.mjs';
 import { modelTransaction } from './model-management.js';
 import { MODEL_CATALOGUE_TYPES, modelCatalogue, modelMaterial, modelLibrary } from './model-library.js';
 import { classificationIndex, classifiedProfile, modelClassification } from './model-classification.js';
@@ -36,8 +34,6 @@ const MODEL_IMPORT_FORM_HEADERS = [
   '模型作者', '模型系列', '输入模态', '输出模态', '模型精度', '模型标签', '模型发布日期', '参数量（B）',
 ];
 export const MODEL_IMPORT_TEMPLATE_HEADERS = MODEL_IMPORT_FORM_HEADERS.map(label => MODEL_IMPORT_REQUIRED_HEADERS.includes(label) ? `${label}（必填）` : label === '视觉任务类型' ? `${label}（视觉模型必填）` : label);
-export const MODEL_IMPORT_TEMPLATE = [MODEL_IMPORT_FORM_HEADERS, ...mockConfig['admin-v2/model-import.js'].MODEL_IMPORT_EXAMPLES.map(example =>
-  MODEL_IMPORT_FORM_HEADERS.map(label => label === '模型类型' ? MODEL_CATALOGUE_TYPES[importedTypes.get(example[label])] : example[label] ?? ''))];
 
 export function modelRowsFromCells(cells) {
   const clean = cells.map(row => row.map(cell => cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell ?? '').trim()));
@@ -50,7 +46,6 @@ export function modelRowsFromCells(cells) {
   if (rows.some(row => row.cells.slice(labels.length).some(Boolean))) throw new Error('数据列超过表头范围，请检查表格');
   return rows.map(row => ({ ...row, cells: MODEL_IMPORT_HEADERS.map(label => row.cells[labels.indexOf(label)] || '') }));
 }
-export const parseModelText = text => modelRowsFromCells(parseDelimitedCells(text));
 const split = raw => [...new Set(raw.split(/[,，、;；]/).map(value => value.trim()).filter(Boolean))];
 const choices = {
   support: [['supported', '支持'], ['unsupported', '不支持']], lifecycle: [['stable', '稳定版'], ['preview', '预览版'], ['deprecated', '已退役']],

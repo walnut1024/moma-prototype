@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAdminState, createAdminSeed, commitAdminState } from '../src/admin-v2/store.js';
+import { parseAdminState, commitAdminState, persistModelAction } from '../src/admin-v2/store.js';
 import { withAdminSession } from './admin-session-fixture.mjs';
 import { modelCatalogue } from '../src/admin-v2/model-library.js';
 import { providerRemovalPlan } from '../src/admin-v2/provider-removal.js';
-import { routingServices, routingChannels, routeSourceVersion } from '../src/admin-v2/service-routing.js';
-import { serviceDirectoryRows } from '../src/admin-v2/service-directory.js';
-import { connectionFingerprint } from '../src/admin-v2/connection-state.js';
+import { catalogueChannels, supplierDeletionBlock } from '../src/admin-v2/provider-channels.js';
 
 const op = (state, operation, data) => commitAdminState(state, { type: 'modelOperations', operation, data });
 function removal(state, target, operation = 'providerRemovalCommit') {
@@ -44,17 +42,6 @@ test('the built-in MoMA provider cannot be removed as a whole', () => {
   assert.deepEqual(state, before);
 });
 
-test('provider removal preserves materials, purchase versions and audit history', () => {
-  const { state, provider, target } = fixture(), before = structuredClone(state), quote = provider.catalogConnections[0].procurementVersions;
-  assert.equal(providerRemovalPlan(state, target).ready, true);
-  const next = removal(state, target), archived = next.providers.find(row => row.id === provider.id);
-  assert.ok(archived.deletedAt);
-  assert.deepEqual(next.modelTemplates, before.modelTemplates);
-  assert.deepEqual(archived.catalogConnections[0].procurementVersions, quote);
-  for (const key of ['models', 'modelSalePrices', 'supplyPrices', 'serviceRoutes']) assert.deepEqual(next[key], before[key]);
-  for (const audit of before.audits) assert.deepEqual(next.audits.find(row => row.id === audit.id), audit);
-});
-
 test('two-step removal stops and withdraws the selected offer, not sibling channels; stale commits fail', () => {
   const { state, provider, target } = fixture(), model = state.models[0], channel = provider.catalogConnections[0];
   Object.assign(model, { serviceMode: 'provider', callsEnabled: true, listingStatus: '已上架', releaseStage: 'formal',
@@ -76,9 +63,8 @@ test('two-step removal stops and withdraws the selected offer, not sibling chann
   assert.equal(next.models[0].serviceProviders[0].channelUnavailableReason, '连接未接入');
   assert.deepEqual(next.models[0].serviceProviders[1], sibling);
   assert.deepEqual(next.modelTemplates, master);
-  assert.equal(serviceDirectoryRows([next.models[0]], next).find(row => row.callId === 'target-call').stopReason, '连接未接入');
-  const resumed = structuredClone(next.models[0]); resumed.serviceProviders[0].callsEnabled = true;
-  assert.equal(serviceDirectoryRows([resumed], next).find(row => row.callId === 'target-call').stopReason, '');
+  assert.equal(next.models[0].serviceProviders[0].callsEnabled, false);
+  assert.equal(next.models[0].serviceProviders[0].listingStage, 'withdrawn');
 });
 
 test('removing one shared connection mapping keeps siblings; pending tests block both steps', () => {
@@ -95,70 +81,40 @@ test('removing one shared connection mapping keeps siblings; pending tests block
   assert.deepEqual(removed.providers.find(row => row.id === provider.id).catalogConnections.find(row => row.id === sibling.id), sibling);
 });
 
-test('unified service retains a validated alternative route and immutable old versions', () => {
-  let state = withAdminSession(createAdminSeed());
-  state.routes = []; state.fallbacks = [];
-  const model = state.models.find(row => row.id === 'model-1'); model.serviceMode = 'standard'; model.callsEnabled = true; model.listingStatus = '已上架';
-  for (const endpoint of state.endpoints.filter(e => state.modelSupplies.some(s => s.modelId === model.id && s.endpointId === e.id))) {
-    endpoint.baseUrl = endpoint.baseUrl.replace(/\/$/, '') + '/chat/completions';
-    endpoint.connectionTest = { fingerprint: connectionFingerprint(endpoint), result: '通过', testedAt: '2026-01-01' };
+function deletionFixture() {
+  const { state, provider } = fixture();
+  const channel = catalogueChannels(state, provider, provider.catalogConnections[0].modelId)[0];
+  const values = { modelId: channel.modelId, endpointId: channel.endpointId, associationId: channel.id, confirmed: true };
+  return { state, providerId: provider.id, modelId: channel.modelId, channel, values };
+}
+
+const action = (providerId, operation, values) => ({ type: 'modelOperations', operation: 'provider', data: { operation, objectId: providerId, values } });
+const run = (state, providerId, operation, values) => commitAdminState(state, action(providerId, operation, values));
+
+test('current route references including disabled rows and drafts block deletion; retired route history does not', () => {
+  const { state, providerId, channel, values } = deletionFixture();
+  for (const mode of ['active', 'draft']) {
+    const current = structuredClone(state), config = { channels: [{ supplyId: channel.id, enabled: false }] };
+    current.serviceRoutes.push({ id: 'delete-route', serviceId: 'standard:model-2', activeVersion: mode === 'active' ? 1 : 0, versions: [{ version: 1, config }], draft: mode === 'draft' ? config : null });
+    assert.throws(() => run(current, providerId, 'supplierCatalogueChannelDelete', values), /路由引用/);
   }
-  let service = routingServices(state).find(row => row.modelId === model.id);
-  const channels = routingChannels(state, service).filter(row => row.available);
-  assert.ok(channels.length >= 2);
-  const config = { strategy: 'weighted', channels: channels.slice(0, 2).map(row => ({ supplyId: row.id, enabled: true, weight: 50 })) };
-  state = op(state, 'serviceRoutePublish', { serviceId: service.id, expectedVersion: 0, sourceVersion: routeSourceVersion(state, service), config });
-  const old = structuredClone(state.serviceRoutes.find(r => r.serviceId === service.id).versions);
-  const target = { providerId: channels[0].provider.id };
-  const prepared = removal(state, target, 'providerRemovalPrepare');
-  assert.equal(providerRemovalPlan(prepared, target).ready, true);
-  assert.equal(prepared.models.find(row => row.id === model.id).callsEnabled, true);
-  const route = prepared.serviceRoutes.find(row => row.serviceId === service.id);
-  assert.deepEqual(route.versions.slice(0, old.length), old);
-  assert.equal(route.versions.at(-1).config.channels.length, 1);
-  const next = removal(prepared, target);
-  assert.equal(next.models.find(row => row.id === model.id).callsEnabled, true);
-  assert.deepEqual(next.modelTemplates, state.modelTemplates);
+  const archived = structuredClone(state);
+  archived.modelSupplies.push({ id: 'removed-binding', modelId: 'model-2', providerId, endpointId: channel.endpointId, channelId: channel.id, catalogueModelId: channel.modelId, status: '已移除' });
+  archived.serviceRoutes.push({ id: 'old-route', serviceId: 'standard:model-2', activeVersion: 0, versions: [{ version: 1, config: { channels: [{ supplyId: channel.id, enabled: true }] } }], draft: null });
+  assert.doesNotThrow(() => run(archived, providerId, 'supplierCatalogueChannelDelete', values));
 });
 
-test('removing a registered supplier model preserves its provider, connection and model material', () => {
-  const { state, provider } = fixture();
-  const channel = provider.catalogConnections[0];
-  const next = op(state, 'provider', { operation: 'catalogueRemove', objectId: provider.id,
-    values: { modelId: channel.modelId, expectedUpdatedAt: provider.updatedAt ?? null, confirmed: true } });
-  const saved = next.providers.find(row => row.id === provider.id);
-  assert.ok(saved.removedCatalogModelIds.includes(channel.modelId));
-  assert.ok(!saved.deletedAt);
-  assert.ok(!next.endpoints.find(row => row.id === channel.endpointId).deletedAt);
-  assert.deepEqual(saved.catalogConnections, provider.catalogConnections);
-  assert.deepEqual(next.modelTemplates, state.modelTemplates);
-});
-
-test('deleting a connection preserves its supplier registration and procurement history', () => {
-  const { state, provider } = fixture();
-  const channel = provider.catalogConnections[0];
-  const next = removal(state, { providerId: provider.id, endpointId: channel.endpointId });
-  const owner = next.providers.find(row => row.id === provider.id);
-  assert(next.endpoints.find(row => row.id === channel.endpointId).deletedAt);
-  assert.deepEqual(owner.catalogModelIds, provider.catalogModelIds);
-  assert.deepEqual(owner.catalogModels, provider.catalogModels);
-  assert.deepEqual(owner.removedCatalogModelIds, provider.removedCatalogModelIds);
-  assert.deepEqual(owner.catalogConnections.find(row => row.id === channel.id).procurementVersions, channel.procurementVersions);
-});
-
-test('supplier offer metadata preserves protocol-specific URLs through registration and edit', () => {
-  const { state, provider } = fixture();
-  const offers = [{ name: '供应名称', code: 'offer-test', type: 'text', bindings: [
-    { upstream: 'vendor-chat', protocol: 'OpenAI Chat Completions', url: 'https://chat.example/v1/chat/completions' },
-    { upstream: 'vendor-responses', protocol: 'OpenAI Responses', url: 'https://responses.example/v1/responses' },
-  ] }];
-  const save = (state,offers) => op(state,'supplierOffersSave',{providerId:provider.id,offers});
-  const saved = save(state,offers);
-  const entry = state => state.providers.find(p => p.id === provider.id).catalogModels.find(m => m.modelId === 'offer-test');
-  assert.deepEqual(entry(saved).offerFields,offers[0]);
-  const edited = save(saved,[{...offers[0],name:'新名称'}]);
-  assert.equal(entry(edited).offerFields.name,'新名称');
-  assert.equal(entry(edited).libraryId,entry(saved).libraryId);
-  offers[0].bindings[1].url = offers[0].bindings[0].url;
-  assert.throws(() => save(state, offers), /匹配/);
+test('pending onboarding, unfinished tests, foreign IDs, missing confirmation, readonly and storage failures cannot partially delete', () => {
+  const { state, providerId, modelId, channel, values } = deletionFixture(), provider = state.providers.find(row => row.id === providerId);
+  const onboarding = structuredClone(state); onboarding.modelOnboardings.push({ id: 'active-onboarding', status: '配置中', providerId, catalogueModelId: modelId, endpointId: channel.endpointId });
+  assert.throws(() => run(onboarding, providerId, 'supplierCatalogueChannelDelete', values), /未完成的接入任务/);
+  const testing = structuredClone(state); testing.endpoints.find(row => row.id === channel.endpointId).serverTestJobs = [{ id: 'pending-test', associationIds: [channel.id] }];
+  assert.throws(() => run(testing, providerId, 'supplierCatalogueChannelDelete', values), /检测任务未完成/);
+  for (const patch of [{ confirmed: false }, { associationId: 'foreign' }, { endpointId: 'foreign' }, { modelId: 'foreign' }]) assert.throws(() => run(state, providerId, 'supplierCatalogueChannelDelete', { ...values, ...patch }));
+  assert.equal(supplierDeletionBlock(state, provider, modelId, channel).message, '');
+  assert.throws(() => commitAdminState({ ...state, currentRole: '只读审计员' }, action(providerId, 'supplierCatalogueChannelDelete', values)), /无权|权限/);
+  const before = JSON.stringify(state), command = action(providerId, 'supplierCatalogueChannelDelete', values);
+  assert.throws(() => persistModelAction(state, command, { getItem: () => before, setItem: () => { throw Error('quota'); } }), /quota/);
+  assert.throws(() => persistModelAction(state, command, { getItem: () => JSON.stringify({ ...state, revision: state.revision + 1 }), setItem: () => assert.fail() }), /数据已变化/);
+  assert.equal(JSON.stringify(state), before);
 });

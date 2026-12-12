@@ -159,9 +159,12 @@
 .xa24-admin .org-dialog .haloe-modal-body { max-height: calc(100dvh - 180px); overflow: auto; }
 .xa24-admin .org-existing-account-batch .haloe-modal-body { overflow: visible; }
 
-.org-reference-workspace { padding: 0; }
+.org-reference-workspace {
+  container: organization-members / inline-size;
+  padding: 0;
+}
 .org-reference-workspace .org-workspace {
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: clamp(218px, 20%, 244px) minmax(0, 1fr);
   gap: 20px;
   min-height: 352px;
 }
@@ -179,9 +182,17 @@
 }
 .org-reference-workspace .org-directory-group:last-child { display: block; }
 .org-reference-workspace .org-directory-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 2px 8px 8px;
   line-height: 19px;
   color: var(--foreground);
+}
+.org-reference-workspace :is(.org-directory-title, .org-department-info h2) img {
+  flex: none;
+  inline-size: 14px;
+  block-size: 14px;
 }
 .org-reference-workspace .org-directory-heading { margin-bottom: 10px; }
 .org-reference-workspace .org-directory-heading .org-directory-title { margin-bottom: 0; }
@@ -195,7 +206,7 @@
   font-size: 14px;
 }
 .org-reference-workspace :is(.org-directory-view, .org-tree-select) > span { width: 100%; }
-.org-reference-workspace .org-directory-view.is-selected { background: #f1f3fa; font-weight: 600; }
+.org-reference-workspace .org-directory-view.is-selected { color: var(--haloe-primary, #1a6aff); background: #f3f5fb; font-weight: 600; }
 .org-reference-workspace .org-directory-view.is-selected small { color: inherit; }
 .org-reference-workspace .org-tree-tools { margin: 0 8px 6px; }
 .org-reference-workspace .org-tree { padding-inline: 8px; }
@@ -231,7 +242,14 @@
   min-height: 46px;
   padding: 0 0 14px;
 }
-.org-reference-workspace .org-department-info h2 { font-size: 16px; margin: 0; }
+.org-reference-workspace .org-department-info h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
 .org-reference-workspace .org-reference-add { width: 100px; }
 .org-reference-workspace .org-filters { gap: 12px; padding: 16px 0; }
 .org-reference-workspace .org-filters .org-search { flex: 0 1 220px; }
@@ -272,10 +290,35 @@
 }
 .xa24-admin .org-reference-dialog .haloe-modal-body,
 .org-reference-dialog .org-dialog-body { overflow: visible; }
-@media (max-width: 850px) {
+.xa24-admin .org-reference-member-drawer :is(.haloe-drawer-header, .xa24-drawer-main, .xa24-drawer-footer) {
+  padding-inline: 32px;
+}
+.org-reference-member-drawer .org-form {
+  gap: 16px;
+  padding: 4px 0;
+}
+.org-reference-member-drawer .org-field {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  line-height: 20px;
+}
+.org-reference-member-drawer .org-field > span,
+.org-drawer-organization { padding-block: 6px; overflow-wrap: anywhere; }
+@container organization-members (max-width: 880px) {
+  .org-reference-workspace .org-workspace { grid-template-columns: 188px minmax(0, 1fr); gap: 16px; }
+  .org-reference-workspace .org-directory { padding-inline-end: 12px; }
+  .org-reference-workspace .org-member-table .haloe-table-cell { padding-inline: 12px; }
+}
+@container organization-members (max-width: 680px) {
   .org-reference-workspace .org-workspace { grid-template-columns: minmax(0, 1fr); }
   .org-reference-workspace .org-directory { border-inline-end: 0; padding: 0; }
   .org-reference-workspace .org-department-info { min-width: 0; }
+}
+@media (max-width: 540px) {
+  .org-reference-member-drawer .org-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .org-reference-member-drawer .org-field > span { padding-block: 0; }
 }
 
 .xa24-admin .operation-panel {

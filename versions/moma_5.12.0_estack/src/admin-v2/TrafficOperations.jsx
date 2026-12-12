@@ -7,10 +7,10 @@ import trafficArtwork from './xa27-artwork/xaTraffic.png';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Banner, Button, Card, Form, Input, Select, Space, Tabs, Toast, Typography } from './xa24/HaloUI.jsx';
 import { AdminModal as Modal, AdminSideSheet } from './AdminOverlay';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { openLogin } from '../login-navigation.mjs';
 import { Choice, FieldLabel } from './ServiceUI.jsx';
-import { accountTraffic, effectiveTraffic, modelTraffic, trafficAccounts, trafficProjects } from './traffic-limits.js';
+import { accountTraffic, effectiveTraffic, modelTraffic, trafficAccounts } from './traffic-limits.js';
 import { parseTrafficRate, trafficRateText, trafficUnits, validTrafficLimit } from './traffic-rates.js';
 import './traffic-operations.css';
 
@@ -152,12 +152,9 @@ function TrafficHistory({ accountId, accounts, models, session, requestLogin, cl
   </AdminSideSheet>;
 }
 
-function TrafficVisualization({ account, models, projects, settings, close }) {
+function TrafficVisualization({ account, models, settings, close }) {
   const translateLabel = useChannelText();
   const [query, setQuery] = useState('');
-  const [projectId, setProjectId] = useState('');
-  const project = projects.find(row => row.id === projectId);
-  const projectRules = new Map(project?.modelPermissions?.map(rule => [rule.modelId, rule]));
   const policy = accountTraffic(settings, account.id);
   const general = effectiveTraffic(settings, policy).hit;
   const rows = models.filter(row => match(query, row.name, row.modelId)).map(row => ({
@@ -174,32 +171,22 @@ function TrafficVisualization({ account, models, projects, settings, close }) {
       <RatePair limit={row.model.limit}/>
       <Text size="small" type="secondary">{row.model.custom ? '模型自定义' : '模型默认'}</Text>
     </div> },
-    ...(project ? [{ title: '项目模型限流', width: 186, render: (_, row) => {
-      const rule = projectRules.get(row.id) ?? projectRules.get(row.projectModelId);
-      if (project.status !== '正常') return '项目不可用';
-      if (!rule) return Array.isArray(project.modelPermissions) ? '项目未开通' : '继承空间授权';
-      if (rule.rpm == null && rule.tpm == null) return '项目未设上限';
-      return <RatePair limit={rule}/>;
-    } }] : []),
-    { title: <TableFieldHelp name={project ? '账号与模型额度' : '最终上限'} description={finalLimitHelp}/>,  width: 186, className: 'traffic-final-cell',
+    { title: <TableFieldHelp name="最终上限" description={finalLimitHelp}/>, width: 144,
       render: (_, row) => <RatePair limit={row.finalLimit} strong/> },
   ];
-  return <AdminSideSheet visible title={translateLabel("限流可视化")} width="min(1000px, 100vw)" closeOnEsc onCancel={close}
+  return <AdminSideSheet visible title={`${translateLabel("限流可视化")} · ${account.name}`} width="min(800px, 100vw)" closeOnEsc onCancel={close}
     footer={<Button onClick={close}>{translateLabel("关闭")}</Button>}>
     <div className="traffic-policy-drawer">
-      <AccountIdentity account={account}/>
+      <label className="traffic-visual-search">
+        <span>{translateLabel("模型")}</span>
+        <Input className="admin-list-search" showClear placeholder="搜索模型服务名称或模型 ID" value={query} onChange={setQuery}/>
+      </label>
       <div className="traffic-resolution-summary" aria-label="通用额度" role="group">
         <div className="traffic-rate-cell"><Text type="secondary">{translateLabel("全局默认")}</Text><RatePair limit={settings.global}/></div>
         <div className="traffic-rate-cell"><Text type="secondary">账号自定义</Text><RatePair limit={policy.limit}/></div>
         <div className="traffic-rate-cell"><Text type="secondary">通用生效额度</Text><RatePair limit={general?.limit} strong/></div>
       </div>
-      <div className="admin-list-toolbar">
-        <Choice label="项目" value={projectId} options={[[ '', '查看项目限流' ], ...projects.map(row => [row.id, row.name + ' · ' + row.id])]}
-          onSelect={setProjectId} disabled={!projects.length}/>
-        <Input className="admin-list-search" showClear aria-label={serviceSearch} placeholder={serviceSearch}
-          value={query} onChange={setQuery}/>
-      </div>
-      <Table key={query} rowKey="id" scroll={{ x: 'max(100%, 880px)' }} empty="暂无匹配模型服务"
+      <Table key={query} rowKey="id" scroll={{ x: 'max(100%, 720px)' }} empty="暂无匹配模型服务"
         columns={columns} dataSource={rows} pagination={{ pageSize: 10, hideOnSinglePage: true, showTotal: true }}/>
     </div>
   </AdminSideSheet>;
@@ -314,7 +301,8 @@ export default function TrafficOperations({ state, dirtyRef }) {
       complete();
       saved();
     } catch (issue) {
-      setError(issue);
+      if (issue.approval) complete();
+      else if (!approvalSubmissionHandled(issue)) setError(issue);
     } finally {
       if (submission.current) submission.current.pending = false;
       setSaving(false);
@@ -563,7 +551,7 @@ export default function TrafficOperations({ state, dirtyRef }) {
       </div>
     </AdminSideSheet>}
     {visualizationAccount && <TrafficVisualization key={visualizationAccount.id} account={visualizationAccount} models={models}
-      projects={trafficProjects(state, visualizationAccount)} settings={settings} close={() => setVisualizationId(null)}/>}
+      settings={settings} close={() => setVisualizationId(null)}/>}
     {historyOpen && <TrafficHistory accountId={accountId} accounts={accounts} models={models} session={settings}
       requestLogin={() => openLogin()} close={() => setHistoryOpen(false)}/>}
     {confirmation && <Modal visible title={confirmation.title} okText={confirmation.okText}

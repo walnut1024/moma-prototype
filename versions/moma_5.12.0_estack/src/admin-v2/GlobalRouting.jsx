@@ -1,3 +1,4 @@
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useState } from 'react';
 import { Button, Card, Space, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -35,7 +36,8 @@ export default function GlobalRouting({ saved, revision, transact, conflict, dir
       closeEditor();
       Toast.success(t('全局配置已保存'));
     } catch (error) {
-      Toast.error(error.message);
+      if (error.approval) closeEditor();
+      else if (!approvalSubmissionHandled(error)) Toast.error(error.message);
     } finally {
       setSaving(false);
     }

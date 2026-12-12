@@ -1,6 +1,7 @@
 import { useAppConfig } from '@/utils/appConfig'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 import useConfigStore from '@/store/modules/config'
+import { isTenantGlobalBrowseRoute } from '@prototype/tenant-xa27-navigation.mjs'
 
 export const constantRoutes = [
   {
@@ -248,6 +249,13 @@ router.beforeEach((to, from, next) => {
   // 根路径在部分底座会重定向至模型广场，租户演示统一从全局首页进入。
   if (router.hasRoute('workspace') && to.redirectedFrom?.path === '/' && to.name !== 'welcome') {
     return next({ name: 'welcome' })
+  }
+  if (import.meta.env.VITE_MOMA_XA27 && isTenantGlobalBrowseRoute(to.name)) {
+    const { scope, workspaceId, projectId, project, ...query } = to.query
+    if (scope !== 'space' || workspaceId !== undefined || projectId !== undefined || project !== undefined) {
+      return next({ path: to.path, query: { ...query, scope: 'space' }, hash: to.hash })
+    }
+    return next()
   }
   if (to.query.projectId) {
     next()

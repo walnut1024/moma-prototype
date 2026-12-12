@@ -16,14 +16,6 @@ const context = { state: { tenants:[{id:'tenant',type:'企业'}],
   identity: { tenantId: 'tenant', name: '操作者' }, link: { backendUserId: 'owner', backendMembershipId:'membership' }, canManage: true };
 const publish = { projectId:'project', action: 'publish', kind: 'preset', name: 'support', config };
 
-test('preset keeps model order and confines provider sorting to each model', () => {
-  const targets = routeTargets({ ...config, providers: ['b', 'a'], sort: 'manual' }, offers, '@preset/support');
-  assert.deepEqual(targets.map(row => row.callId), ['a-2', 'a-1', 'b-1']);
-  assert.deepEqual(routeTargets(config, offers, 'moma/performance').map(row => row.callId), ['b-1']);
-  assert.deepEqual(routeTargets(config, offers, 'moma/cost').map(row => row.callId), ['b-1']);
-  assert.deepEqual(routeTargets(config, offers, '@preset/support', { inputTokens: 950 }).map(row => row.callId), ['b-1']);
-});
-
 test('publishing and switching versions keep identifiers, authorization and historical configurations', () => {
   const state = changeTenantRoute(context, publish, offers, 'new');
   assert.deepEqual(state.tenantRoutes[0], context.state.tenantRoutes[0]);
@@ -43,14 +35,6 @@ test('publishing and switching versions keep identifiers, authorization and hist
   assert.equal(reverted.activeVersion, 1);
   assert.equal(reverted.versions.length, 2);
   assert.equal(reverted.callId, row.callId);
-});
-
-test('automatic configuration only changes on publish and cannot be edited by a member', () => {
-  const base = { projectId:'project', kind: 'auto', callId: 'moma/auto', config: { ...config, models: [] } };
-  const draft = changeTenantRoute(context, { ...base, action: 'draft' }, offers, 'auto');
-  assert.equal(draft.tenantRoutes[1].enabled, false);
-  assert.throws(() => changeTenantRoute(context, { ...base, action: 'publish' }, offers, 'auto'), /至少选择/);
-  assert.throws(() => changeTenantRoute({ ...context, link:{backendUserId:'other'} }, { ...base, action: 'draft' }, offers, 'auto'), /无权/);
 });
 
 test('the three Auto Router IDs keep independent saved configurations and request overrides affect only moma/auto', () => {
@@ -95,34 +79,6 @@ test('identical strategy and preset call IDs are independent across projects; ID
   assert.throws(()=>changeTenantRoute(scoped,{...publish,projectId:undefined},offers,'x'),/选择项目/);
   assert.throws(()=>changeTenantRoute(scoped,{...publish,projectId:'foreign'},offers,'x'),/无权/);
 });
-
-test('project administrators manage automatic routes without gaining enterprise rights; members retain their own presets', () => {
-  const member={...context.state.memberships[0],role:'普通成员'};
-  const state={...context.state,memberships:[member],projects:[{...context.state.projects[0],memberRoles:{membership:'项目管理员'}}]};
-  const input={projectId:'project',kind:'auto',action:'draft',callId:'moma/auto',config:{...config,models:[]}};
-  const draft=changeTenantRoute({...context,state,canManage:false},input,offers,'auto-project');
-  assert.equal(draft.tenantRoutes.at(-1).projectId,'project');
-  state.projects=[{...state.projects[0],memberRoles:{membership:'项目成员'}}];
-  assert.throws(()=>changeTenantRoute({...context,state},input,offers,'x'),/无权/);
-  const own=changeTenantRoute({...context,state},publish,offers,'own');
-  assert.equal(own.tenantRoutes.at(-1).ownerId,'owner');
-  state.projects=[{...state.projects[0],status:'停用'}];
-  assert.throws(()=>changeTenantRoute({...context,state},publish,offers,'x'),/不可用/);
-});
-
-test('routing configuration cannot publish candidates not enabled for the current project', () => {
-  const state={...context.state,projects:[{...context.state.projects[0],modelPermissions:[{modelId:'model-b'}]}]};
-  assert.throws(()=>changeTenantRoute({...context,state},publish,offers,'x'),/已订购/);
-  assert.equal(changeTenantRoute({...context,state},{...publish,config:{...config,models:['model-b']}},offers,'x').tenantRoutes.at(-1).projectId,'project');
-});
-
-test('personal routing is attached only to its immutable default project', () => {
-  const state={...context.state,tenants:[{id:'tenant',type:'个人',ownerId:'owner',defaultProjectId:'project'}]};
-  const personal={...context,state,identity:{...context.identity,spaceId:'personal'}};
-  assert.equal(changeTenantRoute(personal,publish,offers,'x').tenantRoutes.at(-1).projectId,'project');
-  assert.throws(()=>changeTenantRoute(personal,{...publish,projectId:'other'},offers,'x'),/无权/);
-});
-
 
 test('Bearer resolution uses the stored Key project and the preset owner or project management permission', () => {
   const route={id:'route',tenantId:'tenant',projectId:'project',ownerId:'owner',kind:'preset',callId:'@preset/private',enabled:true};

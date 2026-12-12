@@ -135,7 +135,7 @@ export async function readModelServicePrices(db) {
   })) };
 }
 
-export async function changeModelServicePrice(db, actor, body, key) {
+export async function changeModelServicePrice(db, actor, body, key, { beforeCommit } = {}) {
   const { action, serviceId, revision, operationId, items } = body;
   if (action !== 'price' || !isResourceId(serviceId, 'model-service')
     || !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER
@@ -174,6 +174,8 @@ export async function changeModelServicePrice(db, actor, body, key) {
     actorId: actor.id, actorName: actor.name, actor: actor.role, result: '成功', createdAt: price.effectiveAt,
     before: { priceId: prices.at(-1)?.id ?? null }, after: { priceId: price.id },
   };
+  const queued = await beforeCommit?.({ before: prices.at(-1), next: price, label: audit.action, service: JSON.parse(row.service_json) });
+  if (queued) return queued;
   return save(db, actor, workspace, key, operationId, hash, command,
     { id: serviceId, revision: nextRevision }, [write], audit, 'model-service-price');
 }
@@ -188,7 +190,7 @@ function selectedTenants(workspace, ids) {
   catch (error) { invalid(error.message); }
 }
 
-export async function changeModelServiceSale(db, actor, body, key) {
+export async function changeModelServiceSale(db, actor, body, key, { beforeCommit } = {}) {
   const { action, serviceId, revision, operationId } = body;
   if (typeof action !== 'string' || !Object.hasOwn(actionFields, action) || !isResourceId(serviceId, 'model-service')
     || !Number.isSafeInteger(revision) || revision < 0 || revision >= Number.MAX_SAFE_INTEGER
@@ -261,6 +263,8 @@ export async function changeModelServiceSale(db, actor, body, key) {
     before: before && { stage: before.stage, grayTenantIds: before.grayTenantIds, priceId: before.prices.at(-1)?.id },
     after: { stage: next.stage, grayTenantIds: next.grayTenantIds, priceId: next.prices.at(-1)?.id },
   };
+  const queued = await beforeCommit?.({ before, next, label: audit.action, service });
+  if (queued) return queued;
   return save(db, actor, workspace, key, operationId, hash, 'modelServiceSale.' + action,
     { id: serviceId, revision: nextRevision }, [write], audit, 'model-service-sale');
 }

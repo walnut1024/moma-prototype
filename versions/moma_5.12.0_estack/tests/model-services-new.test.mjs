@@ -3,28 +3,10 @@ import test from 'node:test';
 import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
 import { adminSections, canAccessPage, pageFromHash } from '../src/admin-v2/navigation.mjs';
 import {
-  channelSetupIssue, contextRoutingEnabled, preferredServiceChannels, readNewServices,
-  MODEL_SERVICE_TYPES, modelServiceType, serviceChannelShares, serviceFormIssue, simulatedServiceChannels,
+  channelSetupIssue, contextRoutingEnabled, preferredServiceChannels,
+  readNewServices, serviceChannelShares, serviceFormIssue, simulatedServiceChannels,
 } from '../src/admin-v2/model-services-new.js';
-import { MODEL_CATALOGUE_TYPES } from '../src/admin-v2/model-library.js';
-import { MODEL_TASK_LABELS } from '../src/model-types.mjs';
-import { modelCategory } from '../src/model-selection.mjs';
-
-test('model service, catalogue and selection use the same names while image and video tasks remain distinct', () => {
-  assert.deepEqual(Object.values(MODEL_SERVICE_TYPES).map(([name]) => name), [
-    '语言模型', '多模态理解', '视觉模型', '语音模型', '向量模型', '重排序模型', '其他专用模型',
-  ]);
-  for (const [type, label] of Object.entries(MODEL_CATALOGUE_TYPES)) {
-    assert.equal(MODEL_SERVICE_TYPES[type][0], label);
-    assert.equal(modelCategory(type), label);
-  }
-  for (const type of ['image', 'video']) {
-    assert.equal(modelServiceType(type), 'visual');
-    assert.equal(modelCategory(type), '视觉模型');
-  }
-  assert.equal(MODEL_TASK_LABELS.image, '视觉模型（图像生成）');
-  assert.equal(MODEL_TASK_LABELS.video, '视觉模型（视频生成）');
-});
+import { compatibleServiceProtocols, modelServiceProtocolIssue, serviceProtocolCoverage, sourceServiceProtocols } from '../src/admin-v2/model-service-protocols.js';
 
 test('the new service catalogue and detail have independent routes', () => {
   const params = new URLSearchParams({ service: 'new-service', tab: 'channels' });
@@ -36,6 +18,27 @@ test('the new service catalogue and detail have independent routes', () => {
   assert.deepEqual(adminBreadcrumbs('listing-new', params).slice(1), [
     { label: '模型服务', href: '#/admin-2/listing-new' }, { label: '服务详情' },
   ]);
+});
+
+test('client API protocols constrain provider models by both endpoint and model task', () => {
+  const source = (type, paths, modelProtocol) => ({
+    type, provider: {}, endpoint: { modelProtocol },
+    apiAddresses: paths.map(path => ({ baseUrl: 'https://example.test' + path })),
+  });
+  const chat = source('text', ['/v1/chat/completions']);
+  const dual = source('text', ['/v1/chat/completions', '/v1/messages']);
+  const video = source('video', ['/api/v3/contents/generations/tasks'], 'ark-video');
+  const service = { type: 'text', protocols: ['openai', 'anthropic'] };
+  assert.match(modelServiceProtocolIssue([], 'text'), /至少一种/);
+  assert.match(modelServiceProtocolIssue(['ark-video'], 'text'), /模型类型/);
+  assert.match(modelServiceProtocolIssue(['openai', 'ark-video'], ''), /同一模型任务/);
+  assert.equal(modelServiceProtocolIssue(service.protocols, service.type), '');
+  assert.deepEqual(sourceServiceProtocols(video), ['ark-video']);
+  assert.deepEqual(compatibleServiceProtocols(service, video), []);
+  assert.deepEqual(compatibleServiceProtocols(service, source('multimodal', ['/v1/chat/completions'])), []);
+  assert.deepEqual(compatibleServiceProtocols(service, chat), ['openai']);
+  assert.equal(serviceProtocolCoverage(service, [chat, video]), false);
+  assert.equal(serviceProtocolCoverage(service, [dual]), true);
 });
 
 test('simulated channel options use the service ID and retain saved choices when registered supply becomes usable', () => {

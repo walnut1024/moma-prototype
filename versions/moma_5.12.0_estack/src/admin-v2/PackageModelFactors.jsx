@@ -5,7 +5,7 @@ import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { Banner, Button, Card, Input, Select, Spin, Switch, Tag, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
 import { AdminModal as Modal, AdminSideSheet } from './AdminOverlay';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
-import { loadPackageFactorHistory } from './admin-client.mjs';
+import { approvalSubmissionHandled, loadPackageFactorHistory } from './admin-client.mjs';
 import { canManagePackages, MAX_PACKAGE_FACTOR_RULES, packageFactorRange, packageFactorRuleInputs, packageFactorRules, packageModelBillingItems, packageModelsWithRules } from './token-packages';
 import './package-production.css';
 
@@ -308,7 +308,10 @@ export default function PackageModelFactors({ state, transact, conflict, dirty }
           setPublication(null);
           focusModel(null, publication.model.id);
         } catch (cause) {
-          setError(cause.message);
+          if (approvalSubmissionHandled(cause)) {
+            setPublication(null);
+            focusModel(publication.trigger, publication.model.id);
+          } else setError(cause.message);
         } finally {
           setBusy(false);
         }

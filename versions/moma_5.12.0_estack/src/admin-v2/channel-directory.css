@@ -174,6 +174,24 @@
 }
 .channel-management-facts dt { color: var(--xa24-muted); font-size: 13px; line-height: 20px; }
 .channel-management-facts dd { margin: 0; overflow-wrap: anywhere; }
+.channel-fact-value { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; }
+.channel-fact-value[hidden] { display: none; }
+.channel-fact-edit {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  padding: 0;
+  color: #646673;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+.channel-fact-edit:enabled { cursor: pointer; }
+.channel-fact-edit:enabled:is(:hover, :focus-visible) { color: #1a6aff; background: #eff5ff; }
+.channel-fact-edit:disabled { color: var(--xa24-muted); }
+.channel-inline-form { display: grid; gap: 8px; max-width: 100%; }
+.channel-inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @container connection-detail (max-width: 760px) {
   .channel-management-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -6,9 +6,6 @@ import { activeChannelProcurement } from './channel-change-management.js';
 import { serviceMetadataReady } from './model-profile.js';
 import { routingServices, serviceRoute, activeRouteVersion } from './service-routing.js';
 
-export const ONBOARDING_STEPS = ['选择模型', '接通供应', '配置销售', '验证并上架'];
-export const onboardingStepLabels = intent => intent==='reserve'?ONBOARDING_STEPS.slice(0,2):intent==='activate'?['选择模型','接通供应','投入服务','验证并发布']:ONBOARDING_STEPS;
-
 export function guidedOnboarding(state, id) {
   const draft = state.modelOnboardings.find(row => row.id === id && row.guided && row.kind === 'supplier-channel' && row.status !== '已放弃');
   if (!draft) return null;
@@ -38,4 +35,3 @@ export function guidedOnboarding(state, id) {
 export function pendingGuidedOnboardings(state) {
   return state.modelOnboardings.filter(row => row.guided && row.status !== '已放弃').map(row => guidedOnboarding(state, row.id)).filter(row => row?.endpoint && !row.completed).sort((a, b) => String(b.draft.updatedAt).localeCompare(String(a.draft.updatedAt)));
 }
-

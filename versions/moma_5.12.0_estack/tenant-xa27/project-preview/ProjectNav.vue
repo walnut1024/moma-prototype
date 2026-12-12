@@ -27,8 +27,6 @@
       <TenantNavItem :label="$t('menu.welcome')" icon="menu-icon-welcome"
         :collapsed="collapsed" :active="isActive('overview')" @select="go('overview')" />
 
-      <TenantNavItem :label="$t('menu.modelSquare')" icon="menu-icon-model-square"
-        :collapsed="collapsed" :active="isActive('models')" @select="go('models')" />
       <div class="tenant-nav__section">{{ $t('menu.modelExperience') }}</div>
       <TenantNavItem :label="$t('menu.modelExperience')" icon="menu-icon-text-model"
         :collapsed="collapsed" :active="isActive('call')" @select="go('call')" />
@@ -47,8 +45,6 @@
       <div class="tenant-nav__section">{{ $t('menu.tools') }}</div>
       <TenantNavItem :label="$t('menu.smartRoute')" icon="menu-icon-smart-route"
         :collapsed="collapsed" :active="isActive('route')" @select="go('route')" />
-      <TenantNavItem :label="$t('xaSidebar.ranking')" icon="menu-icon-rank"
-        :collapsed="collapsed" :active="isActive('ranking')" @select="go('ranking')" />
       <TenantNavItem :label="$t('xaSidebar.calculator')" icon="menu-icon-voice-model"
         :collapsed="collapsed" :active="isActive('calculator')" @select="go('calculator')" />
       <TenantNavItem :label="$t('menu.toolAccess')" icon="menu-icon-tool-access"
@@ -82,14 +78,12 @@ function isActive(key) {
   const view = route.params.view
   if (key === 'overview') return route.name === 'welcome' ||
     (!personal.value && route.name === 'workspace' && view === 'overview')
-  if (key === 'models') return ['modelSquareList', 'modelSquareDetails', 'modelDetail'].includes(route.name)
   if (key === 'call') return route.name === 'experienceCenter'
   if (key === 'keys') return personal.value ? route.name === 'apiKeyManage' : route.name === 'workspace' && view === 'keys'
   if (key === 'usage') return route.name === 'statisticsList'
   if (key === 'logs') return route.name === 'callLog'
   if (key === 'order') return route.name === 'orderManageList'
   if (key === 'route') return route.name === 'smartRouteList' || route.name === 'smartRouteDetail'
-  if (key === 'ranking') return route.name === 'modelRanking'
   if (key === 'calculator') return route.name === 'tokenCalculator'
   if (key === 'tools') return route.name === 'toolAccess'
   return false
@@ -97,7 +91,6 @@ function isActive(key) {
 
 function go(view) {
   if (view === 'overview') return router.push(personal.value ? { name: 'welcome' } : workspaceLocation('overview'))
-  if (view === 'models') return router.push(workspaceLocation('market'))
   if (view === 'call') return router.push(personal.value
     ? { name: 'experienceCenter' }
     : { name: 'experienceCenter', query: { scope: 'project' } })
@@ -108,9 +101,6 @@ function go(view) {
     ? { name: 'callLog' }
     : { name: 'callLog', query: { scope: 'project' } })
   if (view === 'route') return router.push(workspaceLocation('routes'))
-  if (view === 'ranking') return router.push(personal.value
-    ? { name: 'modelRanking' }
-    : { name: 'modelRanking', query: { scope: 'project' } })
   if (view === 'calculator') return router.push(personal.value
     ? { name: 'tokenCalculator' }
     : { name: 'tokenCalculator', query: { scope: 'project' } })

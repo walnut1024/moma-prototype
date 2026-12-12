@@ -686,10 +686,13 @@ async function onConfirmOrder() {
 <style lang="scss" scoped>
 /* ========== newIndex.vue ========== */
 .order-container {
+  display: flex;
+  flex-direction: column;
   background-color: #f6f7f8;
   position: relative;
 
   .page-title {
+    flex: none;
     height: 60px;
     display: flex;
     justify-content: space-between;
@@ -727,7 +730,8 @@ async function onConfirmOrder() {
   }
   .content {
     width: 100%;
-    height: calc(100vh - 110px);
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
   }
   .thin-overflow {
@@ -1404,8 +1408,8 @@ async function onConfirmOrder() {
       padding: 0;
     }
   }
-  ::v-deep .haloe-tooltip-popper,
-  ::v-deep .haloe-tooltip-arrow {
+  :deep(.haloe-tooltip-popper),
+  :deep(.haloe-tooltip-arrow) {
     background-color: #fff;
   }
 }

@@ -1,6 +1,4 @@
 import mockConfig from './mock/catalogues.json' with { type: 'json' };
-import { ADMIN_DATA_KEY, AUTH_DATA_KEY, readLinkedState, resolveUserIdentity, notifyLinkedState } from './service-access.mjs';
-import { emptyAuthState, loginAuthAccount, persistAuthState } from './auth-state.mjs';
 
 export const LINKED_ADMINS = mockConfig["linked-accounts.mjs"]["LINKED_ADMINS"];
 export const LINKED_USERS = mockConfig["linked-accounts.mjs"]["LINKED_USERS"];
@@ -37,37 +35,8 @@ export function linkedAccountFixture(state, auth) {
   }
   return { state: next, auth: login };
 }
-export function prepareLinkedAccounts(storage = globalThis.localStorage) {
-  const raw = storage.getItem(ADMIN_DATA_KEY), authRaw = storage.getItem(AUTH_DATA_KEY);
-  const state = readLinkedState(storage), auth = authRaw ? JSON.parse(authRaw) : emptyAuthState();
-  const next = linkedAccountFixture(state, auth);
-  const changed = JSON.stringify(next.state) !== JSON.stringify(state) || JSON.stringify(next.auth) !== JSON.stringify(auth);
-  if (!changed) return false;
-  next.state.revision++; next.auth.revision = (auth.revision || 0) + 1;
-  const encoded = JSON.stringify(next.state);
-  if (storage.getItem(ADMIN_DATA_KEY) !== raw || storage.getItem(AUTH_DATA_KEY) !== authRaw) throw new Error('数据已变化，请重试');
-  storage.setItem(ADMIN_DATA_KEY, encoded);
-  try { storage.setItem(AUTH_DATA_KEY, JSON.stringify(next.auth)); }
-  catch (error) { if (storage.getItem(ADMIN_DATA_KEY) === encoded) storage.setItem(ADMIN_DATA_KEY, raw); throw error; }
-  notifyLinkedState(); return true;
-}
 export function activeAdmin(state) {
   const account = state.admins.find(row => row.id === state.adminSession?.accountId);
   if (!account || account.status !== '已启用') throw new Error('请先登录有效的后台账号');
   return account;
-}
-
-// Prototype shortcut: only declared users, with the existing identity and status checks.
-export function switchLinkedUser(userId, storage = globalThis.localStorage) {
-  const fixture = LINKED_USERS.find(row => row.id === userId);
-  if (!fixture) throw new Error('请选择已声明的前台 mock 账号');
-  const state = readLinkedState(storage), auth = JSON.parse(storage.getItem(AUTH_DATA_KEY) || 'null');
-  const account = auth?.accounts?.find(row => row.id === fixture.id);
-  if (!account) throw new Error('请先在研发人员注意中准备联动账号');
-  if (account.phone !== fixture.phone || account.userType !== fixture.userType) throw new Error('Mock 账号身份冲突，请核对账号资料');
-  const next = loginAuthAccount(auth, fixture.phone, fixture.userType, ['phone']);
-  const identity = resolveUserIdentity(state, next);
-  if (identity.userId !== fixture.id || identity.tenantId !== fixture.tenantId) throw new Error('Mock 账号身份映射不匹配');
-  if (auth.currentUserId === next.currentUserId && auth.activeSpace === next.activeSpace) return auth;
-  return persistAuthState(auth, next, storage);
 }

@@ -1,7 +1,7 @@
 import { useChannelText } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { List, KeyRound, Info, Plus, Coins } from 'lucide-react';
+import { List, KeyRound, Info, Plus, Coins, Pencil } from 'lucide-react';
 import {
   XaButton as Button, XaCard as Card, XaCopyId as CopyId, XaEmpty as Empty, XaHelp as Help, XaInput,
   XaPagination as AdminPagination, XaSpace as Space, XaTabs as Tabs, XaTag as Tag, XaTypography as Typography,
@@ -47,13 +47,14 @@ function ChannelModels({ channel, ops, open, readOnly }) {
   const showDiscovery = (channel.endpoint.channelSourceType ?? channel.provider.sourceType) !== 'selfHosted';
   return <>
     <div className="channel-management-toolbar xa24-toolbar">
-      <SearchBox placeholder={t('搜索上游模型 ID、模型展示名称')} value={query}
-        onChange={value => ops.go({ modelQ: value || null }, { replace: true })}/>
       {!readOnly && <Space wrap spacing={8}>
-        <Button disabled={!ops.can} onClick={event => open(event, 'test', channel.id)}>{t('批量测试')}</Button>
+        <Button theme="solid" icon={<Plus size={14} aria-hidden="true"/>}
+          disabled={!canAdd} onClick={event => open(event, 'quickAdd', channel.id)}>{t('手动添加')}</Button>
         {showDiscovery && <Button disabled={!canAdd} onClick={event => open(event, 'discovery', channel.id)}>{t('获取模型列表')}</Button>}
-        <Button theme="solid" disabled={!canAdd} onClick={event => open(event, 'quickAdd', channel.id)}>{t('手动添加')}</Button>
+        <Button disabled={!ops.can || !channel.models.length} onClick={event => open(event, 'test', channel.id)}>{t('批量测试')}</Button>
       </Space>}
+      <SearchBox placeholder={t('搜索模型展示名称或上游模型 ID', 'Search by Model Display Name or Upstream Model ID')} value={query}
+        onChange={value => ops.go({ modelQ: value || null }, { replace: true })}/>
     </div>
     {!readOnly && showDiscovery && <Typography.Paragraph type="tertiary">自动获取模型列表需要连接提供 OpenAI 兼容的模型列表接口（GET /models）。</Typography.Paragraph>}
     <AdminTable aria-label={t('上游模型列表')} rowKey="key" pagination={false} dataSource={models}
@@ -121,7 +122,7 @@ function ChannelModelCosts({ state, channel, ops, open }) {
 // 旧版审计动作保留原值，以便读取已经保存的创建记录。
 const legacyConnectionCreatedAction = '创建渠道连接';
 
-export function ChannelDetails({ state, channel, creation, ops, open, modelList, keyPool, modelCosts = false, readOnly = false }) {
+export function ChannelDetails({ state, channel, creation, ops, open, modelList, keyPool, inlineEdit, allowInline, modelCosts = false, readOnly = false }) {
   const t = useChannelText();
   const { id, name, endpoint, credentials, interfaceLabel, status } = channel;
   const requestedTab = ops.params.get('tab');
@@ -131,12 +132,26 @@ export function ChannelDetails({ state, channel, creation, ops, open, modelList,
   const selectTab = value => ops.go({ tab: value === 'overview' ? null : value,
     ...(value !== 'api-keys' && { keyGroup: null }) }, { replace: true });
   const keyCount = connectionKeys(endpoint, channel.provider, true).length + t(' 把');
+  const editFact = (field, label, value) => {
+    if (readOnly || !allowInline || field === 'url' && endpoint.inferenceSource) return value;
+    const active = inlineEdit?.field === field;
+    return <>
+      <span className="channel-fact-value" hidden={active}>
+        <span>{value || '—'}</span>
+        <button type="button" className="channel-fact-edit"
+          aria-label={label} title={label} disabled={!ops.can || Boolean(endpoint.candidateConfiguration)}
+          onClick={event => open(event, 'edit', id, field)}><Pencil size={14} aria-hidden="true"/></button>
+      </span>
+      {active && inlineEdit.editor}
+    </>;
+  };
   const fields = [
-    [t('连接名称 / ID'), <div className="channel-identity"><span>{name}</span><CopyId value={id} label={t('连接 ID')}/></div>],
+    [t('连接名称'), editFact('name', t('编辑连接名称', 'Edit Connection Name'), name)],
+    [t('连接 ID'), <CopyId value={id} label={t('连接 ID')}/>],
     [t('服务商'), channel.provider.name],
     [t('连接类型'), t(channelSourceTypeLabel(endpoint.channelSourceType ?? channel.provider.sourceType))],
     [t('接口格式'), workbenchProtocolLabel(channelListType(channel))], [t('接口端点'), channelListPaths(channel).join('、')],
-    [t('服务地址'), endpoint.baseUrl],
+    [t('服务地址'), editFact('url', t('编辑服务地址', 'Edit Service Address'), endpoint.baseUrl)],
     [t('完整请求地址'), channelRequestUrls(channel).join('、')],
     [t('密钥配置'), t(channelKeyMode(endpoint))],
     [t('上游 API 密钥'), keyPool ? <Button size="small" theme="borderless" type="primary"
@@ -158,7 +173,8 @@ export function ChannelDetails({ state, channel, creation, ops, open, modelList,
       onChange={selectTab}>
       <Tabs.TabPane tab={<DetailTabLabel icon={Info}>{t('基本信息')}</DetailTabLabel>} itemKey="overview">
         {!readOnly && <div className="channel-management-detail-actions">
-          <Button theme="solid" disabled={!ops.can}
+          {allowInline && <Button theme="solid" disabled={!ops.can} onClick={event => open(event, 'testConnection', id)}>{t('测试连接')}</Button>}
+          <Button theme={allowInline ? undefined : 'solid'} disabled={!ops.can}
             onClick={event => open(event, 'edit', id)}>{t('编辑信息')}</Button>
         </div>}
         <dl className="channel-management-facts">
@@ -189,7 +205,7 @@ function CreationInfo({ creation }) {
   </div>;
 }
 
-export default function ChannelManagementView({ state, connections, ops, open, focusTarget, workspaceTabs }) {
+export default function ChannelManagementView({ state, connections, ops, open, inlineEdit, focusTarget, workspaceTabs }) {
   const t = useChannelText();
   const { params, go } = ops;
   const connectionId = params.get('connection');
@@ -230,7 +246,7 @@ export default function ChannelManagementView({ state, connections, ops, open, f
     const channel = saved ?? example;
     return <div className="admin-page-stack xa24-page xa24-channel-page" ref={focusTarget} tabIndex={-1} aria-label={channel?.name || '连接详情'}>
       {channel ? <ChannelDetails state={state} channel={channel} creation={saved && creationFor(saved)}
-        ops={ops} open={open} readOnly={Boolean(example)} modelCosts={!example}
+        ops={ops} open={open} inlineEdit={inlineEdit} allowInline readOnly={Boolean(example)} modelCosts={!example}
         keyPool={saved && <ReferenceProviderApiKeys key={saved.id} state={state} connection={saved}
           ops={ops}/>}/>
         : <Card><Empty description={t('该连接不存在或已删除')}><Button
@@ -325,15 +341,9 @@ export default function ChannelManagementView({ state, connections, ops, open, f
               aria-label={row.name + '的' + row.modelCount + '款模型'} onClick={() => view(row.id, 'models')}>{row.modelCount}</Button> },
           { title: t('操作'), width: 197, className: 'channel-list-actions', render: (_, row) => {
             if (examples.includes(row)) return <Typography.Text type="tertiary">—</Typography.Text>;
-            const hasModels = row.modelCount > 0;
-            const testButton = <Button size="small" theme="borderless" disabled={!ops.can || !hasModels}
-              style={hasModels ? undefined : { pointerEvents: 'none' }} aria-label={t('测试连接') + ' ' + row.name}
-              onClick={event => open(event, 'testConnection', row.id)}>{t('测试连接')}</Button>;
             return <Space spacing={12}>
-              {hasModels ? testButton : <span tabIndex={0} className="xa24-help-anchor"
-                aria-label={t('当前模型连接下暂未配置上游模型')}>
-                {testButton}<span role="tooltip" className="xa24-help-bubble">{t('当前模型连接下暂未配置上游模型')}</span>
-              </span>}
+              <Button size="small" theme="borderless" disabled={!ops.can} aria-label={t('测试连接') + ' ' + row.name}
+                onClick={event => open(event, 'testConnection', row.id)}>{t('测试连接')}</Button>
               <Button size="small" theme="borderless" type="danger" disabled={!ops.can} aria-label={t('删除连接') + ' ' + row.name}
                 onClick={event => open(event, 'remove', row.id)}>{t('删除')}</Button>
             </Space>;

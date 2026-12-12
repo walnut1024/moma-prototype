@@ -58,11 +58,15 @@ export function ChannelManagementNew(props) {
   const chooseModels = (_, connectionId, initialRows, selection) => ops.proceed(() => {
     setOperation({ type: 'add', connectionId, initialRows, back: { ...operation, activeId: connectionId, selection } });
   });
+  const inlineField = operation?.type === 'edit' && ['name', 'url'].includes(operation.modelKey) ? operation.modelKey : null;
+  const connectionEditor = connection && operation.type === 'edit' &&
+    <ChannelConnectionEditor key={connection.id} state={state} connection={connection} ops={ops} close={close} inlineField={inlineField}/>;
   return <div className="admin-page-stack supplier-workbench channel-management-new">
     <ChannelManagementView state={state} connections={connections} ops={ops} open={open}
+      inlineEdit={inlineField && { field: inlineField, editor: connectionEditor }}
       focusTarget={focusTarget} workspaceTabs={workspaceTabs}/>
     {operation?.type === 'create' && <ChannelDirectoryCreation state={state} providers={providers} connections={connections} ops={ops} close={close} locate={locate} reference/>}
-    {connection && operation.type === 'edit' && <ChannelConnectionEditor key={connection.id} state={state} connection={connection} ops={ops} close={close}/>}
+    {!inlineField && connectionEditor}
     {connection && operation.type === 'discovery' && <ChannelDirectoryDiscovery state={state} connections={[connection]} ops={ops} close={close}
       append={chooseModels} initialConnectionId={operation.activeId} initialSelection={operation.selection} reference/>}
     {connection && operation.type === 'quickAdd' && <ChannelModelBatchAdd key={connection.id} state={state} channel={connection}
@@ -79,7 +83,8 @@ export function ChannelManagementNew(props) {
       <SupplierChannelBatchTest state={state} provider={connection.provider}
         endpointId={connection.id} associationIds={(model ? [model] : connection.models).map(row => row.association.id)}
         title={model ? '测试模型' : operation.type === 'testConnection' ? '测试连接' : '批量测试'}
-        ops={ops} close={close} testOnly directory reference={operation.type === 'test'} batchSelection={operation.type === 'test' && !model}/>}
+        ops={ops} close={close} testOnly directory reference={operation.type === 'test'}
+        initialMode={operation.type === 'test' ? 'model' : 'http'} batchSelection={operation.type === 'test' && !model}/>}
     {connection && operation.type === 'remove' && (!operation.modelKey || model) && <ProviderRemovalDialog state={state} ops={ops} close={close} removed={close}
       title={model ? '删除上游模型' : '删除连接'} modelName={model?.modelName}
       target={{ providerId: connection.provider.id, endpointId: connection.id, ...(model ? { associationId: model.association.id } : {}) }}/>}

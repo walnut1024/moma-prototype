@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { resourceId } from '../resource-id.mjs';
 import Table from './AdminTable';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { displayTime } from './model-management';
 import { createVersionAliasSimulation, simulatedVersionAliasRow } from './model-version-alias-simulation.mjs';
@@ -148,7 +148,8 @@ export default function ModelVersionAliases({ dirtyRef, writable }) {
       Toast.success(removing ? t('模型别名已删除', 'Model alias deleted')
         : row ? t('推荐版本已切换', 'Recommended version switched') : t('模型别名已创建', 'Model alias created'));
     } catch (issue) {
-      indicate(issue.message, '', issue.code === 'REVISION_CONFLICT');
+      if (issue.approval) close();
+      else if (!approvalSubmissionHandled(issue)) indicate(issue.message, '', issue.code === 'REVISION_CONFLICT');
     } finally {
       pending.current = false;
       setSaving(false);

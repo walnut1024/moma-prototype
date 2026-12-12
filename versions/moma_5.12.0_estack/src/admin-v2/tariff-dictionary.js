@@ -1,21 +1,8 @@
-import { isResourceId } from '../resource-id.mjs';
 import { initialTariffDictionary } from '../mock/application-data.js';
 import { TARIFF_KINDS } from './tariff-kinds.mjs';
 import { tariffUnitBase } from './tariff-metering.js';
 
 export { TARIFF_KINDS };
-export async function tariffDictionaryId(id) {
-  if (['billing-item', 'billing-unit', 'currency'].some(type => isResourceId(id, type))) return id;
-  // Keep stored references intact; derive a stable UUIDv5 for the compact list identifier.
-  const namespace = Uint8Array.from('6ba7b8119dad11d180b400c04fd430c8'.match(/../g), hex => parseInt(hex, 16));
-  const name = new TextEncoder().encode(`https://moma-prototype.pages.dev/tariff-dictionary/${id}`);
-  const input = new Uint8Array(namespace.length + name.length);
-  input.set(namespace); input.set(name, namespace.length);
-  const uuid = new Uint8Array(await crypto.subtle.digest('SHA-1', input)).slice(0, 16);
-  uuid[6] = uuid[6] & 0x0f | 0x50;
-  uuid[8] = uuid[8] & 0x3f | 0x80;
-  return btoa(String.fromCharCode(...uuid)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
 const removedScenarioNames = new Set(['长视频生成', '输入', '输出', '缓存读取', '缓存写入', '图像生成', '视频生成', '语音识别', '语音合成', '向量生成', '重排']);
 export function tariffDictionarySeed() {
   return initialTariffDictionary().map(item => {

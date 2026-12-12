@@ -251,10 +251,6 @@ export function isPortalTemplate(id) {
   return typeof id === 'string' && Object.hasOwn(portalTemplates, id);
 }
 
-export function portalTemplateHref(id) {
-  return isPortalTemplate(id) ? appBase + '?portal=' + id : '';
-}
-
 export function portalTemplateFromLocation({ search, hash }) {
   const id = /^\?portal=([a-z]+)$/.exec(search)?.[1];
   return !hash && isPortalTemplate(id) ? id : '';

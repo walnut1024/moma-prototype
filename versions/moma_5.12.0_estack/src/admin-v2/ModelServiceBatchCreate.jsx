@@ -6,10 +6,11 @@ import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
 import { useChannelText } from './channel-language';
+import { MODEL_SERVICE_PROTOCOLS, compatibleServiceProtocols, modelServiceProtocolIssue } from './model-service-protocols.js';
 import { MAX_BATCH_MODEL_SERVICES, MODEL_SERVICE_TYPES, SERVICE_DESCRIPTION_LIMIT, modelServiceType, serviceFormIssue } from './model-services-new';
 import { supplierDirectory } from './moma-provider';
 import { channelFingerprint } from './provider-channels';
-import { Notice } from './ServiceUI';
+import { Field, Notice } from './ServiceUI';
 import { workbenchProtocolLabel } from './workbench-protocol';
 import { Button, Checkbox, Input, Select, Space, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import './model-service-batch-create.css';
@@ -17,6 +18,7 @@ import './model-service-batch-create.css';
 const { Text } = Typography;
 const tableScroll = { x: 'max(100%, 760px)', y: 'min(500px, 50dvh)' };
 const reviewScroll = { ...tableScroll, x: 'max(100%, 1110px)' };
+const selectorWidth = { width: 'min(100%, 420px)' };
 
 function batchConnections(state, sources) {
   const byId = new Map(sources.map(source => [source.id, source]));
@@ -29,6 +31,17 @@ function batchConnections(state, sources) {
       return source ? [{ ...source, displayName: modelName ?? '' }] : [];
     }),
   }));
+}
+
+function connectionsForProtocol(connections, protocol) {
+  if (!protocol) return [];
+  return connections.map(connection => ({ ...connection, models: connection.models.flatMap(source => {
+    const type = modelServiceType(source.type);
+    const protocols = [protocol];
+    const compatible = Object.hasOwn(MODEL_SERVICE_TYPES, type) && !modelServiceProtocolIssue(protocols, type)
+      && compatibleServiceProtocols({ type, protocols }, source).includes(protocol);
+    return compatible ? [{ ...source, serviceType: type }] : [];
+  }) })).filter(connection => connection.models.length);
 }
 
 function reviewIssues(drafts, sources, services) {
@@ -45,6 +58,8 @@ function reviewIssues(drafts, sources, services) {
     let issue;
     if (!source || source.reason || channelFingerprint(source) !== row.fingerprint) {
       issue = { field: 'source', message: source?.reason || '上游模型配置已变化，请移出后重新选择' };
+    } else if (source.serviceType !== row.type) {
+      issue = { field: 'source', message: '上游模型类型已变化，请移出后重新选择' };
     } else if (!name || name.length > 120) {
       issue = { field: 'name', message: name ? '模型服务名称最多 120 字' : '请填写模型服务名称' };
     } else {
@@ -64,13 +79,15 @@ export default function ModelServiceBatchCreate({
   const t = useChannelText();
   const formId = useId();
   const connections = useMemo(() => batchConnections(state, sources), [state, sources]);
-  const [connectionKey, setConnectionKey] = useState(() =>
-    (connections.find(connection => connection.models.some(row => !row.reason)) || connections[0])?.value);
+  const [protocol, setProtocol] = useState('');
+  const [connectionKey, setConnectionKey] = useState();
   const [query, setQuery] = useState('');
   const [drafts, setDrafts] = useState(() => new Map());
   const [created, setCreated] = useState(null);
   const [error, setError] = useState('');
-  const connection = connections.find(row => row.value === connectionKey);
+  const [removedCount, setRemovedCount] = useState(0);
+  const matchingConnections = useMemo(() => connectionsForProtocol(connections, protocol), [connections, protocol]);
+  const connection = matchingConnections.find(row => row.value === connectionKey);
   const models = connection?.models ?? [];
   const sourceById = new Map(models.map(row => [row.id, row]));
   const term = query.trim().toLowerCase();
@@ -83,6 +100,22 @@ export default function ModelServiceBatchCreate({
   const blocked = issues.size > 0 || tooMany;
   const locked = !canEdit || saving || discard;
   const sourceLabel = t('模型展示名称 / 上游模型 ID', 'Model Display Name / Upstream Model ID');
+  const protocolLabel = t('对外协议', 'Public API Protocol');
+
+  function changeProtocol(value) {
+    const matching = connectionsForProtocol(connections, value);
+    const retainedConnection = matching.find(row => row.value === connectionKey && row.models.some(model => !model.reason));
+    const nextConnection = retainedConnection ?? matching.find(row => row.models.some(model => !model.reason)) ?? matching[0];
+    const compatibleSources = new Map(matching.flatMap(row => row.models.map(model => [model.id, model])));
+    const nextDrafts = new Map([...drafts].filter(([id, row]) => compatibleSources.get(id)?.serviceType === row.type));
+    setProtocol(value);
+    setConnectionKey(nextConnection?.value);
+    setDrafts(nextDrafts);
+    setRemovedCount([...drafts.values()].filter(row => row.selected && !nextDrafts.has(row.sourceId)).length);
+    onDirty([...nextDrafts.values()].some(row => row.selected));
+    setQuery('');
+    setError('');
+  }
 
   function changeSelection(rows, checked) {
     const next = new Map(drafts);
@@ -101,17 +134,18 @@ export default function ModelServiceBatchCreate({
           upstreamModelId: row.upstreamModelId,
           name: row.displayName,
           callId: row.upstreamModelId,
-          type: modelTypeLabel(row.type) ? modelServiceType(row.type) : '',
           note: '',
           description: '',
           connectionKey,
         }),
+        type: row.serviceType,
         fingerprint: channelFingerprint(row),
         selected: true,
       });
     }
     setDrafts(next);
     onDirty([...next.values()].some(row => row.selected));
+    setRemovedCount(0);
     setError('');
   }
 
@@ -132,7 +166,7 @@ export default function ModelServiceBatchCreate({
 
   async function submit(event) {
     event.preventDefault();
-    if (locked || created || !selected.length) return;
+    if (locked || created || !protocol || !selected.length) return;
     if (blocked) {
       focusIssue();
       return;
@@ -140,7 +174,7 @@ export default function ModelServiceBatchCreate({
     setError('');
     try {
       const rows = await onCreate(selected.map(({ id, name, callId, type, note, description, sourceId, fingerprint }) => ({
-        id, name, callId: callId.trim(), type, note, description, sourceId, fingerprint,
+        id, name, callId: callId.trim(), type, note, description, sourceId, fingerprint, protocols: [protocol],
       })));
       if (!rows) return;
       onDirty(false);
@@ -176,7 +210,7 @@ export default function ModelServiceBatchCreate({
       <Space>
         {created ? <Button theme="solid" onClick={() => onView(created)}>{t('查看本批服务', 'View Created Services')}</Button> : <>
           <Button disabled={saving} onClick={onCancel}>{t('取消')}</Button>
-          <Button theme="solid" form={formId} htmlType="submit" loading={saving} disabled={locked || !selected.length}>
+          <Button theme="solid" form={formId} htmlType="submit" loading={saving} disabled={locked || !protocol || !selected.length}>
             {blocked ? t('检查并创建', 'Review and Create') : selected.length
               ? t('创建 {count} 个模型服务', 'Create {count} Model Services').replace('{count}', selected.length)
               : t('创建模型服务', 'Create Model Services')}</Button>
@@ -184,13 +218,25 @@ export default function ModelServiceBatchCreate({
       </Space>
     </div>}>
     <form id={formId} className="batch-service-form" noValidate onSubmit={submit}>
+      <Field label={protocolLabel} required>
+        <Select filter aria-label={protocolLabel} aria-required="true" value={protocol || undefined}
+          optionList={MODEL_SERVICE_PROTOCOLS.map(({ id, label }) => ({ value: id, label: t(label) }))}
+          placeholder={t('请选择本批共用的对外协议', 'Select a public protocol for this batch')}
+          style={selectorWidth} disabled={locked || Boolean(created)} onChange={changeProtocol}/>
+        {removedCount > 0 && <Text type="secondary" size="small" role="status">{t(
+          '有 {count} 个上游模型不支持当前协议，已移出。', '{count} selected upstream models were removed because they do not support this protocol.'
+        ).replace('{count}', removedCount)}</Text>}
+      </Field>
       <section aria-labelledby={formId + '-connection'}>
         <h3 id={formId + '-connection'}>{t('选择模型连接', 'Choose a Model Connection')}</h3>
-        <Select filter aria-label={t('选择模型连接', 'Choose a Model Connection')} value={connectionKey}
-          optionList={connections.map(({ value, label, format }) => ({ value, label: label + ' - ' + t(format) }))}
-          placeholder={t('请选择一个模型连接', 'Select a Model Connection')} emptyContent={t('没有匹配的连接')}
-          style={{ width: 'min(100%, 420px)' }}
-          disabled={locked || Boolean(created)} onChange={value => { setConnectionKey(value); setQuery(''); setError(''); }}/>
+        <Select filter aria-label={t('选择模型连接', 'Choose a Model Connection')} value={connection?.value}
+          optionList={matchingConnections.map(({ value, label, format }) => ({ value, label: label + ' - ' + t(format) }))}
+          placeholder={!protocol ? t('请先选择对外协议', 'Select a public API protocol first')
+            : !matchingConnections.length ? t('暂无支持该协议的模型连接', 'No model connections support this protocol')
+              : t('请选择一个模型连接', 'Select a Model Connection')}
+          emptyContent={t('没有匹配的连接')} style={selectorWidth}
+          disabled={locked || Boolean(created) || !matchingConnections.length}
+          onChange={value => { setConnectionKey(value); setQuery(''); setError(''); }}/>
       </section>
       {created ? <section aria-labelledby={formId + '-result'}>
         <h3 id={formId + '-result'}>{t('已创建 {count} 个模型服务', 'Created {count} Model Services').replace('{count}', created.length)}</h3>
@@ -212,7 +258,9 @@ export default function ModelServiceBatchCreate({
             </Space>}
           </div>
           <Table aria-labelledby={formId + '-sources'} rowKey="id" dataSource={visible} pagination={false} scroll={tableScroll}
-            empty={t(connection ? '没有匹配的上游模型' : '请选择一个模型连接')} columns={[
+            empty={!protocol ? t('请先选择对外协议', 'Select a public API protocol first')
+              : !matchingConnections.length ? t('暂无支持该协议的上游模型', 'No upstream models support this protocol')
+                : t(connection ? '没有匹配的上游模型' : '请选择一个模型连接')} columns={[
               { title: <Tooltip content={t('全选当前搜索结果中的可用模型', 'Select All Available Search Results')}>
                 <Checkbox aria-label={t('全选当前搜索结果中的可用模型', 'Select All Available Search Results')}
                   checked={selectable.length > 0 && selectedVisible === selectable.length}
@@ -234,12 +282,7 @@ export default function ModelServiceBatchCreate({
             <Table aria-labelledby={formId + '-drafts'} rowKey="sourceId" dataSource={selected} pagination={false} scroll={reviewScroll} columns={[
               { title: '模型服务名称', width: 165, render: (_, row) => editableCell(row, 'name', '模型服务名称', 120) },
               { title: '模型 ID', width: 180, render: (_, row) => editableCell(row, 'callId', '模型 ID', 128) },
-              { title: '模型类型', width: 130, render: (_, row) => <select className="batch-service-type"
-                aria-label={fieldLabel(row, '模型类型')} value={row.type} disabled={locked}
-                onChange={event => editRow(row, 'type', event.target.value)}>
-                <option value="">{t('选择模型类型', 'Select Model Type')}</option>
-                {Object.entries(MODEL_SERVICE_TYPES).map(([value, [label]]) => <option key={value} value={value}>{t(label)}</option>)}
-              </select> },
+              { title: '模型类型', width: 130, render: (_, row) => t(modelTypeLabel(row.type) || '—') },
               { title: '备注', width: 125, render: (_, row) => editableCell(row, 'note', '备注', 240) },
               { title: '服务描述', width: 170, render: (_, row) => <TextArea className="batch-service-description"
                 aria-label={fieldLabel(row, '服务描述')} value={row.description} maxLength={SERVICE_DESCRIPTION_LIMIT}

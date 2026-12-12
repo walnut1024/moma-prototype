@@ -1,0 +1,86 @@
+.admin-banner-controls .v2-approval-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--xa24-primary, #1a69ff);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-banner-controls .v2-approval-entry:hover,
+.admin-banner-controls .v2-approval-entry[aria-current="page"] { background: #edf3ff; }
+.admin-banner-controls .v2-approval-entry > span { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.xa24-admin:has(main[data-admin-page="approvals"], main[data-admin-page="approval-settings"]) .xa24-toast {
+  inset-block-start: auto;
+  inset-block-end: 20px;
+}
+
+.admin-v2 .v2-approval-list[hidden] { display: none; }
+.admin-v2 .v2-approval-tabs { margin: -4px -20px 18px; padding-inline: 20px; }
+.admin-v2 .v2-approval-tab-count {
+  margin-inline-start: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #edf3ff;
+  color: var(--xa24-primary, #1a69ff);
+  font-size: 12px;
+}
+.admin-v2 .v2-approval-segments { margin-bottom: 16px; flex-wrap: wrap; }
+.admin-v2 .v2-approval-toolbar { flex-wrap: wrap; }
+.admin-v2 .v2-approval-toolbar > :first-child { width: min(250px, 100%); }
+.admin-v2 .v2-approval-subject { display: grid; gap: 2px; padding-block: 2px; }
+.admin-v2 .v2-approval-date { white-space: nowrap; }
+.admin-v2 .v2-approval-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr);
+  gap: var(--admin-section-gap, 20px);
+  align-items: start;
+}
+.admin-v2 .v2-approval-detail .haloe-card { border: 0; border-radius: 12px; }
+.admin-v2 .v2-approval-metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0 0 20px;
+}
+.admin-v2 .v2-approval-metadata dt { color: var(--xa24-text-secondary, #566481); font-size: 12px; }
+.admin-v2 .v2-approval-metadata dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.admin-v2 .v2-approval-detail h4 { margin: 12px 0 8px; }
+.admin-v2 .v2-approval-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-v2 .v2-approval-source { margin-top: 12px; }
+.admin-v2 .v2-approval-stages { list-style: none; margin: 0 0 16px; padding: 0; }
+.admin-v2 .v2-approval-stages li { padding: 8px 0; border-bottom: 1px solid #e4e9f1; }
+.admin-v2 .v2-approval-stages p { margin: 3px 0 0; overflow-wrap: anywhere; }
+
+.v2-approval-dialog { display: grid; gap: 14px; }
+.v2-approval-dialog h4 { margin: 0; }
+.v2-approval-dialog .v2-approval-people {
+  margin-block: 8px;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid #e4e9f1;
+  border-radius: 4px;
+}
+.v2-approval-dialog .v2-approval-person {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e4e9f1;
+}
+.v2-approval-dialog .v2-approval-person:last-child { border-bottom: 0; }
+.v2-approval-dialog .v2-approval-choices > section {
+  padding-block: 12px;
+  border-bottom: 1px solid #e4e9f1;
+}
+@media (max-width: 900px) {
+  .admin-v2 .v2-approval-detail { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,23 @@
+.moma-react-account-popover.semi-popover {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.moma-react-account-popover > .semi-popover-content {
+  padding: 0;
+}
+
+.moma-react-account-popover .moma-account-panel {
+  max-inline-size: calc(100dvw - 32px);
+  max-block-size: min(460px, calc(100dvh - var(--moma-header-height, 71px) - 16px));
+  border: 1px solid #e4edf8;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(13 38 75 / .14);
+  overflow: auto;
+}
+
+.moma-react-account-popover .moma-account-panel > [role="alert"] {
+  margin: 4px 16px 10px;
+  color: #ad2424;
+}

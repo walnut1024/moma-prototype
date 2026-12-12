@@ -366,7 +366,7 @@ function cachePlacementSettings(draft, records) {
 export const cachePlacementChanged = (current,draft,records) => Boolean(current && !externalCache(draft) &&
   jsonData(cachePlacementSettings(current,records)) !== jsonData(cachePlacementSettings({ ...current,...draft },records)));
 const cacheAcceleration = {
-  title: 'KV缓存',
+  title: 'KV 缓存',
   createLabel: '添加缓存服务',
   hideCreate: true,
   batchInToolbar: true,

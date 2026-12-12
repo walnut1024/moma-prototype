@@ -1,8 +1,5 @@
 import zhCN from './locales/zh-CN'
-import zhHK from './locales/zh-HK'
-import enUS from './locales/en-US'
-// shared 公共域（request / language / common.page）为底，包内自有域 deepMerge 组合；
-// 叶子键归属唯一（同一叶子路径不得出现在包内 locale，pnpm check 强校验）
+// 共享和租户文案按语言合并，叶子键不可重复。
 import sharedZhCN from '@moma/shared/src/i18n/locales/zh-CN'
 import sharedZhHK from '@moma/shared/src/i18n/locales/zh-HK'
 import sharedEnUS from '@moma/shared/src/i18n/locales/en-US'
@@ -31,15 +28,28 @@ export const FALLBACK_LOCALE = 'zh-CN'
 
 const messages = {
   'zh-CN': deepMerge(sharedZhCN, zhCN),
-  'zh-HK': deepMerge(sharedZhHK, zhHK),
-  'en-US': deepMerge(sharedEnUS, enUS)
+  'zh-HK': sharedZhHK,
+  'en-US': sharedEnUS
 }
 
 export const i18n = createAppI18n(messages, {
   haloeLocales: { 'zh-CN': haloeZhCN, 'zh-HK': haloeZhTW, 'en-US': haloeEnUS }
 })
 
-// 实例绑定工具集（t/getCurrentLocale/setLocale/useLocale）由 shared 工厂生成
-export const { t, getCurrentLocale, setLocale, useLocale } = createI18nKit(i18n)
+// Keep the fallback ready and load the other dictionaries before activating them.
+const dictionaries = {
+  'zh-HK': () => import('./locales/zh-HK.js'),
+  'en-US': () => import('./locales/en-US.js')
+}
+
+export async function loadDictionary(locale) {
+  const load = dictionaries[locale]
+  if (!load) return
+  const messages = await load()
+  i18n.global.mergeLocaleMessage(locale, messages.default)
+  delete dictionaries[locale]
+}
+
+export const { t, getCurrentLocale, setLocale, useLocale } = createI18nKit(i18n, loadDictionary)
 
 export default i18n

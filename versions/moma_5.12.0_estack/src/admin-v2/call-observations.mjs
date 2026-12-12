@@ -12,7 +12,6 @@ export const callPresets = [['today', '今日'], ['1h', '近 1 小时'], ['24h',
 export const purposeLabels = { customer: '组织调用', diagnostic: '测试调用' };
 export const outcomes = { success: '成功', failed: '失败', canceled: '已取消', pending: '进行中', unknown: '未采集' };
 export const modelTypes = [['', '全部类型'], ...Object.entries(MODEL_TASK_LABELS)];
-export const errorSignals = [['rate-limit', '429'], ['timeout', '超时'], ['fallback', '回退']];
 export const preflightTypes = [['auth', '认证与授权'], ['rate-limit', '限流'], ['parameters', '参数校验'], ['other', '其他前置错误']];
 
 const dimensions = ['tenant', 'project', 'purpose', 'model', 'callId', 'upstreamModelId', 'endpoint', 'user', 'key', 'source'];
@@ -224,7 +223,8 @@ export function callObservations(state) {
       registeredModelId: materialCodes.get(model?.templateId || model?.id),
       keyMasked: typeof key?.secretPreview === 'string' && key.secretPreview.trim() ? maskApiKey(key.secretPreview) : null,
       endpoint, endpointName: final?.endpointName || endpoints.get(endpoint)?.endpointId || endpoint,
-      code, errorReason: record.errorMessage || rejected?.errorMessage || (outcome === 'failed' ? final?.errorReason : null),
+      code, timeout: outcome === 'failed' && (timeout(record, code) || Boolean(final?.timeout)),
+      errorReason: record.errorMessage || rejected?.errorMessage || (outcome === 'failed' ? final?.errorReason : null),
       errorSource: record.errorSource || (blocked ? '网关' : outcome === 'failed' ? final?.errorSource : null),
       duration: number(record.durationMs), firstPacket: number(record.firstPacketMs),
       ttft: streamSample ? number(record.ttftMs) : null, taskStatus: record.taskStatus,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import worker from "../worker/index.js";
 
@@ -113,6 +113,17 @@ test("emits the files required by Sites packaging", async () => {
   await access(new URL("../dist/client/index.html", import.meta.url));
   await access(new URL("../dist/server/index.js", import.meta.url));
   await access(new URL("../dist/.openai/hosting.json", import.meta.url));
+});
+
+test('the release contains no retired failover, catalog or monitoring notes in either language', async () => {
+  const client = new URL('../dist/client/', import.meta.url);
+  const retired = /原型默认值参考|Prototype defaults reference|参考 Router 构造|The reference Router|更新间隔保存在原型设置中|The prototype saves the interval|原型观测|Prototype telemetry/i;
+  const files = await readdir(client, { recursive: true });
+  for (const file of files) {
+    if (file === '_worker.js' || !/\.(?:html|js)$/.test(file)) continue;
+    const match = retired.exec(await readFile(new URL(file, client), 'utf8'));
+    if (match) assert.fail(`${file}: ${match[0]}`);
+  }
 });
 
 test('the packaged Worker requires login for the enabled HTML document and keeps the retired document unavailable', async () => {

@@ -40,28 +40,8 @@
   width: 100%;
 }
 
-.batch-service-type,
 .batch-service-description {
   inline-size: 100%;
-}
-
-.batch-service-type {
-  min-block-size: 32px;
-  padding-inline: 8px;
-  border: 1px solid var(--xa24-divider);
-  border-radius: var(--xa24-control-radius);
-  background: var(--xa24-surface);
-  color: var(--xa24-text);
-  font: inherit;
-}
-
-.batch-service-type:focus-visible {
-  outline: 2px solid var(--xa24-primary);
-  outline-offset: 1px;
-}
-
-.batch-service-type:disabled {
-  color: var(--xa24-muted);
 }
 
 .batch-service-empty {

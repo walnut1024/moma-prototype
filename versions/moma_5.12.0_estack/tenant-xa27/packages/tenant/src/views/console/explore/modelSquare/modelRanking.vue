@@ -14,26 +14,11 @@
               alt=""
           /></em>
         </h1>
-        <nav
-          class="metric-tabs"
-          :aria-label="$t('explore.modelSquare.rankingTitle')"
-        >
-          <button
-            v-for="item in metricTabs"
-            :key="item.key"
-            type="button"
-            :class="{ active: activeMetric === item.key }"
-            @click="onMetricChange(item.key)"
-          >
-            {{ item.label }}
-          </button>
-        </nav>
       </header>
 
       <section
-        v-if="showChart"
         class="chart-section"
-        :aria-label="activeMetricInfo.chartTitle"
+        :aria-label="$t('explore.modelSquare.rankingUsageChartTitle')"
       >
         <div class="section-title rank-chart-heading">
           <img
@@ -41,11 +26,11 @@
             class="title-icon"
             alt=""
           />
-          <strong>{{ activeMetricInfo.chartTitle }}</strong>
-          <small>{{ activeMetricInfo.description }}</small>
+          <strong>{{ $t('explore.modelSquare.rankingUsageChartTitle') }}</strong>
+          <small>{{ $t(periodDescription) }}</small>
           <div class="rank-chart-controls">
             <ModelTrendPicker v-if="!chartLoading && availableTrendModels.length" v-model="selectedTrendModels" :models="availableTrendModels" />
-            <e-select v-model="activePeriod" style="width: 90px" @on-change="onPeriodChange">
+            <e-select v-model="activePeriod" style="width: 90px">
               <e-option v-for="item in periodOptions" :key="item.value" :value="item.value">{{ item.label }}</e-option>
             </e-select>
           </div>
@@ -79,8 +64,7 @@
 
       <section
         class="rank-section"
-        :class="{ 'rank-section-plain': !showChart }"
-        :aria-label="activeMetricInfo.rankTitle"
+        :aria-label="$t('explore.modelSquare.rankingUsageRankTitle')"
       >
         <div class="rank-header">
           <div class="section-title">
@@ -89,10 +73,9 @@
               class="title-icon"
               alt=""
             />
-            <strong>{{ activeMetricInfo.rankTitle }}</strong>
-            <small>{{ activeMetricInfo.rankDescription }}</small>
+            <strong>{{ $t('explore.modelSquare.rankingUsageRankTitle') }}</strong>
+            <small>{{ $t('explore.modelSquare.rankingUsageRankDesc') }}</small>
             <e-tooltip
-              v-if="activeMetric === 'usage'"
               :content="$t('explore.modelSquare.rankingUsageCallout')"
               placement="top"
               class="hint-tooltip"
@@ -165,33 +148,24 @@
               />
               <template v-else>{{ model.rank }}</template>
             </div>
-            <div class="model-logo">{{ model.logo }}</div>
+            <div class="model-logo">
+              <img v-if="model.sampleLogo" :src="model.sampleLogo" alt="" />
+              <template v-else>{{ model.logo }}</template>
+            </div>
             <div class="model-info">
               <a href="javascript:void(0)">{{ model.name }}</a>
               <span>by {{ model.vendor }}</span>
             </div>
-            <div
-              v-if="activeMetric === 'performance' || activeMetric === 'usage' || activeMetric === 'stability'"
-              class="rank-value performance-value"
-            >
-              <strong>
-                <template v-if="activeMetric === 'performance'">{{ formatScore(model.performance) }}</template>
-                <template v-else>{{ formatScore(model[activeMetric]) }}</template>
-              </strong>
+            <div class="rank-value usage-value">
+              <strong>{{ formatTokenCount(model.usage) }}</strong>
               <span
-                v-if="model.performanceRatio !== null && model.performanceRatio !== undefined"
-                :class="model.performanceTrend"
+                v-if="model.growthRate != null"
+                :class="model.usageTrend"
               >
                 <i></i>
-                {{ Math.abs(model.performanceRatio) }}%
+                {{ Math.abs(model.growthRate) }}%
               </span>
             </div>
-            <strong
-              v-else
-              class="rank-value"
-            >
-              {{ formatScore(model[activeMetric]) }}
-            </strong>
           </article>
         </div>
 
@@ -214,7 +188,8 @@ import { computed, ref, watch } from 'vue'
 import Echart from '@/views/console/components/Echarts'
 import ModelTrendPicker from '@/views/console/components/ModelTrendPicker.vue'
 import { rankModelTrendSeries, selectModelTrendSeries } from '@/utils/modelTrendSelection'
-import { queryTokenRanking, queryTokenTrend, queryPerformanceRanking, queryStabilityRanking, queryPriceRanking } from '@/api/modelSquare'
+import { queryTokenRanking, queryTokenTrend } from '@/api/modelSquare'
+import { marketSampleLogos } from '@preview/market-sample-logos.js'
 import rankBgSvg from '@/assets/img/smartRoute/rankbg.svg'
 import topOneSvg from '@/assets/img/smartRoute/topone.svg'
 import topTwoSvg from '@/assets/img/smartRoute/toptwo.svg'
@@ -224,54 +199,16 @@ import topTitleSvg from '@/assets/img/smartRoute/toptitle.svg'
 import tokenRankSvg from '@/assets/img/smartRoute/tokenrank.svg'
 import hotModelSvg from '@/assets/img/smartRoute/hotmodel.svg'
 
-const activeMetric = ref('usage')
 const activePeriod = ref('week')
 
 const { t } = useI18n()
 
-const metricTabs = computed(() => [
-  {
-    key: 'usage',
-    label: t('explore.modelSquare.rankingUsageTab'),
-    chartTitle: t('explore.modelSquare.rankingUsageChartTitle'),
-    rankTitle: t('explore.modelSquare.rankingUsageRankTitle'),
-    rankDescription: t('explore.modelSquare.rankingUsageRankDesc'),
-    description:
-      activePeriod.value === 'today'
-        ? t('explore.modelSquare.rankingUsageDescToday')
-        : activePeriod.value === 'month'
-          ? t('explore.modelSquare.rankingUsageDescMonth')
-          : t('explore.modelSquare.rankingUsageDescWeek'),
-    unit: ` ${t('explore.modelSquare.rankingBTokens')}`
-  },
-  // {
-  //   key: 'performance',
-  //   label: t('explore.modelSquare.rankingPerformanceTab'),
-  //   chartTitle: t('explore.modelSquare.rankingPerformanceChartTitle'),
-  //   rankTitle: t('explore.modelSquare.rankingPerformanceRankTitle'),
-  //   rankDescription: t('explore.modelSquare.rankingPerformanceRankDesc'),
-  //   description: t('explore.modelSquare.rankingPerformanceDesc'),
-  //   unit: ' token/s'
-  // },
-  // {
-  //   key: 'price',
-  //   label: t('explore.modelSquare.rankingPriceTab'),
-  //   chartTitle: t('explore.modelSquare.rankingPriceChartTitle'),
-  //   rankTitle: t('explore.modelSquare.rankingPriceRankTitle'),
-  //   rankDescription: t('explore.modelSquare.rankingPriceRankDesc'),
-  //   description: t('explore.modelSquare.rankingPriceDesc'),
-  //   unit: ` ${t('explore.modelSquare.rankingPriceTab')}`
-  // },
-  {
-    key: 'stability',
-    label: t('explore.modelSquare.rankingStabilityTab'),
-    chartTitle: t('explore.modelSquare.rankingStabilityChartTitle'),
-    rankTitle: t('explore.modelSquare.rankingStabilityRankTitle'),
-    rankDescription: t('explore.modelSquare.rankingStabilityRankDesc'),
-    description: t('explore.modelSquare.rankingStabilityDesc'),
-    unit: '%'
-  }
-])
+const periodDescriptions = {
+  today: 'explore.modelSquare.rankingUsageDescToday',
+  week: 'explore.modelSquare.rankingUsageDescWeek',
+  month: 'explore.modelSquare.rankingUsageDescMonth'
+}
+const periodDescription = computed(() => periodDescriptions[activePeriod.value] || periodDescriptions.week)
 
 const periodOptions = computed(() => [
   { label: t('explore.modelSquare.rankingPeriodToday'), value: 'today' },
@@ -294,29 +231,10 @@ const chartData = ref(null)
 const chartLoading = ref(false)
 const selectedTrendModels = ref(null)
 
-const activeMetricInfo = computed(() => metricTabs.value.find((item) => item.key === activeMetric.value) || metricTabs.value[0])
-const showChart = computed(() => activeMetric.value === 'usage')
 const visibleRankings = computed(() => {
   if (showSecondPage.value) return rankings.value.slice(10, 20)
   return rankings.value.slice(0, 10)
 })
-
-const onPeriodChange = () => {
-  showSecondPage.value = false
-  fetchRankingList()
-  if (activeMetric.value === 'usage') {
-    fetchChartData()
-  }
-}
-
-const onMetricChange = (key) => {
-  activeMetric.value = key
-  showSecondPage.value = false
-  fetchRankingList()
-  if (key === 'usage') {
-    fetchChartData()
-  }
-}
 
 const hasDataShape = (payload) => {
   if (!payload || typeof payload !== 'object') return false
@@ -364,25 +282,23 @@ const normalizeRankingList = (payload) => {
 
   return list.map((item, index) => {
     const name = item.name || item.modelName || item.model || item.chaGroupName || ''
-    const latency = item.performanceLatency ?? item.latency ?? item.firstTokenLatency ?? item.firstTokenTime ?? item.performance
     const growthRate = item.growthRate ?? item.performanceRatio ?? item.ratio ?? item.changeRate
+    const sampleLogo = payload.sample === true && Object.hasOwn(marketSampleLogos, item.sampleLogo)
+      ? marketSampleLogos[item.sampleLogo]
+      : ''
 
     return {
-      ...item,
       rank: item.rank || item.ranking || item.index || index + 1,
       logo: item.logo || item.logoText || getLogoText(name),
+      sampleLogo,
       name,
       vendor: item.vendor || item.providerName || item.provider || '',
       usage: item.usage ?? item.tokenUsage ?? item.totalTokens ?? item.totalToken ?? item.value,
-      performance: item.performance ?? item.tps ?? latency,
-      performanceLatency: latency ?? item.tps,
-      performanceRatio: growthRate,
-      performanceTrend:
+      growthRate,
+      usageTrend:
         item.performanceTrend ||
         item.trend ||
-        (growthRate !== null && growthRate !== undefined ? (growthRate > 0 ? 'up' : growthRate < 0 ? 'down' : '') : ''),
-      price: item.price ?? item.totalPrice ?? item.score ?? item.value,
-      stability: item.stability ?? item.successRate ?? item.rate ?? item.value
+        (growthRate > 0 ? 'up' : growthRate < 0 ? 'down' : '')
     }
   })
 }
@@ -401,17 +317,11 @@ const normalizeChartData = (payload) => {
   if (Array.isArray(trendList) && trendList.length) {
     const dates = trendList.map((w) => w.date)
     const modelNames = [...new Set(trendList.flatMap((w) => (w.modelBreakdown || []).map((m) => m.modelName)))]
-    // usage 指标趋势桶统一取 totalTokens；原判断 !!payload?.weeklyTrend 在后端 v2 多维度下
-    // （weeklyTrend 仅非法值兜底近12周时填充）对 today/week/month 恒为 false，会导致 valueKey 取错字段
-    const isTokens = activeMetric.value === 'usage'
-    const valueKey = isTokens ? 'totalTokens' : payload?.dailyTrend?.[0]?.avgTps !== undefined ? 'tps' : 'successRate'
     const series = modelNames.map((name) => ({
       name,
       data: trendList.map((w) => {
         const model = (w.modelBreakdown || []).find((m) => m.modelName === name)
-        const raw = model?.[valueKey] || 0
-        // totalTokens 保留原始值，由 formatScore / tooltip / Y轴标签 按实际大小选择 K/M/B/T 单位
-        return raw
+        return model?.totalTokens || 0
       })
     }))
     const hasSeriesData = series.some((s) => Array.isArray(s.data) && s.data.some((v) => Number(v) > 0))
@@ -438,83 +348,51 @@ const normalizeChartData = (payload) => {
   }
 }
 
-// 获取排行列表
+let rankRequest = 0
 const fetchRankingList = async () => {
+  const request = ++rankRequest
   rankLoading.value = true
   rankError.value = ''
   try {
-    let res
-    switch (activeMetric.value) {
-      case 'usage':
-        res = await queryTokenRanking(activePeriod.value)
-        break
-      case 'performance':
-        res = await queryPerformanceRanking(activePeriod.value)
-        break
-      case 'stability':
-        res = await queryStabilityRanking(activePeriod.value)
-        break
-      case 'price':
-        res = await queryPriceRanking()
-        break
-    }
-    rankings.value = normalizeRankingList(getPayload(res))
-  } catch (e) {
-    rankings.value = []
+    const payload = getPayload(await queryTokenRanking(activePeriod.value))
+    if (request !== rankRequest) return
+    rankings.value = normalizeRankingList(payload)
+  } catch {
+    if (request === rankRequest) rankings.value = []
   } finally {
-    rankLoading.value = false
+    if (request === rankRequest) rankLoading.value = false
   }
 }
 
-// 获取图表数据（仅 usage 维度使用 tokens/trend 接口）
+let chartRequest = 0
 const fetchChartData = async () => {
-  if (!showChart.value) {
-    chartData.value = null
-    return
-  }
-  if (activeMetric.value === 'usage') {
-    chartLoading.value = true
-    try {
-      const res = await queryTokenTrend(activePeriod.value)
-      chartData.value = normalizeChartData(getPayload(res))
-    } catch (e) {
-      chartData.value = null
-    } finally {
-      chartLoading.value = false
-    }
-  } else {
-    // price 等暂无对应 trend 接口
-    chartData.value = null
+  const request = ++chartRequest
+  chartLoading.value = true
+  try {
+    const payload = getPayload(await queryTokenTrend(activePeriod.value))
+    if (request !== chartRequest) return
+    chartData.value = normalizeChartData(payload)
+  } catch {
+    if (request === chartRequest) chartData.value = null
+  } finally {
+    if (request === chartRequest) chartLoading.value = false
   }
 }
 
-// 初始化加载数据
-const fetchData = () => {
+watch(activePeriod, () => {
+  showSecondPage.value = false
   fetchRankingList()
   fetchChartData()
-}
+}, { immediate: true })
 
-fetchData()
-
-const formatScore = (value) => {
-  if (value === undefined || value === null) return '--'
-  if (activeMetric.value === 'usage') {
-    // value 为原始 token 值，按需自动选择 K/M/B/T
-    const num = Number(value)
-    if (num >= 1e12) return `${(num / 1e12).toFixed(1)}T Tokens`
-    if (num >= 1e9) return `${(num / 1e9).toFixed(1)}B Tokens`
-    if (num >= 1e6) return `${(num / 1e6).toFixed(1)}M Tokens`
-    if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K Tokens`
-    return `${num.toFixed(0)} Tokens`
-  }
-  if (activeMetric.value === 'price') {
-    // totalPrice 已是带单位字符串（如 "0.025 元/万token"），直接展示
-    return String(value)
-  }
-  if (activeMetric.value === 'stability') {
-    return `${value}%`
-  }
-  return `${Number(value).toFixed(1)}${activeMetricInfo.value.unit}`
+const formatTokenCount = (value) => {
+  if (value == null) return '--'
+  const num = Number(value)
+  if (num >= 1e12) return `${(num / 1e12).toFixed(1)}T Tokens`
+  if (num >= 1e9) return `${(num / 1e9).toFixed(1)}B Tokens`
+  if (num >= 1e6) return `${(num / 1e6).toFixed(1)}M Tokens`
+  if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K Tokens`
+  return `${num.toFixed(0)} Tokens`
 }
 
 const seriesColors = ['#4f8bff', '#ffb347', '#ff7fa5', '#66dac1', '#8d9dff', '#f6a4e9', '#8add6d']
@@ -576,7 +454,6 @@ const chartOptions = computed(() => {
           if (num >= 1e3) return `${(num / 1e3).toFixed(1)}K`
           return `${num.toFixed(0)}`
         }
-        const fmtVal = activeMetric.value === 'usage' ? (v) => fmtUsage(v) : (v) => v
         // 按数值从大到小排序展示
         const visibleParams = params.filter((p) => Number(p.value) > 0).sort((a, b) => Number(b.value) - Number(a.value))
         if (!visibleParams.length) return ''
@@ -588,14 +465,14 @@ const chartOptions = computed(() => {
               `<span style="display:flex;align-items:center;gap:4px">` +
               `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color}"></span>` +
               `${p.seriesName}</span>` +
-              `<span style="font-weight:600">${fmtVal(p.value)}${unit || ''}</span></div>`
+              `<span style="font-weight:600">${fmtUsage(p.value)}${unit || ''}</span></div>`
           )
           .join('')
         const total = visibleParams.reduce((sum, p) => sum + (Number(p.value) || 0), 0)
         const totalRow =
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;line-height:22px;border-top:1px solid #e5ebf6;margin-top:4px;padding-top:4px">` +
           `<span style="font-weight:600">${t('explore.modelSquare.rankingTotal')}</span>` +
-          `<span style="font-weight:600">${fmtVal(total)}${unit || ''}</span></div>`
+          `<span style="font-weight:600">${fmtUsage(total)}${unit || ''}</span></div>`
         const scrollableRows = `<div style="max-height:160px;overflow-y:auto;padding-right:12px">${rows}</div>`
         return `${title}${scrollableRows}${totalRow}`
       }
@@ -623,7 +500,7 @@ const chartOptions = computed(() => {
     yAxis: {
       type: 'value',
       min: 0,
-      name: yName || (activeMetric.value === 'usage' ? t('explore.modelSquare.rankingYNameUsage') : t('explore.modelSquare.rankingYNameOther')),
+      name: yName || t('explore.modelSquare.rankingYNameUsage'),
       nameTextStyle: {
         color: '#1f2a44',
         fontSize: 11,
@@ -633,13 +510,10 @@ const chartOptions = computed(() => {
       axisLabel: {
         color: '#8a95aa',
         formatter: (value) => {
-          if (activeMetric.value === 'usage') {
-            if (value >= 1e12) return `${(value / 1e12).toFixed(0)}T`
-            if (value >= 1e9) return `${(value / 1e9).toFixed(0)}B`
-            if (value >= 1e6) return `${(value / 1e6).toFixed(0)}M`
-            if (value >= 1e3) return `${(value / 1e3).toFixed(0)}K`
-            return value
-          }
+          if (value >= 1e12) return `${(value / 1e12).toFixed(0)}T`
+          if (value >= 1e9) return `${(value / 1e9).toFixed(0)}B`
+          if (value >= 1e6) return `${(value / 1e6).toFixed(0)}M`
+          if (value >= 1e3) return `${(value / 1e3).toFixed(0)}K`
           return value
         }
       },
@@ -721,7 +595,7 @@ const chartOptions = computed(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 4px 0 18px;
+  margin: 0;
   color: #061226;
   font-size: clamp(24px, 2.1vw, 34px);
   line-height: 1.2;
@@ -746,46 +620,11 @@ const chartOptions = computed(() => {
   vertical-align: middle;
 }
 
-.metric-tabs {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 45px;
-  align-items: center;
-}
-
-.metric-tabs button,
-.period-select button,
 .more-btn {
   border: 0;
   background: none;
   font: inherit;
   cursor: pointer;
-}
-
-.metric-tabs button {
-  position: relative;
-  height: 32px;
-  color: #1b2740;
-  font-size: 14px;
-  line-height: 32px;
-}
-
-.metric-tabs button.active {
-  color: #061226;
-  font-weight: 600;
-}
-
-.metric-tabs button.active::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 46px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(to right, rgb(152, 28, 248), rgb(26, 106, 255));
-  transform: translateX(-50%);
 }
 
 .section-title {
@@ -833,11 +672,6 @@ const chartOptions = computed(() => {
   padding-bottom: 26px;
 }
 
-.rank-section-plain {
-  margin-top: 8px;
-  padding-bottom: 148px;
-}
-
 .rank-header {
   position: relative;
   display: flex;
@@ -868,21 +702,11 @@ const chartOptions = computed(() => {
   row-gap: 15px;
 }
 
-.rank-section-plain .rank-list {
-  column-gap: 104px;
-  row-gap: 18px;
-  margin-top: 18px;
-}
-
 .rank-item {
   display: grid;
   grid-template-columns: 30px 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  min-height: 36px;
-}
-
-.rank-section:not(.rank-section-plain) .rank-item {
   min-height: 44px;
 }
 
@@ -915,6 +739,12 @@ const chartOptions = computed(() => {
   font-weight: 700;
 }
 
+.model-logo img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
 .model-info {
   min-width: 0;
 }
@@ -941,34 +771,26 @@ const chartOptions = computed(() => {
   font-size: 10px;
 }
 
-.rank-item > strong {
-  display: block;
-  color: #061226;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .rank-value {
   justify-self: end;
   min-width: 80px;
   text-align: left;
 }
 
-.performance-value {
+.usage-value {
   display: flex;
   flex-direction: column;
   gap: 3px;
   line-height: 1;
 }
 
-.performance-value strong {
+.usage-value strong {
   color: #061226;
   font-size: 12px;
   font-weight: 600;
 }
 
-.performance-value span {
+.usage-value span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -976,14 +798,14 @@ const chartOptions = computed(() => {
   font-size: 11px;
 }
 
-.performance-value i {
+.usage-value i {
   position: relative;
   width: 7px;
   height: 9px;
   transform: rotate(28deg);
 }
 
-.performance-value i::before {
+.usage-value i::before {
   content: '';
   position: absolute;
   left: 3px;
@@ -994,7 +816,7 @@ const chartOptions = computed(() => {
   background: currentColor;
 }
 
-.performance-value i::after {
+.usage-value i::after {
   content: '';
   position: absolute;
   left: 1px;
@@ -1006,11 +828,11 @@ const chartOptions = computed(() => {
   transform: rotate(45deg);
 }
 
-.performance-value .up i {
+.usage-value .up i {
   color: #18c65a;
 }
 
-.performance-value .down i {
+.usage-value .down i {
   color: #ff4d3d;
   transform: rotate(208deg);
 }
@@ -1124,10 +946,8 @@ const chartOptions = computed(() => {
     background-size: cover;
   }
 
-  .metric-tabs {
+  .rank-header .section-title {
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 22px;
   }
 
   .rank-header {
@@ -1144,7 +964,7 @@ const chartOptions = computed(() => {
 }
 
 .hint-tooltip {
-  ::v-deep .haloe-tooltip-inner.haloe-tooltip-inner {
+  :deep(.haloe-tooltip-inner.haloe-tooltip-inner) {
     white-space: normal;
   }
 }

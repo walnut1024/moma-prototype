@@ -1,4 +1,5 @@
 import { appBase } from '../../src/prototype-ui.mjs'
+import { runApprovalCommand } from './approvals.js'
 
 const MARKET_BASE = '/api/v1/market/'
 export const MARKET_CHANGE = 'moma5120-market-change'
@@ -24,7 +25,8 @@ export async function marketRequest(path, body, { signal, cache } = {}) {
     if (response.status === 401) window.location.replace(loginLocation())
     throw Object.assign(new Error(data?.error?.message || '暂时无法连接租户服务'), {
       status: response.status,
-      code: data?.error?.code
+      code: data?.error?.code,
+      details: data?.error?.details
     })
   }
   return data
@@ -63,14 +65,15 @@ export async function currentWorkspace() {
 
 export async function marketCommand(action, data, { snapshot, operationId = crypto.randomUUID() } = {}) {
   const state = snapshot || await currentWorkspace()
-  const result = await marketRequest('commands', {
+  const result = await runApprovalCommand(approvalReason => marketRequest('commands', {
+    approvalReason,
     operationId,
     tenantId: state.identity.tenantId,
     expectedRevision: state.revision,
     action,
     data
-  })
-  announceMarketChange(action)
+  }))
+  if (!result.approval && !result.cancelled) announceMarketChange(action)
   return result
 }
 

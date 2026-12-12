@@ -220,30 +220,6 @@ export function queryTokenRanking(period) {
   return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/tokens/ranking`, { params: { period } })
 }
 
-// 查询模型性能趋势（近10天TPS）
-export function queryPerformanceTrend() {
-  return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/performance/trend`)
-}
-
-// 查询模型性能排行榜（Top 20 TPS）
-export function queryPerformanceRanking(period) {
-  return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/performance/ranking`, { params: { period } })
-}
-
-// 查询模型稳定性趋势（近10天成功率）
-export function queryStabilityTrend() {
-  return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/stability/trend`)
-}
-
-// 查询模型稳定性排行榜（Top 20 成功率）
-export function queryStabilityRanking(period) {
-  return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/stability/ranking`, { params: { period } })
-}
-
-// 查询模型价格排行榜（Top 20）
-export function queryPriceRanking() {
-  return axiosInstance.get(`${BASE_MODEL_URL}/model-rankings/prices/ranking`)
-}
 // 模型服务商列表
 export function queryModelProvider() {
   return axiosInstance.get(`${BASE_MODEL_URL}/model-square/model-providers`)

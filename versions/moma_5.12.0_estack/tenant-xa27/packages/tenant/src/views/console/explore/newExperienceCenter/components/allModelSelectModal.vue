@@ -397,7 +397,7 @@
 import { pageUrl } from '@moma/shared'
 import { modelExperienceHref } from '@preview/market.js'
 import { useAppConfig } from '@/utils/appConfig'
-import { ref, watch, defineProps, defineEmits, computed, onMounted } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import { useProxy } from '@/utils/vueApis'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
 import PoolPop from './poolPop.vue'

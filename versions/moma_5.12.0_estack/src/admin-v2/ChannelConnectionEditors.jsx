@@ -83,12 +83,13 @@ function AffectedModels({ connection, impact, checks }) {
   </GridTable>;
 }
 
-export function ChannelConnectionEditor({ state, connection, ops, close }) {
+export function ChannelConnectionEditor({ state, connection, ops, close, inlineField }) {
   const t = useChannelText();
   const { provider, endpoint, name } = connection;
   const managedInference = Boolean(endpoint.inferenceSource);
   const formId = useId();
   const stageContent = useRef(null);
+  const inlineInput = useRef(null);
   const candidate = endpoint.candidateConfiguration;
   const initialType = endpoint.interfaceType || CHANNEL_INTERFACES.find(row => row.protocol === endpoint.protocol)?.id || '';
   const initialSelection = CHANNEL_LIST_TYPES.find(row => row.label === channelListType(connection))?.id || initialType;
@@ -106,7 +107,10 @@ export function ChannelConnectionEditor({ state, connection, ops, close }) {
   const [stage, setStage] = useState('edit');
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
-  useEffect(() => { stageContent.current?.focus(); }, [stage]);
+  useEffect(() => {
+    const target = inlineField && stage === 'edit' ? inlineInput.current : stageContent.current;
+    target?.focus({ preventScroll: true });
+  }, [stage, inlineField]);
   const impact = channelChangeImpact(state, provider.id, endpoint.id);
   const [reviewRevision, setReviewRevision] = useState(impact.revision);
   const [reviewDraft, setReviewDraft] = useState(null);
@@ -210,6 +214,33 @@ export function ChannelConnectionEditor({ state, connection, ops, close }) {
   const disabled = locked || incomplete || stale || !hasEdits;
   const proposed = review ? reviewDraft : candidate?.config;
   const typeLabel = t('连接类型');
+  const submit = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled) return;
+    if (connectionChanged) submitReview();
+    else void prepare();
+  };
+  if (inlineField && edit) {
+    const label = t(inlineField === 'name' ? '连接名称' : '服务地址');
+    return <form className="channel-inline-form" noValidate onSubmit={submit} onKeyDown={event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancel();
+    }}>
+      <Input ref={inlineInput} aria-label={label} value={draft[inlineField]} autoComplete="off"
+        aria-invalid={Boolean(ops.error)} maxLength={inlineField === 'name' ? 60 : undefined}
+        onChange={value => update({ [inlineField]: value })} disabled={locked}/>
+      <div className="channel-inline-actions">
+        <Button size="small" htmlType="submit" theme="solid" loading={busy} disabled={disabled}>
+          {t(connectionChanged ? '核对变更' : '保存')}
+        </Button>
+        <Button size="small" onClick={cancel} disabled={busy || testing}>{t('取消')}</Button>
+      </div>
+      {(ops.error || stale) && <Notice error>{ops.error || t('连接资料已变化，请重新打开后编辑。')}</Notice>}
+    </form>;
+  }
   const title = t(edit ? '编辑信息' : review ? '核对连接变更' : '验证连接变更');
   const actions = edit ? <>
     <Button type="tertiary" onClick={cancel} disabled={busy || testing}>{t('取消')}</Button>
@@ -224,14 +255,7 @@ export function ChannelConnectionEditor({ state, connection, ops, close }) {
   </>;
   return <Modal drawer wide title={title} description="" onClose={cancel} footer={actions}>
     <div ref={stageContent} tabIndex={-1}>
-      {edit ? <form id={formId} className="supplier-configuration-form" noValidate onSubmit={event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!disabled) {
-          if (connectionChanged) void submitReview();
-          else void prepare();
-        }
-      }}>
+      {edit ? <form id={formId} className="supplier-configuration-form" noValidate onSubmit={submit}>
         <div className="supplier-configuration-body">
           <Field label={t('连接名称')} required help={t('填写便于识别的名称，同一服务商下不可重复。')}>
             <Input aria-label={t('连接名称')} maxLength={60} value={draft.name} onChange={value => update({ name: value })} disabled={locked}/>

@@ -5,7 +5,7 @@ import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { activeTenantVersion, changeTenantRoute, isTenantRouteCall, keyTenantRoute, visibleProjectRoutes } from '../src/tenant-routing.mjs';
 import { initialApplicationData } from '../src/mock/application-data.js';
 import { billingPeriod } from '../src/admin-v2/mock-billing.js';
-import { tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
+import { modelAuthorizationTransaction, tenantServiceTransaction } from '../src/admin-v2/tenant-service-settings.mjs';
 import { unitArchiveIssue } from '../src/admin-v2/enterprise.js';
 import { canMutate, commitAdminState, isGatewayRouteRemoval } from '../src/admin-v2/state-transaction.js';
 import { gatewayRouteHeaderIssue } from '../src/admin-v2/gateway-route-headers.mjs';
@@ -19,7 +19,7 @@ import { diagnosticCall, mockTextUsage, projectBudgetUsage, projectCallErrors, p
 import { mergeProjectFacts, projectChargeWrites, projectFactWrite, readProjectFact, readProjectFacts } from './project-facts.js';
 import { loadModelWorkspace, modelChanges } from './model-repository.js';
 import { marketCatalogue } from './market.js';
-import { invokeModelService, marketModelService, modelVersionAliasReplay } from './model-service-market.js';
+import { invokeModelService, marketModelService, modelVersionAliasReplay, TEST_RESPONSE_TEXT } from './model-service-market.js';
 import { findModelVersionAlias, validModelVersionAlias } from './model-version-aliases.js';
 import { addPackageOrders } from './market-packages.js';
 import { receipt, save } from './model-commands.js';
@@ -307,7 +307,7 @@ export async function customerInvocation(db,credentialDigest,body,clientIp,priva
   }
   if (internal && key.billingType==='Token Plan') issue(403,'INTERNAL_SPACE','企业内用空间不使用套餐密钥');
   const {requestId,model,messages}=body;
-  const answer='模拟调用已完成。';
+  const answer=TEST_RESPONSE_TEXT;
   // The null slot keeps existing request fingerprints stable for supported calls.
   const requestHash=await hash([key.id,key.credentialVersion,model,messages,null,...(body.routing ? [body.routing] : [])]);
   let alias;
@@ -432,7 +432,7 @@ function adminAction(state, actor, action) {
   return action;
 }
 
-export async function applicationCommand(db, actor, body, key, configuredAdmins, license) {
+export async function applicationCommand(db, actor, body, key, configuredAdmins, license, { beforeCommit } = {}) {
   const { operationId, expectedRevision, action } = body;
   if (!validId(operationId) || key !== operationId || !Number.isSafeInteger(expectedRevision) || typeof action?.type !== 'string') issue(400, 'INVALID_INPUT', '操作标识或修订号无效');
   safeAction(action);
@@ -445,7 +445,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     if (![requestId, keyId].every(validId) || !validCallModel(modelId) ||
         Object.keys(data).some(field => !['requestId', 'keyId', 'modelId', 'forceTimeout', 'purpose'].includes(field)) ||
         forceTimeout !== undefined && typeof forceTimeout !== 'boolean' || !diagnosticCall({ purpose })) {
-      issue(422, 'BUSINESS_BLOCKED', '模拟调用配置无效');
+      issue(422, 'BUSINESS_BLOCKED', '测试调用配置无效');
     }
   }
   const digest = await hash(body), replay = await receipt(db, actor, key, digest, operationId);
@@ -571,7 +571,17 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
       next={...state,revision:result.state.revision,audits:result.state.audits};
     } else {
       let command;
-      if (action.type==='tenantServiceSettings') {
+      if (action.type==='setModelAuthorizationScope') {
+        if (actor.role !== '平台管理员') issue(403, 'FORBIDDEN', '只有系统管理员可以配置组织服务');
+        if (policy.operatingMode !== 'internal') issue(403, 'INTERNAL_SPACE', '此配置仅适用于内用版模型授权');
+        if (!validId(action.serviceId) || !Array.isArray(action.organizationIds) || action.organizationIds.some(id => !validId(id))
+            || Object.keys(action).some(field => !['type', 'serviceId', 'organizationIds'].includes(field))) {
+          issue(400, 'INVALID_INPUT', '模型服务或组织标识无效');
+        }
+        if (!state.marketModelServices.some(row => row.id === action.serviceId)) issue(404, 'NOT_FOUND', '未找到模型服务');
+        const result = modelAuthorizationTransaction({ ...state, spacePolicy: policy }, action, Date.now(), actor.name);
+        if (result) command = { type: 'batch', objectId: action.serviceId, ...result };
+      } else if (action.type==='tenantServiceSettings') {
         if (actor.role!=='平台管理员') issue(403,'FORBIDDEN','只有系统管理员可以配置组织服务');
         if (!validId(action.tenantId) || Object.values(action.ids || {}).some(id=>!validId(id))) issue(400,'INVALID_INPUT','组织或配置标识无效');
         const tenant = state.tenants.find(row=>row.id===action.tenantId);
@@ -595,7 +605,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
         if (!validId(action.tenantId)) issue(400,'INVALID_INPUT','组织标识无效');
         const blocker = unitArchiveIssue({ ...state, spacePolicy:policy }, unit);
         if (blocker) issue(422,'BUSINESS_BLOCKED',blocker);
-        if (unit.id === dualDemoTenantId && unit.demo === true) issue(422,'BUSINESS_BLOCKED','内置演示的默认组织不可删除');
+        if (unit.id === dualDemoTenantId && unit.demo === true) issue(422,'BUSINESS_BLOCKED','内置账号的默认组织不可删除');
         const [orders, charges] = await db.batch([
           db.prepare(`SELECT 1 FROM market_orders WHERE tenant_id=? AND cancelled_at IS NULL
             UNION ALL SELECT 1 FROM model_service_orders WHERE tenant_id=? AND cancelled_at IS NULL LIMIT 1`).bind(unit.id,unit.id),
@@ -650,7 +660,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     : 'UPDATE market_orders SET cancelled_at=? WHERE id=? AND cancelled_at IS NULL').bind(Date.now(),action.id));
   if (action.type==='adminAccount') {
     const withSecret=['create','resetPassword'].includes(action.operation);
-    if(withSecret && !/^[a-f0-9]{64}$/.test(action.loginDigest || ''))issue(400,'INVALID_INPUT','缺少演示账号密码摘要');
+    if(withSecret && !/^[a-f0-9]{64}$/.test(action.loginDigest || ''))issue(400,'INVALID_INPUT','账号密码无效，请重新设置');
     const {results}=await db.prepare('SELECT id FROM admin_accounts WHERE access_hash IS NOT NULL').all();
     const configured=new Set([...results.map(row=>row.id),...(withSecret?[action.id]:[])]);
     if (!next.admins.some(account => account.role==='平台管理员' && account.status==='已启用' &&
@@ -672,6 +682,13 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
     }
   }
   const { action: label, objectId, result, createdAt } = audit;
+  const authorization = action.type === 'setModelAuthorizationScope';
+  const queued = await beforeCommit?.({
+    before: authorization ? { ...state, spacePolicy: policy } : state,
+    next: authorization ? { ...next, spacePolicy: policy } : next,
+    label, objectId,
+  });
+  if (queued) return queued;
   return save(db, actor, state, key, operationId, digest, 'application.'+action.type,
     { operationId, revision: next.revision, ...(invocationFact ? {request:operationalRequest(withRequestScope(state,invocationFact))} : {}) }, statements,
     { id: resourceId('audit-event'), actor: actor.role, actorId: actor.id, action: label, objectId, result, createdAt }, 'application');
@@ -918,7 +935,7 @@ function organizationAuditDepartments(state,next,context) {
   return [...changed];
 }
 
-export async function tenantCommand(db, session, body) {
+export async function tenantCommand(db, session, body, { beforeCommit } = {}) {
   const { operationId, expectedRevision, action, data } = body, tenant = session.tenant;
   const addingExistingMembers = action === 'organization' && data?.type === 'addExistingMembers';
   if (body.tenantId !== tenant.id) issue(409, 'TENANT_CHANGED', '客户空间已变化，请重新打开操作');
@@ -926,7 +943,10 @@ export async function tenantCommand(db, session, body) {
       !['keys','organization','routes','projectCreate','projectUpdate','subscribe','certifyPersonal','certifyEnterprise'].includes(action)) issue(400, 'INVALID_INPUT', '客户操作或修订号无效');
   if (addingExistingMembers && !session.admin) issue(403, 'FORBIDDEN', '只有平台管理员可以批量添加已有账号');
   safeAction(data);
-  const digest = await hash([session.admin ? 'admin:' + session.admin.id : session.user.id,body]), replay = await db.prepare('SELECT tenant_id,request_hash FROM tenant_operations WHERE id=?').bind(operationId).first();
+  const command = session.admin && action === 'organization' && !addingExistingMembers
+    ? { ...body, data: { departments: data?.departments, members: data?.members } }
+    : body;
+  const digest = await hash([session.admin ? 'admin:' + session.admin.id : session.user.id,command]), replay = await db.prepare('SELECT tenant_id,request_hash FROM tenant_operations WHERE id=?').bind(operationId).first();
   if (replay) {
     if (replay.tenant_id !== tenant.id || replay.request_hash !== digest) issue(409, 'IDEMPOTENCY_CONFLICT', '同一操作标识不能用于不同请求');
     return { operationId };
@@ -1007,6 +1027,8 @@ export async function tenantCommand(db, session, body) {
   next.audits = [...audits.map((entry,index)=>({ id:index ? operationId + ':' + index : operationId, tenantId:tenant.id,
     actorId:context.identity.userId, actor:context.identity.name, ...(session.admin && {actorRole:'系统管理员'}), result:'成功', createdAt:new Date(now).toISOString(), ...entry })),
     ...state.audits];
+  const queued = await beforeCommit?.({ before: state, next, label: audits[0]?.action || actionName, audits: projectAudits, payload: command });
+  if (queued) return queued;
   const sessionGuard = tenantSessionGuard(session, now);
   const [written] = await db.batch([
     db.prepare(`UPDATE model_workspace SET reference_json=?,application_revision=application_revision+1 WHERE id=1 AND application_revision=?

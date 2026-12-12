@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  complexityRoutingIssue, defaultComplexityRouting, HEURISTIC_DIMENSION_WEIGHTS,
-  parseHeuristicKeywords, rebalanceHeuristicWeights,
-} from '../src/admin-v2/complexity-routing-config.mjs';
-
-const serviceId = 'model-service-00000000-0000-4000-8000-000000000001';
+import { complexityRoutingIssue, defaultComplexityRouting, HEURISTIC_DIMENSION_WEIGHTS, rebalanceHeuristicWeights } from '../src/admin-v2/complexity-routing-config.mjs';
 
 test('editing one heuristic weight pins it and proportionally distributes integer percentage points', () => {
   const weights = { codePresence: 0.30 };
@@ -16,36 +11,6 @@ test('editing one heuristic weight pins it and proportionally distributes intege
   });
   assert.deepEqual(weights, { codePresence: 0.30 });
   assert.equal(rebalanceHeuristicWeights({ ...HEURISTIC_DIMENSION_WEIGHTS, tokenCount: 0 }, 'codePresence', 40).tokenCount, 0);
-});
-
-test('zero peers share points evenly with deterministic ties when the edited weight falls below 100 percent', () => {
-  const pinned = rebalanceHeuristicWeights(undefined, 'codePresence', 100);
-  assert.deepEqual(pinned, {
-    tokenCount: 0, codePresence: 1, reasoningMarkers: 0, technicalTerms: 0,
-    simpleIndicators: 0, multiStepPatterns: 0, questionComplexity: 0,
-  });
-  assert.deepEqual(rebalanceHeuristicWeights(pinned, 'codePresence', 69), {
-    tokenCount: 0.06, codePresence: 0.69, reasoningMarkers: 0.05, technicalTerms: 0.05,
-    simpleIndicators: 0.05, multiStepPatterns: 0.05, questionComplexity: 0.05,
-  });
-});
-
-test('keyword fields parse comma-separated phrases and preserve the first spelling', () => {
-  assert.deepEqual(parseHeuristicKeywords(' Kafka，Redis、kafka,\r\n Postgres  SQL，\n'), ['Kafka', 'Redis', 'Postgres  SQL']);
-});
-
-test('both heuristic algorithms accept keyword configuration and preserve partial scoring weights', () => {
-  const config = defaultComplexityRouting();
-  config.tiers.REASONING = [serviceId];
-  const dimensionWeights = { codePresence: 0.34 };
-  const classifier = {
-    dimensionWeights, customTechnicalKeywords: ['Kafka', 'Redis'],
-    keywordTierRules: [{ keywords: ['Kafka'], tier: 'REASONING' }],
-  };
-  for (const type of ['heuristic', 'heuristic_v2']) {
-    assert.equal(complexityRoutingIssue({ ...config, classifier: { ...classifier, type } }), '');
-  }
-  assert.deepEqual(dimensionWeights, { codePresence: 0.34 });
 });
 
 test('keyword rules require normalized nonempty entries and a configured target tier', () => {

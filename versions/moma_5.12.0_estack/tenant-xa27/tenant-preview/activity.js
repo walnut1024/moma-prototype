@@ -4,6 +4,7 @@ import { usageValue } from '../../src/admin-v2/usage-analysis.js'
 import { tenantUsageMeter, usageDimensionRows } from '../../src/tenant-usage-report.mjs'
 import { currentWorkspace, marketRequest, tenantSnapshot } from './live.js'
 import { selectedProject } from './market.js'
+import { sampleRankingRows } from './ranking-samples.mjs'
 
 const minute = 60000
 const hour = 60 * minute
@@ -174,13 +175,25 @@ function page(rows, params) {
 
 async function publicRankings(path, params) {
   const { rows } = await marketRequest('ranking')
-  const last = Date.parse(beijingDate(Date.now()) + 'T00:00:00+08:00')
-  const days = {today:1,week:7,month:30}[params.period] || 7
-  const scope = rows.filter(row=>Date.parse(row.day+'T00:00:00+08:00') >= last-(days-1)*day)
+  const now = Date.now()
+  const last = Date.parse(beijingDate(now) + 'T00:00:00+08:00')
+  const period = params.period
+  const days = {today:1,week:7,month:30}[period] || 7
+  const sample = rows.length === 0 && path.includes('/model-rankings/tokens/')
+  const scope = sample
+    ? sampleRankingRows(dashboardDays(days, now), Math.floor((now - last) / hour) + 1, period === 'today')
+    : rows.filter(row=>Date.parse(row.day+'T00:00:00+08:00') >= last-(days-1)*day)
   if (path.endsWith('/trend')) {
-    const trendRows = [...groups(scope,row=>row.day)].map(([stamp,items])=>({
-      date: stamp, modelBreakdown: items.map(row=>({modelName:row.name,totalTokens:row.tokens}))
+    const trendRows = [...groups(scope,row=>row.hour || row.day)].map(([stamp,items])=>({
+      date: stamp, modelBreakdown: items.map(row=>({modelName:row.name,totalTokens:row.tokens,
+        ...(sample && {sampleLogo:row.sampleLogo})}))
     }))
+    if (sample) return {
+      sample: true,
+      weekDayTrend: period !== 'today' && period !== 'month' ? trendRows : [],
+      monthDayTrend: period === 'month' ? trendRows : [],
+      hourlyTrend: period === 'today' ? trendRows : [],
+    }
     return { weekDayTrend: trendRows, monthDayTrend: trendRows, hourlyTrend: [] }
   }
   if (path.includes('/prices/')) return []
@@ -188,11 +201,13 @@ async function publicRankings(path, params) {
     const sum = field => items.reduce((total,row)=>total + Number(row[field] || 0),0)
     const calls=sum('calls')
     return { modelName: items[0].name, providerName: items[0].maker, totalTokens: sum('tokens'),
+      ...(sample && {sampleLogo:items[0].sampleLogo}),
       performanceLatency: calls ? sum('duration')/calls : null, successRate: calls ? sum('successes')*100/calls : null }
   })
   if (path.includes('/performance/')) return values.sort((a,b)=>a.performanceLatency-b.performanceLatency)
   if (path.includes('/stability/')) return values.sort((a,b)=>b.successRate-a.successRate)
-  return values.sort((a,b)=>b.totalTokens-a.totalTokens)
+  const list = values.sort((a,b)=>b.totalTokens-a.totalTokens)
+  return sample ? { list, sample:true } : list
 }
 
 export async function activity(path, params) {

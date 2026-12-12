@@ -8,11 +8,11 @@ import '../auth.css';
 export function PortalLoginHeader() {
   const { logo, userConsoleName } = useSiteConfig();
   return <header className="auth-portal-header">
-    <div className="auth-portal-brand">
-      <img src={logo || PLATFORM_LOGO} width="40" height="28" alt=""
+    <div className="moma-header-brand">
+      <img className="moma-header-logo" src={logo || PLATFORM_LOGO} alt=""
         onError={event => restoreSiteImage(event, PLATFORM_LOGO)} />
-      <span>
-        <strong>{userConsoleName || PLATFORM_NAME}</strong>
+      <span className="moma-header-name">
+        <span>{userConsoleName || PLATFORM_NAME}</span>
         {!userConsoleName && <small lang="en">{PLATFORM_EN_NAME}</small>}
       </span>
     </div>

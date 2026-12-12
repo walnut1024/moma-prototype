@@ -34,12 +34,22 @@ docs/
 !/docs/organization-member-batch.md
 !/docs/tenant-usage-5110.md
 !/docs/usage-billing-items.md
+!/docs/history/
+/docs/history/*
+!/docs/history/auth-prototype.md
 !/docs/admin-v2/
 /docs/admin-v2/*
 !/docs/admin-v2/README.md
 !/docs/admin-v2/CALCLOUD-INTEGRATION.md
 !/docs/admin-v2/ENTERPRISE-ONBOARDING.md
 !/docs/admin-v2/MODEL-DEPLOYMENT-DESIGN-5120.md
+!/versions/moma_5.12.0_estack/docs/
+/versions/moma_5.12.0_estack/docs/*
+!/versions/moma_5.12.0_estack/docs/history/
+/versions/moma_5.12.0_estack/docs/history/*
+!/versions/moma_5.12.0_estack/docs/history/MODEL_ONBOARDING_SPEC.md
+!/versions/moma_5.12.0_estack/docs/history/MODEL_ONBOARDING_ACCEPTANCE.md
+!/versions/moma_5.12.0_estack/docs/history/MODEL_OPERATIONS_IDENTITIES.md
 
 # Local release snapshots and review evidence
 outputs/

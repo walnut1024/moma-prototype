@@ -10,6 +10,7 @@ import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
 import PackageModelFactors from './PackageModelFactors';
 import { Choice } from './ServiceUI';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import { EMPTY_PACKAGE, MAX_PACKAGE_DISPLAY_ORDER, MAX_PACKAGE_TYPE_LENGTH, MAX_PACKAGE_USAGE_LENGTH, PACKAGE_PERIODS, PACKAGE_STATUS, PACKAGE_USER_TYPES, canDeletePackage, canManagePackages, packageConfig, packageFactorRange, packageModelsWithRules, packageTypeOptions } from './token-packages';
 import './package-production.css';
 
@@ -369,7 +370,7 @@ export default function PackageProduction({ state, transact, conflict, params, d
       await run('publishPackage', item, item);
       requestAnimationFrame(() => document.getElementById(`package-open-${item.id}`)?.focus());
     } catch (cause) {
-      Toast.error(cause.message);
+      if (!approvalSubmissionHandled(cause)) Toast.error(cause.message);
     } finally {
       setBusy(false);
     }
@@ -439,7 +440,10 @@ export default function PackageProduction({ state, transact, conflict, params, d
         setBusy(true);
         setError('');
         try { await run(confirmation.operation, confirmation.item); closeConfirmation(); }
-        catch (cause) { setError(cause.message); }
+        catch (cause) {
+          if (approvalSubmissionHandled(cause)) closeConfirmation();
+          else setError(cause.message);
+        }
         finally { setBusy(false); }
       }}>
       <Typography.Paragraph>{confirmation.operation === 'deletePackage'

@@ -45,7 +45,7 @@ export function beginExperience(directory, id, task, { images=false }={}) {
 
 export async function finishExperience(ticket, { prompt, ...options } = {}) {
   const body={requestId:ticket.requestId,model:ticket.callId,tenantId:ticket.tenantId,projectId:ticket.projectId,
-    task:ticket.task,images:ticket.images,...options,messages:[{role:'user',content:prompt?.trim().slice(0,2000) || '原型体验'}]};
+    task:ticket.task,images:ticket.images,...options,messages:[{role:'user',content:prompt?.trim().slice(0,2000) || '模型体验'}]};
   for (let attempt=0; ; attempt++) {
     try {
       const result=await marketRequest('completions',body);

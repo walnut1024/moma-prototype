@@ -1,11 +1,3 @@
-export function readOperationRecords(storage, key) {
-  const raw = storage.getItem(key);
-  if (!raw) return [];
-  const state = JSON.parse(raw);
-  if (!Array.isArray(state?.audit)) throw new Error('操作记录读取失败，请刷新后重试。');
-  return state.audit.filter(row => row && typeof row.time === 'string' && typeof row.description === 'string');
-}
-
 export function filterOperationRecords(records, { query = '', start = '', end = '' }) {
   const needle = query.trim().toLowerCase();
   return records.filter(row => (!needle || `${row.actor ?? ''} ${row.description}`.toLowerCase().includes(needle)) && (!start || row.time.slice(0, 10) >= start) && (!end || row.time.slice(0, 10) <= end));

@@ -5,6 +5,7 @@ import { enterpriseAdminCandidates } from './enterprise';
 import { Field, serviceOperationsUi } from './ServiceUI';
 import { resourceId } from '../resource-id.mjs';
 import { useChannelText } from './channel-language';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 
 export default function UnitEditor({ state, target, member, kind, grantCount, archiveIssue, allowed, dirtyRef, transact, close, complete }) {
   const t = useChannelText();
@@ -51,7 +52,8 @@ export default function UnitEditor({ state, target, member, kind, grantCount, ar
       complete(t(({ 'create-unit':'单位已创建', 'edit-unit':'基本资料已保存', 'add-admins':'单位管理员已添加',
         'remove-admin':'单位管理员已移除', 'delete-unit':'单位已删除' })[operation]));
     } catch (issue) {
-      setError(issue.message);
+      if (issue.approval) close();
+      else if (!approvalSubmissionHandled(issue)) setError(issue.message);
       setBusy(false);
     }
   };

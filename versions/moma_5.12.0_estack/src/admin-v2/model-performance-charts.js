@@ -28,19 +28,6 @@ const withUnit = (value, unit) => {
   return formatNumber(value) + (unit === '%' ? '%' : ` ${unit}`)
 }
 
-export function weightedMean(points, read, weight) {
-  let total = 0
-  let totalWeight = 0
-  for (const point of points) {
-    const value = read(point)
-    const count = weight(point)
-    if (!Number.isFinite(value) || !Number.isFinite(count) || count <= 0) continue
-    total += value * count
-    totalWeight += count
-  }
-  return totalWeight ? total / totalWeight : null
-}
-
 const legend = {
   type: 'scroll',
   right: 4,

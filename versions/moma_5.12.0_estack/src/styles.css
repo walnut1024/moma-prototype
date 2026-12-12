@@ -382,13 +382,13 @@ header:where(:not(.admin-banner, .admin-context-bar)) {
   padding: 0 24px 0 18px;
   font-size: 15px;
 }
-.brand-mark,
+.brand-mark:where(:not(.moma-header-brand)),
 .user {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.brand-mark img {
+.brand-mark:where(:not(.moma-header-brand)) img {
   width: 32px;
   height: 32px;
   object-fit: contain;
@@ -413,7 +413,7 @@ header:not(.admin-banner) .top-actions > button.active {
 }
 .front-main .v2-empty { padding: 42px; text-align: center; color: #98a2b3; }
 @media (max-width: 760px) {
-  .brand-mark span,
+  .brand-mark:where(:not(.moma-header-brand)) span,
   .top-actions .user {
     display: none;
   }

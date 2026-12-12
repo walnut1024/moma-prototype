@@ -46,7 +46,6 @@ function SharedParameters({ t, baseUrl }) {
         </div>
       </dl>
     </div>
-    <p className="call-example-key-hint">{t('在本地设置 API Key')} <code>export MOMA_API_KEY='YOUR_API_KEY'</code></p>
   </section>;
 }
 

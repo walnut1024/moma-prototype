@@ -1,4 +1,5 @@
 import { modelServiceDisplayId } from '../model-identities.mjs';
+import { displayPresetDescription } from '../display-copy.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Typography } from './xa24/HaloUI.jsx';
@@ -111,7 +112,7 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
       setSourceId(id);
       const model = materials.find(item => item.id === id);
       if (!model) return;
-      const info = marketCardFieldValues(model);
+      const info = { ...marketCardFieldValues(model), description: displayPresetDescription(model) };
       const provided = Object.fromEntries(Object.entries(info).filter(([key, value]) =>
         !['name', 'heat', 'features', 'context_length'].includes(key) && (Array.isArray(value) ? value.length : value !== '')));
       setValues(current => ({ ...current, ...provided }));

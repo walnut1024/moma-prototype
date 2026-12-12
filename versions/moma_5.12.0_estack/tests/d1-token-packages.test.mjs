@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { migrateEmptyDatabase, startLocalBackend } from '../database/local-runtime.js';
-import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
-import { canAccessPage, pageFromHash } from '../src/admin-v2/navigation.mjs';
 import { commitAdminState, createAdminSeed, parseAdminState, serializeAdminState } from '../src/admin-v2/store.js';
 import { EMPTY_PACKAGE } from '../src/admin-v2/token-packages.js';
 
@@ -49,23 +47,13 @@ before(async () => {
 }, { timeout: 30000 });
 after(async () => { await local?.runtime.dispose(); });
 
-test('package management routes are in commercial operations and legacy browser records are retained without a local write path', () => {
-  assert.equal(pageFromHash('#/admin-2/package-production?view=new', '运营人员'), 'package-production');
-  assert.equal(canAccessPage('运营人员', 'package-production'), true);
-  assert.equal(canAccessPage('运营人员', 'package-costs'), false);
-  assert.equal(pageFromHash('#/admin-2/package-production?tab=factors', '运营人员'), 'package-production');
-  assert.equal(canAccessPage('运维人员', 'package-production'), false);
-  assert.equal(pageFromHash('#/admin-2/package-data', '运营人员'), 'package-data');
-  assert.equal(canAccessPage('运营人员', 'package-data'), true);
-  assert.equal(canAccessPage('运维人员', 'package-data'), false);
-  assert.deepEqual(adminBreadcrumbs('package-data', new URLSearchParams()), [{ label: '商业运营' }, { label: '套餐数据' }]);
-  assert.deepEqual(adminBreadcrumbs('package-production', new URLSearchParams('view=new')), [
-    { label: '商业运营' }, { label: '套餐管理', href: '#/admin-2/package-production' }, { label: '新建套餐' },
-  ]);
+test('legacy browser packages are retained without a local write path', () => {
   const legacy = { ...createAdminSeed(), tokenPackages: [{ id: 'TP-0001', name: '旧套餐' }] };
   assert.deepEqual(parseAdminState(serializeAdminState(legacy)).tokenPackages, legacy.tokenPackages);
-  assert.throws(() => commitAdminState(legacy, { type: 'tokenPackage', operation: 'save' }), /D1/);
-  assert.throws(() => commitAdminState(legacy, { type: 'add', collection: 'tokenPackageTypes', record: {} }), /D1/);
+  const message = '请在套餐管理中维护套餐';
+  assert.throws(() => commitAdminState(legacy, { type: 'tokenPackage', operation: 'save' }), { message });
+  assert.throws(() => commitAdminState(legacy, { type: 'add', collection: 'tokenPackageTypes', record: {} }), { message });
+  assert.deepEqual(legacy.tokenPackages, [{ id: 'TP-0001', name: '旧套餐' }]);
 });
 
 test('D1 stores shared custom types, package fields and lifecycle changes with role, revision and replay checks', async () => {

@@ -10,10 +10,7 @@ export function initialApplicationData(now = Date.now()) {
   state.initialData = { id: config.id, version: config.version, builtinIds: Object.fromEntries(Object.entries(state).filter(([, value]) => Array.isArray(value)).map(([key, rows]) => [key, rows.map(row => row.id)])), userIds: {} };
   return state;
 }
-export const initialPersonalData = () => structuredClone(config.personal);
-export const initialEnterpriseOrganization = () => structuredClone(config.enterpriseOrganization);
 export const initialTariffDictionary = () => structuredClone(tariffDictionary);
-export const initialOrganizationData = () => structuredClone(config.organization);
 export function trackUserConfiguration(before, after) {
   if (!before.initialData) return;
   const userIds = structuredClone(before.initialData.userIds);

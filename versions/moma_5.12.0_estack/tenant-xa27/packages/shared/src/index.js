@@ -17,7 +17,7 @@ export { default as EncryptUtil } from './utils/encryptUtil.js'
 export { useProxy, useRouter, useRoute } from './utils/vueApis.js'
 // 语言工具层（零 vue-i18n 依赖，双版本安全）：cookie 键经底座契约、初始语言读取链、applyLocale；
 // createI18nKit 为各包实例生成同构工具集（t/getCurrentLocale/setLocale/useLocale，消除两包样板）；
-// 共享 locale 资源与 LangSwitch/EPage 组件按既有深路径模式引入（@moma/shared/src/i18n|components/...）
+// 共享 locale 资源与 LangSwitch 组件按既有深路径模式引入（@moma/shared/src/i18n|components/...）
 export {
   DEFAULT_LOCALE,
   SUPPORTED_LOCALES,

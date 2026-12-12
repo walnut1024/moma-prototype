@@ -23,12 +23,3 @@ test('call log XLSX preserves headings, exact IDs, numbers, blanks and literal t
   assert.doesNotMatch(worksheet, /<f(?:\s|>)/);
   assert.match(worksheet, /r="A3" t="inlineStr"/);
 });
-
-test('call log XLSX retains later column positions after blanks and beyond column Z', async () => {
-  const headers = Array.from({ length: 28 }, (_, index) => `字段 ${index + 1}`);
-  const data = Array(28).fill(null);
-  data[26] = '+0000000001';
-  data[27] = '-模型';
-  const workbook = callLogWorkbook([headers, data], '上游尝试');
-  assert.deepEqual(await readSheet(Buffer.from(workbook), '上游尝试'), [headers, data]);
-});

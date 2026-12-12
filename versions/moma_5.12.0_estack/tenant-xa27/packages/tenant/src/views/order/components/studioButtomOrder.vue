@@ -130,8 +130,8 @@ const onConfirmOrder = () => {
       padding: 0;
     }
   }
-  ::v-deep .haloe-tooltip-popper,
-  ::v-deep .haloe-tooltip-arrow {
+  :deep(.haloe-tooltip-popper),
+  :deep(.haloe-tooltip-arrow) {
     background-color: #fff;
   }
 }

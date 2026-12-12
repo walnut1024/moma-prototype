@@ -56,13 +56,13 @@
   background: var(--xa24-page-bg);
   border-radius: var(--xa24-control-radius);
 }
-.traffic-policy-drawer tbody .traffic-final-cell { background: var(--xa24-primary-soft); }
 .traffic-restore-rates { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-block: 8px; }
 .traffic-rate-dialog, .traffic-policy-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .traffic-rate-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 12px; }
 .traffic-rate-fields .xa24-form-field { margin: 0; }
 .xa28-admin .traffic-rate-dialog .xa24-form-field { gap: 6px; }
-.traffic-policy-drawer .admin-list-toolbar { margin: 0; gap: 12px; }
+.traffic-policy-drawer .traffic-visual-search { display: grid; gap: 6px; }
+.traffic-policy-drawer .traffic-visual-search .admin-list-search { width: 100%; max-width: none; }
 .traffic-policy-account { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
 .traffic-policy-model-picker {
   position: relative;
@@ -71,7 +71,6 @@
   width: min(100%, 420px);
 }
 .traffic-policy-model-picker :is(.haloe-select, .xa24-select-host) { width: 100%; }
-.traffic-policy-drawer .traffic-rate-input { width: 112px; max-width: 100%; text-align: right; }
 
 @media (max-width: 580px) {
   .traffic-default-inline { margin-inline-start: 0; }

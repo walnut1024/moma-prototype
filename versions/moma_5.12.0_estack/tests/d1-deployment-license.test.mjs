@@ -11,7 +11,7 @@ test('tenant management is shared and resource management requires the system ad
   const commercial = deploymentLicense({ MOMA_LICENSE_EDITION: 'commercial' });
   const commercialGroup = adminSections.find(row=>row.id==='commerce');
   const licensedItems = commercialGroup.items.filter(item=>commercialPage(item.children[0][0]));
-  assert.deepEqual(licensedItems.map(row=>row.label), ['模型售卖','计费测试','套餐管理','套餐数据','客户数据','协议管理']);
+  assert.deepEqual(licensedItems.map(row=>row.label), ['模型售卖','计费测试','套餐管理','套餐数据','协议管理']);
   assert(!adminSections.some(row=>row.id==='organization'));
   assert(canAccessPage('平台管理员','projects',commercial));
   assert(canAccessPage('平台管理员','organization-members',internal));
@@ -62,7 +62,7 @@ for (const spec of [
       assert.equal(login.status,200);
       cookie=login.cookie.split(';')[0];
       assert.equal((await request('/model-operations')).status,200);
-      assert.equal((await request('/health')).body.schemaVersion,20);
+      assert.equal((await request('/health')).body.schemaVersion,21);
       assert.equal((await request('/package-management')).status,spec.packages);
       assert.equal((await request('/package-management/commands',{})).body.error.code,'LICENSE_REQUIRED');
       for (const operation of ['startSales', 'pauseSales', 'salesSettings', 'commercialPublish']) {

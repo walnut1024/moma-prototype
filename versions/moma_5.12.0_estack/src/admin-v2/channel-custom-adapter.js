@@ -1,6 +1,5 @@
 export const customTasks = [['text', '文本生成'], ['multimodal', '多模态理解'], ['embedding', '向量'], ['rerank', '重排'],
   ['image', '图片'], ['video', '视频'], ['audio', '语音']];
-export const emptyCustomAdapter = { routes: [], models: null, balance: null };
 const fields = (value, allowed) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => allowed.includes(key));
 const safePath = path => typeof path === 'string' && path.length <= 300 && /^\/[\w./-]+$/.test(path) && !path.includes('//') &&
   !path.split('/').some(part => part === '.' || part === '..');

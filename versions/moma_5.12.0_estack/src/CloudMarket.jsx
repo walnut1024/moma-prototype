@@ -114,7 +114,7 @@ export function MarketAction({ action, market, project, close }) {
             <TextArea id={formId+'-message'} maxLength={2000} rows={4} value={message} disabled={busy} onChange={setMessage}/>
           </label>}
         {error && <Banner type="danger" description={error} />}
-        {result && <div role="status"><p>{result.choices[0].message.content}</p><small>模拟调用 · 请求 ID {result.id}</small></div>}
+        {result && <div role="status"><p>{result.choices[0].message.content}</p><small>测试响应 · 请求 ID {result.id}</small></div>}
       </form>
   </Modal>;
 }

@@ -9,12 +9,6 @@ import { mappingCandidates } from '../src/admin-v2/service-model-mappings.js';
 import { channelFingerprint } from '../src/admin-v2/provider-channels.js';
 import { initialRoutingParameters } from '../src/admin-v2/global-routing-parameters.mjs';
 
-test('fresh routing fields use the LiteLLM 1.110.2 constructor defaults', () => {
-  assert.deepEqual(initialRoutingParameters, {
-    numRetries: 2, retryAfter: 0, timeout: 6000, allowedFails: 3, cooldownTime: 5, max_fallbacks: 5,
-  });
-});
-
 test('new model services share D1, protect imported records, and inherit the persisted global route strategy', async t => {
   const origin = 'https://example.test';
   const endpoint = '/model-services-new';
@@ -56,9 +50,11 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.equal((await run(imported, observer)).status, 403);
   assert.equal((await request(endpoint, { cookie: inApp, body: imported, site: 'https://other.test' })).status, 403);
   assert.equal((await run({ ...imported, row: { ...model, callId: 'invalid call id ' } })).status, 400);
-  assert.deepEqual((await request(endpoint, { cookie: chrome })).data, {
-    defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [],
-  });
+  const empty = (await request(endpoint, { cookie: chrome })).data;
+  assert.deepEqual(empty, { defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [] });
+  assert.deepEqual(initialRoutingParameters, {
+    numRetries: 2, retryAfter: 0, timeout: 6000, allowedFails: 3, cooldownTime: 5, max_fallbacks: 5,
+  }, 'unconfigured failover values are display defaults only');
 
   assert.equal((await run(command('import', { ...model, priorityGroups: [0.5] }))).status, 400);
   assert.equal((await run(command('import', { ...model, priorityGroups: [2, 2] }))).status, 400);
@@ -71,7 +67,8 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.deepEqual((await request(endpoint, { cookie: chrome })).data.rows, [first.data.row]);
   assert.deepEqual((await run(imported)).data, first.data);
   assert.deepEqual((await request('/operations/' + imported.operationId, { cookie: inApp })).data, first.data);
-  assert.equal((await run(command('save', { ...model, channels: [], id: resourceId('model-service') }))).data.error.code, 'DUPLICATE_CALL_ID');
+  assert.equal((await run(command('save', { ...model, protocols: ['openai'], channels: [], id: resourceId('model-service') }))).data.error.code, 'DUPLICATE_CALL_ID');
+  assert.equal((await run(command('save', { ...model, protocols: ['openai'] }, 1))).status, 400);
   const invalidListing = await run(command('save', { ...model, listed: true }, 1));
   assert.equal(invalidListing.status, 400);
 
@@ -120,7 +117,7 @@ test('new model services share D1, protect imported records, and inherit the per
     defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [model.id],
   });
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE entity_type='new-model-service'").first('n'), 5);
-  assert.equal((await request('/health')).data.schemaVersion, 20);
+  assert.equal((await request('/health')).data.schemaVersion, 21);
 
   const materialId = 'template-glm-5.3';
   const workspace = await request('/model-operations', { cookie: chrome });
@@ -129,11 +126,25 @@ test('new model services share D1, protect imported records, and inherit the per
     .filter(candidate => !candidate.reason);
   assert.ok(candidates.length >= 2);
   const service = { id: resourceId('model-service'), name: 'GLM 新模型服务', callId: 'glm-test-new-service',
-    type: 'text', listed: false, channels: [] };
-  const created = await run(command('save', service));
+    type: 'text', protocols: ['openai'], listed: false, channels: [] };
+  for (const [protocols, message] of [
+    [undefined, /至少一种对外协议/], [[], /至少一种对外协议/], ['openai', /匹配的对外协议/],
+    [['openai', 'openai'], /匹配的对外协议/], [['custom-protocol'], /匹配的对外协议/], [['openai-embeddings'], /匹配的对外协议/],
+  ]) {
+    const invalid = command('save', { ...service, protocols });
+    const rejected = await run(invalid);
+    assert.equal(rejected.status, 400, JSON.stringify(rejected.data));
+    assert.match(rejected.data.error.message, message);
+    assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM operations WHERE id=?').bind(invalid.operationId).first('n'), 0);
+  }
+  const create = command('save', service);
+  const created = await run(create);
   assert.equal(created.status, 200, JSON.stringify(created.data));
   assert.deepEqual(created.data.row.channels, []);
+  assert.deepEqual(created.data.row.protocols, service.protocols);
   assert.equal(created.data.row.routingCustom, false);
+  const audit = await db.prepare('SELECT diff_json FROM audit_events WHERE operation_id=?').bind(create.operationId).first('diff_json');
+  assert.deepEqual(JSON.parse(audit).protocols, service.protocols);
 
   const channels = candidates.slice(0, 2).map((candidate, index) => ({
     id: resourceId('service-channel'), channelId: candidate.id, fingerprint: channelFingerprint(candidate),
@@ -143,20 +154,61 @@ test('new model services share D1, protect imported records, and inherit the per
   const update = { ...created.data.row, channels, priorityGroups: [0, 2] };
   assert.equal((await run(command('save', { ...update, channels: [channels[0], channels[0]] }, 1))).status, 400);
   assert.equal((await run(command('save', { ...update, channels: [{ ...channels[0], fingerprint: 'stale' }] }, 1))).status, 400);
-  const linked = await run(command('save', update, 1));
+  const immutable = await run(command('save', { ...update, protocols: ['anthropic'] }, 1));
+  assert.equal(immutable.status, 400, JSON.stringify(immutable.data));
+  assert.match(immutable.data.error.message, /协议创建后不可修改/);
+  const linked = await run(command('save', { ...update, protocols: undefined }, 1));
   assert.equal(linked.status, 200, JSON.stringify(linked.data));
   assert.deepEqual(linked.data.row.channels, channels);
   assert.deepEqual(linked.data.row.priorityGroups, [0, 2]);
   assert.equal(Object.hasOwn(linked.data.row, 'modelId'), false);
   const reloaded = (await request(endpoint, { cookie: inApp })).data.rows.find(row => row.id === service.id);
   assert.deepEqual(reloaded.channels, channels);
+  assert.deepEqual(reloaded.protocols, service.protocols);
   const started = await run(command('save', { ...reloaded, listed: true }, reloaded.revision));
   assert.equal(started.status, 200, JSON.stringify(started.data));
   assert.equal(Object.hasOwn(started.data.row, 'modelId'), false);
   assert.equal(started.data.row.listed, true);
+  const incompatibleTypeEdit = await run(command('save', { ...started.data.row, type: 'multimodal' }, started.data.row.revision));
+  assert.equal(incompatibleTypeEdit.status, 400, JSON.stringify(incompatibleTypeEdit.data));
+  assert.match(incompatibleTypeEdit.data.error.message, /与服务协议不匹配/);
   const referenced = await run(command('save', { ...started.data.row, modelId: materialId }, started.data.row.revision));
   assert.equal(referenced.status, 400, JSON.stringify(referenced.data));
   assert.match(referenced.data.error.message, /只关联上游模型/);
+
+  await t.test('available upstreams must match the selected protocols and cover each one before starting', async () => {
+    const chatAndMessages = channels.find(channel => channel.channelId === 'showcase-association-moma-self-glm-5.3');
+    const chatOnly = channels.find(channel => channel.channelId === 'showcase-association-moma-resale-glm-5.3');
+    assert.ok(chatAndMessages && chatOnly);
+    const draft = (callId, protocols, type = 'text') => (
+      { ...service, id: resourceId('model-service'), callId, protocols, type }
+    );
+    const configure = (row, patch) => run(command('save', { ...row, ...patch }, row.revision));
+    const anthropic = await run(command('save', draft('requires-anthropic', ['anthropic'])));
+    assert.equal(anthropic.status, 200, JSON.stringify(anthropic.data));
+    const wrongProtocol = await configure(anthropic.data.row, { channels: [chatOnly] });
+    assert.equal(wrongProtocol.status, 400, JSON.stringify(wrongProtocol.data));
+    assert.match(wrongProtocol.data.error.message, /与服务协议不匹配/);
+    const multimodal = await run(command('save', draft('requires-multimodal', ['openai'], 'multimodal')));
+    assert.equal(multimodal.status, 200, JSON.stringify(multimodal.data));
+    const wrongType = await configure(multimodal.data.row, { channels: [channels[0]] });
+    assert.equal(wrongType.status, 400, JSON.stringify(wrongType.data));
+    assert.match(wrongType.data.error.message, /与服务协议不匹配/);
+    const multiple = await run(command('save', draft('requires-both-protocols', ['openai', 'anthropic'])));
+    assert.equal(multiple.status, 200, JSON.stringify(multiple.data));
+    const partial = await configure(multiple.data.row, { channels: [chatOnly] });
+    assert.equal(partial.status, 200, JSON.stringify(partial.data));
+    const blocked = await configure(partial.data.row, { listed: true });
+    assert.equal(blocked.status, 400, JSON.stringify(blocked.data));
+    assert.match(blocked.data.error.message, /每种服务协议/);
+    assert.equal((await request(endpoint, { cookie: chrome })).data.rows.find(row => row.id === multiple.data.row.id).listed, false);
+    const activated = await configure(partial.data.row, { channels: [chatOnly, chatAndMessages], listed: true });
+    assert.equal(activated.status, 200, JSON.stringify(activated.data));
+    const disabled = await configure(activated.data.row, { channels: [chatOnly, { ...chatAndMessages, enabled: false }] });
+    assert.equal(disabled.status, 400, JSON.stringify(disabled.data));
+    assert.match(disabled.data.error.message, /每种服务协议/);
+    assert.deepEqual((await request(endpoint, { cookie: chrome })).data.rows.find(row => row.id === multiple.data.row.id), activated.data.row);
+  });
 
   await initializeApplication(db);
   const saveGlobal = async values => {

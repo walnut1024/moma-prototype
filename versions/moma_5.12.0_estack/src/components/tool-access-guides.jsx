@@ -108,7 +108,7 @@ export const toolGuides = [
     keywords: "Claude Code 编程 代理 路由 协议转换 coding programming proxy routing",
     zh: { description: "管理 Claude Code 的模型配置", intro: "以 Claude Code 为例，完整配置 MoMA 的供应商、认证、模型映射与本地路由。", url: "https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md",
       steps: <>
-        <p className="hint">操作界面已按本机 CC Switch <b>4.0.21</b> 核对。中文 / 英文按钮名称同时列出，便于对照。</p>
+        <p className="hint">以下以 CC Switch <b>4.0.21</b> 为例。</p>
         <div className="route"><strong>Claude Code</strong><span>→ Anthropic 请求 →</span><strong>CC Switch 本地路由</strong><span>→ OpenAI Chat →</span><strong>MoMA</strong>
         </div>
         <ol className="steps">
@@ -191,7 +191,7 @@ export const toolGuides = [
             </div>
             <p><b>Display name / 显示名称</b> 可填 <code>{modelName}</code>，仅影响 <code>/model</code> 菜单显示，不能代替实际请求模型。<b>Declare 1M</b> 首次接入先不勾选，确认模型和平台链路真实支持后再设置。</p>
             <p className="hint">手动填写即可，无需点击 Fetch Models。模型名保留调用名中的前缀（如有）；这里不填写 Claude 官方模型名或 <code>mod-…</code> 资源编号。</p>
-            <div className="callout">只填默认模型仍不完整：本机版本明确提示，Haiku 为空时后台任务可能直接发送原始 Claude 模型名，导致主对话正常但后台任务报错。</div>
+            <div className="callout">请同时设置默认模型和 Haiku。Haiku 留空时，后台任务可能会发送原始 Claude 模型名，导致主对话正常但后台任务失败。</div>
           </li>
           <li>
             <h4>保存供应商，启动路由并选中平台</h4>
@@ -268,7 +268,7 @@ export const toolGuides = [
             <p>检查实际模型及平台对 tools、tool_calls、流式输出和上下文的支持，并查看失败请求的具体参数。按平台错误信息调整能力选项；不要仅凭客户端模型名称或 1M 勾选框判断实际能力。</p>
           </details>
         </div>
-        <p className="hint">依据 <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md" target="_blank" rel="noopener noreferrer">供应商配置说明 ↗</a> 与 <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/4-proxy/4.1-service.md" target="_blank" rel="noopener noreferrer">本地路由说明 ↗</a>，并核对本机实际界面。按钮位置可能随版本变化。</p>
+        <p className="hint">详见 <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md" target="_blank" rel="noopener noreferrer">供应商配置说明 ↗</a> 与 <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/4-proxy/4.1-service.md" target="_blank" rel="noopener noreferrer">本地路由说明 ↗</a>。按钮位置可能因版本而异。</p>
       </>,
     },
     en: { description: "Claude Code model configuration", intro: "Use CC Switch local routing to send Claude Code requests to the platform.", url: "https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md",
@@ -433,7 +433,7 @@ export const toolGuides = [
             <p>Check model and platform support for tools, tool_calls, streaming, and context length. Inspect the parameters of the failed request and adjust capability settings based on the platform error. The display name and Declare 1M setting do not establish actual model capabilities.</p>
           </details>
         </div>
-        <p className="hint">See the <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md" target="_blank" rel="noopener noreferrer">provider settings guide ↗</a> and the <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/4-proxy/4.1-service.md" target="_blank" rel="noopener noreferrer">local routing guide ↗</a>. The steps were checked against the local client. Button locations can vary by version.</p>
+        <p className="hint">See the <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/2-providers/2.1-add.md" target="_blank" rel="noopener noreferrer">provider settings guide ↗</a> and the <a href="https://github.com/farion1231/cc-switch/blob/v4.0.21/docs/user-manual/zh/4-proxy/4.1-service.md" target="_blank" rel="noopener noreferrer">local routing guide ↗</a>. Button locations can vary by version.</p>
       </>,
     },
   },
@@ -502,7 +502,7 @@ export const toolGuides = [
   {
     id: "dsh", name: "DeepSeek Harness", mark: "D",
     keywords: "DSH 开源 智能体 编程 coding programming agent",
-    zh: { description: "配置开源智能体的模型服务", intro: "根据本机 DSH 实际界面，将MoMA添加为自定义模型服务。", url: "https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/providers.zh.md",
+    zh: { description: "配置开源智能体的模型服务", intro: "在 DSH 的模型设置中，将 MoMA 添加为自定义模型服务。", url: "https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/providers.zh.md",
       steps: <>
         <ol className="steps">
           <li>
@@ -526,7 +526,7 @@ export const toolGuides = [
           <li>
             <h4>手动添加模型</h4>
             <p>在 <b>Models</b> 区域点击 <b>+ Add model</b>：左侧 <b>Model ID</b> 填 <code>{modelId}</code>，右侧 <b>Display name</b> 可填 <code>{modelName}</code>。请保留模型 ID 的服务商前缀。</p>
-            <p>无需点击 <b>Fetch available models</b>。此教程仅依赖已明确提供的 Chat Completions 接口，模型列表手动添加即可。</p>
+            <p>无需点击 <b>Fetch available models</b>。使用 Chat Completions 接口时，可手动添加模型。</p>
             <p className="hint">模型行右侧的 <b>Model options</b> 可设置上下文、输出长度等参数，按已开通模型的能力填写。</p>
           </li>
           <li>
@@ -614,7 +614,7 @@ export const toolGuides = [
               <div className="form-row"><span>分组</span><div className="form-value">MoMA（如有此项，可选填）</div></div>
             </div>
             <p className="hint">模型 ID 对应实际请求中的 <code>model</code> 值。请按调用示例原样填写，包括大小写和前缀。显示名称仅用于列表展示，<code>mod-…</code> 是资源编号。</p>
-            <p>无需点击「获取模型列表」：平台在本指南中已明确提供的是聊天接口，不能假定支持 <code>/v1/models</code>。保存后，确认模型已加入该服务商的模型列表。</p>
+            <p>如果客户端无法通过 <code>/v1/models</code> 获取模型列表，可手动添加模型。保存后，确认模型已加入该服务商的模型列表。</p>
           </li>
           <li>
             <h4>启用服务商并检测连接</h4>
@@ -648,7 +648,7 @@ export const toolGuides = [
             <p>本接入仅确认 Chat Completions 配置方法。知识库通常还需嵌入等接口，图片输入、工具调用也取决于实际能力；不要将聊天模型配置为嵌入或图像生成模型。</p>
           </details>
         </div>
-        <p className="hint">配置依据 <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/providers/zi-ding-yi-fu-wu-shang.md" target="_blank" rel="noopener noreferrer">官方自定义服务商指南 ↗</a> 和 <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/settings/providers.md" target="_blank" rel="noopener noreferrer">模型服务设置说明 ↗</a>，核对日期：2026-11-01。客户端界面可能随版本变化。</p>
+        <p className="hint">详见 <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/providers/zi-ding-yi-fu-wu-shang.md" target="_blank" rel="noopener noreferrer">官方自定义服务商指南 ↗</a> 和 <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/settings/providers.md" target="_blank" rel="noopener noreferrer">模型服务设置说明 ↗</a>。客户端界面可能因版本而异。</p>
       </>,
     },
     en: { description: "Chat with models on desktop", intro: "Add the platform as a custom provider in Cherry Studio and select a model in Chat.", url: "https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/providers/zi-ding-yi-fu-wu-shang.md",
@@ -689,7 +689,7 @@ export const toolGuides = [
               <div className="form-row"><span>Group</span><div className="form-value">MoMA (optional, if available)</div></div>
             </div>
             <p className="hint">The model ID sets the <code>model</code> value in requests. Keep its capitalization and any prefix. The display name only appears in the list. Do not use it or a <code>mod-…</code> resource ID as the model ID.</p>
-            <p>Skip the option to fetch the model list. This guide uses the Chat Completions endpoint. Support for <code>/v1/models</code> is unconfirmed. Save the model and check that it appears under the provider.</p>
+            <p>If the client cannot retrieve the model list from <code>/v1/models</code>, add the model manually. Save the model and check that it appears under the provider.</p>
           </li>
           <li>
             <h4>Enable the provider and check the connection</h4>
@@ -723,7 +723,7 @@ export const toolGuides = [
             <p>This setup uses Chat Completions. Knowledge bases often need an embeddings endpoint. Image input and tool calling depend on model and platform support. Do not set the chat model as an embedding or image generation model.</p>
           </details>
         </div>
-        <p className="hint">See the <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/providers/zi-ding-yi-fu-wu-shang.md" target="_blank" rel="noopener noreferrer">custom provider guide ↗</a> and <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/settings/providers.md" target="_blank" rel="noopener noreferrer">model services settings ↗</a>. Checked on 2026-11-01. The interface can vary by version.</p>
+        <p className="hint">See the <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/providers/zi-ding-yi-fu-wu-shang.md" target="_blank" rel="noopener noreferrer">custom provider guide ↗</a> and <a href="https://github.com/CherryHQ/cherry-studio-docs/blob/main/pre-basic/settings/providers.md" target="_blank" rel="noopener noreferrer">model services settings ↗</a>. The interface can vary by version.</p>
       </>,
     },
   },

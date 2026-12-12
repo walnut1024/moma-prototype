@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AutoComplete, Banner, Button, Card, Checkbox, Empty, Input, InputNumber, RadioGroup, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Cascader } from './xa24/HaloUI.jsx';
 import { Dropdown } from './xa24/HaloUI.jsx';
-import { IconArrowDown, IconArrowUp, IconDelete, IconDownload, IconLayers, IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
+import { XaCopyId } from './xa24/HaloComponents.jsx';
+import { cacheMonitoringSamples, monitoringRoute } from './standalone-monitoring.mjs';
+import { IconActivity, IconArrowDown, IconArrowUp, IconDelete, IconDownload, IconLayers, IconPlus, IconSearch, IconServerStroked, IconSetting } from './xa24/HaloIcons.jsx';
 import { DEFAULT_SCHEMA, dump, JSON_SCHEMA, load } from 'js-yaml';
 import AdminDescriptions from './AdminDescriptions';
 import AdminActionMenu from './AdminActionMenu';
@@ -381,7 +383,7 @@ function SourceDrawer({ pageId, page, commit, busy, onClose, t }) {
           {showRefresh && <Button disabled={!sameUrl || pending} loading={operation === 'refresh'} onClick={check}>{t('立即更新')}</Button>}
           {official && customUrl && <Button disabled={pending} onClick={() => update({ url: officialCatalogueUrl, content: '' })}>{t('重置为官方来源')}</Button>}</Space>
         {official && <Space wrap>
-          <Tooltip content={t('更新间隔保存在原型设置中。目录通过手动同步检查。')}>
+          <Tooltip content={t('设置更新间隔后，仍需手动检查目录更新。')}>
             <Checkbox disabled={pending} checked={hours > 0} onChange={event => update({ [intervalKey]: event.target.checked ? 12 : 0 })}>{t('自动更新')}</Checkbox>
           </Tooltip>
           {hours !== 0 && <InputNumber aria-label={t('更新间隔（小时）')} disabled={pending} min={1} max={168} step={1} suffix={t('小时')} value={hours}
@@ -462,11 +464,16 @@ function CatalogueCard({ row, navigate, t, listQuery, writable, busy }) {
   </Card>;
 }
 
-function ModelFacts({ row, records, fields }) {
-  return <AdminDescriptions data={fields.map(field => {
+function ModelFacts({ row, records, fields, compact = false }) {
+  return <AdminDescriptions style={compact ? {
+    gridTemplateColumns:'var(--report-fact-columns, minmax(0, 1fr))',
+    gap:'8px 16px',
+  } : undefined} data={fields.map(field => {
     const value = field.format ? field.format(row[field.key], row, records) : row[field.key];
     const label = Array.isArray(value) ? value.join('、') : typeof value === 'boolean' ? value ? '是' : '否' : value;
-    return { key: field.label, value: field.status ? <AdminStatus value={label}/> : hasValue(label) ? String(label) : '—' };
+    return { key: field.label, value: field.status ? <AdminStatus value={label}/> : hasValue(label) ? String(label) : '—',
+      ...(compact && { style:{ gridTemplateColumns:'max-content minmax(0, 1fr)', gap:6, alignItems:'baseline' }, keyStyle:{ fontSize:12 } }),
+    };
   })}/>;
 }
 
@@ -507,44 +514,97 @@ function BenchmarkCompare({ selectedRows, ...props }) {
   </>;
 }
 
-function BenchmarkDetail({ row, records, page, panel, openDetail, renderActions, navigate, standalone, ...props }) {
+function BenchmarkDetail({ row, records, page, panel, openDetail, renderActions, navigate, standalone, t, ...props }) {
   const [tab, setTab] = useState('summary');
   const [logs, setLogs] = useState(false);
+  const [configurationOpen, setConfigurationOpen] = useState(false);
+  const configurationId = useId();
   const reports = records[benchmarkPage] || [];
   const logView = <LogView entries={benchmarkLog(row)} name="基准测试日志" filename={`${row.id}.log`}/>;
   const select = value => { const selected = reports.find(item => item.id === value); if (selected) openDetail(selected); };
   if (panel === 'logs') return logView;
   const regularFields = page.detail.filter(field => !['resultRate', 'throughput', 'ttft', 'tpot', 'resultSource', 'completed'].includes(field.key));
   const extraFields = page.fields.filter(field => !regularFields.some(item => item.key === field.key) && field.type !== 'benchmarkStages' && (!field.visible || field.visible(row)));
-  return <Space vertical align="start" style={{ width: '100%' }}>
+  const summaryFields = page.detail.filter(field => ['targetId', 'profile', 'dataset', 'loadType', 'load', 'createdAt'].includes(field.key));
+  const completed = row.status === '已完成';
+  const notices = {
+    '排队中': '测试排队中，等待可用执行环境。',
+    '运行中': '测试正在运行，完成后显示结果。',
+    '已停止': '测试已停止，配置仍可查看。',
+    '失败': row.runEvents?.at(-1)?.message || '测试失败，请查看日志。',
+  };
+  const notice = notices[row.status];
+  const loadUnit = row.loadType === '并发数' ? t(' 并发', ' concurrent') : ' req/s';
+  const hasRecommendation = row.benchmarkRecommendedLoad != null;
+  return <div className="benchmark-report">
     {standalone && <ModelOperationProgress {...props}/>}
-    <Space wrap>
-      <Select value={row.id} aria-label="切换基准测试" filter optionList={reports.map(item => ({ label: item.name, value: item.id }))} onChange={select}/>
-      <AdminStatus value={row.status}/>
-      {renderActions(row, { panelActions: { logs: () => setLogs(true) } })}
-      <Button theme="borderless" onClick={() => navigate(benchmarkPage)}>全部测试</Button>
-    </Space>
-    <Tabs activeKey={tab} onChange={setTab} style={{ width: '100%' }}>
-      <Tabs.TabPane itemKey="summary" tab="概览">
-        {row.status === '已完成' ? <>
-          <div className="infra-card-grid">{benchmarkMetrics.map(metric => <Card key={metric.key} title={metric.label}>
-            <Title heading={4}>{fmtUnit(row[metric.key], metric.unit)}</Title></Card>)}</div>
-          <ModelFacts row={row} records={records} fields={page.detail.filter(item => ['requests', 'completed', 'latencySlo', 'resultSource', 'description'].includes(item.key))}/>
-          <BenchmarkStageInspector key={row.id} row={row}/>
-        </> : <Empty description={row.status === '运行中' ? '测试正在运行，完成后显示结果。' : '当前测试无结果。'}/>}
-      </Tabs.TabPane>
-      <Tabs.TabPane itemKey="configuration" tab="配置">
-        <ModelFacts row={row} records={records} fields={[...regularFields, ...extraFields]}/>
-        <BenchmarkAdvancedFacts row={row}/>
-        {row.stages?.length > 0 && <AdminTable rowKey="index" pagination={false} dataSource={row.stages.map((stage, index) => ({ ...stage, index: index + 1 }))}
-          columns={[{ title: '阶段', dataIndex: 'index' }, { title: '负载', dataIndex: 'load' }, { title: '请求数', dataIndex: 'requests' }, { title: '时长（秒）', dataIndex: 'duration' }]}/>}
-      </Tabs.TabPane>
-      <Tabs.TabPane itemKey="environment" tab="运行环境">
-        <BenchmarkExecutionEnvironment key={row.id} row={row} records={records}/>
-      </Tabs.TabPane>
-    </Tabs>
+    <div className="benchmark-report-toolbar">
+      <div className="benchmark-report-identity">
+        <Select value={row.id} aria-label={t('切换基准测试')} className="benchmark-report-switch"
+          filter optionList={reports.map(item => ({ label: item.name, value: item.id }))} onChange={select}/>
+        <AdminStatus value={row.status}/>
+      </div>
+      <div className="benchmark-report-actions">
+        <Button type="primary" theme={configurationOpen ? 'solid' : 'light'} aria-expanded={configurationOpen}
+          aria-controls={configurationOpen ? configurationId : undefined} onClick={() => setConfigurationOpen(open => !open)}>
+          {t('查看配置', 'View configuration')}
+        </Button>
+        {renderActions(row, { panelActions: { logs: () => setLogs(true) } })}
+        <Button theme="borderless" onClick={() => navigate(benchmarkPage)}>{t('全部测试')}</Button>
+      </div>
+    </div>
+    <div className="benchmark-report-layout" data-configured={configurationOpen}>
+      {configurationOpen && <aside className="benchmark-report-configuration" id={configurationId} aria-label={t('测试配置', 'Test configuration')}>
+        <h2>{t('测试配置', 'Test configuration')}</h2>
+        <ModelFacts row={row} records={records} fields={summaryFields} compact/>
+      </aside>}
+      <div className="benchmark-report-main">
+        <Tabs activeKey={tab} onChange={setTab} className="benchmark-report-tabs">
+          <Tabs.TabPane itemKey="summary" tab={<span className="benchmark-report-tab-label"><IconActivity aria-hidden="true"/>{t('摘要', 'Summary')}</span>}>
+            <div className="benchmark-report-body">
+              {notice && <Banner type={row.status === '失败' ? 'danger' : 'info'} closeIcon={null} description={t(notice)}/>}
+              <div className="benchmark-report-meta"><ModelFacts row={row} records={records} fields={summaryFields} compact/></div>
+              {completed ? <>
+                <section className="benchmark-report-highlight" aria-label={t('测试结果', 'Test results')}>
+                  <div className="benchmark-report-primary">
+                    <span>{t(hasRecommendation ? '推荐负载' : '输出吞吐量')}</span>
+                    <strong>{hasRecommendation ? fmtUnit(row.benchmarkRecommendedLoad, loadUnit) : fmtUnit(row.throughput, ' Token/s')}</strong>
+                    {row.benchmarkPeakThroughput != null && <Tag color="green">
+                      {t('总吞吐峰值')} {fmtUnit(row.benchmarkPeakThroughput, ' Token/s')}
+                    </Tag>}
+                  </div>
+                  <dl>{benchmarkMetrics.filter(metric => hasRecommendation || metric.key !== 'throughput').map(metric => <div key={metric.key}>
+                    <dt>{t(metric.label)}</dt><dd>{fmtUnit(row[metric.key], metric.unit)}</dd>
+                  </div>)}</dl>
+                </section>
+                <div className="benchmark-report-meta">
+                  <ModelFacts row={row} records={records} fields={page.detail.filter(item => ['requests', 'completed', 'latencySlo', 'resultSource', 'description'].includes(item.key))} compact/>
+                </div>
+                <BenchmarkStageInspector key={row.id} row={row}/>
+              </> : !notice && <Empty description={t('当前测试无结果。', 'No results for this test.')}/>}
+            </div>
+          </Tabs.TabPane>
+          <Tabs.TabPane itemKey="configuration" tab={<span className="benchmark-report-tab-label"><IconSetting aria-hidden="true"/>{t('测试配置', 'Test configuration')}</span>}>
+            <div className="benchmark-report-body">
+              <ModelFacts row={row} records={records} fields={[...regularFields, ...extraFields]}/>
+              <BenchmarkAdvancedFacts row={row}/>
+              {row.stages?.length > 0 && <AdminTable rowKey="index" pagination={false} dataSource={row.stages.map((stage, index) => ({ ...stage, index: index + 1 }))}
+                columns={[{ title: '阶段', dataIndex: 'index' }, { title: '负载', dataIndex: 'load' }, { title: '请求数', dataIndex: 'requests' }, { title: '时长（秒）', dataIndex: 'duration' }]}/>}
+            </div>
+          </Tabs.TabPane>
+          <Tabs.TabPane itemKey="environment" tab={<span className="benchmark-report-tab-label"><IconServerStroked aria-hidden="true"/>{t('环境', 'Environment')}</span>}>
+            <div className="benchmark-report-body"><BenchmarkExecutionEnvironment key={row.id} row={row} records={records}/></div>
+          </Tabs.TabPane>
+        </Tabs>
+      </div>
+    </div>
     {logs && <AdminSideSheet title="查看基准测试日志" visible width="min(720px, 100vw)" onCancel={() => setLogs(false)} closeOnEsc>{logView}</AdminSideSheet>}
-  </Space>;
+  </div>;
+}
+
+function cacheProviderIcon(provider) {
+  return provider?.name === 'LMCache' ? import.meta.env.BASE_URL + 'assets/cache-providers/lmcache-appicon.svg'
+    : catalogueIconSource(provider?.icon, import.meta.env.BASE_URL);
 }
 
 function CacheHeader(props) {
@@ -571,7 +631,7 @@ function CacheHeader(props) {
       onClick={() => { setSaved(null); setPick(true); }}>添加缓存服务</Button>
     {pick && <AdminSideSheet title="选择缓存提供方" visible closeOnEsc width="min(760px, 100vw)" onCancel={() => { setSaved(null); setPick(false); }}>
       <div className="infra-card-grid">{available.map(provider => {
-        const icon = catalogueIconSource(provider.icon,import.meta.env.BASE_URL);
+        const icon = cacheProviderIcon(provider);
         const source = { built_in:'内置',partner:'合作伙伴',community:'社区' }[provider.source];
         const reason = provider.unavailableReason || (provider.unavailable ? '此提供方暂不可用' : '');
         return <Card key={provider.name} title={<Space wrap>
@@ -617,7 +677,7 @@ function CacheStatusCell({ row }) {
 
 function CacheProviderCell({ row }) {
   const provider = activeCacheProvider(row.provider);
-  const icon = catalogueIconSource(provider?.icon, import.meta.env.BASE_URL);
+  const icon = cacheProviderIcon(provider);
   return <Space spacing={8}>{icon && <img src={icon} alt="" width={16} height={16}/>}{provider?.displayName || row.provider}</Space>;
 }
 
@@ -672,15 +732,6 @@ function CacheRows({ row, records, commit, busy, writable }) {
   </>;
 }
 
-const cacheDemoSamples = {
-  'cache-nanjing': [
-    { at: '2026-11-26T18:25:00+08:00', worker: 'worker-nj-a-01', hit: 63.1, occupancy: 41, reads: 329.4, writes: 211.5 },
-    { at: '2026-11-26T18:30:00+08:00', worker: 'worker-nj-a-01', hit: 66.4, occupancy: 43, reads: 349.2, writes: 202.8 },
-    { at: '2026-11-26T18:35:00+08:00', worker: 'worker-nj-a-01', hit: 64.8, occupancy: 44, reads: 381.8, writes: 213 },
-    { at: '2026-11-26T18:40:00+08:00', worker: 'worker-nj-a-02', hit: 65.2, occupancy: 37, reads: 317, writes: 205.2 },
-  ],
-  'cache-suzhou': [{ at: '2026-11-26T18:40:00+08:00', worker: 'external', hit: 69, occupancy: 62, reads: 403, writes: 277 }],
-};
 const cacheMetrics = [
   { label: '命中率', key: 'hit', unit: '%', summary: '命中率' },
   { label: '查询流量', key: 'lookups', unit: ' tokens/s', total: true },
@@ -696,7 +747,7 @@ function CacheMonitor({ row, records, anchor }) {
   const [display, setDisplay] = useState('aggregate');
   const instances = cacheInstances(row, records);
   const workerNames = new Map(instances.map(item => [item.id, item.name]));
-  const observations = (row.metrics || cacheDemoSamples[row.id] || []).filter(sample => Number.isFinite(Date.parse(sample.at)));
+  const observations = cacheMonitoringSamples(row);
   const available = observations.filter(sample => !nodes.length || nodes.includes(sample.worker));
   const max = Math.max(...observations.map(sample => Date.parse(sample.at)));
   const samples = available.filter(sample => Number.isFinite(Date.parse(sample.at)) && max - Date.parse(sample.at) <= Number(range) * 60000);
@@ -781,7 +832,7 @@ function CacheAttachedModels({ row, records }) {
   </section>;
 }
 
-function CacheDetail({ row, records, panel, openDetail, ...props }) {
+function CacheDetail({ row, records, panel, openDetail, navigate, ...props }) {
   const [logs, setLogs] = useState(false);
   const monitorRef = useRef(null);
   useEffect(() => {
@@ -790,6 +841,7 @@ function CacheDetail({ row, records, panel, openDetail, ...props }) {
   const events = row.cacheEvents || (row.checkResult ? [{ at: row.updatedAt || row.createdAt, message: row.checkResult }] : []);
   if (panel === 'logs') return <LogView entries={events} name="缓存服务日志" filename={`cache-${row.id}.log`}/>;
   const provider = activeCacheProvider(row.provider);
+  const providerIcon = cacheProviderIcon(provider);
   const cluster = records.clusters.find(item => item.id === row.clusterId);
   const node = records['ops-nodes']?.find(item => item.id === row.workerId);
   const selector = labelPairs(row.selector).map(([key, value]) => `${key}=${value}`).join(', ');
@@ -810,9 +862,14 @@ function CacheDetail({ row, records, panel, openDetail, ...props }) {
         if (target) openDetail(target);
       }}/>
       </div>
-      <Card title={<Space wrap>{row.name}<CacheStatusCell row={row}/>
+      <Card title={<Space wrap>
+        {providerIcon && <img className="infra-cache-provider-icon" src={providerIcon} alt="" width="40" height="40"/>}
+        {row.name}<CacheStatusCell row={row}/>
         {validateSourceUrl(row.managementUrl) && <Typography.Text link={{ href: row.managementUrl, target: '_blank', rel: 'noopener noreferrer' }}>管理界面</Typography.Text>}
-      </Space>} headerExtraContent={<Button disabled={!cacheServiceLogAvailable(row)} onClick={() => setLogs(true)}>查看日志</Button>}>
+      </Space>} headerExtraContent={<Space wrap>
+        <Button onClick={() => navigate(monitoringRoute('cache', { clusterId: row.clusterId, cacheId: row.id }))}>监控</Button>
+        <Button disabled={!cacheServiceLogAvailable(row)} onClick={() => setLogs(true)}>查看日志</Button>
+      </Space>}>
         <AdminDescriptions data={facts.map(({ label, value }) => ({ key: label, value }))}/>
       </Card>
     </section>
@@ -827,12 +884,12 @@ function CacheDetail({ row, records, panel, openDetail, ...props }) {
 function FilesHeader({ openEditor, selectedRows, clearSelection, ...props }) {
   const [batch, setBatch] = useState(null);
   const menu = sourceLabels.map(source => <Dropdown.Item key={source} onClick={() => openEditor({ preset: { source } })}>{source}</Dropdown.Item>);
-  return <Space wrap>
+  return <Space wrap spacing={12}>
     <Dropdown trigger="click" render={<Dropdown.Menu>{menu}</Dropdown.Menu>} clickToHide>
       <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!props.writable || props.busy}
         aria-label="添加模型文件">添加模型文件</Button>
     </Dropdown>
-    <Button type="danger" theme={'solid'} icon={<IconDelete aria-hidden="true"/>}
+    <Button className="infra-file-remove" type="danger" theme="solid" icon={<IconDelete aria-hidden="true"/>}
       disabled={!props.writable || !selectedRows.length || props.busy}
       onClick={() => setBatch(selectedRows)}>删除{selectedRows.length > 0 && `（${selectedRows.length}）`}</Button>
     {batch && <RemoveFiles {...props} rows={batch} onClose={() => setBatch(null)} onRemoved={clearSelection}/>}
@@ -1025,22 +1082,27 @@ function RemoveFiles({ rows, records, page, commit, busy, onClose, onRemoved, em
 }
 
 function FileSourceCell({ row }) {
-  const source = row.source === '本地路径' ? `${row.source}${row.mountPath ? ` ${row.mountPath}` : ''}` :
-    [row.source, row.repository].filter(Boolean).join('/');
-  return <Text ellipsis={{ showTooltip: true }}>{source}</Text>;
+  const identifier = row.source === '本地路径' ? row.mountPath : row.repository;
+  return <span className="infra-file-source">
+    <Text ellipsis>{identifier || row.source || '—'}</Text>
+    {identifier && row.source && <small>{row.source}</small>}
+  </span>;
 }
 
 function FilePathCell({ row }) {
   const resolved = row.resolvedPaths?.[0] || (row.status === '可用' || row.source === '本地路径' ? row.mountPath : '');
   if (!resolved) return row.status === '下载中' ? <Text type="tertiary">等待下载完成…</Text> : '—';
-  return <Space wrap spacing={6}>
-    <Text title={resolved} copyable={{ content: resolved }}>{resolved.replaceAll('\\', '/').split('/').at(-1)}</Text>
-    {row.lora && <Tag color="purple">LoRA</Tag>}
-    {row.resolvedPaths?.length > 1 && <Tooltip
-      content={<ul className="infra-file-parts">{row.resolvedPaths.map(part => <li key={part}>{part.replaceAll('\\', '/').split('/').at(-1)}</li>)}</ul>}>
-      <span tabIndex={0}><Tag color="purple">{row.resolvedPaths.length} 个文件</Tag></span>
-    </Tooltip>}
-  </Space>;
+  const hasParts = row.resolvedPaths?.length > 1;
+  return <div className="infra-file-path">
+    <XaCopyId label="完整路径" value={resolved} displayValue={resolved.replaceAll('\\', '/').split('/').at(-1)} ellipsis/>
+    {(row.lora || hasParts) && <Space wrap spacing={4}>
+      {hasParts && <Tooltip
+        content={<ul className="infra-file-parts">{row.resolvedPaths.map(part => <li key={part}>{part.replaceAll('\\', '/').split('/').at(-1)}</li>)}</ul>}>
+        <span tabIndex={0}><Tag color="purple">{row.resolvedPaths.length} 个文件</Tag></span>
+      </Tooltip>}
+      {row.lora && <Tag color="purple">LoRA</Tag>}
+    </Space>}
+  </div>;
 }
 
 function FileStatusCell({ row }) {

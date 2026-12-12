@@ -154,7 +154,6 @@
   font-weight: 400;
   line-height: 20px;
 }
-.ov-kpi-badge[data-peak="true"] { background: #fdf5e6; color: #a86d00; }
 .ov-kpi-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 4px 0; color: var(--ov-muted); }
 .ov-kpi-value > span { font-size: 12px; line-height: 18px; font-weight: 400; }
 .ov-kpi-value strong, .ov-mini strong {
@@ -245,22 +244,61 @@
   font-size: 12px;
   line-height: 20px;
 }
-.ov-rank[data-medal] { inline-size: 20px; padding-inline: 0; background: transparent; }
-.ov-rank[data-medal="1"] { color: #9c6805; --ov-medal-fill: #fff0be; --ov-medal-stroke: #dfb355; }
-.ov-rank[data-medal="2"] { color: #596c83; --ov-medal-fill: #edf1f7; --ov-medal-stroke: #aebdce; }
-.ov-rank[data-medal="3"] { color: #9b6040; --ov-medal-fill: #f7e9dc; --ov-medal-stroke: #d8ad87; }
+.ov-rank[data-medal] {
+  inline-size: 24px;
+  block-size: 24px;
+  padding-inline: 0;
+  background: transparent;
+  vertical-align: middle;
+}
+.ov-rank[data-medal="1"] {
+  --ov-medal-ink: #784600;
+  --ov-medal-shine: #fff8db;
+  --ov-medal-metal: #f4d478;
+  --ov-medal-stroke: #ca9125;
+  --ov-medal-glow: rgb(202 145 37 / 24%);
+  --ov-medal-number-top: 56%;
+}
+.ov-rank[data-medal="2"] {
+  --ov-medal-ink: #425772;
+  --ov-medal-shine: #f8fbff;
+  --ov-medal-metal: #d4deec;
+  --ov-medal-stroke: #8c9fb7;
+  --ov-medal-glow: rgb(112 135 166 / 21%);
+  --ov-medal-number-top: 45%;
+}
+.ov-rank[data-medal="3"] {
+  --ov-medal-ink: #834926;
+  --ov-medal-shine: #fff2e4;
+  --ov-medal-metal: #edc5a8;
+  --ov-medal-stroke: #bb8057;
+  --ov-medal-glow: rgb(187 128 87 / 22%);
+  --ov-medal-number-top: 48%;
+}
 .ov-rank svg {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  fill: var(--ov-medal-fill);
   stroke: var(--ov-medal-stroke);
-  stroke-width: 1;
+  stroke-width: 1.1;
   stroke-linecap: round;
   stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px var(--ov-medal-glow));
 }
-.ov-rank > span { position: relative; }
+.ov-rank-shine { stop-color: var(--ov-medal-shine); }
+.ov-rank-metal { stop-color: var(--ov-medal-metal); }
+.ov-rank-glint { fill: none; stroke: rgb(255 255 255 / 70%); stroke-width: .8; }
+.ov-rank[data-medal] > span {
+  position: absolute;
+  inset-block-start: var(--ov-medal-number-top);
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+  color: var(--ov-medal-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
 .ov-top .ov-delta { color: #86909c; font-size: 13px; font-weight: 400; }
 .ov-top .ov-delta[data-direction="up"] { color: var(--xa24-success); }
 .ov-top .ov-delta[data-direction="down"] { color: var(--xa24-danger); }

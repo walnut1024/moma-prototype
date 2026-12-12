@@ -14,7 +14,7 @@ export async function initializeComplexityRoutingDemo(db, now = Date.now()) {
     for (const [callId, name, type] of entries) {
       const id = resourceId('model-service');
       services.push({ id, callId, name, type, listed: true, channels: [], routingCustom: false, failoverCustom: false,
-        note: '本地预览模拟服务', createdBy: '本地预览', createdAt: new Date(now - services.length).toISOString() });
+        note: '复杂度路由测试服务', createdBy: '系统预置', createdAt: new Date(now - services.length).toISOString() });
       tiers[group]?.push(id);
     }
   }

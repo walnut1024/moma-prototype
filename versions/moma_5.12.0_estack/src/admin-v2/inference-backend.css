@@ -33,22 +33,27 @@
   block-size: 100%;
   border-color: var(--xa24-divider);
   border-radius: var(--xa24-card-radius);
+  box-shadow: 0 1px 3px rgb(3 17 41 / 5%);
+  cursor: pointer;
 }
 .xa28-inference-backends .inference-backend-card:hover,
 .xa28-inference-backends .inference-backend-card:focus-within { border-color: var(--xa24-primary); }
 .xa28-inference-backends .inference-backend-card > .haloe-card-body {
-  display: grid;
-  gap: 12px;
-  padding-block-end: 14px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  block-size: 100%;
 }
-.xa28-inference-backends .inference-backend-card-heading { min-block-size: 24px; align-content: center; }
+.xa28-inference-backends .inference-backend-card-heading { min-block-size: 28px; flex-wrap: nowrap; justify-content: start; }
+.xa28-inference-backends .inference-backend-logo { flex: none; inline-size: 28px; block-size: 28px; object-fit: contain; }
+.xa28-inference-backends .inference-backend-card-actions { display: flex; justify-content: end; margin-block-start: auto; }
 .xa28-inference-backends .inference-backend-mark {
   display: inline-grid;
   place-items: center;
   align-self: center;
+  flex: none;
   inline-size: 28px;
   block-size: 28px;
-  margin-block: -2px;
   border-radius: var(--xa24-control-radius);
   background: #2f6bff;
   color: var(--xa24-surface);
@@ -57,7 +62,7 @@
 }
 .xa28-inference-backends .inference-backend-mark[data-source="社区"] { background: #168d50; }
 .xa28-inference-backends .inference-backend-mark[data-source="自定义"] { background: #7c5ad9; }
-.xa28-inference-backends .inference-backend-card-name { margin-block: 0; }
+.xa28-inference-backends .inference-backend-card-name { flex: 1; min-inline-size: 0; margin-block: 0; }
 .xa28-inference-backends .inference-backend-card-name .haloe-btn-text {
   block-size: auto;
   min-block-size: 24px;
@@ -66,15 +71,18 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .xa28-inference-backends .inference-backend-frameworks { flex-wrap: nowrap; align-items: start; gap: 6px; }
 .xa28-inference-backends .inference-backend-frameworks > :first-child { flex: none; padding-block: 4px; }
 .xa28-inference-backends .inference-backend-framework-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .xa28-inference-backends .inference-backend-card .haloe-tag { background: var(--xa24-surface); }
-.xa28-inference-backends .inference-backend-framework-tags .haloe-btn-text {
-  min-block-size: 24px;
-  block-size: 24px;
-  padding-inline: 2px;
+.xa28-inference-backends .inference-backend-card .inference-backend-framework-tag {
+  border-color: transparent;
+  background: var(--xa24-page-bg);
+  color: var(--xa24-text);
 }
 
 @media (max-width: 1150px) {

@@ -45,15 +45,3 @@ export function pricingFilterOptions(records) {
 export function operationsReturn(value) {
   return typeof value === 'string' && value.length <= 5000 && /^#\/admin-2\/(providers-reference|listing-new|model-market|model-prices|enterprise-model-prices|model-templates|provider-materials|tariff-dictionary)(?:\?[^\s#]*)?$/.test(value) ? value : null;
 }
-
-export function supplyCostTableRows(models, records) {
-  const costs = new Map(records.map(record => [record.key, record]));
-  return models.flatMap(model => {
-    const rows = model.groups.flatMap(group => group.channels.map(channel => {
-      const cost = channel && costs.get(group.owner.id + ':' + channel.id);
-      return { model, group, channel, cost, items: cost?.items || [],
-        tableKey: JSON.stringify([model.id, group.owner.id, channel?.id]) };
-    }));
-    return rows.map((row, index) => ({ ...row, modelSpan: index === 0 ? rows.length : 0 }));
-  });
-}

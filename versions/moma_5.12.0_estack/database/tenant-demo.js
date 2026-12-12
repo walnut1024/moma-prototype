@@ -5,7 +5,7 @@ import { configureOnboardingTransport } from '../src/admin-v2/onboarding-client.
 import { useCloudMockSnapshot, clearCloudMockSnapshot } from '../src/admin-v2/mock-onboarding-service.js';
 import { maskApiKey } from '../src/api-key-utils.mjs';
 import { domainModelWorkspace } from '../src/mock/model-fields.js';
-import { PROJECT_MEMBER } from '../src/project-access.mjs';
+import { PROJECT_ADMIN, PROJECT_MEMBER } from '../src/project-access.mjs';
 import { initializeApplication } from '../server/application.js';
 import { startLocalBackend } from './local-runtime.js';
 
@@ -86,16 +86,16 @@ async function startTenantDemo(port) {
     if (!offer) throw Error('政企演示租户缺少可订购的 DeepSeek 模型服务');
     await request('/market/orders', { method:'POST', cookie:customer, body:{offerIds:[offer.id]} });
 
-    const workspace = '/tenants/'+tenantId;
     const tenantCommand = async (action,data) => {
-      const current = await request(workspace+'/workspace',{cookie:admin});
-      const { data:result } = await request(workspace+'/commands', { method:'POST', cookie:admin,
-        body:{operationId:randomUUID(),expectedRevision:current.data.revision,tenantId,action,data} });
+      const { data:current } = await request('/market/workspace',{cookie:customer});
+      const { data:result } = await request('/market/commands', { method:'POST', cookie:customer,
+        body:{operationId:randomUUID(),expectedRevision:current.revision,tenantId,action,data} });
       return result.operationId;
     };
     const projectId = 'project-' + await tenantCommand('projectCreate', { name:'政务热线知识助手',
-      description:'为热线坐席检索办事指南与常见问题，辅助生成答复草稿。', departmentId, administratorId:'member-gu.ning' });
+      description:'为热线坐席检索办事指南与常见问题，辅助生成答复草稿。', departmentId });
     const updateProject = (type,input) => tenantCommand('projectUpdate',{projectId,type,input});
+    await updateProject('members',{memberId:'member-gu.ning',role:PROJECT_ADMIN});
     await updateProject('members',{memberId:'member-zhou.jing',role:PROJECT_MEMBER});
     await updateProject('tokenBudget',{period:'month',limit:'30',rpm:'120',tpm:'120000'});
     await updateProject('models',[{modelId:primaryModel.id,rpm:90,tpm:90000}]);

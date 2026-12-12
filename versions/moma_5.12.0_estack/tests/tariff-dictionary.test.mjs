@@ -1,55 +1,9 @@
 import { withAdminSession } from './admin-session-fixture.mjs';
-import { MOMA_BILLING_ITEMS } from '../src/admin-v2/moma-billing-items.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAdminSeed as baseCreateAdminSeed, commitAdminState, parseAdminState as baseParseAdminState } from '../src/admin-v2/store.js';
-import { tariffDictionarySeed, tariffDictionaryEntries, tariffDictionaryId, tariffOptions, tariffScenarioUnit } from '../src/admin-v2/tariff-dictionary.js';
-import { tariffMeteringDetails } from '../src/admin-v2/tariff-metering.js';
-
-
-test('dictionary IDs are stable compact UUIDs without truncation or changes to stored references', async () => {
-  const state = createAdminSeed(), before = JSON.stringify(state);
-  // Expected UUIDv5 independently checked with Python uuid.NAMESPACE_URL.
-  assert.equal(await tariffDictionaryId('tariff-scenario-1'), 'VHU_FVhoVLWOwg4zhhRmVQ');
-  const entries = tariffDictionaryEntries(state), ids = await Promise.all(entries.map(item => tariffDictionaryId(item.id)));
-  assert.equal(new Set(ids).size, entries.length);
-  for (const id of ids) {
-    assert.match(id, /^[A-Za-z0-9_-]{22}$/);
-    const bytes = Buffer.from(id, 'base64url');
-    assert.equal(bytes.length, 16);
-    assert.equal(bytes[6] >> 4, 5);
-    assert.equal(bytes[8] >> 6, 2);
-  }
-  assert.deepEqual(await Promise.all(tariffDictionaryEntries(parseAdminState(before)).map(item => tariffDictionaryId(item.id))), ids);
-  assert.equal(JSON.stringify(state), before);
-});
-
-test('removed generic scenarios stay absent after restoring old records without changing saved prices', () => {
-  const names = ['长视频生成', '输入', '输出', '缓存读取', '缓存写入', '图像生成', '视频生成', '语音识别', '语音合成', '向量生成', '重排'];
-  const state = createAdminSeed();
-  state.tariffDictionary = names.map((name, index) => ({ id: `tariff-scenario-${index + 1}`, kind: 'scenario', name, builtin: index !== 0, status: '已启用' }));
-  const before = JSON.stringify(state), restored = parseAdminState(before);
-  const choices = tariffOptions(restored, 'scenario');
-  assert.ok(names.every(name => !choices.includes(name)));
-  assert.ok(['输入 Token', '输出 Token', '缓存写入 Token（5 分钟）', '视频输出时长'].every(name => choices.includes(name)));
-  assert.equal(tariffDictionaryEntries(restored).filter(item => item.kind === 'scenario').length, 25 + MOMA_BILLING_ITEMS.length);
-  assert.equal(JSON.stringify(restored), before);
-});
-
-test('built-in billing quantities have stable IDs, descriptions and valid unit links', () => {
-  const state = createAdminSeed(), items = state.tariffDictionary.filter(item => item.kind === 'scenario');
-  assert.equal(items.length, 25 + MOMA_BILLING_ITEMS.length);
-  assert.equal(new Set(items.map(item => item.id)).size, 25 + MOMA_BILLING_ITEMS.length);
-  assert.equal(new Set(items.map(item => item.name)).size, 25 + MOMA_BILLING_ITEMS.length);
-  for (const item of items) {
-    assert.ok(item.description && item.englishName);
-    assert.ok(state.tariffDictionary.some(unit => unit.kind === 'unit' && unit.id === item.unitId && unit.status === '已启用'));
-    if (item.name.includes('Token')) assert.equal(tariffScenarioUnit(state, item.name), '百万 Token');
-  }
-  assert.equal(items.find(item => item.id === 'tariff-scenario-1').name, '输入 Token');
-  assert.equal(items.find(item => item.id === 'tariff-scenario-11').name, '缓存写入 Token（5 分钟）');
-  assert.equal(items.find(item => item.id === 'tariff-scenario-12').name, '缓存写入 Token（1 小时）');
-});
+import { tariffDictionarySeed, tariffDictionaryEntries, tariffOptions, appendCommonTariffScenarios } from '../src/admin-v2/tariff-dictionary.js';
+import { pages, pageFromHash, pageWorkspace, canAccessPage } from '../src/admin-v2/navigation.mjs';
 
 test('the price selectors use only built-in entries and retain past custom data on reload', () => {
   const seeded = createAdminSeed();
@@ -66,35 +20,6 @@ test('the price selectors use only built-in entries and retain past custom data 
   assert.deepEqual(restored.modelSalePrices, old.modelSalePrices);
 });
 
-test('read-only metering details cover the built-in dictionary without writing back to saved records', () => {
-  const state = createAdminSeed(), before = JSON.stringify(state);
-  const restored = parseAdminState(before);
-  const entries = tariffDictionaryEntries(restored);
-  const details = (kind, name) => tariffMeteringDetails(entries.find(row => row.kind === kind && row.name === name));
-  for (const row of entries.filter(entry => entry.kind === 'scenario')) {
-    const { usageMetric, meteringRule } = tariffMeteringDetails(row);
-    assert.ok(usageMetric && meteringRule, row.name);
-  }
-  assert.match(details('scenario', '输入 Token').meteringRule, /包含单独计费的缓存命中.*已排除缓存命中/);
-  assert.equal(details('scenario', '缓存读取 Token').usageMetric, '缓存命中 Token 数');
-  assert.equal(details('scenario', '缓存写入 Token（5 分钟）').usageMetric, '缓存写入 Token 数');
-  assert.match(details('scenario', '图像输入（按张）（每次第 6–9 张，最多 9 张）').meteringRule, /第 6–9 张/);
-  assert.notEqual(details('scenario', '视频输入时长').usageMetric, details('scenario', '视频输出时长').usageMetric);
-  assert.deepEqual(Object.fromEntries(entries.filter(row => row.kind === 'unit').map(row => [row.name, tariffMeteringDetails(row)])), {
-    '百万 Token': { baseUnit: 'Token', multiplier: 1_000_000 },
-    '张': { baseUnit: '张', multiplier: 1 },
-    '秒': { baseUnit: '秒', multiplier: 1 },
-    '分钟': { baseUnit: '秒', multiplier: 60 },
-    '万字符': { baseUnit: '字符', multiplier: 10_000 },
-    '千次': { baseUnit: '次', multiplier: 1_000 },
-    '千 TPM·月': { baseUnit: 'TPM·月', multiplier: 1_000 },
-    '包': { baseUnit: '包', multiplier: 1 },
-  });
-  assert.equal(tariffMeteringDetails({ kind: 'unit', name: '未知单位' }), undefined);
-  assert.equal(tariffMeteringDetails({ kind: 'scenario', name: '未知计费项（按秒）' }), undefined);
-  assert.equal(JSON.stringify(restored), before);
-});
-
 test('dictionary mutations are rejected without changing saved dictionaries', () => {
   const state = createAdminSeed(), before = JSON.stringify(state);
   for (const kind of ['scenario', 'unit', 'currency']) {
@@ -108,4 +33,52 @@ test('dictionary mutations are rejected without changing saved dictionaries', ()
 });
 
 function createAdminSeed(...args) { return withAdminSession(baseCreateAdminSeed(...args)); }
+
 function parseAdminState(...args) { return withAdminSession(baseParseAdminState(...args)); }
+const unit = '百万 Token', currency = 'CNY', state = { tariffDictionary: tariffDictionarySeed() };
+const blank = { name: '', unit: '', currency, listPrice: '' };
+
+test('batch addition skips existing names and preserves their prices and all partially entered drafts', () => {
+  const rows = [{ name: '输入 Token', unit, listPrice: '0' }, { name: '', unit, currency, listPrice: '2' }, { name: '', unit: '张', listPrice: '' }, { ...blank, currency: 'USD' }];
+  const before = structuredClone(rows);
+  const next = appendCommonTariffScenarios(rows, ['输入 Token', '输出 Token'], state, currency);
+  assert.deepEqual(next.slice(0, before.length), before);
+  assert.deepEqual(next[before.length], { name: '输出 Token', unit, currency, listPrice: '' });
+  assert.deepEqual(rows, before);
+  assert.equal(appendCommonTariffScenarios([{ ...blank, name: ' INPUT ' }], ['input', '输出 Token'], { tariffDictionary: state.tariffDictionary.map(item => item.name === '输入 Token' ? { ...item, name: 'input' } : item) }, currency).length, 2);
+});
+
+test('empty, unavailable, duplicate-only and over-capacity selections never partially change drafts', () => {
+  const rows = [{ ...blank, name: '输入 Token' }], before = structuredClone(rows);
+  assert.throws(() => appendCommonTariffScenarios(rows, [], state, currency), /至少选择/);
+  assert.throws(() => appendCommonTariffScenarios(rows, ['已停用'], state, currency), /已变化/);
+  assert.throws(() => appendCommonTariffScenarios(rows, ['输入 Token'], state, currency), /均已添加/);
+  assert.deepEqual(rows, before);
+  const full = Array.from({ length: 100 }, (_, i) => ({ ...blank, name: `已有${i}` })), snapshot = structuredClone(full);
+  assert.throws(() => appendCommonTariffScenarios(full, ['输入 Token'], state, currency), /最多配置 100/);
+  assert.deepEqual(full, snapshot);
+});
+
+test('model links and material tabs support direct links for operations roles only', () => {
+  for (const [route, query] of [
+    ['model-links', ''], ['model-templates', '?view=template'],
+    ['provider-materials', '?provider=provider-moma'], ['tariff-dictionary', '?tab=scenario'],
+  ]) {
+    assert.equal(pageWorkspace(route), 'operations');
+    assert.equal(pageFromHash('#/admin-2/' + route + query, '运营人员'), route);
+    for (const role of ['平台管理员', '运营人员']) assert.equal(canAccessPage(role, route), true, route);
+    for (const role of ['运维人员', '只读观察员', '财务人员']) assert.equal(canAccessPage(role, route), false, route);
+  }
+  for (const tab of ['scenario', 'unit', 'currency', 'invalid']) assert.equal(pageFromHash(`#/admin-2/tariff-dictionary?tab=${tab}`, '平台管理员'), 'tariff-dictionary');
+  assert.equal(pages['tariff-dictionary'].label, '计费项');
+  assert.equal(pages['model-templates'].area,'materials');
+  assert.equal(pages['tariff-dictionary'].area,'materials');
+  assert.equal(pages['tariff-dictionary'].areaLabel,'基础资料');
+});
+
+test('batch rows use each scene unit and leave absent or disabled unit links pending', () => {
+  const rows = appendCommonTariffScenarios([blank], ['输入 Token', '图像输出（按张）', '视频输出时长'], state, currency);
+  assert.deepEqual(rows.map(item => [item.name, item.unit]), [['输入 Token', '百万 Token'], ['图像输出（按张）', '张'], ['视频输出时长', '秒']]);
+  const changed = { tariffDictionary: state.tariffDictionary.map(item => item.id === 'tariff-unit-2' ? { ...item, status: '已停用' } : item.name === '输入 Token' ? { ...item, unitId: undefined } : item) };
+  assert.deepEqual(appendCommonTariffScenarios([blank], ['输入 Token', '图像输出（按张）'], changed, currency).map(item => item.unit), ['', '']);
+});

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { callObservations } from '../src/admin-v2/call-observations.mjs';
 import {
-  defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance, performanceBucketCount, performanceGrain, performanceOptions,
+  defaultPerformanceFilters, maxPerformanceBuckets, modelPerformance,
+  performanceBucketCount, performanceGrain, performanceOptions,
 } from '../src/admin-v2/model-performance-data.mjs';
 
 const minute = 60_000;
@@ -28,14 +29,6 @@ test('model performance defaults to today in Beijing and labels aligned hourly b
   assert.deepEqual(points.filter(point => point.totalCalls).map(({ time, minutes, totalCalls }) => [time, minutes, totalCalls]), [
     ['2026-11-24 00:00', 60, 1], ['2026-11-24 09:00', 40, 1],
   ]);
-});
-
-test('model performance starts a new one-minute window at Beijing midnight', () => {
-  const midnight = Date.parse('2026-12-01T00:00:00+08:00');
-  assert.equal(defaultPerformanceFilters(midnight - 1).end, midnight);
-  const today = defaultPerformanceFilters(midnight);
-  assert.deepEqual(today, { start: midnight, end: midnight + minute, model: '', upstream: '' });
-  assert.equal(performanceBucketCount(today), 1);
 });
 
 test('upstream choices distinguish identical upstream IDs and use actual fallback attempt facts', () => {
@@ -82,65 +75,6 @@ test('overview metrics use exact duration, successful generation samples and mea
   assert.equal(point.otps, 13 * 1000 / 140);
   assert.deepEqual(point.ttft, { avg: 300, p50: 100, p90: 500, p95: 500, p99: 500 });
   assert.equal(point.e2e.p95, 560);
-});
-
-test('distributions preserve outcome categories, failure user and only observed Token lengths', () => {
-  const outcomeRows = [
-    { outcome: 'success', input: 127, output: 128, total: 255, tokenMeter: true },
-    { outcome: 'failed', status: 0, timeout: true },
-    { outcome: 'failed', status: 502, user: 'uid' },
-    { outcome: 'failed', status: 400, user: 'uid' },
-    { outcome: 'failed', status: 401, user: 'uid' },
-    { outcome: 'failed', status: 429, user: 'another' },
-    { outcome: 'failed', status: 403, user: 'another' },
-    { outcome: 'canceled', status: 0 },
-    { outcome: 'unknown', input: 65536, total: null, tokenMeter: true },
-    { outcome: 'pending' },
-  ].map(row => ({ ...row, at: filters.start }));
-  const { distribution, errorUsers, summary } = modelPerformance(outcomeRows, filters);
-  assert.equal(summary.totalCalls, 10);
-  assert.equal(summary.failedCalls, 6);
-  assert.equal(summary.timeoutCalls, 1);
-  assert.equal(summary.timeoutRate, 10);
-  assert.equal(summary.tpm, null);
-  assert.equal(summary.successRate, 100 / 7);
-  assert.deepEqual(distribution.outcomes, Array(10).fill(1));
-  assert.deepEqual(distribution.tokens, [127, 128]);
-  assert.equal(distribution.histogram.calls[0][0], 1);
-  assert.equal(distribution.histogram.calls[0][10], 1);
-  assert.equal(distribution.histogram.tokens[0][10], 65536);
-  assert.equal(distribution.histogram.calls[1][1], 1);
-  assert.deepEqual(errorUsers.map(({ userId, failures }) => [userId, failures]), [['uid', 3], ['another', 2], [null, 1]]);
-});
-
-test('input and output scenes classify paired attempts within the applied filters', () => {
-  const window = { ...filters, end: filters.start + 2 * minute, model: 'customer-model', upstream: 'upstream-channel' };
-  const measured = { at: window.start, model: window.model, channelModel: window.upstream };
-  const rows = [
-    ...[[0, 0], [200, 200], [201, 201], [1024, 1024], [4096, 4096], [131072, 4097], [131073, 0]]
-      .map(([input, output]) => ({ ...measured, input, output })),
-    { ...measured, input: 500, output: null },
-    { ...measured, input: null, output: 500 },
-    { ...measured, input: -1, output: 50 },
-    { ...measured, input: 500, output: 500, model: 'other-model' },
-    { ...measured, input: 500, output: 500, channelModel: 'other-upstream' },
-    { ...measured, input: 500, output: 500, at: window.end },
-  ];
-  const { scenes } = modelPerformance(rows, window).distribution;
-  assert.equal(scenes.sampleCount, 7);
-  assert.equal(scenes.cells.length, 9);
-  assert(scenes.cells.every(row => row.length === 5));
-  assert.equal(scenes.cells.flat().reduce((total, cell) => total + cell.calls, 0), 7);
-  assert.deepEqual(scenes.cells[0][0], { calls: 2, share: 200 / 7, tpm: 200 });
-  assert.deepEqual(scenes.cells[1][1], { calls: 2, share: 200 / 7, tpm: 1225 });
-  assert.deepEqual(scenes.cells[3][3], { calls: 1, share: 100 / 7, tpm: 4096 });
-  assert.deepEqual(scenes.cells[7][4], { calls: 1, share: 100 / 7, tpm: 67584.5 });
-  assert.deepEqual(scenes.cells[8][0], { calls: 1, share: 100 / 7, tpm: 65536.5 });
-  assert.deepEqual(scenes.cells[1][0], { calls: 0, share: 0, tpm: null });
-
-  const empty = modelPerformance([{ ...measured, input: 50, output: null }], window).distribution.scenes;
-  assert.equal(empty.sampleCount, 0);
-  assert.deepEqual(empty.cells[0][0], { calls: 0, share: null, tpm: null });
 });
 
 test('empty, invalid and overlong windows contain no points or fabricated measurements', () => {

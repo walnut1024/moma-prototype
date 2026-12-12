@@ -4,19 +4,19 @@ import { Descriptions } from './xa24/HaloUI.jsx';
 import { IconChevronDown, IconChevronRight, IconDelete, IconPlus } from './xa24/HaloIcons.jsx';
 import AdminStatus from './AdminStatus';
 import { AdminModal } from './AdminOverlay';
-import { ClusterRegistration, CodePreview, ResourceField, ResourceMetrics, VramDetailCell, WorkerLabelFilterCell } from './ClusterResourcePanels';
+import { ClusterRegistration, CodePreview, ResourceField, VramDetailCell, WorkerLabelFilterCell } from './ClusterResourcePanels';
 import { DeploymentLogPanel } from './DeploymentOperationsUI';
 import { formatMonitoringTime, MonitoringRangeSummary, MonitoringTimeRange, useMonitoringScope } from './MonitoringTimeRange';
 import { deviceDeployments, gpuMemoryUtilization, groupResourceModels, hostMemoryUsed, labelIssue, labelList, labelMap, labelPairIssues, labelPairs, normalizedLabelPairs,
   resourceLoad, resourceMetricHistory, resourceObservations, resourceScopeFromParams, workerDeployments, workerGpuInventory } from './ops-resources';
 import { finishClusterRegistration } from './ops-cluster-domain';
+import { monitoringRoute } from './standalone-monitoring.mjs';
 import { deploymentInstances, instanceFilterStates } from './deployments';
 import { TimeSeriesChart } from '../components/AnalyticsCharts';
 import './semi-inference.css';
 
-export function NodeRegistrationHeader({ records, openEditor, navigate, params, dispatch, inferenceDemo, interactiveDemo, writable }) {
+export function NodeRegistrationHeader({ records, openEditor, navigate, params, selectedRows, dispatch, inferenceDemo, interactiveDemo, writable }) {
   const [active, setActive] = useState(false);
-  const [metrics, setMetrics] = useState(false);
   const [retrying, setRetrying] = useState('');
   const clusters = records.clusters?.filter(row => row.status === '运行中' && (!row.provider || row.provider === 'Docker')) ?? [];
   const fixed = clusters.find(row => row.id === params.get('clusterId'));
@@ -34,16 +34,16 @@ export function NodeRegistrationHeader({ records, openEditor, navigate, params, 
     finally { setRetrying(''); }
   };
   return <>
-    <Space wrap><Button onClick={() => setMetrics(true)}>监控</Button>
+    <Space wrap><Button onClick={() => {
+      const row = selectedRows.length === 1 ? selectedRows[0] : null;
+      navigate(monitoringRoute('worker', { clusterId: row?.clusterId || params.get('clusterId'), workerId: row?.id }));
+    }}>监控</Button>
       <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!writable || inferenceDemo && !interactiveDemo}
         onClick={() => clusters.length ? setActive(true) : navigate?.('clusters')}>添加节点</Button>
       {recovery.map(({ cluster, row }) => <Button key={cluster.id} loading={retrying === row.id} disabled={!dispatch || Boolean(retrying) && retrying !== row.id}
         onClick={() => retry(row)}>完成 {cluster.name} 的注册</Button>)}</Space>
     {active && <ClusterRegistration cluster={fixed} clusters={clusters} onClose={() => setActive(false)}
       onFinish={(cluster, values) => { setActive(false); openEditor({ preset: { ...values, clusterId: cluster.id }, title: '登记演示节点' }); }}/>}
-    {metrics && <AdminModal visible title="节点监控" width="min(850px, calc(100vw - 24px))" footer={null} closeOnEsc onCancel={() => setMetrics(false)}>
-      <ResourceMetrics rows={records['ops-nodes']} devices={records['ops-gpus']} title="节点资源使用率" onClose={() => setMetrics(false)}/>
-    </AdminModal>}
   </>;
 }
 

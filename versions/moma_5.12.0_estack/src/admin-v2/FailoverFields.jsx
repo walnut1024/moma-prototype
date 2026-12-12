@@ -41,18 +41,13 @@ export default function FailoverFields({ values, change, disabled, showRetryInte
     const fromLegacySwitch = key === 'max_fallbacks' && values.failoverEnabled === false;
     const fallback = fromLegacySwitch ? 0 : initialRoutingParameters[key];
     const sourceLabel = fromLegacySwitch ? t('旧设置', 'Legacy setting') : t('默认', 'Default');
-    const hint = value === 0 && ['timeout','cooldownTime'].includes(key)
-      ? t('参考 Router 构造时回落到 {value} 秒。', 'The reference Router normalizes zero to {value} seconds at construction.').replace('{value}', initialRoutingParameters[key])
-      : key === 'allowedFails' && value == null
-        ? t('参考 Router 未显式设置时采用故障率规则。', 'The reference Router uses its error-rate rule when no threshold is configured.')
-        : '';
     return <div className="fp-parameter" key={key}>
       <div>{compact ? <span className="fp-parameter-caption">{t(label)}{unit && ` (${t(unit)})`}
-        <XaHelp label={t(label)}>{parameterNames[key]}{hint && <div>{hint}</div>}</XaHelp></span> : <>
+        <XaHelp label={t(label)}>{parameterNames[key]}</XaHelp></span> : <>
         {disabled ? t(label) : <label htmlFor={inputId}>{t(label)}</label>}<code>{parameterNames[key]}</code>
-        {hint && <small id={inputId + '-hint'}>{hint}</small>}</>}</div>
+      </>}</div>
       {disabled ? <strong aria-label={t(label)}>{value ?? fallback} <small>{t(unit)}{value == null && ' · ' + sourceLabel}</small></strong> :
-        <InputNumber id={inputId} aria-describedby={hint ? inputId + '-hint' : undefined}
+        <InputNumber id={inputId}
           min={0} value={value ?? ''} placeholder={sourceLabel + ' ' + fallback} suffix={t(unit)}
           onChange={number => change({ [key]: number === '' || number == null ? undefined : number })}/>}
     </div>;
@@ -61,14 +56,11 @@ export default function FailoverFields({ values, change, disabled, showRetryInte
     const [status, detail] = retryStatus[key].split(' · ');
     return {key,label:t(label),status:t(status),detail:t(detail)};
   });
-  const sourceNote = t('原型默认值参考 LiteLLM 1.110.2。', 'Prototype defaults reference LiteLLM 1.110.2.');
   return <div className="failover-policy">
-    {!compact && <p>{sourceNote}</p>}
-    {!disabled && <p>{t('留空使用默认值。填 0 会保存为显式配置。',
-      'Leave a field blank to use its default. Zero is saved as an explicit value.')}</p>}
+    {!disabled && <p>{t('留空使用默认值，填写 0 则保存为 0。',
+      'Leave a field blank to use its default. Enter 0 to save zero.')}</p>}
     <div className="fp-groups">
-      <section><h3>{showRetryInterval && <RefreshCw size={14} aria-hidden="true"/>}{t('请求与重试')}
-        {compact && <XaHelp label={t('默认值说明', 'About default values')}>{sourceNote}</XaHelp>}</h3>
+      <section><h3>{showRetryInterval && <RefreshCw size={14} aria-hidden="true"/>}{t('请求与重试')}</h3>
         {fields.filter(([key]) => ['numRetries','retryAfter','timeout'].includes(key)).map(parameter)}</section>
       <section><h3>{showRetryInterval && <TriangleAlert size={14} aria-hidden="true"/>}{t('故障判定与降级')}</h3>
         {fields.filter(([key]) => ['allowedFails','cooldownTime','max_fallbacks'].includes(key)).map(parameter)}</section>

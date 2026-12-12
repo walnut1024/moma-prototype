@@ -11,9 +11,9 @@
 | --- | --- |
 | [设计基线](MODEL_OPERATIONS_UX_DESIGN.md) | 已确认的目标体验、任务、状态和范围；不作为实现完成声明 |
 | [页面规格](PAGE-SPEC.md) | 当前有效导航、工作区、操作和恢复要求 |
-| [接入规格](MODEL_ONBOARDING_SPEC.md) | 供应与销售契约、候选检查、独立发布、四阶段和前后台准入 |
+| [当期接入规格](docs/history/MODEL_ONBOARDING_SPEC.md) | 供应与销售契约、候选检查、独立发布、四阶段和前后台准入 |
 | [术语表](GLOSSARY.md) | 统一身份、接入任务、草稿、生效配置、备用及下架等定义 |
-| [验收要求](MODEL_ONBOARDING_ACCEPTANCE.md) | 当前 UX01—UX12 的技术证据、覆盖限制及新人待验收状态；与历史编号分开 |
+| [当期验收要求](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#历史-ux-v10-验收) | UX01—UX12 的技术证据、覆盖限制及新人待验收状态；与历史编号分开 |
 | [实施台账](MODEL_ONBOARDING_PROGRESS.md) | 本轮文档结果和后续每阶段实际证据，不覆盖历史记录 |
 | [历史规格](docs/history/MODEL_ONBOARDING_SPEC_PRE_UX_V1_20261101.md) | 被替代要求与早期 AC 定义，只供追溯 |
 
@@ -117,7 +117,7 @@ flowchart LR
 
 ## 7. P4：集成与新人验收
 
-- 按 [UX01—UX12](MODEL_ONBOARDING_ACCEPTANCE.md#当前验收ux-v10) 整理规则、mock 合同、浏览器及真实运营试用证据。对分阶段修改过的相关组合做一次必要的整体回归，不反复无差别运行全部检查。
+- 按 [UX01—UX12](docs/history/MODEL_ONBOARDING_ACCEPTANCE.md#历史-ux-v10-验收) 整理规则、mock 合同、浏览器及真实运营试用证据。对分阶段修改过的相关组合做一次必要的整体回归，不反复无差别运行全部检查。
 - 重点交叉场景：售价变更+路由草稿；共享能力变更+在线服务；下架/恢复+执行中请求；新增备用+旧服务已上架；成功提交响应丢失+刷新；多人冲突+跨页返回。
 - 邀请未参与设计的目标运营完成核心任务，记录误选、求助、回退、生效判断、输入丢失和耗时。不设未经验证的固定分钟目标。无法取得真实运营试用时，该项保持待验收，不由代理自测替代。
 - 核对保留的并行分析、身份及其他版本行为没有受影响；旧失败单独归因，不能把未通过的全量表述为通过。
@@ -140,25 +140,7 @@ flowchart LR
 
 ## 9. 检查命令与范围
 
-以下为按受影响范围选择的执行要求；P1 实际运行结果见实施台账，不表示每阶段运行表内所有命令。所有命令从 prototype 根目录执行，依据 [版本规则](AGENTS.md) 选择受影响检查。
-
-```bash
-# 指定当前阶段影响的既有测试文件，而不是运行根 npm test
-node --test versions/moma_5.12.0_estack/tests/model-operations.test.mjs
-
-# JavaScript/JSX 或测试修改后
-./node_modules/.bin/oxlint versions/moma_5.12.0_estack/src versions/moma_5.12.0_estack/tests
-
-# 源码、样式或资源修改后
-npm run build:5.12.0
-
-# 跨模块领域逻辑的阶段集成/最终回归
-node --test versions/moma_5.12.0_estack/tests/*.test.mjs
-
-# 导航路由、版本隔离、构建或后续单独授权的发布
-npm run build
-node --test tests/version-copy.test.mjs tests/version-retirement.test.mjs
-```
+各阶段实际执行的检查见[实施台账](MODEL_ONBOARDING_PROGRESS.md)。现行检查按[版本规则](AGENTS.md#验证与维护)选择。
 
 P0 文档阶段只检查文档结构、链接/锚点、当前/历史状态、规则冲突、决定/验收/阶段映射，以及运行文件未被修改。后续若明确授权 Sites 发布，才按项目规则补充 test:sites、产物和线上验证；历史发布授权不沿用。
 

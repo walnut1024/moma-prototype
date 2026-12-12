@@ -5,6 +5,7 @@ import { Upload } from './xa24/HaloUI.jsx';
 import { IconUpload } from './xa24/HaloIcons.jsx';
 import { Choice, Field, Notice } from './ServiceUI';
 import { providerCode, PROVIDER_TYPES } from './provider-management';
+import { displayPresetDescription } from '../display-copy.mjs';
 import MaterialLogo, { readMaterialLogo } from './MaterialLogo';
 
 export default function ProviderMaterialProfile({ provider, editing, ops, edit, cancel, saved }) {
@@ -51,7 +52,7 @@ export default function ProviderMaterialProfile({ provider, editing, ops, edit, 
     }
   };
   const text = (key, label, options = {}) => {
-    const value = values[key];
+    const value = key === 'description' ? displayPresetDescription(provider, values[key]) : values[key];
     const readLink = options.link && /^https?:\/\//i.test(value);
     const InputComponent = options.multiline ? TextArea : Input;
     return <Field label={label} required={editing && options.required} hint={editing ? options.hint : undefined}>

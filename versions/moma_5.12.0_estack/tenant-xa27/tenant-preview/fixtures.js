@@ -1,5 +1,7 @@
 import { maskApiKey } from '../../src/api-key-utils.mjs'
 import { customerPriceRows } from '../../src/service-directory.mjs'
+import { isTenantMarketplaceRoute } from '../../src/tenant-xa27-navigation.mjs'
+import { router } from '@/router'
 import { activity } from './activity.js'
 import { marketData, selectedProject, domainFor } from './market.js'
 import { currentWorkspace, marketCommand, tenantSnapshot } from './live.js'
@@ -168,6 +170,7 @@ async function respond(method, url, data = {}) {
   const leaf=path.split('/').pop()
   const { workspace, catalogue }=tenantSnapshot()
   if (!workspace) throw Error('租户工作区尚未就绪')
+  const globalMarketplace = isTenantMarketplaceRoute(router.currentRoute.value.name)
 
   if (path.includes('/experience-center')) {
     const response=await projectSessionResponse(method,path,params)
@@ -196,20 +199,21 @@ async function respond(method, url, data = {}) {
     return {status:workspace.internal || workspace.orders?.length ? '2' : '0'}
   }
   if (leaf==='apikey' && !path.includes('/apikey-manager/') && !path.includes('/token-plan/')) {
+    if (globalMarketplace) return []
     return (workspace.keys || []).filter(row=>row.projectId===selectedProject(workspace)?.id).map(keyRow)
   }
 
   for (const resolve of [
-    () => keys(method,path,params),
+    () => globalMarketplace ? undefined : keys(method,path,params),
     () => routeResponse(method,path,params),
     () => activity(path,params),
-    () => marketData(path,params,method),
+    () => marketData(path,params,method,{globalMarketplace}),
     () => orders(path,params,workspace)
   ]) {
     const result=await resolve()
     if (result !== undefined) return result
   }
-  throw Error('当前版本未提供此操作')
+  throw Error('暂不支持此操作')
 }
 
 export const axiosInstance=Object.fromEntries(['get','post','put','patch','delete'].map(method=>[method,(url,data)=>respond(method,url,data)]))

@@ -1,7 +1,7 @@
-import { createContext, useContext } from 'react';
+import { useContext } from 'react';
+import { ChannelLanguageContext } from '../components/admin-ui-context';
 import { channelEnglish } from './admin-english.mjs';
 
-export { channelEnglish };
-export const ChannelLanguageContext = createContext(false);
+export { channelEnglish, ChannelLanguageContext };
 const chinese = label => label;
 export const useChannelText = () => useContext(ChannelLanguageContext) ? channelEnglish : chinese;

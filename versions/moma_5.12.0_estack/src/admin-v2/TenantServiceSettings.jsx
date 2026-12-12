@@ -1,3 +1,4 @@
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { useRef, useState } from 'react';
 import { Banner, Button, Input, Select, Space, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -22,8 +23,8 @@ const label = {
 const levelOptions = TENANT_SERVICE_LEVELS.map(level=>({value:level,label:level}));
 
 export function TenantServiceSettings(props) {
-  const { section, state, tenant } = props;
-  if (section === 'models' && shouldShowTenantAuthorizationDemo(state, tenant)) {
+  const { section, state, tenant, modelApprovalEnabled } = props;
+  if (section === 'models' && !modelApprovalEnabled && shouldShowTenantAuthorizationDemo(state, tenant)) {
     return <TenantModelAuthorizationDemo key={tenant.id} {...props}/>;
   }
   return <TenantServicePanel key={props.organizationView ? tenant.id : undefined} {...props}/>;
@@ -98,7 +99,10 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, organi
       if (operation==='remove-model') setSelectedIds(ids=>ids.filter(id=>id!==data.modelId));
       dismiss();
       Toast.success(({level:'服务等级已保存','open-models':'已授权','remove-model':'已移除授权','remove-models':'已移除授权'})[operation]);
-    } catch (issue) { setError(issue.message); }
+    } catch (issue) {
+      if (issue.approval) dismiss();
+      else if (!approvalSubmissionHandled(issue)) setError(issue.message);
+    }
     finally { setSaving(false); }
   }
 

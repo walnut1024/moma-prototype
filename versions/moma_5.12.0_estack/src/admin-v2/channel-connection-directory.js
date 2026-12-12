@@ -154,15 +154,3 @@ export function connectionDirectoryRows(state, providers) {
     });
   });
 }
-
-export function filterConnections(rows, { query, providerId, status, protocol, modelId, group, tag }) {
-  const keyword = query.trim().toLowerCase();
-  return rows.filter(row => (!providerId || row.provider.id === providerId) && (!status || row.status === status) &&
-    (!protocol || row.interfaceLabel === protocol) && (!modelId || row.models.some(model => model.modelKey === modelId)) &&
-    (!group || row.endpoint.authMode === 'group' && row.provider.id + '/' + row.endpoint.keyGroupId === group) &&
-    (!tag || row.endpoint.directoryTags?.includes(tag)) &&
-    (!keyword || [row.name, row.id, row.endpoint.channelCode, row.endpoint.baseUrl, row.provider.name, row.provider.code, ...row.credentials,
-      ...(row.endpoint.directoryTags || []),
-      ...row.models.flatMap(model => [model.modelName, model.modelCode, model.channelId, model.association.sourceName, model.association.upstreamModelId])]
-      .some(value => String(value ?? '').toLowerCase().includes(keyword))));
-}

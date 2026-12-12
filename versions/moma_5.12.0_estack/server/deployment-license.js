@@ -65,16 +65,3 @@ export function licenseDetails(license, installed) {
     licenseId:installed?.licenseId, licensedTo:installed?.licensedTo, startsAt:installed?.startsAt,
   };
 }
-
-export async function saveInstalledLicense(db, expected, verified, actorId) {
-  const next = { ...verified, revision:expected + 1, installedAt:Date.now(), installedBy:actorId };
-  // shortcut: reuse the prototype's namespaced settings store until deployment configuration has its own table
-  const payload = await db.prepare(`
-    INSERT INTO simulation_records(kind,id,payload_json)
-    SELECT ?,?,? WHERE ?=0 OR EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND id=?)
-    ON CONFLICT(kind,id) DO UPDATE SET payload_json=excluded.payload_json
-    WHERE json_extract(simulation_records.payload_json,'$.revision')=?
-    RETURNING payload_json
-  `).bind(kind,id,JSON.stringify(next),expected,kind,id,expected).first('payload_json');
-  return payload ? next : null;
-}

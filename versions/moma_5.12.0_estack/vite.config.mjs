@@ -1,3 +1,4 @@
+import { manualChunks } from './build-chunks.mjs';
 import { API_PREFIX } from './api-path.js';
 import { appBase } from './src/prototype-ui.mjs';
 import { PORTAL_HOME_ENDPOINT } from './src/portal-home.mjs';
@@ -132,6 +133,12 @@ export default defineConfig(() => {
   return {
     root: import.meta.dirname,
     base: appBase,
+    // HaloE runs Vue inside the React entry without the tenant's Vue plugin.
+    define: {
+      __VUE_OPTIONS_API__: true,
+      __VUE_PROD_DEVTOOLS__: false,
+      __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+    },
     // Keep optimized modules inside the Vite root so imports share one browser URL.
     cacheDir: path.join(import.meta.dirname, 'node_modules', '.vite', appBase.slice(1, -1)),
     resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
@@ -146,6 +153,7 @@ export default defineConfig(() => {
       outDir,
       assetsDir: "assets/compiled",
       emptyOutDir: true,
+      rollupOptions: { output: { manualChunks } },
     },
     plugins: [{
       name: 'semi-date-fns',

@@ -35,44 +35,140 @@
 @media (max-width: 760px) { .admin-enterprise-members { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .admin-enterprise-fields { grid-template-columns: minmax(0, 1fr); } .admin-enterprise-tree { max-height: 280px; } }
 
-.unit-management {
+.unit-directory-layout {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 16px;
+  min-inline-size: 0;
 }
-.unit-management:has(.unit-list-toolbar) { gap: 20px; }
-.unit-basic-heading {
+.unit-directory-panel {
+  display: grid;
+  min-inline-size: 184px;
+}
+.unit-directory-detail {
+  container: organization-detail / inline-size;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.xa24-admin .unit-management :is(.unit-directory-panel .haloe-card, .unit-basic-card, .unit-sections-card, .unit-directory-empty) {
+  min-inline-size: 0;
+  border: 0;
+  border-radius: var(--haloe-radius-lg, 12px);
+  background: var(--haloe-bg-card, #fff);
+}
+.xa24-admin .unit-directory-panel .haloe-card { block-size: 100%; }
+.unit-panel-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-block-end: 16px;
+  gap: 4px 12px;
+  min-height: 32px;
+  margin-block-end: 12px;
 }
-.unit-basic-heading h1 {
-  position: relative;
-  padding-inline-start: 12px;
+.xa24-admin .unit-panel-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
   font-size: 16px;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 24px;
 }
-.unit-basic-heading h1::before {
-  content: '';
-  position: absolute;
-  inset: 2px auto 2px 0;
-  inline-size: 4px;
-  border-radius: 2px;
-  background: var(--xa24-primary, #1767ff);
+.unit-panel-heading h2 img {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+.unit-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.unit-directory-panel .unit-panel-heading {
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
+}
+.xa24-admin .unit-directory-create.haloe-btn {
+  padding-inline: 0;
+}
+.unit-directory-create img {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.unit-directory-search,
+.unit-directory-list {
+  contain: inline-size;
+}
+.unit-directory-search {
+  display: block;
+  margin-block-end: 12px;
+}
+.unit-directory-search .haloe-input-wrapper {
+  inline-size: 100%;
+}
+.unit-directory-search .haloe-input-suffix {
+  display: grid;
+  block-size: 100%;
+  place-items: center;
+}
+.unit-directory-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-block-size: 62vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.xa24-admin .unit-directory-list a {
+  display: block;
+  min-block-size: 40px;
+  padding: 8px 12px;
+  overflow: hidden;
+  color: var(--haloe-text-2, #1f1f21);
+  border-radius: var(--haloe-radius-md, 8px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xa24-admin .unit-directory-list a:hover {
+  background: var(--haloe-bg-hover, #f6f8fb);
+  text-decoration: none;
+}
+.xa24-admin .unit-directory-list a[aria-current='true'] {
+  background: var(--haloe-bg-select, #dce9ff);
+  color: var(--haloe-primary, #1a6aff);
+  font-weight: 600;
+}
+.xa24-admin .unit-directory-list a:focus-visible {
+  outline: 2px solid var(--haloe-primary, #1a6aff);
+  outline-offset: -2px;
+}
+.unit-directory-empty .haloe-card-body {
+  color: var(--xa24-muted);
+  text-align: center;
 }
 .unit-basic-card dl {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 16px;
   margin-block: 0;
 }
 .unit-basic-card dt { color: var(--xa24-muted); font-size: 12px; line-height: 18px; }
 .unit-basic-card dd { margin: 0; font-size: 14px; line-height: 20px; }
-.unit-basic-card dl > div { display: grid; min-inline-size: 0; gap: 8px; }
-.unit-basic-card .unit-detail-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.unit-detail-tabs .haloe-tabs-content { padding-block-start: 0; }
-.unit-tab-label { display: inline-flex; align-items: center; gap: 8px; }
+.unit-basic-card dl > div { display: grid; min-inline-size: 0; gap: 4px; }
+.unit-remark { grid-column: 1 / -1; }
+.unit-id {
+  margin-block: 0 12px;
+  color: var(--xa24-muted);
+  overflow-wrap: anywhere;
+}
 .unit-admin-toolbar, .unit-list-toolbar {
   display: flex;
   align-items: center;
@@ -86,5 +182,14 @@
 .unit-edit-form { display: grid; gap: 16px; }
 .unit-edit-form .xa24-form-field { padding-block: 0; }
 .unit-edit-form :is(.haloe-select, .xa24-select-host) { inline-size: 100%; }
-@media (max-width: 900px) { .unit-basic-card dl { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .unit-basic-card dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container organization-detail (max-width: 620px) {
+  .unit-basic-card dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container organization-detail (max-width: 360px) {
+  .unit-basic-card dl { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 860px) {
+  .unit-directory-layout > .unit-directory-panel,
+  .unit-directory-layout > .unit-directory-detail { grid-column: 1 / -1; }
+  .unit-directory-list { max-block-size: 250px; }
+}

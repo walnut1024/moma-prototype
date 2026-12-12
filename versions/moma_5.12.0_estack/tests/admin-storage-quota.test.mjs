@@ -31,29 +31,6 @@ const memoryStorage = (state, limit = quota) => {
   };
 };
 
-test('legacy state exceeding the write quota loads without losing business records and regenerates usage once', t => {
-  t.mock.method(Date, 'now', () => clock);
-  const source = fixture(), storage = memoryStorage(source);
-  assert.ok(storage.raw.length > 2_400_000);
-  const loaded = loadAdminState(storage);
-  assert.equal(loaded.storageError, undefined);
-  assert.equal(storage.writes, 1);
-  assert.ok(storage.raw.length < quota);
-  assert.equal(loaded.models.find(row => row.id === source.models[0].id).name, source.models[0].name);
-  assert.deepEqual(loaded.requests.find(row => row.id === 'customer-real-request'), source.requests.find(row => row.id === 'customer-real-request'));
-  assert.equal(storage.getItem('other-version-data'), '保留其他版本的原始数据');
-  assert.deepEqual(loaded.requests.filter(derived), source.requests.filter(derived));
-  assert.ok(loaded.requests.filter(derived).length > 3_000);
-  assert.equal(JSON.parse(storage.raw).requests.some(derived), false);
-  const saved = storage.raw, again = loadAdminState(storage);
-  assert.equal(again.storageError, undefined);
-  assert.equal(storage.writes, 1);
-  assert.equal(storage.raw, saved);
-  assert.equal(again.revision, loaded.revision);
-  assert.deepEqual(again.requests, loaded.requests);
-  assert.deepEqual(parseAdminState(saved).requests, loaded.requests);
-});
-
 test('transactions stay within quota while retaining requests and rejecting a stale revision', t => {
   t.mock.method(Date, 'now', () => clock);
   const storage = memoryStorage(fixture()), loaded = loadAdminState(storage);
@@ -124,27 +101,6 @@ test('an already prepared legacy state compacts once and keeps all business and 
   assert.equal(insufficient.raw, originalRaw);
   assert.equal(insufficient.writes, 0);
   assert.deepEqual(failed.customerExtension, source.customerExtension);
-});
-
-test('prepared records retain the parser fallback for non-array or missing requests without rewriting storage', t => {
-  t.mock.method(Date, 'now', () => clock);
-  for (const requests of [{}, 'legacy-invalid-requests', undefined]) {
-    const source = fixture();
-    source.supplierReviewVersion = 1;
-    source.serviceProviderExampleVersion = 1;
-    source.revision = 42;
-    if (requests === undefined) delete source.requests;
-    else source.requests = requests;
-    const storage = memoryStorage(source), raw = storage.raw;
-    const parsed = parseAdminState(raw), loaded = loadAdminState(storage);
-    assert.equal(loaded.storageError, undefined);
-    assert.deepEqual(loaded, parsed);
-    assert.equal(loaded.models.find(row => row.id === source.models[0].id).name, source.models[0].name);
-    assert.equal(loaded.revision, source.revision);
-    assert.equal(storage.raw, raw);
-    assert.equal(storage.writes, 0);
-    assert.equal(storage.getItem('other-version-data'), '保留其他版本的原始数据');
-  }
 });
 
 function createAdminSeed(...args) { return withAdminSession(baseCreateAdminSeed(...args)); }

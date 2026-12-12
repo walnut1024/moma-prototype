@@ -152,7 +152,7 @@ function BackendSourceDrawer({ onClose, onSaved }) {
             <Switch aria-label={t('自动更新')} checked={draft[hoursKey] > 0} disabled={busy} aria-describedby={`inference-source-cadence-${active}`}
               onChange={enabled => update({ [hoursKey]: enabled ? 12 : 0 })}/>
           </div>
-          <Typography.Text id={`inference-source-cadence-${active}`} type="tertiary" size="small">{t('更新间隔保存在原型设置中。目录通过手动同步检查。')}</Typography.Text>
+          <Typography.Text id={`inference-source-cadence-${active}`} type="tertiary" size="small">{t('设置更新间隔后，仍需手动检查目录更新。')}</Typography.Text>
           {draft[hoursKey] > 0 && <div className="inference-backend-field">
             <Form.Label htmlFor={`inference-source-hours-${active}`}>{t('更新间隔（小时）')}</Form.Label>
             <InputNumber id={`inference-source-hours-${active}`} value={draft[hoursKey]} min={1} max={168} step={1} precision={0} disabled={busy}

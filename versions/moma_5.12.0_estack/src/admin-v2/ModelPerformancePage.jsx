@@ -179,7 +179,7 @@ export default function ModelPerformancePage({ state }) {
         <span id={`${labelId}-range`}>时间范围</span>
         <DatePicker className="performance-range-picker" aria-labelledby={`${labelId}-range`} type="dateTimeRange" format="yyyy-MM-dd HH:mm"
           timeZone="Asia/Shanghai" timePickerOpts={{ format: 'HH:mm' }} needConfirm showClear={false} inputReadOnly
-          rangeSeparatorNode="–"
+          rangeSeparatorNode=" – "
           dropdownClassName={popupClass} value={rangeDates} onChangeWithDateFirst
           onChange={([start, end]) => {
             if (start && end) setDraft(current => ({ ...current, start: start.getTime(), end: end.getTime() + minute }));
@@ -191,8 +191,8 @@ export default function ModelPerformancePage({ state }) {
           optionList={options.models} value={draft.model || undefined} onChange={selectModel}/>
       </div>
       <div className="filter-field filter-upstream-model">
-        <span id={`${labelId}-upstream`}>上游模型</span>
-        <Select aria-labelledby={`${labelId}-upstream`} placeholder="全部上游模型" filter showClear
+        <span id={`${labelId}-upstream`}>{t('上游模型 ID', 'Upstream model ID')}</span>
+        <Select aria-labelledby={`${labelId}-upstream`} placeholder={t('全部上游模型 ID', 'All upstream model IDs')} filter showClear
           optionList={options.upstreams} value={draft.upstream || undefined} onChange={selectUpstream}/>
       </div>
       <div className="filter-actions">

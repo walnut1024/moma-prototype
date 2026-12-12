@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AdminPageHeading from './AdminPageHeading';
 import ComplexityRouteTiers from './ComplexityRouteTiers';
 import ComplexityClassifier from './ComplexityClassifier';
-import { cloudAdminRequest } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting } from './complexity-routing-config.mjs';
 import { IconHelpCircle } from './xa24/HaloIcons.jsx';
@@ -104,7 +104,8 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
         : t('档位配置已保存', 'Tier configuration saved'));
       return true;
     } catch (error) {
-      Toast.error(t(error.message));
+      if (error.approval) discard(scope);
+      else if (!approvalSubmissionHandled(error)) Toast.error(t(error.message));
       return false;
     } finally {
       savePending.current = false;

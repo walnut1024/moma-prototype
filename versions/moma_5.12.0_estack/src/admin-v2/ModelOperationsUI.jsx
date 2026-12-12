@@ -1,29 +1,19 @@
-import { useChannelText } from './channel-language';
-import AdminStatus from './AdminStatus';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import Table from './AdminTable';
 import AdminCollapsePanel from './AdminCollapsePanel';
 import { activeAdmin } from '../linked-accounts.mjs';
 import { readLinkedState } from '../service-access.mjs';
 import { Children, Fragment, isValidElement, useEffect, useRef, useState } from 'react';
-import { Button, Input, Toast } from './xa24/HaloUI.jsx';
+import { Input, Toast } from './xa24/HaloUI.jsx';
 import { Collapse } from './xa24/HaloUI.jsx';
-import { IconDelete, IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
-import AdminPageHeading from './AdminPageHeading';
-import { CopyId, Modal as ServiceModal, Notice, serviceOperationsUi, Choice, Field } from './ServiceUI';
-import { priceItems, moneyDisplay } from './model-management';
-import { PROTOCOLS } from './provider-management';
-import { connectionTestPassed } from './connection-state';
+import { IconSearch } from './xa24/HaloIcons.jsx';
+import { CopyId, Modal as ServiceModal, Notice, serviceOperationsUi } from './ServiceUI';
 import { canMutate } from './store';
 import { modelOperationTarget } from './model-operation-history';
 import './model-operations.css';
 import './semi-onboarding.css';
 
 export { Notice, CopyId };
-export function Heading({ title, description, children }) {
-  return <AdminPageHeading title={title} description={description}>
-    {children && <div className="mo-actions">{children}</div>}
-  </AdminPageHeading>;
-}
 export function SearchBox({ value, onChange, placeholder = '搜索模型展示名称 / 模型 ID / 作者' }) { return <Input className="mo-search" prefix={<IconSearch aria-hidden="true"/>} aria-label={placeholder} placeholder={placeholder} value={value} onChange={onChange}/>; }
 export function GridTable({ headings, children, empty, emptyMessage = '没有符合条件的记录', className = '', scrollProps }) {
   const rows = Children.toArray(children).filter(child => isValidElement(child) && child.type === Row);
@@ -61,12 +51,6 @@ export function Disclosure({ title, children, defaultOpen = false, className }) 
   return <Collapse className={className} defaultActiveKey={defaultOpen ? ['content'] : []} keepDOM>
     <AdminCollapsePanel itemKey="content" header={title}>{children}</AdminCollapsePanel>
   </Collapse>;
-}
-export function Price({ model, price }) {
-  const items = priceItems(price, model);
-  return items.length ? <Disclosure className="mo-price" title={`${items.length} 个计费项`}>
-    {items.map((item, index) => <small key={index}>{item.name}{item.condition ? '（' + item.condition + '）' : ''}：{item.currency || 'CNY'} {moneyDisplay(item.amount)} / {item.unit}</small>)}
-  </Disclosure> : <span className="mo-muted">未配置</span>;
 }
 export function Modal({ title, description, children, onClose, wide, drawer = false, drawerSide = 'right', footer, className = '' }) { return <ServiceModal title={title} description={description ?? '请核对当前配置后继续。'} onClose={onClose} wide={wide} drawer={drawer} drawerSide={drawerSide} footer={footer} className={className}>{children}</ServiceModal>; }
 export function useOperations({ state, transact, conflict, reload, notify = message => Toast.success(message), renderLeaveDialog = serviceOperationsUi.renderLeaveDialog }, base) {
@@ -107,6 +91,10 @@ export function useOperations({ state, transact, conflict, reload, notify = mess
   const isCurrent = () => { if(state.cloudOperations)return !conflict && canMutate(state.currentRole,{type:'modelOperations'}); try { const fresh = readLinkedState(); const account = activeAdmin(fresh); return fresh.revision === state.revision && account.id === state.adminSession?.accountId && canMutate(account.role, { type: 'modelOperations' }); } catch { return false; } };
   const can = !conflict && !state.storageError && isCurrent();
   const run = async (operation, data = {}, modelId, legacy = false, { silent = false } = {}) => { if(running.current)return null;running.current=true;try { if (!can) throw new Error(conflict ? '请先载入最新数据，再保存配置；当前输入保留' : '当前无法保存，请检查角色权限和数据状态'); const next = await transact({ type: legacy ? 'modelOperation' : 'modelOperations', operation, modelId, data }); setError(''); setDirty(false); dirtyRef.current = false; if (!silent) notify(next.audits[0].action + '成功'); return next; } catch (issue) {
+    if (approvalSubmissionHandled(issue)) {
+      if (issue.approval) { setDirty(false); dirtyRef.current = false; }
+      return null;
+    }
     let message = issue instanceof Error ? issue.message : String(issue);
     const target = modelOperationTarget(state, modelId, data);
     if (can && isCurrent() && target && operation !== 'recordFailedOperation') {
@@ -121,25 +109,3 @@ export function useOperations({ state, transact, conflict, reload, notify = mess
 
   return { params, go, proceed, dirty: setDirty, hasUnsaved: () => dirtyRef.current, can, isCurrent, run, error, setError, leaveDialog, conflict, reload };
 }
-export const emptyConnection = () => ({ name: '', protocol: 'OpenAI', baseUrl: '', credentialRef: '', capacity: '', timeoutSeconds: 60, apiKeys: [], keyInputs: [{ id: crypto.randomUUID(), value: '' }] });
-export function ConnectionFields({ value, onChange, disabled, optionalKey = false, prefix = '' }) {
-  const set = (key, input) => onChange({ ...value, [key]: input });
-  return <div className="mo-form-grid supplier-connection-fields">
-    <Field label="接口格式 *"><Choice label={prefix + '接口格式'} value={value.protocol} options={PROTOCOLS.map(value => [value, value])} disabled={disabled} onChange={value => set('protocol', value)}/></Field>
-    <Field label="服务地址（Base URL） *"><Input required aria-label={prefix + '服务地址（Base URL）'} placeholder="https://api.example.com/v1" value={value.baseUrl} disabled={disabled} onChange={value => set('baseUrl', value)}/></Field>
-    <ConnectionApiKeys value={value} onChange={onChange} disabled={disabled} optionalKey={optionalKey} prefix={prefix}/>
-  </div>;
-}
-export function ConnectionApiKeys({ value, onChange, disabled, optionalKey = false, prefix = '' }) {
-  const translateLabel = useChannelText();
-  const set = (key, input) => onChange({ ...value, [key]: input });
-  const keys = value.apiKeys || [], inputs = value.keyInputs || [];
-  return <fieldset className="mo-span supplier-connection-key-group"><legend>{translateLabel("上游 API 密钥")}{optionalKey ? '（选填）' : ' *'}</legend>
-      {keys.map((key, index) => <div className="supplier-key-row" key={key.id}><Field label={'已配置上游 API 密钥 ' + (index + 1)}><Input aria-label={prefix + '已配置上游 API 密钥 ' + (index + 1)} readOnly value={key.maskedKey}/></Field><Button icon={<IconDelete aria-hidden="true"/>} theme="borderless" size="small" disabled={disabled} aria-label={prefix + '移除已配置上游 API 密钥 ' + (index + 1)} onClick={() => set('apiKeys', keys.filter(item => item.id !== key.id))}/></div>)}
-      {value.credentialRef && <div className="supplier-key-row"><span>已配置凭证引用</span><Button type="tertiary" theme="borderless" disabled={disabled} onClick={() => set('credentialRef', '')}>移除凭证</Button></div>}
-      {inputs.map((row, index) => <div className="supplier-key-row" key={row.id}><Field label={'上游 API 密钥 ' + (keys.length + index + 1)}><Input aria-label={prefix + '上游 API 密钥 ' + (index + 1)} mode="password" autoComplete="new-password" maxLength={512} required={!optionalKey && !keys.length && !value.credentialRef && index === 0} placeholder="请输入上游 API 密钥" value={row.value} disabled={disabled} onChange={value => set('keyInputs', inputs.map(item => item.id === row.id ? { ...item, value } : item))}/></Field><Button icon={<IconDelete aria-hidden="true"/>} theme="borderless" size="small" disabled={disabled || inputs.length === 1} aria-label={prefix + '移除 API 密钥 ' + (index + 1)} onClick={() => set('keyInputs', inputs.filter(item => item.id !== row.id))}/></div>)}
-      <Button type="tertiary" theme="borderless" disabled={disabled || keys.length + inputs.length >= 20} icon={<IconPlus size="small" aria-hidden="true"/>} onClick={() => set('keyInputs', [...inputs, { id: crypto.randomUUID(), value: '' }])}>添加上游 API 密钥</Button>
-      <p className="supplier-key-hint">{optionalKey ? '自有模型推理服务可不配置 API 密钥。' : '第三方模型服务至少配置一个 API 密钥。'}每个连接最多 20 个，保存后仅展示脱敏值。</p>
-    </fieldset>;
-}
-export function ValidationNote({ endpoint, supply }) { return <div className="mo-stack"><AdminStatus value={!connectionTestPassed(endpoint) ? '连接待验证' : supply?.validationStatus === '通过' ? '已通过' : supply?.validationStatus || '待验证'}/><small>{supply?.verifiedAt ? new Date(supply.verifiedAt).toLocaleString('zh-CN') : '尚无验证记录'}</small></div>; }

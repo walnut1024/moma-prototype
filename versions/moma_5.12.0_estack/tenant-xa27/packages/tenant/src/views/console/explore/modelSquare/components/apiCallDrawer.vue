@@ -1,131 +1,19 @@
 <template>
   <div class="apiCall-wrapper apiCall-inline">
-    <div class="alert">
-      <e-alert type="info"
-        ><template #desc>
-          <p>
-            {{ $t('smartRoute.apiCallDrawer.alertApiKeyTitle') }}
-            {{ $t('smartRoute.apiCallDrawer.alertApiKeyDesc') }}
-            <span
-              class="alert-link"
-              @click="goToOrderManage"
-              >{{ $t('smartRoute.apiCallDrawer.alertOrderManagePage') }}</span
-            >
-            {{ $t('smartRoute.apiCallDrawer.alertApiKeySuffix') }}
-          </p>
-          <p>
-            {{ $t('smartRoute.apiCallDrawer.alertEndpointTitle') }}
-            {{ $t('smartRoute.apiCallDrawer.alertEndpointDesc') }}
-            <span
-              class="alert-link"
-              @click="goToTokenPlan"
-              >{{ $t('smartRoute.apiCallDrawer.alertTokenPlanAddress') }}</span
-            >
-          </p>
-        </template></e-alert
-      >
-    </div>
+    <e-alert class="project-key-guide" type="info">{{ projectKeyGuide }}</e-alert>
     <div class="apiCall-table">
-      <div
-        class="apiCall-table-header"
-        @click="toggleTable('1')"
-      >
-        <span class="step-badge">1</span>
-        {{ $t('explore.newExperienceCenter.getApiKey') }}
-        <e-icon
-          :type="expandedTables.includes('1') ? 'chevron-up' : 'chevron-down'"
-          size="16"
-          class="toggle-arrow"
-        />
-      </div>
-      <div
-        class="apiCall-table-body"
-        v-show="expandedTables.includes('1')"
-      >
-        <div class="content-tip">{{ $t('explore.newExperienceCenter.apiKeyTip') }}</div>
-        <div class="cluster-table">
-          <e-table
-            size="default"
-            :columns="apiKeyColumns"
-            :data="tableData.slice(0, 3)"
-          >
-            <template #empty>
-              <div class="table-empty">
-                <p>{{ $t('apiKeyManage.noData') }}</p>
-              </div>
-            </template>
-            <template #apiKey="{ row }">
-              <ApiKeyCom
-                :api-obj="row"
-                :table-data="tableData.slice(0, 3)"
-                @toggle-encript="onToggleEncript"
-              />
-            </template>
-            <template #actions="{ row }">
-              <e-button
-                style="background: none"
-                type="text"
-                @click="onCopyApiKeyAction(row)"
-                >{{ $t('apiKeyManage.copy') }}</e-button
-              >
-              <e-button
-                v-if="!useSharedExample"
-                style="background: none"
-                type="text"
-                @click="onFillApiKey(row)"
-                >{{ $t('smartRoute.apiCallDrawer.fillApiKey') }}</e-button
-              >
-            </template>
-          </e-table>
-        </div>
-        <div class="apikey-bottom-tip">
-          <e-button
-            type="text"
-            @click="onCreateApiKey"
-          >
-            <span class="add-icon-circle"><e-icon type="add" /></span>
-            {{ $t('smartRoute.apiCallDrawer.addApiKey') }}
-          </e-button>
-          <span>
-            {{ $t('smartRoute.apiCallDrawer.showLatestThree') }}
-            <span
-              class="api-key-style"
-              @click.stop="onGoApiKey"
-              >{{ $t('smartRoute.apiCallDrawer.viewAllApiKeys') }} <e-icon type="skip"
-            /></span>
-            {{ '，' + $t('smartRoute.apiCallDrawer.afterAdd') }}
-            <span
-              class="api-key-style"
-              @click.stop="handleQueryApiKeyList"
-              >{{ $t('smartRoute.apiCallDrawer.refresh') }} <e-icon type="refresh"
-            /></span>
-          </span>
-        </div>
-      </div>
-    </div>
-    <div class="apiCall-table">
-      <div
-        class="apiCall-table-header"
-        @click="toggleTable('2')"
-      >
-        <span class="step-badge">2</span>
+      <button type="button" class="apiCall-table-header"
+        :aria-expanded="exampleExpanded" @click="exampleExpanded = !exampleExpanded">
         {{ $t('smartRoute.apiCallDrawer.callModelService') }}
-        <e-icon
-          :type="expandedTables.includes('2') ? 'chevron-up' : 'chevron-down'"
-          size="16"
-          class="toggle-arrow"
-        />
-      </div>
-      <div
-        class="apiCall-table-body"
-        v-show="expandedTables.includes('2')"
-      >
+        <e-icon :type="exampleExpanded ? 'chevron-up' : 'chevron-down'" size="16" class="toggle-arrow" />
+      </button>
+      <div class="apiCall-table-body" v-show="exampleExpanded">
         <div class="model-info">
           <!-- <span>模型</span>
           <div class="model-name">{{ currentinferenceName }}</div> -->
           <div
             class="model-desc"
-            v-if="sessionObj.selfOperated && (isInit || isSigned) && subscribeRequired && !subscribed && (!isExpEnd || tokenNumValue !== 0)"
+            v-if="canPlaceOrder && sessionObj.selfOperated && (isInit || isSigned) && subscribeRequired && !subscribed && (!isExpEnd || tokenNumValue !== 0)"
           >
             {{ $t('explore.newExperienceCenter.paidModelOrder') }}
             <span
@@ -141,7 +29,7 @@
           </div>
           <div
             class="model-desc"
-            v-if="!sessionObj.selfOperated && !(isInit || isSigned) && subscribeRequired && !subscribed && userInfo?.isInnerUser"
+            v-if="canPlaceOrder && !sessionObj.selfOperated && !(isInit || isSigned) && subscribeRequired && !subscribed && userInfo?.isInnerUser"
           >
             <span
               >{{ $t('explore.newExperienceCenter.youCanOrderPayUse') }}
@@ -213,7 +101,7 @@
               :label="type"
             >
               <Codemirror
-                :key="useSharedExample ? currentCode : `${currentType}-${selectedProvider}-${streamMode}-${filledApiKey}`"
+                :key="useSharedExample ? currentCode : `${currentType}-${selectedProvider}-${streamMode}`"
                 :model-value="currentCode"
                 :style="{ marginTop: '12px', fontSize: '14px' }"
                 :autofocus="true"
@@ -286,50 +174,36 @@
       </div>
     </div>
   </div>
-  <createApiModal
-    ref="createApiKeyModalRef"
-    @refresh="handleQueryApiKeyList"
-  />
 </template>
 
 <script setup>
-import { ref, computed, defineProps, onMounted, defineEmits, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { canPlaceOrder } from '@workspace/workspaceNavigation'
 import { useI18n } from 'vue-i18n'
-import { queryApiKeyList } from '@/api/experience'
-import { queryAllProject, createProject, getAiccSDKUrl } from '@/api/modelSquare'
-import Preview from './preview.vue'
+import { getAiccSDKUrl } from '@/api/modelSquare'
 import store from '@/store'
-import { useRouter, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useProxy } from '@/utils/vueApis'
-import createApiModal from '@/views/console/apiKeyManage/components/createApiModal.vue'
-import ApiKeyCom from '@/views/console/apiKeyManage/components/apiKeyCom.vue'
 import { Codemirror } from 'vue-codemirror'
 import copyIcon from '@/assets/img/experience/newCopy.svg'
 import copyIconHover from '@/assets/img/experience/newCopyHover.svg'
 import useClipboard from 'vue-clipboard3'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
-import { CUSTOMER_TYPE, goApiKeyManagePage } from '@/utils/common'
 import { useChatExample } from '@preview/use-chat-example.js'
 const { toClipboard } = useClipboard()
 const { config } = store.configStore
 const { userInfo } = store.userStore
 const route = useRoute()
-const router = useRouter()
 const proxy = useProxy()
-const { t } = useI18n()
-const createApiKeyModalRef = ref(null)
-const expandedTables = ref(['1', '2'])
-const toggleTable = (name) => {
-  const idx = expandedTables.value.indexOf(name)
-  if (idx > -1) {
-    expandedTables.value.splice(idx, 1)
-  } else {
-    expandedTables.value.push(name)
-  }
+const { t, locale } = useI18n()
+const projectKeyGuideCopy = {
+  'zh-CN': '请在项目空间管理 API Key，调用时使用所选项目的密钥。',
+  'zh-HK': '請在項目空間管理 API Key，呼叫時使用所選項目的密鑰。',
+  'en-US': 'Manage API keys in project spaces. Use a key from the project that will make the call.'
 }
+const projectKeyGuide = computed(() => projectKeyGuideCopy[locale.value] || projectKeyGuideCopy['zh-CN'])
+const exampleExpanded = ref(true)
 const streamMode = ref('streaming')
-const filledApiKey = ref('')
-const tableData = ref([])
 const props = defineProps({
   isInit: {
     type: Boolean,
@@ -416,7 +290,6 @@ const subscribeRequired = computed(() => {
 const subscribed = computed(() => {
   return props.sessionObj?.subscribed
 })
-const onGoApiKey = () => goApiKeyManagePage(router, route)
 const onGoApi = () => {
   window.open(`${apiHelpUrl.value}`, '_blank')
 }
@@ -456,7 +329,7 @@ const legacyLabels = computed(() => getLabelList(props.sessionObj))
 const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
   useSharedExample,
   computed(() => exampleService.value?.inferenceId),
-  { cardId: linkedCardId, projectId: computed(() => props.sessionObj.previewProjectId) }
+  { cardId: linkedCardId }
 )
 const labelList = computed(() => useSharedExample.value ? sharedSnippets.value.map(item => item.language) : legacyLabels.value)
 const currentType = ref('Python')
@@ -466,49 +339,6 @@ watch(useSharedExample, () => {
 watch(labelList, labels => {
   if (useSharedExample.value && labels.length && !labels.includes(currentType.value)) currentType.value = labels[0]
 })
-
-const apiKeyColumns = computed(() => [
-  { title: t('apiKeyManage.name'), key: 'name', minWidth: 120, ellipsis: true, tooltip: true },
-  { title: t('apiKeyManage.apiKey'), key: 'apiKey', minWidth: 200, slot: 'apiKey' },
-  { title: t('apiKeyManage.descriptionLabel'), key: 'description', minWidth: 80, ellipsis: true, tooltip: true },
-  { title: t('apiKeyManage.createdTime'), key: 'createdTime', minWidth: 130, ellipsis: true, tooltip: true },
-  { title: t('apiKeyManage.createBy'), key: 'createBy', minWidth: 100, ellipsis: true, tooltip: true },
-  { title: t('apiKeyManage.action'), width: 150, fixed: 'right', slot: 'actions' }
-])
-
-const onToggleEncript = (apiObj) => {
-  apiObj.isEncript = !apiObj.isEncript
-}
-const onCopyApiKeyAction = async (row) => {
-  try {
-    const { cryptKey } = await import('@/utils/common')
-    const { aesDecrypt } = await import('@/utils/rsaDecrypt.js')
-    const decryKey = aesDecrypt(row.apiKey, cryptKey)
-    if (decryKey) {
-      await toClipboard(String(decryKey))
-      proxy.$Message.success(t('explore.common.copySuccess'))
-    }
-  } catch (error) {
-    console.error('复制失败', error)
-  }
-}
-const onFillApiKey = async (row) => {
-  if (useSharedExample.value) return
-  try {
-    const { cryptKey } = await import('@/utils/common')
-    const { aesDecrypt } = await import('@/utils/rsaDecrypt.js')
-    const decryKey = aesDecrypt(row.apiKey, cryptKey)
-    if (decryKey) {
-      filledApiKey.value = decryKey
-      proxy.$Message.success(t('smartRoute.apiCallDrawer.fillSuccess'))
-    }
-  } catch (error) {
-    console.error('填充失败', error)
-  }
-}
-const onCreateApiKey = () => {
-  createApiKeyModalRef.value.modalVisible = true
-}
 
 const splitStreamCode = (rawCode) => {
   const streamingMatch = rawCode.match(/^([#\/\/]+)\s*streaming\b/im)
@@ -570,9 +400,6 @@ const currentCode = computed(() => {
       return prefix + (val[0] === 'T' && val.length === 4 ? 'False' : 'false')
     })
   }
-  if (filledApiKey.value) {
-    code = code.replace(/<API_KEY>/g, filledApiKey.value)
-  }
   return code
 })
 const handleCopyCode = async () => {
@@ -596,91 +423,6 @@ const handleCopyApiUrl = () => {
 const goSubscribeLink = () => {
   modelToOrder({ ...props.sessionObj, poolId: route.query.poolId })
 }
-const currentUserName = computed(() => store.user.userInfo.username)
-const handleQueryApiKeyList = async () => {
-  try {
-    const result = await queryApiKeyList(false)
-    const previousRows = new Map(tableData.value.map((item) => [item.id, item]))
-    tableData.value = (Array.isArray(result) ? result : result?.data || [])
-      .filter((item) => item.creatorStatus !== 'DISABLED')
-      .map((item) => ({ ...item, isEncript: previousRows.get(item.id)?.isEncript ?? true }))
-  } catch (error) {
-    console.error('获取 API Key 列表失败', error)
-  }
-}
-
-const onExprience = () => {
-  emit('updateExpstatus')
-}
-
-const onOpenNoProjectModal = () => {
-  proxy.$Modal.warning({
-    width: 400,
-    title: t('explore.newExperienceCenter.apiCallDrawerNoProjectTitle'),
-    content: t('explore.newExperienceCenter.apiCallDrawerNoProjectContent1'),
-    okText: t('explore.newExperienceCenter.apiCallDrawerNoProjectOkText1')
-  })
-}
-
-const onOpenCreateProjectModal = (callback) => {
-  proxy.$Modal.confirm({
-    width: 400,
-    title: t('explore.newExperienceCenter.apiCallDrawerNoProjectTitle'),
-    content: t('explore.newExperienceCenter.apiCallDrawerNoProjectContent2'),
-    okText: t('common.confirm'),
-    loading: true,
-    onOk: () => {
-      createDefaultProject()
-        .then((res) => {
-          if (res?.projectId) {
-            proxy.$Message.success(t('explore.newExperienceCenter.apiCallDrawerCreateSuccess'))
-            callback(res?.projectId)
-          } else {
-            proxy.$Message.error(t('explore.newExperienceCenter.apiCallDrawerCreateFailed'))
-          }
-          proxy.$Modal.remove()
-        })
-        .catch(() => {
-          proxy.$Modal.cancelLoading()
-        })
-    }
-  })
-}
-
-const createDefaultProject = async () => {
-  const defaultParams = {
-    projectName: 'default',
-    projectDesc: '',
-    members: [],
-    storageQuota: null
-  }
-  const result = await createProject(defaultParams, route.query.poolId)
-  return result
-}
-
-const allProjects = ref([])
-const goCreateAgent = () => {
-  queryAllProject(route.query.poolId).then((res) => {
-    allProjects.value = [...res]
-    const defaultProjectId = route.query.projectId || res.find((item) => item.isDefault)?.projectId
-    if (defaultProjectId) {
-      window.open(
-        `${config.OP_URL}/api/page/icp/console/agentCenter/myAgent?projectId=${defaultProjectId}&poolId=${route.query.poolId}&inferenceId=${currentinferenceId.value}&inferenceName=${currentinferenceName.value}&agentType=LLM&pageType=create&from=maas`,
-        '_blank'
-      )
-    } else if (!userInfo.isRamUser) {
-      onOpenCreateProjectModal((projectId) => {
-        window.open(
-          `${config.OP_URL}/api/page/icp/console/agentCenter/myAgent?projectId=${projectId}&poolId=${route.query.poolId}&inferenceId=${currentinferenceId.value}&inferenceName=${currentinferenceName.value}&agentType=LLM&pageType=create&from=maas`,
-          '_blank'
-        )
-      })
-    } else {
-      onOpenNoProjectModal()
-    }
-  })
-}
-
 const clickDownloadVolcano = () => {
   try {
     const downloadLink = document.createElement('a')
@@ -709,23 +451,9 @@ const clickDownloadSDK = () => {
 const onModelToken = () => {
   emit('goModelToken')
 }
-const goToOrderManage = () => {
-  router.push({ name: 'orderManageList' })
-}
-const goToTokenPlan = () => {
-  router.push({ name: 'orderManageList', query: { outerTab: 'modelSubscribe' } })
-}
-onMounted(() => {
-  handleQueryApiKeyList()
-})
 </script>
 <style scoped lang="scss">
-.alert {
-  .alert-link {
-    color: #1a6aff;
-    cursor: pointer;
-  }
-}
+.project-key-guide { margin-bottom: 16px; }
 .code-mirror {
   :deep(.cm-editor) {
     height: 352px;
@@ -753,13 +481,6 @@ onMounted(() => {
       padding: 16px;
     }
   }
-}
-.api-key-style {
-  margin-top: 10px;
-  cursor: pointer;
-  color: rgb(26, 106, 255);
-  font-size: 12px;
-  width: 120px;
 }
 .header-bar {
   position: relative;
@@ -909,6 +630,8 @@ button.model-provider-name {
   }
 }
 .apiCall-table-header {
+  width: 100%;
+  border: 0;
   padding: 10px 20px;
   background-color: #f6f7fb;
   color: #66748e;
@@ -917,69 +640,14 @@ button.model-provider-name {
   align-items: center;
   gap: 8px;
   cursor: pointer;
+  &:focus-visible { outline: 2px solid #1a6aff; outline-offset: -2px; }
   .toggle-arrow {
     margin-left: auto;
     flex-shrink: 0;
   }
 }
-.step-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #d9dce3;
-  color: #66748e;
-  font-size: 12px;
-  font-weight: 500;
-  flex-shrink: 0;
-}
 .apiCall-table-body {
   padding: 16px 20px;
-}
-.content-tip {
-  margin-bottom: 20px;
-  color: #7d7e87;
-  font-size: 12px;
-}
-.apikey-bottom-tip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #7d7e87;
-  font-size: 14px;
-  .api-key-style {
-    font-size: 14px;
-  }
-}
-.add-icon-circle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  vertical-align: middle;
-  background: #e8f0ff;
-  border-radius: 50%;
-}
-.table-empty {
-  padding: 20px 0;
-  text-align: center;
-  color: #7d7e87;
-  font-size: 14px;
-}
-:deep(.haloe-btn-text > span) {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-}
-@media (max-width: 1100px) {
-  .apikey-bottom-tip {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 .code-tabs-wrapper {
   position: relative;

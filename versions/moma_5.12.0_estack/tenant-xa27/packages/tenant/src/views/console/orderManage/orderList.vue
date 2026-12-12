@@ -1,5 +1,5 @@
 <template>
-  <div class="right-container">
+  <div class="right-container xa-order-list">
     <consoleComp :new-header="true">
       <template #header>
         <div class="header">
@@ -66,8 +66,6 @@ import PreModelService from './components/preModelService.vue'
 import VoiceCall from './components/voiceCall.vue'
 import ModelSubscribe from './components/modelSubscribe.vue'
 import toolIcon from '@/assets/img/order/order-manage.svg'
-// MarketBanner 暂时注释
-// import MarketBanner from '@/views/console/components/marketBanner.vue'
 import { queryExperienceStatus, queryAudioExperienceStatus } from '@/api/experience'
 import store from '@/store'
 import useConfigStore from '@/store/modules/config'
@@ -103,6 +101,10 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
+:global(:is(html, body, #app):has(.xa-order-list)) {
+  min-inline-size: 0;
+}
+
 .header {
   display: flex;
   flex-direction: row;
@@ -163,6 +165,55 @@ onMounted(() => {
 .statistics {
   display: flex;
   flex-direction: column;
+}
 
+.cus-tab-content {
+  /* HaloE scrolls the wide table inside its own table body. */
+  container: order-list / inline-size;
+}
+
+@media (max-width: 640px) {
+  .xa-order-list {
+    --xa-card-padding: 8px;
+  }
+
+  .xa-order-list .header {
+    gap: 8px;
+  }
+
+  .xa-order-list .header-img {
+    flex: 0 0 36px;
+    height: 36px;
+  }
+
+  .xa-order-list .header .content {
+    min-inline-size: 0;
+    margin-inline-start: 0;
+  }
+}
+
+@container order-list (width < 540px) {
+  /* The pinned columns would cover the scrollable cells in a narrow table. */
+  .cus-tab-content :deep(.haloe-table > :is(.haloe-table-fixed, .haloe-table-fixed-right)) {
+    display: none;
+  }
+
+  .cus-tab-content :deep(.haloe-table-hidden) {
+    visibility: visible;
+  }
+
+  .cus-tab-content :deep(:is(.top-container, .button-container, .search-content, .haloe-page, .haloe-page__list)) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .cus-tab-content :deep(:is(.top-container, .search-content) > div) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cus-tab-content :deep(:is(.top-container, .search-content) .haloe-input-wrapper) {
+    max-inline-size: calc(100% - 36px);
+  }
 }
 </style>

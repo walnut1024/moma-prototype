@@ -91,7 +91,7 @@
 <script setup>
 import { originUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
-import { ref, computed, defineExpose, defineProps, defineEmits } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 const config = useAppConfig()
 const route = useRoute()

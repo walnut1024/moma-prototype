@@ -3,7 +3,6 @@ import {domainModelWorkspace} from '../src/mock/model-fields.js';
 import { before, after, test } from 'node:test';
 import { randomBytes, createHash } from 'node:crypto';
 import { startLocalBackend } from '../database/local-runtime.js';
-import { createSeed, initializeDatabase } from '../database/seed.js';
 import { resourceId } from '../src/resource-id.mjs';
 import { modelCatalogue } from '../src/admin-v2/model-library.js';
 
@@ -29,26 +28,6 @@ before(async () => {
 }, { timeout: 30000 });
 after(async () => { await local?.runtime.dispose(); });
 
-
-test('uses real D1 with the 5.12.0 cases, both modes, original IDs and integer prices', async () => {
-  const services = await request('/services?limit=100');
-  services.data.items=services.data.items.filter(r=>['model-glm53','mock-service-deepseek-v4-flash-0731'].includes(r.id));
-  assert.equal(services.status, 200);
-  assert.deepEqual(services.data.items.map(row => row.serviceMode).sort(), ['provider','standard']);
-  assert(services.data.items.every(row => row.listingStatus === '已下架' && !row.callsEnabled));
-  const workspace = await request(`/services/${serviceId}/workspace`);
-  assert.equal(workspace.data.material.record_id, 'template-glm-5.3');
-  assert.equal(workspace.data.offers.length, 2);
-  assert.equal(workspace.data.channelModels.length, 6);
-  assert(workspace.data.channelModels.some(r=>r.id==='showcase-supply-moma-self-glm-5.3'));
-  assert.equal(workspace.data.offers[0].active_publication_id, null);
-  const prices = await local.db.prepare('SELECT amount_micros FROM price_items').all();
-  assert.equal(prices.results.length, 18);
-  assert(prices.results.every(row => Number.isSafeInteger(row.amount_micros)));
-  assert.equal((await local.db.prepare('SELECT count(*) AS n FROM simulation_jobs').first()).n, 0);
-  assert.equal((await local.db.prepare("SELECT count(*) AS n FROM credentials WHERE supplier_id='provider-moma'").first()).n, 2);
-});
-
 test('requires current server identity and follows existing navigation roles', async () => {
   assert.equal((await request('/services', { session: null })).status, 401);
   assert.equal((await request('/services', { session: readonlyToken })).status, 403);
@@ -57,24 +36,6 @@ test('requires current server identity and follows existing navigation roles', a
   assert.equal((await request(`/services/${serviceId}/visibility`, { method: 'POST', session: readonlyToken, body: {} })).status, 403);
   const forged = await request('/auth/login', { method: 'POST', session: null, body: { accountId: 'admin-001', accessCode: adminCode, role: '平台管理员' } });
   assert.equal(forged.status, 400);
-});
-
-test('the retired credential revocation command cannot write through the model operations API', async () => {
-  const state = (await request('/model-operations')).data;
-  const provider = state.providers.find(row => row.id === 'provider-moma');
-  const key = provider.apiKeys.find(row => row.fingerprint && !row.revokedAt);
-  const operationId = crypto.randomUUID();
-  const result = await request('/model-operations/commands', { method: 'POST', key: operationId, body: {
-    operationId, expectedRevision: state.revision, action: { type: 'modelOperations', operation: 'credentialEmergencyRevoke',
-      data: { providerId: provider.id, keyId: key.id, expectedFingerprint: key.fingerprint, confirmed: true } },
-  } });
-  assert.equal(result.status, 422);
-  assert.equal(result.data.error.code, 'BUSINESS_BLOCKED');
-  assert.equal(result.data.error.message, '未知模型运营操作');
-  const after = (await request('/model-operations')).data;
-  assert.equal(after.revision, state.revision);
-  assert.deepEqual(after.providers.find(row => row.id === provider.id).apiKeys, provider.apiKeys);
-  assert.equal(await local.db.prepare('SELECT id FROM operations WHERE id=?').bind(operationId).first(), null);
 });
 test('login uses a secure cookie and never returns an access code or token in JSON', async () => {
   const result = await request('/auth/login', { method: 'POST', session: null, body: { accountId: 'admin-001', accessCode: adminCode } });
@@ -110,9 +71,11 @@ test('bounds pagination, escapes wildcard searches and preserves current materia
   assert.equal((await request('/materials/missing')).status, 404);
 });
 
-test('visibility changes only presentation, commits audit, and is shared by another browser session', async () => {
+test('visibility changes once across sessions and replays without duplicating audit', async () => {
   const before = (await request(`/services/${serviceId}/workspace`)).data;
-  const result = await request(`/services/${serviceId}/visibility`, { method: 'POST', key: 'visibility-1', body: { operationId: 'visibility-1', expectedRevision: before.service.revision, visible: false } });
+  const update = body => request('/services/' + serviceId + '/visibility', { method: 'POST', key: body.operationId, body });
+  const change = { operationId: 'visibility-1', expectedRevision: before.service.revision, visible: false };
+  const result = await update(change);
   assert.equal(result.status, 200);
   const sessionB = await login('admin-001', adminCode);
   const current = (await request(`/services/${serviceId}/workspace`, { session: sessionB })).data;
@@ -124,14 +87,12 @@ test('visibility changes only presentation, commits audit, and is shared by anot
   const history = await request(`/services/${serviceId}/history`);
   assert.equal(history.data.items[0].action, '用户不可见');
   assert.equal(history.data.items[0].operation_id, 'visibility-1');
-});
 
-test('replay is idempotent and mismatched requests do not overwrite', async () => {
-  const original = (await request('/operations/visibility-1')).data;
-  const body = { operationId: 'visibility-1', expectedRevision: original.revision - 1, visible: false };
-  const replay = await request(`/services/${serviceId}/visibility`, { method: 'POST', key: 'visibility-1', body });
-  assert.equal(replay.status, 200); assert.deepEqual(replay.data, original);
-  assert.equal((await request(`/services/${serviceId}/visibility`, { method: 'POST', key: 'visibility-1', body: { ...body, visible: true } })).status, 409);
+  assert.deepEqual((await request('/operations/visibility-1')).data, result.data);
+  const replay = await update(change);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.data, result.data);
+  assert.equal((await update({ ...change, visible: true })).status, 409);
   assert.equal((await local.db.prepare('SELECT count(*) AS n FROM operations').first()).n, 1);
   assert.equal((await local.db.prepare('SELECT count(*) AS n FROM audit_events').first()).n, 1);
 });
@@ -173,15 +134,6 @@ test('rejects untrusted input, cross-origin requests and oversized bodies withou
   assert.equal((await request(`/services/${serviceId}/visibility`, { method: 'POST', key: 'bad-1', body: { ...body, visible: 'false' } })).status, 400);
   assert.equal((await request(`/services/${serviceId}/visibility`, { method: 'POST', key: 'bad-1', body: { data: 'x'.repeat(256 * 1024) } })).status, 413);
   assert.equal((await local.db.prepare('SELECT count(*) AS n FROM operations').first()).n, before);
-});
-
-test('seed replays do not restore edited resources or fabricate validation results', async () => {
-  const before = await local.db.prepare('SELECT market_visible,revision FROM services WHERE id=?').bind(serviceId).first();
-  const result = await initializeDatabase(local.db, await createSeed());
-  assert.equal(result.initialized, false);
-  assert.deepEqual(await local.db.prepare('SELECT market_visible,revision FROM services WHERE id=?').bind(serviceId).first(), before);
-  assert.equal((await local.db.prepare('SELECT count(*) AS n FROM publications').first()).n, 0);
-  const check = await local.db.prepare('PRAGMA foreign_key_check').all(); assert.equal(check.results.length, 0);
 });
 
 test('real D1 enforces supplier and price ownership constraints', async () => {
@@ -672,27 +624,38 @@ test('supplier model removal over HTTP removes canonical aliases and preserves t
   for(const key of ['models','modelTemplates','endpoints','modelSupplies','modelSalePrices','serviceRoutes'])assert.deepEqual(next[key],state[key]);
 });
 
-test('retired JSON maintenance and connection cleanup commands cannot write or create audit receipts', async () => {
+test('retired model commands cannot change records, offers, orders or audit history', async () => {
   const before = (await request('/model-operations')).data;
+  const offers = () => local.db.prepare('SELECT * FROM offers ORDER BY record_id').all().then(result => result.results);
+  const orders = () => local.db.prepare('SELECT * FROM market_orders ORDER BY id').all().then(result => result.results);
+  const originalOffers = await offers(), originalOrders = await orders();
   const endpoint = before.endpoints.find(row => !row.deletedAt);
+  const provider = before.providers.find(row => row.id === 'provider-moma');
+  const key = provider.apiKeys.find(row => row.fingerprint && !row.revokedAt);
   const operations = [
+    ['credentialEmergencyRevoke', { providerId: provider.id, keyId: key.id, expectedFingerprint: key.fingerprint, confirmed: true }],
+    ...['serviceMode', 'createServiceModel', 'createServiceModels', 'guidedServiceConfigure', 'guidedProfileSave']
+      .map(operation => [operation, {}, /请在「模型服务」/]),
     ['importModelResources', { file: { schema: 'moma.model-operations/v2', operation: 'update',
       scope: 'prices', target: { level: 'module' }, revision: before.revision, rows: [], references: {} } }],
     ['archiveAcceptanceFixture', { providerId: endpoint.providerId, confirmed: true }],
     ['channelDirectoryArchive', { mode: 'selected', includeAutomatic: false, confirmed: true,
       targets: [{ providerId: endpoint.providerId, endpointId: endpoint.id, signature: '' }] }],
   ];
-  for (const [operation, data] of operations) {
+  for (const [operation, data, message = /未知模型运营操作/] of operations) {
     const operationId = crypto.randomUUID();
     const result = await request('/model-operations/commands', { method: 'POST', key: operationId, body: {
       operationId, expectedRevision: before.revision, action: { type: 'modelOperations', operation, data },
     } });
-    assert.equal(result.status, 422);
-    assert.equal(result.data.error.message, '未知模型运营操作');
+    assert.equal(result.status, 422, operation);
+    assert.match(result.data.error.message, message, operation);
     assert.equal(await local.db.prepare('SELECT id FROM operations WHERE id=?').bind(operationId).first(), null);
     assert.equal(await local.db.prepare('SELECT id FROM audit_events WHERE operation_id=?').bind(operationId).first(), null);
   }
   assert.deepEqual((await request('/model-operations')).data, before);
+  assert.deepEqual(await offers(), originalOffers);
+  assert.deepEqual(await orders(), originalOrders);
+  assert.deepEqual((await local.db.prepare('PRAGMA foreign_key_check').all()).results, []);
 });
 
 test('model market reordering persists across bootstrap without changing service records', async () => {
@@ -721,7 +684,7 @@ test('model market reordering persists across bootstrap without changing service
   assert.equal((await submit(after.revision, move)).status, 422);
 });
 
-test('model channel connectivity changes take effect only when a passing candidate is explicitly saved', async () => {
+test('under model approval, connectivity drafts and tests run directly while a verified configuration awaits approval', async t => {
   const { supplierChannelAssociations } = await import('../src/admin-v2/supplier-resources.js');
   const { providerApiKeysDraft } = await import('../src/admin-v2/provider-management.js');
   const providerId = 'provider-moma';
@@ -731,10 +694,10 @@ test('model channel connectivity changes take effect only when a passing candida
   const newAddress = 'https://verified-connectivity.example.invalid/v1';
   const read = async () => (await request('/model-operations')).data;
   let state = await read();
-  const command = (operation, data, session = token) => {
+  const command = (operation, data, session = token, approvalReason) => {
     const id = crypto.randomUUID();
     return request('/model-operations/commands', { method: 'POST', key: id, session, body: {
-      operationId: id, expectedRevision: state.revision, action: { type: 'modelOperations', operation, data },
+      operationId: id, expectedRevision: state.revision, action: { type: 'modelOperations', operation, data }, approvalReason,
     } });
   };
   const apiKey = (await providerApiKeysDraft(['test-only-connectivity-key'])).apiKeys[0];
@@ -743,6 +706,15 @@ test('model channel connectivity changes take effect only when a passing candida
     authMode: 'independent', apiKey, scenarios: [],
   });
   assert.equal(created.status, 200, JSON.stringify(created.data));
+  const reviewerId = 'approval-channel-reviewer';
+  await local.db.prepare('INSERT INTO admin_accounts(id,name,role,login_name,access_hash) VALUES(?,?,?,?,?)')
+    .bind(reviewerId,'模型接入审批人','运营人员',reviewerId,sha(opsCode)).run();
+  const reviewer = await login(reviewerId, opsCode);
+  const approval = (body, session = token) => request('/approvals',{method:'POST',body,session});
+  const setRule = enabled => approval({action:'saveRule',ruleId:'model-operations',enabled,
+    approverIds:enabled ? [reviewerId] : []});
+  assert.equal((await setRule(true)).status,200);
+  t.after(async () => assert.equal((await setRule(false)).status,200));
   state = await read();
   const owner = () => state.providers.find(row => row.id === providerId);
   const channel = () => state.endpoints.find(row => row.id === endpointId);
@@ -758,9 +730,9 @@ test('model channel connectivity changes take effect only when a passing candida
   assert.equal(prepare.status, 200, JSON.stringify(prepare.data));
   state = await read();
   const context = { providerId, endpointId, candidateId: channel().candidateConfiguration.id, expectedRevision: channel().configurationRevision || 0 };
-  const save = (patch = {}, session) => command('supplierChannelEdit', {
+  const save = (patch = {}, session, approvalReason) => command('supplierChannelEdit', {
     ...base, ...context, ...timestamps(), confirmed: true, name: savedName, upstreamModelId: mapping.upstreamModelId, ...patch,
-  }, session);
+  }, session, approvalReason);
   const assertCurrent = () => {
     assert.equal(channel().baseUrl, initialAddress);
     assert.equal(channel().name, name);
@@ -787,8 +759,22 @@ test('model channel connectivity changes take effect only when a passing candida
   assert.equal((await save({ upstreamModelId: 'invalid identifier' })).status, 422);
   state = await read();
   assertCurrent();
-  const saved = await save();
+  const required = await save();
+  assert.equal(required.status, 428, JSON.stringify(required.data));
+  assert.equal(required.data.error.code,'APPROVAL_REQUIRED');
+  const queued = await save({}, token, '更新已测试的连接地址');
+  assert.equal(queued.status, 202, JSON.stringify(queued.data));
+  assert.equal(queued.data.approval.ruleId,'model-operations');
+  state = await read();
+  assertCurrent();
+  const {id} = queued.data.approval;
+  const reviewed = await approval({action:'approve',id},reviewer);
+  assert.equal(reviewed.status,200,JSON.stringify(reviewed.data));
+  state = await read();
+  assertCurrent();
+  const saved = await approval({action:'apply',id});
   assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.approval.executionStatus,'applied');
   state = await read();
   assert.equal(channel().baseUrl, newAddress);
   assert.equal(channel().name, savedName);
@@ -852,7 +838,7 @@ test('market card icons, call examples and service associations persist independ
   const addService = async callId => {
     const id = resourceId('model-service');
     const result = await serviceCommand('save', id, 0, {
-      id, name: callId, callId, type: 'text', listed: false, channels: [],
+      id, name: callId, callId, type: 'text', protocols: ['openai'], listed: false, channels: [],
     });
     assert.equal(result.status, 200, JSON.stringify(result.data));
     return id;

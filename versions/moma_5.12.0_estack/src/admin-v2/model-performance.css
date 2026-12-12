@@ -162,10 +162,14 @@
 .model-performance .performance-tabs .haloe-tabs-bar { border-bottom-color: var(--performance-border); }
 
 .model-performance .performance-tabs .haloe-tabs-bar .haloe-tabs-tab {
-  padding: 10px 16px 6px;
-  color: var(--performance-title);
+  padding: 8px 16px;
+  color: var(--performance-text);
   font-weight: 400;
 }
+
+.model-performance .performance-tabs .xa24-tab-label { gap: 8px; vertical-align: top; }
+.model-performance .performance-tabs .xa24-tab-label > svg { color: var(--xa24-icon-muted); }
+.model-performance .performance-tabs .haloe-tabs-tab-active .xa24-tab-label > svg { color: inherit; }
 
 .model-performance .performance-tabs .haloe-tabs-bar .haloe-tabs-tab-active {
   color: var(--performance-accent);

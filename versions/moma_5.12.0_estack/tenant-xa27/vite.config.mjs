@@ -1,3 +1,4 @@
+import { manualChunks } from '../build-chunks.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -68,6 +69,10 @@ function xa27Workspace() {
       }
     },
     transform(source, id) {
+      // HaloE ships a legacy Vue selector in its global stylesheet.
+      if (id.endsWith('/@cmss-bfs/haloe/dist/styles/haloe.css')) {
+        return source.replace(/\s+\/deep\/\s+/g, ' ');
+      }
       if (id.includes('/views/static/modelSquare/mockData/') || id.includes('/views/console/explore/toolAccess/tool-access.')) {
         return source
           .replace(/https?:\/\/10(?:\.\d{1,3}){3}(?::\d+)?/g, 'https://xxxxxx.com')
@@ -126,6 +131,7 @@ export default defineConfig(() => {
       outDir: path.resolve(root, '../../../dist/planning/tenant'),
       assetsDir: 'assets/compiled',
       emptyOutDir: true,
+      rollupOptions: { output: { manualChunks, onlyExplicitManualChunks: true } },
       reportCompressedSize: false,
     },
   };

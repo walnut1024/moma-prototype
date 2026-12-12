@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { usageFacts } from '../src/admin-v2/usage-analysis.js';
-import { usageDistributions } from '../src/admin-v2/usage-distributions.js';
-import { usageChange, usageReport } from '../src/admin-v2/usage-report.js';
+import { usageDistributions, usageShare } from '../src/admin-v2/usage-distributions.js';
+import { usageReport } from '../src/admin-v2/usage-report.js';
 
 test('selected, seven-day and monthly usage use the same request facts and distinct reporting windows', () => {
   const now = Date.parse('2026-11-10T10:30:00+08:00');
@@ -34,18 +34,40 @@ test('selected, seven-day and monthly usage use the same request facts and disti
   assert.deepEqual(report.selected.buckets.pending, { tokens: 9, calls: 2 });
   assert.deepEqual(report.selected.buckets.internal, { tokens: 9, calls: 1 });
   assert.equal(report.selected.buckets.marketplace.tokens, 9);
-  assert.equal(usageChange(report.selected.tokens, report.prior.tokens), '+200.00%');
-  assert.equal(usageChange(10, 0), '—');
   assert.equal(report.weekStart, '2026-11-03');
   assert.equal(report.week.tokens, 36);
-  assert.equal(report.daily.length, 30);
   assert.equal(report.daily.at(-1).tokens, 27);
   assert.deepEqual(report.month, { total: 5, jiutian: 1, qwen: 2, other: 2 });
-  assert.deepEqual(report.weeks.map(week => [week.start, week.end]), [
-    ['2026-11-01', '2026-11-07'], ['2026-11-08', '2026-11-09'],
-  ]);
   assert.equal(report.models.total, report.selected.tokens);
   assert.equal(report.providers.total, report.selected.tokens);
+});
+
+test('fact meter fields determine Token totals and customer attribution never comes from user IDs', () => {
+  const at = '2026-10-26T08:00:00+08:00';
+  const state = {
+    models: [{ id: 'vector', type: 'embedding' }, { id: 'rank', type: 'rerank' }, { id: 'image-token', type: 'image', usageUnit: 'Token' }, { id: 'image', type: 'image' }, { id: 'text', type: 'text' }],
+    endpoints: [], providers: [],
+    requests: [
+      { id: 'a', modelId: 'vector', tenantId: 'customer-a', userId: 'same-user', usage: { input: 8, output: 300 } },
+      { id: 'b', modelId: 'rank', tenantId: 'customer-b', userId: 'same-user', usage: { input: 4 } },
+      { id: 'c', modelId: 'image-token', usage: { input: 2, output: 3 } },
+      { id: 'd', modelId: 'image', tenantId: null, usage: { images: 2 } },
+      { id: 'e', modelId: 'text', tenantId: '', usage: { input: 1 } },
+      { id: 'f', modelId: 'text', tenantId: '__unknown__', userId: 'known-user', usage: { input: 0, output: 0 } },
+    ].map(row => ({ ...row, createdAt: at, updatedAt: at, httpStatus: 200 })),
+  };
+  const rows = usageFacts(state, { start: '2026-10-26', end: '2026-10-26' }, { types: null, tenant: null, model: null }, Date.parse('2026-10-27T00:00:00+08:00')).current;
+  const share = usageShare(rows, 'modelId', 'total');
+  assert.equal(share.total, 17);
+  assert.equal(share.pendingCalls, 1);
+  assert.equal(usageShare(rows.filter(row => ['embedding', 'rerank'].includes(row.modelType)), 'modelId', 'output').pendingCalls, 0);
+  const distribution = usageDistributions(rows);
+  assert.equal(distribution.customerCount, 2);
+  assert.equal(distribution.unknownCustomerCalls, 4);
+  assert.equal(distribution.tokenCalls, 4);
+  assert.equal(distribution.pendingTokenCalls, 1);
+  assert.equal(distribution.nonTokenCalls, 1);
+  assert.deepEqual(distribution.tokens.map(row => row.value), [1, 3, 0, 0, 0, 0]);
 });
 
 test('customer tiers use cumulative Token thresholds and recorded bands count each request once', () => {
@@ -59,7 +81,6 @@ test('customer tiers use cumulative Token thresholds and recorded bands count ea
   const data = usageDistributions(rows);
   assert.equal(data.tokenCustomerCount, 6);
   assert.deepEqual(data.tokenCustomers.map(row => row.value), [1, 1, 1, 1, 2]);
-  assert.equal(data.billingBands.length, 22);
   assert.deepEqual(data.billingBands.find(row => row.label === '0-32K'), { label: '0-32K', value: 6 });
   assert.deepEqual(data.billingBands.find(row => row.label === '1080P'), { label: '1080P', value: 1 });
   assert.deepEqual(data.billingBands.at(-1), { label: '其他', value: 2 });

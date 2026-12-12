@@ -1,32 +1,105 @@
-import { withAdminSession } from './admin-session-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAdminState as baseParseAdminState, commitAdminState, persistModelAction } from '../src/admin-v2/store.js';
-import { providerApiKeysDraft } from '../src/admin-v2/provider-management.js';
-import { connectionKeys } from '../src/admin-v2/connection-state.js';
-import { providerKeyGroups } from '../src/admin-v2/provider-key-groups.js';
-import { channelCandidateStatus, channelChangeImpact, keyGroupRotationSignature, keyGroupCandidateStatus } from '../src/admin-v2/channel-change-management.js';
+import { parseAdminState, commitAdminState } from '../src/admin-v2/store.js';
+import { withAdminSession } from './admin-session-fixture.mjs';
+import { connectionKeys, connectionFingerprint, normalizeChannelKeyPool } from '../src/admin-v2/connection-state.js';
+import { channelCandidateStatus, candidateTestPlan } from '../src/admin-v2/channel-change-management.js';
+import { supplierChannelAssociations } from '../src/admin-v2/supplier-resources.js';
+import { prepareCandidateTest, submitCandidateTest, recoverCandidateTest, candidateTestReceipt } from '../src/admin-v2/candidate-tests.js';
+import { prepareServerChannel } from '../src/admin-v2/onboarding-client.js';
+import { getMockChannelSnapshots } from '../src/admin-v2/mock-onboarding-service.js';
+import { planMockOnboardingSync } from '../src/admin-v2/mock-onboarding-sync.js';
+import { credentialRotationChannels } from '../src/admin-v2/credential-rotation-scope.js';
 
-const providerId='provider-moma', owner=state=>state.providers.find(row=>row.id===providerId);
-const run=(state,operation,data)=>commitAdminState(state,{type:'modelOperations',operation,data});
-const channel=(state,name)=>state.endpoints.find(row=>row.name===name);
-const args=(state,name='专属轮换')=>{const endpoint=channel(state,name),key=connectionKeys(endpoint,owner(state),true)[0];return {providerId,endpointId:endpoint.id,expectedRevision:endpoint.configurationRevision||0,candidateId:endpoint.candidateConfiguration?.id,expectedKeyId:key.id,expectedFingerprint:key.fingerprint,expectedImpactRevision:channelChangeImpact(state,providerId,endpoint.id).revision};};
-const groupArgs=state=>({providerId,groupId:'default',expectedGroupVersion:owner(state).keyGroupRevisions?.default||0,candidateId:owner(state).keyGroupCandidates?.find(row=>row.groupId==='default')?.id,expectedScope:keyGroupRotationSignature(state,providerId,'default')});
-async function fixture(){let state=parseAdminState(null);const keyId=owner(state).defaultApiKeyId;for(const [name,authMode,upstreamModelId] of [['专属轮换','specific','rotation-a'],['专属其他','specific','rotation-b'],['共享轮换','group','rotation-c']])state=run(state,'provider',{operation:'supplierChannelCreate',objectId:providerId,values:{name,interfaceType:'openai',protocol:'OpenAI',baseUrl:'https://rotation.example.invalid/v1',authMode,...(authMode==='specific'?{apiKeyId:keyId}:{keyGroupId:'default'}),models:[{libraryId:'model-2',upstreamModelId,scenarios:[]}]}});return state;}
-const newCredential=async suffix=>(await providerApiKeysDraft(['mock-replacement-credential-'+suffix])).apiKeys[0];
-const tested=state=>run(state,'channelCandidateTest',args(state));
-const applied=state=>run(state,'channelCandidateApply',{...args(state),confirmed:true});
+const owner = state => state.providers.find(row => row.id === 'provider-moma');
+const action = (operation, values, providerId = 'provider-moma') => ({ type: 'modelOperations', operation: 'provider', data: { operation, objectId: providerId, values } });
+const initial = () => withAdminSession(parseAdminState(null));
 
-test('specific rotation stages a masked credential and only switches the explicitly selected endpoint',async()=>{const initial=await fixture(),before=structuredClone(initial),newApiKey=await newCredential('specific');let next=run(initial,'channelCandidateCredentialPrepare',{...args(initial),newApiKey});const prepared=channel(next,'专属轮换'),replacement=prepared.candidateConfiguration.config.apiKeyId;assert.equal(prepared.apiKeyId,channel(initial,'专属轮换').apiKeyId);assert.equal(owner(next).defaultApiKeyId,owner(initial).defaultApiKeyId);assert.equal(owner(next).apiKeys.length,owner(initial).apiKeys.length+1);assert.equal(JSON.stringify(next).includes('mock-replacement-credential-specific'),false);assert.throws(()=>applied(next),/测试/);next=applied(tested(next));assert.equal(channel(next,'专属轮换').apiKeyId,replacement);assert.equal(channel(next,'专属轮换').authMode,'specific');for(const name of ['专属其他','共享轮换'])assert.deepEqual(channel(next,name),channel(initial,name));assert.equal(owner(next).defaultApiKeyId,owner(initial).defaultApiKeyId);assert.deepEqual(next.serviceRoutes,initial.serviceRoutes);assert.deepEqual(next.modelSalePrices,initial.modelSalePrices);assert.deepEqual(initial,before);});
+function poolFixture() {
+  const state = initial();
+  return commitAdminState(state, action('supplierChannelCreate', { name: '密钥池验证', interfaceType: 'openai', protocol: 'OpenAI', baseUrl: 'https://pool.example.invalid/v1', authMode: 'group', keyGroupId: 'default', models: [{ libraryId: 'model-2', upstreamModelId: 'pool/chat', scenarios: [] }] }));
+}
+const endpoint = state => state.endpoints.find(row => row.name === '密钥池验证');
+const args = state => ({ providerId: owner(state).id, endpointId: endpoint(state).id, expectedRevision: endpoint(state).configurationRevision || 0, candidateId: endpoint(state).candidateConfiguration?.id });
+const change = (state, operation, data = {}) => commitAdminState(state, { type: 'modelOperations', operation, data: { ...args(state), ...data } });
+const bindings = state => owner(state).apiKeys.slice(0, 2).map((key, index) => ({ keyId: key.id, priority: 2 - index, enabled: true }));
 
-test('group preparation keeps specific bindings out of its declared scope and tests every group reference before apply',async()=>{const initial=await fixture();let state=run(initial,'keyGroupCandidatePrepare',{...groupArgs(initial),newApiKey:await newCredential('group')});assert.equal(owner(state).defaultApiKeyId,owner(initial).defaultApiKeyId);assert.deepEqual(channel(state,'专属轮换'),channel(initial,'专属轮换'));assert.throws(()=>run(state,'keyGroupCandidateApply',{...groupArgs(state),confirmed:true}),/测试通过/);state=run(state,'keyGroupCandidateTest',groupArgs(state));assert.equal(keyGroupCandidateStatus(state,providerId,'default').ready,true);const expected=owner(state).keyGroupCandidates.find(row=>row.groupId==='default').keyIds[0];state=run(state,'keyGroupCandidateApply',{...groupArgs(state),confirmed:true});assert.equal(owner(state).defaultApiKeyId,expected);assert.equal(connectionKeys(channel(state,'共享轮换'),owner(state))[0].id,expected);assert.deepEqual(channel(state,'专属轮换'),channel(initial,'专属轮换'));assert.deepEqual(channel(state,'专属其他'),channel(initial,'专属其他'));});
+test('pool priorities are channel-local and every enabled key needs evidence before an atomic application', () => {
+  const before = poolFixture(), keys = bindings(before);
+  let state = change(before, 'channelCandidateSave', { config: { authMode: 'pool', keyPool: keys } });
+  assert.equal(connectionFingerprint(endpoint(state)), connectionFingerprint(endpoint(before)));
+  assert.throws(() => candidateTestPlan(state, args(state)), /选择.*密钥/);
+  state = change(state, 'channelCandidateTest', { keyId: keys[0].keyId });
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id).ready, false);
+  assert.throws(() => change(state, 'channelCandidateApply', { confirmed: true }), /全部启用密钥/);
+  state = change(state, 'channelCandidateTest', { keyId: keys[1].keyId });
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id).ready, true);
+  const next = change(state, 'channelCandidateApply', { confirmed: true });
+  assert.deepEqual(connectionKeys(endpoint(next), owner(next)).map(row => row.id), [keys[1].keyId, keys[0].keyId]);
+  assert.deepEqual(owner(next).apiKeys, owner(before).apiKeys);
+  assert.equal(owner(next).defaultApiKeyId, owner(before).defaultApiKeyId);
+  assert.deepEqual(supplierChannelAssociations(next, owner(next), endpoint(next).id).map(row => [row.id, row.pricing]), supplierChannelAssociations(before, owner(before), endpoint(before).id).map(row => [row.id, row.pricing]));
+  assert.deepEqual(next.serviceRoutes, before.serviceRoutes);
+  assert.deepEqual(endpoint(parseAdminState(JSON.stringify(next))).keyPool, keys);
+});
 
-test('candidate preparation rejects stale ownership, changed key or shared scope, raw fields and failed persistence without orphan keys',async()=>{const state=await fixture(),before=structuredClone(state),newApiKey=await newCredential('reject'),data={...args(state),newApiKey};for(const patch of [{providerId:'provider-zhipu-direct'},{expectedRevision:99},{expectedFingerprint:'stale'},{expectedKeyId:'other'}])assert.throws(()=>run(state,'channelCandidateCredentialPrepare',{...data,...patch}));assert.throws(()=>run(state,'channelCandidateCredentialPrepare',{...data,newApiKey:{...newApiKey,secret:'raw-secret'}}),/掩码/);assert.throws(()=>run(state,'keyGroupCandidatePrepare',{...groupArgs(state),expectedScope:'stale',newApiKey}),/范围/);assert.throws(()=>run({...state,currentRole:'运维人员'},'channelCandidateCredentialPrepare',data),/无权/);assert.throws(()=>persistModelAction(state,{type:'modelOperations',operation:'channelCandidateCredentialPrepare',data},{getItem:()=>JSON.stringify(state),setItem:()=>{throw Error('disk full');}}),/disk full/);assert.deepEqual(state,before);});
+test('pool rejects duplicate, foreign, revoked and disabled keys; new failure or edited priority invalidates old evidence', () => {
+  const before = poolFixture(), keys = bindings(before), provider = owner(before);
+  for (const invalid of [[keys[0], keys[0]], [{ ...keys[0], keyId: 'foreign' }], [{ ...keys[0], priority: 0 }], [{ ...keys[0], enabled: false }]]) assert.throws(() => normalizeChannelKeyPool(invalid, provider));
+  assert.throws(() => normalizeChannelKeyPool(keys, { ...provider, apiKeys: provider.apiKeys.map(key => ({ ...key, status: 'disabled' })) }), /启用/);
+  let state = change(before, 'channelCandidateSave', { config: { authMode: 'pool', keyPool: keys } });
+  for (const key of keys) state = change(state, 'channelCandidateTest', { keyId: key.keyId });
+  const mapping = supplierChannelAssociations(state, owner(state), endpoint(state).id)[0];
+  state = change(state, 'channelCandidateTest', { keyId: keys[1].keyId, scenarios: { [mapping.id]: 'unauthorized' } });
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id).ready, false);
+  state = change(state, 'channelCandidateSave', { config: { authMode: 'pool', keyPool: keys.map(row => ({ ...row, priority: row.priority + 1 })) } });
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id).ready, false);
+});
 
-test('specific replacement failure, expiry, revoked candidate and changed mapping never switch the active key',async()=>{const initial=await fixture(),prepared=run(initial,'channelCandidateCredentialPrepare',{...args(initial),newApiKey:await newCredential('bad')}),id=owner(prepared).catalogConnections.find(row=>row.endpointId===channel(prepared,'专属轮换').id).id;const failed=run(prepared,'channelCandidateTest',{...args(prepared),scenarios:{[id]:'unauthorized'}});assert.throws(()=>applied(failed),/密钥/);const passed=tested(prepared);for(const kind of ['expired','revoked','mapping']){const changed=structuredClone(passed),endpoint=channel(changed,'专属轮换');if(kind==='expired')endpoint.candidateConfiguration.tests.forEach(row=>{row.testedAt=new Date(Date.now()-25*60*60*1000).toISOString();});if(kind==='revoked')owner(changed).apiKeys.find(row=>row.id===endpoint.candidateConfiguration.config.apiKeyId).revokedAt=new Date().toISOString();if(kind==='mapping')owner(changed).catalogConnections.find(row=>row.id===id).upstreamModelId='changed-model';assert.equal(channelCandidateStatus(changed,providerId,endpoint.id).ready,false);assert.throws(()=>applied(changed));assert.equal(endpoint.apiKeyId,channel(initial,'专属轮换').apiKeyId);}});
+test('asynchronous pool probes bind each selected key and reject a receipt from another key', async t => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('prototype checks must not call an upstream'));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  let state = poolFixture(); const keys = bindings(state), channels = new Set();
+  const before = state;
+  await prepareServerChannel(owner(before), endpoint(before));
+  state = change(state, 'channelCandidateSave', { config: { authMode: 'pool', keyPool: keys } });
+  for (const key of keys) {
+    const prepared = await prepareCandidateTest(state, { ...args(state), keyId: key.keyId });
+    state = change(state, prepared.operation, prepared.data);
+    const submitted = await submitCandidateTest(prepared.data); channels.add(submitted.serverChannelId);
+    state = change(state, prepared.operation, submitted);
+    t.mock.timers.tick(1000);
+    const batch = await recoverCandidateTest(submitted);
+    assert.equal(batch.credentialId, prepared.data.serverCredentialId);
+    const receipt = candidateTestReceipt(submitted, batch);
+    assert.throws(() => change(state, receipt.operation, { ...receipt.data, batch: { ...batch, credentialId: 'foreign' } }), /回执密钥/);
+    state = change(state, receipt.operation, receipt.data);
+  }
+  assert.equal(channels.size, 2);
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id).ready, true);
+  assert.equal(channelCandidateStatus(state, owner(state).id, endpoint(state).id, { requireReal: true }).ready, false);
+  const applied = change(state, 'channelCandidateApply', { confirmed: true });
+  const plan = planMockOnboardingSync(state, applied, getMockChannelSnapshots());
+  assert.equal(plan.replacements.length, 1);
+  const primary = endpoint(state).candidateTestJobs.find(job => job.keyId === keys[1].keyId);
+  assert.equal(plan.replacements[0].candidateChannelId, primary.serverChannelId);
+});
 
-test('specific credential rollback keeps history and requires a fresh test of the restored key',async()=>{const initial=await fixture();const prepared=run(initial,'channelCandidateCredentialPrepare',{...args(initial),newApiKey:await newCredential('rollback')}),changed=applied(tested(prepared));const rollback=run(changed,'channelCandidateRollback',{...args(changed),targetVersion:0});assert.equal(channel(rollback,'专属轮换').apiKeyId,channel(changed,'专属轮换').apiKeyId);assert.throws(()=>applied(rollback),/测试/);const next=applied(tested(rollback));assert.equal(channel(next,'专属轮换').apiKeyId,channel(initial,'专属轮换').apiKeyId);assert.equal(channel(next,'专属轮换').configurationVersions.length,3);assert.equal(channel(next,'专属轮换').configurationVersions.at(-1).rollbackOf,0);assert.equal(owner(next).defaultApiKeyId,owner(initial).defaultApiKeyId);assert.deepEqual(providerKeyGroups(owner(next)).map(row=>row.keyIds[0]),providerKeyGroups(owner(changed)).map(row=>row.keyIds[0]));});
+const fixture = () => ({ provider: { id: 'supplier', defaultApiKeyId: 'old-major', apiKeys: [{ id: 'old-major' }, { id: 'new-secondary' }], apiKeyGroups: [{ id: 'default', name: '默认组', keyIds: ['old-major', 'new-secondary'] }] }, state: { endpoints: [{ id: 'shared-group', providerId: 'supplier', authMode: 'group', keyGroupId: 'default' }, { id: 'shared-inherit', providerId: 'supplier', authMode: 'inherit' }, { id: 'specific-new', providerId: 'supplier', authMode: 'specific', apiKeyId: 'new-secondary' }, { id: 'deleted', providerId: 'supplier', authMode: 'specific', apiKeyId: 'new-secondary', deletedAt: '2026-10-31' }, { id: 'foreign', providerId: 'other', authMode: 'specific', apiKeyId: 'new-secondary' }] } });
 
-test('adding a credential to a missing-key endpoint uses its own group and leaves another empty shared group unchanged',async()=>{let state=await fixture();const ownerRecord=owner(state),target=channel(state,'专属轮换');ownerRecord.apiKeys=[];ownerRecord.apiKeyGroups=[{id:'default',name:'默认 API 密钥组',keyIds:[]}];ownerRecord.defaultApiKeyId='';for(const endpoint of state.endpoints.filter(row=>row.providerId===providerId)){endpoint.apiKeys=[];endpoint.credentialRef='';endpoint.authMode='group';endpoint.keyGroupId='default';endpoint.apiKeyId='';}const previous=structuredClone(channel(state,'共享轮换')),data={providerId,endpointId:target.id,expectedRevision:0,expectedKeyId:'',expectedFingerprint:'',expectedImpactRevision:channelChangeImpact(state,providerId,target.id).revision,newApiKey:await newCredential('repair')};const next=run(state,'channelCandidateCredentialPrepare',data);assert.equal(owner(next).defaultApiKeyId,'');assert.deepEqual(providerKeyGroups(owner(next)).find(row=>row.id==='default').keyIds,[]);assert.deepEqual(channel(next,'共享轮换'),previous);assert.equal(channel(next,'专属轮换').candidateConfiguration.config.authMode,'specific');assert.equal(owner(next).apiKeyGroups.length,2);assert.equal(owner(next).apiKeys.length,1);});
+test('rotation separates the old group major from a secondary key used only by one specific channel', () => {
+  const { provider, state } = fixture(), original = structuredClone({ provider, state });
+  assert.deepEqual(credentialRotationChannels(state, provider, 'old-major').map(row => row.id), ['shared-group', 'shared-inherit']);
+  assert.deepEqual(credentialRotationChannels(state, provider, 'new-secondary').map(row => row.id), ['specific-new']);
+  assert.deepEqual({ provider, state }, original);
+});
 
-function parseAdminState(...args) { return withAdminSession(baseParseAdminState(...args)); }
+test('legacy aliases join rotation by fingerprint while distinct saved IDs keep their own bindings', () => {
+  const { provider, state } = fixture(), [major, secondary] = provider.apiKeys;
+  major.fingerprint = secondary.fingerprint = 'a'.repeat(64);
+  state.endpoints.push(
+    { id: 'same-value-other-key', providerId: provider.id, apiKeys: [secondary] },
+    { id: 'legacy-alias', providerId: provider.id, apiKeys: [{ ...major, id: 'legacy-key' }] },
+  );
+  assert.deepEqual(credentialRotationChannels(state, provider, major.id).map(row => row.id), ['shared-group', 'shared-inherit', 'legacy-alias']);
+});

@@ -1,7 +1,7 @@
 import AdminPageLoading from './AdminPageLoading';
 import {useEffect,useRef,useState} from 'react';
 import { Banner, Button, Toast } from './xa24/HaloUI.jsx';
-import { cloudAdminRequest as api } from './admin-client.mjs';
+import { approvalSubmissionHandled, cloudAdminRequest as api } from './admin-client.mjs';
 import './cloud-model-login.css';
 
 let currentCloudState,acceptCloudState;
@@ -113,7 +113,12 @@ export default function CloudModelOperations({children, packageWorkspace=false, 
       const next=await transact(action);
       if(action.feedback!==false)Toast.success(typeof action.feedback==='string'?action.feedback:'操作已保存');
       return next;
-    } catch (issue) {Toast.error(issue.message);return null;}
+    } catch (issue) {
+      if (issue.approval) return { approval: issue.approval };
+      if (issue.code === 'APPROVAL_CANCELLED' && (['deploymentOperation', 'adjustment'].includes(action.type) || action.collection === 'clusters')) throw issue;
+      if (!approvalSubmissionHandled(issue)) Toast.error(issue.message);
+      return null;
+    }
   };
   if(!state)return <div className="mo-cloud-login">{error
     ? <Banner type="danger" closeIcon={null} description={<>{error} <Button onClick={()=>void load()}>重新加载</Button></>}/>

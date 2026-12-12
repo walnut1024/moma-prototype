@@ -52,11 +52,11 @@ export async function routeResponse(method, path, params) {
   if (!project) throw Error('请先选择项目')
   if (leaf==='save-config' && method==='post') {
     const models=[...new Set((params.alternativeModels || []).map(findId).filter(Boolean))]
-    await marketCommand('routes',{action:'publish',kind:'auto',projectId:project.id,callId,
+    const result=await marketCommand('routes',{action:'publish',kind:'auto',projectId:project.id,callId,
       ...(auto && {id:auto.id}), config:{models,providers:[],sort:'default',fallbackModel:findId(params.defaultModel),
         costTier:activeTenantVersion(auto)?.config?.costTier || 'medium',
         preventOverrides:activeTenantVersion(auto)?.config?.preventOverrides ?? false}}, {snapshot:workspace})
-    return {success:true}
+    return {success:!result.cancelled,approval:result.approval,cancelled:result.cancelled}
   }
   if (['create-config','update-config'].includes(leaf) && method==='post') {
     const current=presets.find(row=>row.id===params.id)

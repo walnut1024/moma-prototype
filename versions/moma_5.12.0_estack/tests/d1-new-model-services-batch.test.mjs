@@ -40,10 +40,10 @@ test('batch model service creation saves one stopped service per verified upstre
   const available = upstreams.filter(source => !source.reason);
   const pair = Map.groupBy(available, source => source.endpointId).get('showcase-channel-moma-self');
   assert.ok(pair?.length >= 2, 'demo should provide two usable models on the same connection');
-  const other = available.find(source => source.endpointId !== pair[0].endpointId);
+  const other = available.find(source => source.endpointId !== pair[0].endpointId && source.type === 'text');
   assert.ok(other);
   const row = (source, callId, name = '批量创建模型服务') => ({
-    id: resourceId('model-service'), name, callId, sourceId: source.id, fingerprint: channelFingerprint(source),
+    id: resourceId('model-service'), name, callId, sourceId: source.id, fingerprint: channelFingerprint(source), protocols: ['openai'],
   });
   const command = rows => ({ action: 'batchCreate', operationId: resourceId('operation'), rows });
   const run = (body, cookie = admin) => request(endpoint, cookie, body);
@@ -60,14 +60,15 @@ test('batch model service creation saves one stopped service per verified upstre
 
   const draft = command([
     row(pair[0], 'batch-service-first', '  原始名称  '),
-    { ...row(pair[1], 'batch-service-second'), type: 'embedding', note: '  批量备注  ', description: '\n批量描述\n' },
+    { ...row(pair[1], 'batch-service-second'), type: modelCategory(pair[1].type), note: '  批量备注  ', description: '\n批量描述\n' },
   ]);
   assert.equal((await run(draft, null)).status, 401);
   assert.equal((await run(draft, observer)).status, 403);
   assert.equal((await request(endpoint, admin, draft, resourceId('operation'))).status, 400);
   assert.equal((await run({ ...draft, unexpected: true })).status, 400);
   for (const invalidFields of [{ type: 'invalid-model-type' }, { type: null }, { note: 123 },
-    { note: '备'.repeat(241) }, { description: '述'.repeat(301) }]) {
+    { note: '备'.repeat(241) }, { description: '述'.repeat(301) }, { protocols: undefined }, { protocols: [] },
+    { protocols: ['openai-embeddings'], type: 'embedding' }, { type: 'multimodal' }]) {
     const invalid = command([draft.rows[0], { ...draft.rows[1], ...invalidFields }]);
     await assertNotCommitted(await run(invalid), invalid, 400, 'INVALID_INPUT');
   }
@@ -76,6 +77,11 @@ test('batch model service creation saves one stopped service per verified upstre
 
   const mixed = command([draft.rows[0], row(other, 'batch-service-other')]);
   await assertNotCommitted(await run(mixed), mixed, 400, 'INVALID_INPUT');
+  const mismatched = command(draft.rows.map(item => ({ ...item, protocols: ['openai', 'anthropic'] })));
+  const mismatchResult = await run(mismatched);
+  await assertNotCommitted(mismatchResult, mismatched, 400, 'INVALID_INPUT');
+  assert.match(mismatchResult.data.error.message, /与服务协议不匹配/);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM audit_events WHERE operation_id=?').bind(mismatched.operationId).first('n'), 0);
   const stale = command([draft.rows[0], { ...draft.rows[1], fingerprint: 'old-configuration' }]);
   await assertNotCommitted(await run(stale), stale, 409, 'REVISION_CONFLICT');
   const duplicateSource = command([draft.rows[0], row(pair[0], 'batch-service-same-source')]);
@@ -92,13 +98,14 @@ test('batch model service creation saves one stopped service per verified upstre
   assert.equal(created.data.rows[0].type, modelCategory(pair[0].type));
   assert.equal(created.data.rows[0].note, '');
   assert.equal(created.data.rows[0].description, '');
-  assert.equal(created.data.rows[1].type, 'embedding');
+  assert.equal(created.data.rows[1].type, modelCategory(pair[1].type));
   assert.equal(created.data.rows[1].note, '批量备注');
   assert.equal(created.data.rows[1].description, '批量描述');
   for (const [index, record] of created.data.rows.entries()) {
     assert.equal(record.id, draft.rows[index].id);
     assert.equal(record.name, draft.rows[index].name);
     assert.equal(record.callId, draft.rows[index].callId);
+    assert.deepEqual(record.protocols, ['openai']);
     assert.equal(record.revision, 1);
     assert.equal(record.listed, false);
     assert.equal(record.routingCustom, false);
@@ -116,7 +123,8 @@ test('batch model service creation saves one stopped service per verified upstre
   const persisted = await list();
   assert.equal(persisted.length, 2);
   for (const record of created.data.rows) assert.deepEqual(persisted.find(row => row.id === record.id), record);
-  assert.equal(await db.prepare('SELECT count(*) AS n FROM audit_events WHERE operation_id=?').bind(draft.operationId).first('n'), 2);
+  const audits = (await db.prepare('SELECT diff_json FROM audit_events WHERE operation_id=?').bind(draft.operationId).all()).results;
+  assert.deepEqual(audits.map(({ diff_json }) => JSON.parse(diff_json).protocols), [['openai'], ['openai']]);
   assert.deepEqual((await run(draft)).data, created.data);
   assert.deepEqual((await request('/operations/' + draft.operationId, admin)).data, created.data);
   const changed = { ...draft, rows: [draft.rows[0], { ...draft.rows[1], note: '修改已提交的备注' }] };

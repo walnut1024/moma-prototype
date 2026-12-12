@@ -44,6 +44,12 @@
       <template v-if="isEnterprise">
         <TenantNavItem :label="$t('xaSidebar.globalKeys')" icon="menu-icon-key"
           :collapsed="collapsed" :active="isActive('keys')" @select="navigate('keys')" />
+        <div v-if="isTenantAdmin" class="tenant-nav__section">{{ $t('xaSidebar.systemManagement') }}</div>
+        <TenantNavItem v-if="isTenantAdmin && workspaceState.canManageOrganization" :label="$t('xaSidebar.organizationMembers')" icon="workspace-icon-settings"
+          :collapsed="collapsed" @select="openOrganizationMembers" />
+        <TenantNavItem v-if="isTenantAdmin" label="审批设置" icon="workspace-icon-settings"
+          :collapsed="collapsed" :active="route.name === 'tenantApprovalSettings'"
+          @select="router.push({ name: 'tenantApprovalSettings', query: { scope: 'space' } })" />
         <div class="tenant-nav__section">{{ $t('menu.usage') }}</div>
         <TenantNavItem :label="$t('xaSidebar.globalUsage')" icon="menu-icon-chart"
           :collapsed="collapsed" :active="isActive('usage')" @select="navigate('usage')" />
@@ -62,12 +68,14 @@
 
 <script setup>
 import TenantNavItem from './TenantNavItem.vue'
+import { appBase } from '../../src/prototype-ui.mjs'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   availableWorkspaces,
   canPlaceOrder,
   isEnterprise,
+  isTenantAdmin,
   projectFilter,
   projectFilterLabel,
   setProjectFilter,
@@ -79,6 +87,7 @@ defineProps({ collapsed: Boolean })
 const route = useRoute()
 const router = useRouter()
 const canOrder = computed(() => canPlaceOrder.value)
+const openOrganizationMembers = () => window.location.assign(appBase + '?page=organization-members')
 
 const filterOpen = ref(false)
 const filterTrigger = ref(null)

@@ -1,0 +1,113 @@
+.xa24-admin .xa29-analysis-content > .haloe-card-body {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+}
+
+.xa24-admin :is([data-analysis-page="provider-analysis"], [data-analysis-page="model-analysis"], [data-analysis-page="cost-center"])
+  .xa29-analysis-content > .haloe-card-body { padding-inline: 24px !important; }
+
+.xa24-admin .xa29-analysis-filter,
+.xa24-admin .xa29-analysis-models {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.xa24-admin .xa29-analysis-filter { gap: 16px; }
+.xa24-admin .xa29-analysis-filter > .xa24-control:has(> :is(.xa29-legacy-refresh, .xa29-analysis-reset)) { margin-inline-start: auto; }
+.xa24-admin .xa29-analysis-reset { color: var(--xa24-muted); }
+.xa24-admin .xa29-analysis-filter-field {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.xa24-admin .xa29-analysis-filter-field > span { flex: none; font-size: 14px; white-space: nowrap; }
+.xa24-admin .xa29-analysis-filter-field .xa24-select-host { inline-size: 220px; }
+.xa24-admin .xa29-analysis-filter-field .haloe-select { inline-size: 100%; }
+.xa24-admin .xa29-analysis-dates,
+.xa24-admin .xa29-analysis-dates .haloe-date-picker { inline-size: min(320px, 68vw); }
+.xa24-admin .xa29-error-filter { justify-content: space-between; }
+.xa24-admin .xa29-error-filter h2 { margin: 0; padding-inline-start: 8px; border-inline-start: 4px solid var(--xa24-primary); font-size: 16px; line-height: 18px; }
+
+.xa24-admin .xa29-analysis-preset {
+  display: inline-flex;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: #eff1f5;
+}
+
+.xa24-admin .xa29-analysis-preset button {
+  min-block-size: 28px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--xa24-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.xa24-admin .xa29-analysis-preset button[aria-pressed="true"] {
+  background: var(--xa24-surface);
+  color: var(--xa24-primary);
+  box-shadow: 0 1px 4px rgb(38 62 94 / 8%);
+}
+
+.xa24-admin .xa29-analysis-preset button:focus-visible { outline: 2px solid var(--xa24-primary); outline-offset: -2px; }
+
+.xa24-admin .xa29-analysis-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.xa24-admin .xa29-analysis-chart {
+  min-inline-size: 0;
+  padding: 18px 16px 3px;
+  border: 1px solid var(--xa24-divider);
+  border-radius: 8px;
+}
+
+.xa24-admin .xa29-analysis-chart h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.xa24-admin .xa29-analysis-chart h2 > svg { color: var(--xa24-nav-icon); }
+.xa24-admin .xa29-no-chart { display: grid; min-block-size: 276px; align-content: center; justify-items: center; gap: 10px; color: var(--xa24-muted); }
+.xa24-admin .xa29-no-chart img { display: block; inline-size: 96px; block-size: 96px; object-fit: contain; }
+.xa24-admin .xa29-analysis-distribution { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; gap: 12px; min-block-size: 240px; }
+.xa24-admin .xa29-analysis-distribution ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.xa24-admin .xa29-analysis-distribution li { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.xa24-admin .xa29-analysis-distribution i { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 6px; border-radius: 2px; }
+
+.xa24-admin .xa29-cost-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); gap: 12px; margin: 0; }
+.xa24-admin .xa29-cost-metrics > div { display: grid; place-items: center; align-content: center; min-block-size: 110px; padding: 14px 16px; border-radius: 8px; background: var(--xa24-page-bg); }
+.xa24-admin .xa29-cost-metrics dd { margin: 8px 0 0; font-size: 24px; line-height: 30px; font-weight: 600; }
+.xa24-admin .xa29-cost-price { display: grid; gap: 4px; font-size: 12px; }
+
+@media (max-width: 900px) {
+  .xa24-admin .xa29-analysis-chart-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .xa24-admin .xa29-analysis-distribution { grid-template-columns: minmax(0, 1fr); }
+  .xa24-admin .xa29-analysis-filter-field { flex-wrap: wrap; }
+}
+
+.xa24-admin [data-analysis-page="legacy-traffic"] .xa29-analysis-filter > .xa24-control:has(input) {
+  inline-size: min(320px, 100%);
+}

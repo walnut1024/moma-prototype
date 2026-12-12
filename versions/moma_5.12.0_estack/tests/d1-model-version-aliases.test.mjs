@@ -66,7 +66,7 @@ test('version aliases point to callable fixed services and keep their authorizat
     enabled: true, priority: 0, weight: 100 });
   async function makeService(callId, source) {
     const created = ok(await saveService({ id: resourceId('model-service'), name: callId, callId,
-      type: 'text', listed: false, channels: [] })).row;
+      type: 'text', protocols: ['openai'], listed: false, channels: [] })).row;
     return source ? ok(await saveService({ ...created, listed: true, channels: [association(source)] }, created.revision)).row : created;
   }
 
@@ -100,7 +100,7 @@ test('version aliases point to callable fixed services and keep their authorizat
   rejected(await admin(endpoint, save({ ...row, alias: 'alias-renamed-latest' }, created.row.revision)), 400, 'INVALID_INPUT');
   rejected(await admin(endpoint, save({ ...row, targetServiceId: c.id }, created.row.revision)), 409, 'ALIAS_FAMILY_MISMATCH');
   rejected(await saveService({ id: resourceId('model-service'), name: '冲突模型', callId: alias,
-    type: 'text', listed: false, channels: [] }), 409, 'DUPLICATE_CALL_ID');
+    type: 'text', protocols: ['openai'], listed: false, channels: [] }), 409, 'DUPLICATE_CALL_ID');
 
   const policy = ok(await admin('/project-space-policy'));
   ok(await admin('/project-space-policy', { expectedRevision: policy.revision, operatingMode: 'factory',

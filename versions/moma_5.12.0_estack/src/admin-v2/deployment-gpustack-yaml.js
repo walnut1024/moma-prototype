@@ -194,7 +194,7 @@ function readRoles(entry, clusterId, infrastructure, current) {
       'env','gpu_selector','worker_selector','resources','speculative_config','extended_kv_cache'], 'roles');
     if (!roleNames.includes(role.name) || own(roles, role.name) || !Number.isInteger(role.replicas) || role.replicas < 1) throw Error('roles 包含未知、重复或副本数无效的角色');
     if (role.dependencies != null && stringList(role.dependencies, 'roles.dependencies').some(dep => role.name !== 'router' || !['prefill', 'decode'].includes(dep))) {
-      throw Error('当前原型仅支持路由角色依赖预填充和解码角色');
+      throw Error('仅 router 可设置依赖，依赖项限于 prefill 和 decode');
     }
     roles[role.name] = role.replicas;
     const hasPlacement = own(role,'gpu_selector') || own(role,'worker_selector');
@@ -218,7 +218,7 @@ function readRoles(entry, clusterId, infrastructure, current) {
     });
     if (Object.keys(config).length) roleConfigs[role.name]=config;
   }
-  if (roleNames.some(name => !own(roles, name))) throw Error('当前原型需要 prefill、decode 和 router 三个角色');
+  if (roleNames.some(name => !own(roles, name))) throw Error('请在 roles 中配置 prefill、decode 和 router 三个角色');
   const mode = objectField(entry.disaggregation, ['mode','vendor','readiness','kv_load_failure_policy'], 'disaggregation');
   if (typeof mode.mode !== 'string') throw Error('请选择 PD 分离传输模式');
   return { roles, pdMode: mode.mode, roleConfigs, pdSettings:compact({
@@ -308,7 +308,7 @@ function readAdapters(value) {
   if (!Array.isArray(value)) throw Error('lora_list 须为列表');
   return value.map(adapter => {
     objectField(adapter, ['lora_name', 'lora_repo_name', 'source', 'local_path'], 'lora_list');
-    if (adapter.source !== 'local_path') throw Error('当前原型只支持已挂载的本地 LoRA 适配器');
+    if (adapter.source !== 'local_path') throw Error('仅支持已挂载的本地 LoRA 适配器，请将 source 设为 local_path');
     return { name: adapter.lora_name, path: adapter.local_path || adapter.lora_repo_name };
   });
 }
@@ -391,7 +391,7 @@ function readEntry(entry, state, selectedCluster, infrastructure) {
     if (!portableFields.has(key) && !localAliases.has(key)) throw Error(`不支持字段 ${key}`);
   }
   const unsupported = ['gpu_type_selector', ...(!entry.roles ? ['gather'] : [])].find(key => entry[key] != null);
-  if (unsupported) throw Error(`${unsupported} 在当前原型中不可用`);
+  if (unsupported) throw Error(`当前部署配置不支持字段 ${unsupported}`);
   if (entry.cluster_name != null && (typeof entry.cluster_name !== 'string' || !entry.cluster_name.trim())) throw Error('cluster_name 须为集群名称');
   const existing = state.deployments.filter(row => !row.retiredAt && (entry.deploymentId ? row.deploymentId === entry.deploymentId : row.name === entry.name));
   if (existing.length > 1) throw Error('同名部署无法唯一确定，请提供有效的 MoMA 部署编码');

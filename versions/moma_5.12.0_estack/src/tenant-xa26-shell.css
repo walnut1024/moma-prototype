@@ -18,21 +18,21 @@
   --tenant-sidebar-width: 52px;
 }
 
-.tenant-xa26.app-shell > .tenant-banner {
+.tenant-xa26.app-shell > .tenant-banner:where(:not(.moma-header-frame)) {
   height: var(--tenant-banner-height);
   padding-inline: 20px;
   border-color: #e7e9ef;
   box-shadow: none;
 }
 
-.tenant-xa26.tenant-semi > .tenant-banner .brand-mark {
+.tenant-xa26.tenant-semi > .tenant-banner:where(:not(.moma-header-frame)) .brand-mark {
   gap: 12px;
   color: #031129;
   font-size: 16px;
   font-weight: 600;
 }
 
-.tenant-xa26.tenant-semi > .tenant-banner .brand-mark img {
+.tenant-xa26.tenant-semi > .tenant-banner:where(:not(.moma-header-frame)) .brand-mark img {
   width: 32px;
   height: 28px;
   padding: 4px;
@@ -622,7 +622,7 @@ body:has(.tenant-xa26) .xa26-project-overlay .semi-modal .semi-modal-content { p
     --tenant-banner-height: 80px;
   }
 
-  .tenant-xa26.app-shell > .tenant-banner {
+  .tenant-xa26.app-shell > .tenant-banner:where(:not(.moma-header-frame)) {
     padding-inline: 8px;
   }
 }

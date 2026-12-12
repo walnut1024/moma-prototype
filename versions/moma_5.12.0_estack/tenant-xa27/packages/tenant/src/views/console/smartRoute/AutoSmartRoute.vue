@@ -187,7 +187,7 @@
         :loading="buttonLoading"
         :disabled="!canSave"
         @click="handleSave"
-        >{{ $t('smartRoute.strategyEdit.saveAndEffect') }}</e-button
+        >{{ routeNeedsApproval ? '提交审批' : $t('smartRoute.strategyEdit.saveAndEffect') }}</e-button
       >
     </div>
   </div>
@@ -204,8 +204,11 @@ import { queryTokenRemain, queryExperienceStatus } from '@/api/experience'
 import { t } from '@/i18n/translate'
 import { getMomaDeclarationText } from '@/utils/common'
 import { getSavedPoolId } from '@/utils/momaContext'
+import { currentWorkspace } from '@workspace/workspaceNavigation'
+import { tenantApprovalApplies } from '@preview/approvals.js'
 
 const config = useAppConfig()
+const routeNeedsApproval = computed(() => tenantApprovalApplies('project-routing', currentWorkspace.value?.id))
 // 服务使用声明文案（江苏通过顶层 momaDeclaration 覆盖）
 const momaDeclarationText = computed(() => getMomaDeclarationText(t('smartRoute.common.momaDeclaration')))
 const proxy = useProxy()
@@ -435,7 +438,16 @@ const submitSave = async () => {
     defaultModel: form.defaultModel
   }
   try {
-    await saveSmartRouteConfig(params)
+    const result = await saveSmartRouteConfig(params)
+    if (result?.cancelled) return
+    if (result?.approval) {
+      proxy.$Message.success('项目智能路由已提交审批')
+      form.selectedModels = [...configSnapshot.value.selectedModels]
+      form.defaultModel = configSnapshot.value.defaultModel
+      form.agreedToTerms = configSnapshot.value.agreedToTerms
+      checkAllGroupChange(form.selectedModels)
+      return
+    }
     proxy.$Message.success(t('smartRoute.common.saveSuccess'))
     form.agreedToTerms = true
     takeSnapshot()

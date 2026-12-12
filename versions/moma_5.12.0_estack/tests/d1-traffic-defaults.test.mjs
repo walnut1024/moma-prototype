@@ -50,7 +50,7 @@ async function createService(callId) {
   const id = resourceId('model-service');
   const result = await request('/model-services-new', { body: {
     action: 'save', id, revision: 0, operationId: resourceId('operation'),
-    row: { id, callId, name: callId, type: 'text', listed: false, channels: [] },
+    row: { id, callId, name: callId, type: 'text', protocols: ['openai'], listed: false, channels: [] },
   } });
   assert.equal(result.status, 200, JSON.stringify(result.data));
   return result.data.row;
@@ -88,7 +88,7 @@ test('D1 seeds both defaults and upgrades a v9 database without changing its sav
       .bind(time, JSON.stringify({ before: fresh.global, after: legacy })),
   ]);
   await migrateEmptyDatabase(local.db);
-  assert.equal((await request('/health')).data.schemaVersion, 20);
+  assert.equal((await request('/health')).data.schemaVersion, 21);
   const upgraded = (await request(path)).data;
   assert.deepEqual(upgraded.global, legacy);
   assert.deepEqual(upgraded.modelDefault, fresh.modelDefault);

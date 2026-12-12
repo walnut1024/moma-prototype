@@ -6,14 +6,14 @@ import { normalizeModelLogo } from './model-profile.js';
 import { supplierModelFields } from './supply-models.js';
 import { canonicalMomaScenarios } from './moma-billing-items.js';
 import { isBuiltinMoma, providerCatalogueIds } from './moma-provider.js';
-import { availableSupplies, modelTransaction } from './model-management.js';
+import { modelTransaction } from './model-management.js';
 import { connectionFingerprint, connectionCredentialsReady, connectionKeys, connectionTestPatch } from './connection-state.js';
 import { supplierResourceTransaction, invalidateSupplierChannels } from './supplier-resources.js';
 import { prepareChannelInterface, prepareChannelAdapterOptions } from './channel-interface.js';
 import { catalogueConnections, connectionCatalogueIds } from './provider-model-connections.js';
 import { isMomaCataloguePrice, providerCataloguePrice } from './moma-catalogue-prices.js';
 import { normalizeCataloguePrice, normalizeCatalogueDiscount, cataloguePriceDraft, billingItemKey } from './provider-catalogue-pricing.js';
-import { providerChannelTransaction, channelIdentity, catalogueChannels, channelInterfaceIssue, channelModelUrl } from './provider-channels.js';
+import { providerChannelTransaction, channelIdentity, channelModelUrl } from './provider-channels.js';
 import { officialCatalogueTransaction } from './official-supply-catalogue.js';
 import { providerKeyGroups } from './provider-key-groups.js';
 import { assertDirectChannelMutation } from './channel-change-management.js';
@@ -48,13 +48,6 @@ const add = (collection, record) => ({ type: 'add', collection, record });
 const update = (collection, id, changes) => ({ type: 'update', collection, id, changes });
 
 export const maskProviderApiKey = value => typeof value === 'string' && value.length > 8 ? `${value.slice(0, 4)}••••••••${value.slice(-4)}` : '••••••••';
-export function providerApiKeyId(key) {
-  const uuid = key.id.match(/^(?:(?:provider-key|credential)-)?([a-f0-9]{8})(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i)?.[1];
-  if (uuid || key.id.length <= 12) return uuid || key.id;
-  let hash = 2166136261;
-  for (const char of key.id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-  return `KEY-${(hash >>> 0).toString(16).padStart(8, '0')}`;
-}
 
 export function providerApiKeyRows(state, provider) {
   const rows = new Map();
@@ -74,19 +67,6 @@ export function providerApiKeyRows(state, provider) {
 export const UPSTREAM_API_KEY_LIMIT = 5;
 const API_KEY_PAYLOAD_LIMIT = 20;
 export const MODEL_CONNECTIVITY_SCENARIOS = { success: '测试成功', unauthorized: '鉴权失败', unavailable: '模型不可用', timeout: '请求超时' };
-export function supplierModelTestPreview(state, providerId, associationId, modelId, keyGroupId) {
-  const provider = state.providers.find(row => row.id === providerId);
-  if (!provider) throw new Error('服务商不存在');
-  const association = catalogueChannels(state, provider, modelId).find(row => row.id === associationId);
-  if (!association?.endpointId) throw new Error('模型与连接关联已变化');
-  const issue = channelInterfaceIssue(provider, association);
-  if (issue) throw new Error(issue);
-  const owner = { ...provider, apiKeys: providerApiKeyRows(state, provider).map(row => row.apiKey) };
-  if (!providerKeyGroups(owner).some(row => row.id === keyGroupId)) throw new Error('请选择当前服务商的 API 密钥组');
-  const endpoint = { ...association.endpoint, authMode: 'group', keyGroupId, apiKeyId: '', apiKeys: [], credentialRef: '' };
-  const working = { ...state, providers: state.providers.map(row => row.id === providerId ? owner : row), endpoints: state.endpoints.map(row => row.id === endpoint.id ? endpoint : row) };
-  return providerModelConnectivityTest(working, { providerId, endpointId: endpoint.id, modelId, upstreamId: association.upstreamModelId, prompt: '连接检查', scenario: 'success' });
-}
 // shortcut: Results are local previews; real invocation requires server-side credentials and requests.
 export function providerModelConnectivityTest(state, { providerId, keyId, endpointId, modelId, upstreamId, prompt, scenario }) {
   const provider = state.providers.find(item => item.id === providerId);
@@ -133,11 +113,6 @@ export function checkedConnectionKeys(keys, savedKeys = []) {
   if (new Set(normalized.map(item => item.id)).size !== normalized.length) throw new Error('同一连接不能重复引用同一个 API 密钥');
   return normalized;
 }
-export async function providerConnectionDraft(value) {
-  const inputs = (value.keyInputs || []).map(row => row.value);
-  const added = inputs.some(input => input.trim()) ? (await providerApiKeysDraft(inputs)).apiKeys : [];
-  return { name: value.name, protocol: value.protocol, baseUrl: value.baseUrl, credentialRef: added.length ? '' : value.credentialRef, capacity: value.capacity, timeoutSeconds: value.timeoutSeconds, apiKeys: checkedConnectionKeys([...(value.apiKeys || []), ...added], value.apiKeys) };
-}
 // shortcut: Store ordered masked metadata only; real invocation and failover require a server-side credential store.
 export async function providerApiKeysDraft(inputs) {
   if (!Array.isArray(inputs) || inputs.length > API_KEY_PAYLOAD_LIMIT) throw new Error(`每次最多输入 ${API_KEY_PAYLOAD_LIMIT} 把 API 密钥`);
@@ -154,28 +129,6 @@ export async function providerApiKeysDraft(inputs) {
   }));
   if (new Set(apiKeys.map(item => item.fingerprint)).size !== apiKeys.length) throw new Error('本次输入包含相同的 API 密钥，请移除重复项');
   return { apiKeys };
-}
-
-export function providerFacts(state, provider) {
-  const endpoints = state.endpoints.filter(endpoint => endpoint.providerId === provider.id);
-  const ids = new Set(endpoints.map(endpoint => endpoint.id));
-  const supplies = state.modelSupplies.filter(supply => ids.has(supply.endpointId) && supply.status !== '已移除');
-  const models = state.models.filter(model => supplies.some(supply => supply.modelId === model.id));
-  const available = models.filter(model => availableSupplies(state, model.id).some(supply => ids.has(supply.endpointId)));
-  const attention = endpoints.filter(endpoint => endpoint.status === '需关注' || (connectionTestCurrent(endpoint) && endpoint.connectionTest.result !== '通过'));
-  return { endpoints, supplies, models, available, attention, running: endpoints.filter(endpoint => ['运行中', '需关注'].includes(endpoint.status)) };
-}
-
-export function providerImpact(state, providerId, endpointId) {
-  const endpoints = state.endpoints.filter(endpoint => endpoint.providerId === providerId && (!endpointId || endpoint.id === endpointId));
-  const ids = new Set(endpoints.map(endpoint => endpoint.id));
-  const supplies = state.modelSupplies.filter(supply => ids.has(supply.endpointId) && supply.status !== '已移除');
-  const affectedIds = new Set(supplies.map(supply => supply.modelId));
-  const projected = { ...state, endpoints: state.endpoints.map(endpoint => ids.has(endpoint.id) ? { ...endpoint, status: '停用' } : endpoint) };
-  const exposed = state.models.filter(model => affectedIds.has(model.id) && model.listingStatus === '已上架' && availableSupplies(state, model.id).length > 0 && !availableSupplies(projected, model.id).length);
-  const routes = state.routes.filter(route => (route.targets || []).some(target => ids.has(typeof target === 'string' ? target : target.endpointId)));
-  const fallbacks = state.fallbacks.filter(fallback => fallback.chain?.some(id => ids.has(id)));
-  return { endpoints, supplies, exposed, routes, fallbacks };
 }
 
 export function providerTransaction(state, action) {

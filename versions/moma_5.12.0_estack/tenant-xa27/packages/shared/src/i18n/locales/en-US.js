@@ -1,17 +1,4 @@
-/**
- * 共享层公共 i18n 域（en-US）。域范围与键集约定见 zh-CN.js 头注。
- */
 export default {
-  common: {
-    page: {
-      total: 'Total {total} records',
-      pageSizePrefix: 'Show',
-      pageSizeSuffix: 'items',
-      goto: 'Goto',
-      pageUnit: '',
-      go: 'Go'
-    }
-  },
   request: {
     serverError: 'Backend service error',
     networkError: 'Backend connection error',

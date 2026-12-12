@@ -1,7 +1,7 @@
 <template>
   <header class="xa-module-header" :data-module="page">
     <div class="xa-module-copy">
-      <h1 class="xa-module-title">{{ t(titleKeys[page]) }}</h1>
+      <h1 class="xa-module-title">{{ title || t(titleKeys[page]) }}</h1>
       <p v-if="description" class="xa-module-description">{{ description }}</p>
     </div>
     <div v-if="$slots.actions" class="xa-module-actions"><slot name="actions" /></div>
@@ -13,7 +13,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps({ page: { type: String, required: true }, description: String })
+const props = defineProps({ page: { type: String, required: true }, title: String, description: String })
 const { t } = useI18n({ useScope: 'global' })
 const titleKeys = {
   orderManageList: 'orderManage.title',

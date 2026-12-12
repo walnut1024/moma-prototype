@@ -12,11 +12,15 @@ import {
   Pagination as AdminPagination, Table as AdminTable, Tabs as AdminTabs, Tag as AdminTag, TextArea as AdminTextArea, Toast as AdminToast,
 } from './admin-v2/xa24/HaloUI.jsx';
 import { AdminModal, AdminSideSheet } from './admin-v2/AdminOverlay';
+import { approvalSubmissionHandled } from './admin-v2/admin-client.mjs';
 import AdminActionMenu from './admin-v2/AdminActionMenu';
 import { changeOrganization, departmentParentChoices, departmentPath, descendantIds, existingMemberRoles, roles, statuses } from "./organization-data.mjs";
 import { maskMemberPhone, displayMemberAccount } from "./organization-data.mjs";
 import { applyMemberBatch } from "./organization-import.mjs";
 import OrganizationMemberBatch from "./OrganizationMemberBatch";
+import scopeIcon from './admin-v2/xa29-organization/filter.svg';
+import departmentIcon from './admin-v2/xa29-organization/folder.svg';
+import memberIcon from './admin-v2/xa29-organization/user.svg';
 import "./organization-members.css";
 
 function Choice({ admin, label, value, onChange, options, disabled = false, required, placeholder, filter, multiple, showClear, showRequired }) {
@@ -32,7 +36,7 @@ function memberRoleLabel(role) {
   return role === '企业管理员' ? '单位管理员' : role;
 }
 
-function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentOptions, onAdd, onClose, referenceView }) {
+function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentOptions, onAdd, onClose, referenceView, organizationName }) {
   const labelId = useId();
   const [userIds, setUserIds] = useState([]);
   const [departmentId, setDepartmentId] = useState(initialDepartment);
@@ -56,16 +60,21 @@ function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentO
       await onAdd(userIds, departmentId, role || '普通成员');
       onClose();
     } catch (err) {
-      setError(err.message);
+      if (err.approval) onClose();
+      else if (!approvalSubmissionHandled(err)) setError(err.message);
     } finally {
       setSaving(false);
     }
   };
   const options = accounts.map(({ id, name, login }) => ({ value:id, label:name ? name + ' · ' + login : login }));
-  return <AdminModal visible title="批量添加成员" className={`org-dialog org-existing-account-batch${referenceView ? ' org-reference-dialog' : ''}`} width="min(560px, calc(100vw - 24px))"
+  const MemberOverlay = referenceView ? AdminSideSheet : AdminModal;
+  return <MemberOverlay visible title={referenceView ? '新增成员' : '批量添加成员'}
+    className={`org-dialog org-existing-account-batch${referenceView ? ' org-reference-member-drawer' : ''}`}
+    width={referenceView ? 'min(680px, 100vw)' : 'min(560px, calc(100vw - 24px))'}
     onCancel={close} onOk={add} okText="添加" okButtonProps={{ disabled:saving || !userIds.length }}
     cancelButtonProps={{ disabled:saving }} closable={!saving} closeOnEsc={!saving && !openPicker} confirmLoading={saving}>
     <div className="org-form">
+      {referenceView && <div className="org-field"><span>所属组织</span><div className="org-drawer-organization">{organizationName}</div></div>}
       <div className="org-field">
         <span id={labelId}>{referenceView ? '选择成员' : '已有平台账号'}{referenceView && <b aria-hidden="true"> *</b>}</span>
         <AdminSelect multiple filter showClear maxTagCount={3} showRestTagsPopover aria-labelledby={labelId} aria-required
@@ -82,7 +91,7 @@ function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentO
       </p>}
     </div>
     {error && <p className="org-form-error" role="alert">{error}</p>}
-  </AdminModal>;
+  </MemberOverlay>;
 }
 
 function RoleFields({ admin, form, setForm, departments }) {
@@ -169,7 +178,11 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
       const next=changeOrganization({ ...data, projects:tenant.projects }, {...action,logId:resourceId('audit-event')});
       await tenant.command('organization', next, draftRevision ?? tenant.revision);setData(next);
       setSelectedMembers([]); notify(success); close(); return true;
-    } catch (e) { setError(e.message); return false; }
+    } catch (e) {
+      if (admin && e.approval) { setSelectedMembers([]); close(); }
+      else if (!admin || !approvalSubmissionHandled(e)) setError(e.message);
+      return false;
+    }
     finally { setSaving(false); }
   };
   const canAddSubdepartment = !referenceView || departmentParentChoices(departments, null).some(row => row.id === department?.id);
@@ -341,13 +354,17 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
     {notice && <div className="org-notice" role="status">{notice}<Button theme="borderless" type="tertiary" size="small" onClick={() => setNotice("")}>关闭</Button></div>}
     <div className="org-workspace">
       <aside className="org-directory" aria-label="部门导航">
-        <div className="org-directory-group" role="group" aria-label="成员范围"><h3 className="org-directory-title">成员范围</h3>
+        <div className="org-directory-group" role="group" aria-label="成员范围"><h3 className="org-directory-title">
+          {referenceView && <img src={scopeIcon} alt=""/>}成员范围
+        </h3>
         {[["all", "全部成员", members.length, Users],
           ...(!referenceView ? [["admins", "企业管理员", members.filter(m => m.role === "企业管理员").length, ShieldCheck]] : []),
           ...(!admin ? [["unassigned", "未分配部门", members.filter(m => m.departmentId === "unassigned").length, Users]] : [])]
           .map(([id, label, count, Icon]) => <Button key={id} type="tertiary" theme="borderless" className={`org-directory-view ${selectedDepartment === id ? "is-selected" : ""}`} aria-current={selectedDepartment === id ? "true" : undefined} onClick={() => selectDepartment(id)}>{!referenceView && <Icon aria-hidden="true"/>}<span>{label}</span><small>{count}</small></Button>)}
         </div>
-        <div className="org-directory-group" role="group" aria-label="组织架构"><div className="org-directory-heading"><h3 className="org-directory-title">组织架构</h3><Button size="small" theme="borderless" type={referenceView ? 'primary' : 'tertiary'} disabled={!tenant.canManage} aria-label="新建部门" title="新建部门" onClick={() => newDepartment()}>{referenceView ? <><Plus size={12} aria-hidden="true"/>新建部门</> : <FolderPlus aria-hidden="true"/>}</Button></div>
+        <div className="org-directory-group" role="group" aria-label="组织架构"><div className="org-directory-heading"><h3 className="org-directory-title">
+          {referenceView && <img src={departmentIcon} alt=""/>}组织架构
+        </h3><Button size="small" theme="borderless" type={referenceView ? 'primary' : 'tertiary'} disabled={!tenant.canManage} aria-label="新建部门" title="新建部门" onClick={() => newDepartment()}>{referenceView ? <><Plus size={12} aria-hidden="true"/>新建部门</> : <FolderPlus aria-hidden="true"/>}</Button></div>
         <div className="org-tree-tools"><div className="org-search"><Input prefix={!referenceView && <Search size={14} aria-hidden="true"/>} suffix={referenceView && <Search size={14} aria-hidden="true"/>} aria-label="搜索部门" placeholder="搜索部门" value={treeQuery} onChange={setTreeQuery} /></div></div>
         <div className="org-tree">{departments.filter(row=>!departments.some(parent=>parent.id===row.parentId)).map(row=>tree(row.id))}{treeQuery && !departments.some(d => d.name.includes(treeQuery.trim())) && <p className="org-hint">未找到匹配部门</p>}</div>
         </div>
@@ -356,7 +373,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
         <div className="org-department-head">
           {!referenceView && <div className="org-department-icon">{department ? <Folder /> : selectedDepartment === "admins" ? <ShieldCheck /> : <Users />}</div>}
           <div className="org-department-info">
-            <h2>{title}</h2>
+            <h2>{referenceView && <img src={memberIcon} alt=""/>}{title}</h2>
             {!referenceView && department?.id !== "root" && (!admin || selectedDepartment !== "all") && <p>{department ? departmentPath(departments, department.id) : selectedDepartment === "all" ? "查看企业内所有部门及未分配部门的成员" : selectedDepartment === "admins" ? "查看企业管理员及成员状态" : "已加入企业，尚未设置主部门的成员"}</p>}
             {!referenceView && (department || !admin) && <small>
               {department && <>负责人：{members.find(m => m.id === department.ownerId)?.name || "未设置"}</>}
@@ -369,7 +386,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
                 onClick={() => newDepartment(department.id)}>新建子部门</Button>}
               <Button theme="outline" onClick={() => editDepartment(department)}>{referenceView ? '部门编辑' : '部门设置'}</Button>
             </>}
-            {referenceView ? <Button theme="solid" className="org-reference-add" disabled={!canManage} icon={<Plus size={14} aria-hidden="true"/>} onClick={batchAdd}>添加成员</Button>
+            {referenceView ? <Button theme="solid" className="org-reference-add" disabled={!canManage} icon={<Plus size={14} aria-hidden="true"/>} onClick={batchAdd}>新增成员</Button>
               : admin ? <Button disabled={!canManage} onClick={batchAdd}>批量添加成员</Button>
               : <Dropdown trigger="click" clickToHide position="bottomRight" menu={[
               { node: 'item', name: '单个添加', onClick: addMember },
@@ -467,7 +484,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
     </AdminModal>}
     {batchOpen && (admin ? <AdminOrganizationMemberBatch accounts={tenant.organization.existingAccounts || []}
       initialDepartment={referenceView && !department ? '' : defaultDepartment} departmentOptions={departmentOptions}
-      onAdd={addExistingMembers} onClose={closeBatch} referenceView={referenceView}/>
+      onAdd={addExistingMembers} onClose={closeBatch} referenceView={referenceView} organizationName={tenant.name}/>
       : <OrganizationMemberBatch data={data} initialDepartment={defaultDepartment} scoped={departmentOnly} onClose={closeBatch}
         onApply={async (rows, mode, defaultDepartment) => {
           const outcome = applyMemberBatch(data, rows, mode, defaultDepartment, () => resourceId('membership'));

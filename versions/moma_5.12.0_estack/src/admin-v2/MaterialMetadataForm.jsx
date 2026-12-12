@@ -5,6 +5,7 @@ import { Banner, Button, DatePicker, Form, Input, InputNumber, Select, Space, Te
 import { TagInput, Upload } from './xa24/HaloUI.jsx';
 import { IconUpload } from './xa24/HaloIcons.jsx';
 import { modelMetadataDraft } from './model-metadata-draft';
+import { displayPresetDescription } from '../display-copy.mjs';
 import { MODEL_TYPE_LABELS, modelCategory } from '../model-types.mjs';
 import { INPUT_MODALITY_OPTIONS, MODEL_SUMMARY_MAX_LENGTH, RESULT_TYPE_OPTIONS, TASK_OPTIONS } from './model-profile';
 import { materialContextLabel, materialContextUnit, materialContextUnits } from './model-material-fields';
@@ -132,7 +133,7 @@ export default function MaterialMetadataForm({state, conflict, reload, model, in
           </Upload>}
         </Space>
       </Form.Slot>
-      {textArea('description', '模型中文简介', form.description, value => change('description', value))}
+      {textArea('description', '模型中文简介', displayPresetDescription(model, form.description), value => change('description', value))}
       {textArea('description-en', '模型英文简介', profile.descriptionEn, value => changeProfile({ descriptionEn: value }))}
       {slot('type', '模型类型', MODEL_TYPE_LABELS[type],
         <Select value={type} optionList={typeOptions} disabled={!editable}

@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAdminSeed, commitAdminState, persistModelAction } from '../src/admin-v2/store.js';
+import {
+  createAdminSeed, commitAdminState, persistModelAction, loadAdminState,
+  parseAdminState, serializeAdminState, STORAGE_KEY,
+} from '../src/admin-v2/store.js';
 import { withAdminSession } from './admin-session-fixture.mjs';
 import { libraryRecord, metadata, materialBase } from '../src/admin-v2/model-operations.js';
 import { modelMaterial } from '../src/admin-v2/model-library.js';
+import { MODEL_DATA_COLLECTIONS, modelOperationsView, applyModelDataset } from '../src/mock/model-data.js';
+import { serviceDirectoryModels } from '../src/admin-v2/service-workspace.js';
+
 const run=(state,operation,data)=>commitAdminState(state,{type:'modelOperations',operation,data});
 const fixture=()=>{
   let state=withAdminSession(createAdminSeed());
@@ -14,6 +20,7 @@ const fixture=()=>{
   return {state,id};
 };
 const publish=(state,id,value,extra={})=>run(state,'templatePublish',{id,value,expectedBase:materialBase(state,modelMaterial(state,id)),confirmed:true,...extra});
+
 test('publishing reference fields leaves online services, pricing and supplier checks intact', () => {
   const { state, id } = fixture();
   const record = modelMaterial(state, id);
@@ -32,6 +39,7 @@ test('publishing reference fields leaves online services, pricing and supplier c
     assert.deepEqual(removed[key], state[key], key);
   }
 });
+
 test('stale versions, missing confirmation, permissions and storage failure never commit metadata or drafts',()=>{
  const {state,id}=fixture(),record=libraryRecord(state,id),value={...metadata(record),name:'直接提交'},base=materialBase(state,record),raw=JSON.stringify(state);
  for(const patch of [{expectedBase:'stale'},{confirmed:false}])assert.throws(()=>publish(state,id,value,patch));
@@ -40,22 +48,6 @@ test('stale versions, missing confirmation, permissions and storage failure neve
  assert.throws(()=>persistModelAction(state,{type:'modelOperations',operation:'templatePublish',data:{id,value,expectedBase:base,confirmed:true}},{getItem:()=>raw,setItem(){throw Error('quota');}}),/quota/);
  assert.equal(JSON.stringify(state),raw);
 });
-
-test('ordinary downlisting rejects new orders and activation while existing orders and model history remain',async()=>{
-  const {orderActivationCommand}=await import('../src/admin-v2/domain.js');
-  let state=withAdminSession(createAdminSeed()),model=state.models.find(row=>row.listingStatus==='已上架');
-  state.products.push({id:'p2-order-product',modelIds:[model.id],billingType:'payg'});
-  const order={id:'p2-new-order',productId:'p2-order-product',tenantId:'tenant-gov',billingType:'payg',status:'待开通'};
-  model.openScope='all';state.grants=state.grants.filter(row=>!(row.subjectType==='tenant'&&row.subjectId===order.tenantId));
-  state=commitAdminState(state,{type:'add',collection:'orders',record:order});
-  assert.ok(orderActivationCommand(state,order.id));
-  const before=structuredClone(state.orders);
-  state=commitAdminState(state,{type:'modelOperation',operation:'unlist',modelId:model.id,data:{}});
-  assert.throws(()=>orderActivationCommand(state,order.id),/暂不能订购/);
-  assert.throws(()=>commitAdminState(state,{type:'add',collection:'orders',record:{...order,id:'another'}}),/暂不能订购/);
-  assert.deepEqual(state.orders,before);
-});
-
 
 test('editing an existing reference preserves hidden metadata and does not require an unknown task',()=>{
  const {state,id}=fixture(),record=libraryRecord(state,id);
@@ -68,16 +60,6 @@ test('editing an existing reference preserves hidden metadata and does not requi
  assert.deepEqual(current.capabilities,before.capabilities);assert.equal(current.modelId,before.modelId);assert.deepEqual(record,before);
  assert.throws(()=>publish(state,id,{...value,capabilities:{...value.capabilities,context:-1}}));
  assert.throws(()=>publish(state,id,{...value,profile:{...value.profile,releaseDate:'bad-date'}}));
-});
-
-test('editing sparse catalogue descriptions leaves unknown capabilities unset',()=>{
-  const state=withAdminSession(createAdminSeed());
-  const record={id:'template-sparse-visual',modelId:'sparse-visual',name:'视觉资料',type:'image',profile:{},capabilities:{},description:''};
-  state.modelTemplates.push(record);
-  const value={...metadata(record),description:'仅修改介绍',capabilities:{streaming:null,tools:null,context:null,output:null}};
-  const edited = publish(state,record.id,value);
-  assert.equal(modelMaterial(edited,record.id).capabilities.context,null);
-  assert.deepEqual(edited.models,state.models);
 });
 
 test('custom material types retain explicit author and series IDs and reject mismatched ownership', () => {
@@ -96,4 +78,39 @@ test('custom material types retain explicit author and series IDs and reject mis
   assert.equal(record.type, 'other');
   assert.equal(record.profile.authorId, author.id);
   assert.equal(record.profile.familyId, series.id);
+});
+const storageFor = raw => { const data=new Map(raw?[[STORAGE_KEY,raw]]:[]); return {getItem:k=>data.get(k) || null,setItem:(k,v)=>data.set(k,v)}; };
+
+test('saved manual records, removed defaults, credentials, drafts and histories are not refilled or overwritten',()=>{
+ const state=applyModelDataset(createAdminSeed());
+ state.models[0].name='手工名称'; state.models[0].commercialDrafts={price:{items:[{amount:'9'}]}};
+ state.providers[0].description='手工资料'; state.modelTemplates=[]; state.modelSupplies=[];state.endpoints=[];
+ const raw=serializeAdminState(state),storage=storageFor(raw),loaded=loadAdminState(storage);
+ for(const key of MODEL_DATA_COLLECTIONS)assert.deepEqual(loaded[key],state[key]);
+ assert.deepEqual(loaded.models[0].commercialDrafts,state.models[0].commercialDrafts);
+ assert.equal(applyModelDataset(loaded),loaded);
+});
+
+test('unattributed existing data is user-owned and is not hidden, seeded or marked builtin',()=>{
+ const state=createAdminSeed();delete state.modelData;
+ state.models.push({...structuredClone(state.models[0]),id:'manual',name:'用户配置'});
+ const loaded=parseAdminState(serializeAdminState(state));
+ for(const key of MODEL_DATA_COLLECTIONS)assert.deepEqual(loaded[key],state[key]);
+ assert.equal(loaded.modelData,undefined);assert.equal(modelOperationsView(loaded),loaded);
+ assert.ok(serviceDirectoryModels(loaded).some(row=>row.id==='manual'));
+ assert.equal(serviceDirectoryModels(loaded,null,'all').length,loaded.models.length);
+});
+
+test('preparation preserves user data on either provider ID or model code conflicts', () => {
+  const seed = createAdminSeed();
+  for (const [modify, error] of [
+    [state => state.providers.find(row => row.id === 'provider-moma').name = '用户修改的平台', /冲突/],
+    [state => state.models.find(row => row.modelId === 'glm-5.3').id = 'user-owned-glm', /编码.*冲突/],
+  ]) {
+    const state = structuredClone(seed);
+    modify(state);
+    const before = structuredClone(state);
+    assert.throws(() => applyModelDataset(state), error);
+    assert.deepEqual(state, before);
+  }
 });

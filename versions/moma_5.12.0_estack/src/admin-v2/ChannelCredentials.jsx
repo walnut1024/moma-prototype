@@ -1,6 +1,5 @@
 import { Space, Tag, Typography } from './xa24/HaloUI.jsx';
 import AdminStatus from './AdminStatus';
-import { Choice, Field } from './ServiceUI';
 import { useChannelText } from './channel-language';
 import { connectionKeys } from './connection-state';
 import { maskProviderApiKey } from './provider-management';
@@ -11,15 +10,6 @@ const strategies = [
   ['roundRobin', '轮询', '按顺序轮流选择可用密钥。'],
 ];
 export const channelKeyStrategyLabel = value => strategies.find(([id]) => id === value)?.[1] || strategies[0][1];
-
-export function ChannelKeyStrategyField({ value, onChange, disabled }) {
-  const t = useChannelText();
-  const label = t('密钥选择策略');
-  return <Field label={label} hint={t((strategies.find(([id]) => id === value) || strategies[0])[2])}>
-    <Choice label={label} value={value} disabled={disabled}
-      options={strategies.map(([id, name]) => [id, t(name)])} onChange={onChange}/>
-  </Field>;
-}
 
 export function channelKeyMode(endpoint) {
   if (endpoint.authMode === 'pool') return '一个连接使用多把密钥';

@@ -151,7 +151,6 @@ const backToChoose = () => {
 
 <style lang="scss" scoped>
 .order-status-complete {
-  dislay: block;
   text-align: center;
 }
 .complete {

@@ -1,10 +1,12 @@
 import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import { useEffect, useRef, useState } from 'react';
-import { Banner, Button, Card, Input, Space, Table, Tabs, Tag, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
+import { Banner, Button, Card, Input, Space, Table, Tabs, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Descriptions } from './xa24/HaloUI.jsx';
 import { AdminModal } from './AdminOverlay';
+import { approvalSubmissionHandled } from './admin-client.mjs';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
+import { Eye, Star } from 'lucide-react';
 import { FilterReset } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
 import AdminActionMenu from './AdminActionMenu';
@@ -15,6 +17,7 @@ import { ClusterRegistration, ClusterResourceTable, ClusterTopology, ResourceMet
 import { readInferenceDemoInfrastructure } from './inference-demo-infrastructure.js';
 import { CLUSTER_PROVIDERS, clusterGatherIssue, clusterRemovalIssue, isCloudCluster } from './ops-cluster-domain';
 import { changeInfrastructure, INFRASTRUCTURE_STORAGE, readInfrastructure } from './infrastructure-state';
+import { monitoringRoute } from './standalone-monitoring.mjs';
 import { labelMap, RESOURCE_PAGES } from './ops-resources';
 import { canMutate } from './state-transaction';
 import { useChannelText } from './channel-language';
@@ -30,7 +33,7 @@ const clusterTimestamp = value => value ? new Date(value).toLocaleString('zh-CN'
 const canExpandPools = cluster => isCloudCluster(cluster.provider) && Boolean(cluster.nodePools?.length);
 
 export function ClusterManagement({
-  state, dispatch, onNavigate, dirtyRef, refreshShared, workspaceTabs, params = new URLSearchParams(),
+  state, dispatch, onNavigate, dirtyRef, refreshShared, renderWorkspaceTabs, params = new URLSearchParams(),
   inferenceDemo = false, interactiveDemo = false, demoInfrastructure, changeDemoInfrastructure,
 }) {
   const t = useChannelText();
@@ -42,7 +45,6 @@ export function ClusterManagement({
   const [action, setAction] = useState(null);
   const [poolEditor, setPoolEditor] = useState(null);
   const [topologyId, setTopologyId] = useState('');
-  const [monitoringId, setMonitoringId] = useState('');
   const [discard, setDiscard] = useState(false);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -60,6 +62,9 @@ export function ClusterManagement({
     try { return readResources(); } catch { return null; }
   });
   const infrastructure = inferenceDemo ? demoInfrastructure ?? localInfrastructure : localInfrastructure;
+  const workspaceTabs = renderWorkspaceTabs?.({
+    clusters: state.clusters.length, 'ops-nodes': infrastructure?.['ops-nodes']?.length, 'ops-gpus': infrastructure?.['ops-gpus']?.length,
+  });
   const refreshLocal = () => {
     try { setInfrastructure(readResources()); }
     catch { Toast.error('无法读取运维演示数据。'); }
@@ -90,10 +95,15 @@ export function ClusterManagement({
   const allPoolsExpanded = expandableIds.length > 0 && expandableIds.every(id => expanded.includes(id));
   const poolCluster = lookup(poolEditor?.clusterId);
   const livePoolNodes = poolId => demoNodes.filter(node => node.nodePoolId === poolId);
-  const monitorTitle = monitoringId === 'all' ? '集群监控' : lookup(monitoringId)?.name;
+  const openMonitoring = clusterId => onNavigate(monitoringRoute('worker', { clusterId }));
   const showResources = (page, item) => onNavigate(`${page}?clusterId=${encodeURIComponent(item.id)}`);
   const showDetail = (item, tab = 'nodes') => onNavigate(`clusters?view=detail&record=${encodeURIComponent(item.id)}&tab=${tab}`);
   const showResourceDetail = (page, row, panel) => {
+    if (panel === 'metrics') {
+      onNavigate(monitoringRoute('worker', { clusterId: row.clusterId,
+        workerId: page === 'ops-nodes' ? row.id : row.nodeId, gpuId: page === 'ops-gpus' ? row.id : undefined }));
+      return;
+    }
     const query = new URLSearchParams({ view: 'detail', record: row.id, clusterId: row.clusterId });
     if (panel) query.set('panel', panel);
     onNavigate(`${page}?${query}`);
@@ -130,7 +140,7 @@ export function ClusterManagement({
       if (!result) setError('保存未确认，请核对当前集群状态后重试。');
       return result;
     } catch (issue) {
-      setError(issue.message || '保存失败，请重试。');
+      if (!approvalSubmissionHandled(issue)) setError(issue.message || '保存失败，请重试。');
       return null;
     } finally {
       writing.current = false;
@@ -157,7 +167,7 @@ export function ClusterManagement({
     const result = await writeCluster(value);
     if (!result) return;
     closeEditor();
-    if (!existing && !isCloudCluster(values.provider)) setRegistered(result.clusters?.find(row => row.id === id) || value.record);
+    if (!result.approval && !existing && !isCloudCluster(values.provider)) setRegistered(result.clusters?.find(row => row.id === id) || value.record);
   };
   const openPool = (cluster, row, resize = false) => {
     setPoolEditor({ clusterId: cluster.id, row, resize });
@@ -232,10 +242,11 @@ export function ClusterManagement({
       const missing = targets.some(row => !row);
       const blocked = !missing && targets.map(removalIssue).find(Boolean);
       if (missing || blocked) { setError(blocked || '集群已变化，请刷新列表。'); return; }
-      if (await writeCluster({ type: 'batch', label: '删除集群', changes: targets.map(row => ({ type: 'remove', collection: 'clusters', id: row.id })) })) {
+      const result = await writeCluster({ type: 'batch', label: '删除集群', changes: targets.map(row => ({ type: 'remove', collection: 'clusters', id: row.id })) });
+      if (result) {
         setSelected(previous => previous.filter(id => !action.ids.includes(id)));
         setAction(null);
-        if (detail && action.ids.includes(detail.id)) onNavigate('clusters');
+        if (!result.approval && detail && action.ids.includes(detail.id)) onNavigate('clusters');
       }
       return;
     }
@@ -277,9 +288,13 @@ export function ClusterManagement({
     ]}>操作</AdminActionMenu> },
   ]}/>;
   const columns = [
-    { title: '集群名称', dataIndex: 'name', width: 210, sorter: (left, right) => left.name.localeCompare(right.name, 'zh-CN'),
-      render: (name, item) => <Space><Button theme="borderless" onClick={() => showDetail(item)}>{name}</Button>
-        {item.isDefault && <Tag size="small" color="blue">默认</Tag>}</Space> },
+    { title: '名称', dataIndex: 'name', width: 210, sorter: (left, right) => left.name.localeCompare(right.name, 'zh-CN'),
+      render: (name, item) => <Space className="inference-cluster-name" spacing={5}>
+        <Button theme="borderless" onClick={() => showDetail(item)}>{name}</Button>
+        {item.isDefault && <Tooltip content="部署时的默认集群">
+          <span role="img" tabIndex={0} aria-label="部署时的默认集群"><Star size={13} aria-hidden="true"/></span>
+        </Tooltip>}
+      </Space> },
     { title: '提供商', dataIndex: 'provider', width: 119, sorter: (left, right) => String(left.provider ?? '').localeCompare(String(right.provider ?? '')), render: value => value || '—' },
     { title: '可用区', dataIndex: 'zone', width: 86 },
     { title: 'GPU', dataIndex: 'totalGpu', width: 94, sorter: (left, right) => left.totalGpu - right.totalGpu,
@@ -292,9 +307,10 @@ export function ClusterManagement({
         ? <Tooltip content={item.statusMessage}><span tabIndex={0}><AdminStatus value={value}/></span></Tooltip>
         : <AdminStatus value={value}/> },
     { title: '创建时间', dataIndex: 'createdAt', width: 164, render: clusterTimestamp, sorter: (left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt) },
-    { title: '操作', key: 'actions', width: 88, fixed: 'right', render: (_, item) => <AdminActionMenu label={`${item.name} 操作`} items={[
-      { node: 'item', name: '编辑', disabled: writeDisabled, onClick: () => edit(item) },
-      { node: 'item', name: '指标详情', onClick: () => setMonitoringId(item.id) },
+    { title: '操作', key: 'actions', width: 148, fixed: 'right', render: (_, item) => <Space className="inference-cluster-row-actions" wrap spacing={12}>
+      <Button theme="borderless" size="small" disabled={writeDisabled} onClick={() => edit(item)}>编辑</Button>
+      <Button theme="borderless" size="small" onClick={() => openMonitoring(item.id)}>监控</Button>
+      <AdminActionMenu label={`${item.name} 更多操作`} items={[
       { node: 'item', name: '添加节点池', disabled: writeDisabled || !isCloudCluster(item.provider), onClick: () => openPool(item) },
       { node: 'item', name: '注册集群', disabled: writeDisabled || item.provider !== 'Kubernetes', onClick: () => setRegistrationTarget(item) },
       { node: 'item', name: '添加节点', disabled: writeDisabled || item.provider === 'Kubernetes' || isCloudCluster(item.provider),
@@ -308,15 +324,24 @@ export function ClusterManagement({
         onClick: () => queueAction({ kind: 'maintenance', id: item.id, status: '运行中' }) },
       { node: 'item', name: '删除', type: 'danger', disabled: writeDisabled || Boolean(removalIssue(item)),
         onClick: () => queueAction({ kind: 'delete', ids: [item.id] }) },
-    ]}>操作</AdminActionMenu> },
+      ]}>更多</AdminActionMenu>
+    </Space> },
   ];
   const actionTarget = lookup(action?.id);
   const actionTitle = action?.kind === 'delete' ? '删除集群' : action?.kind === 'default' ? '设为默认集群'
     : action?.kind === 'pool-delete' ? '删除节点池' : action?.status === '运行中' ? '恢复集群服务' : '将集群置于维护状态';
   const actionObject = action?.kind === 'delete' ? action.ids.map(id => lookup(id)?.name).filter(Boolean).join('、') : action?.pool?.name || actionTarget?.name;
-  const listActions = <Space wrap>{!inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/clusters' }}>{t('进入可操作演示')}</Text>}
-    <Button onClick={() => setMonitoringId('all')}>监控</Button>
+  const deleteClusters = <Button type={workspaceTabs ? 'tertiary' : 'danger'}
+    disabled={writeDisabled || !rowSelection.length || rows.some(row => rowSelection.includes(row.id) && removalIssue(row))}
+    onClick={() => queueAction({ kind: 'delete', ids: rowSelection })}>
+    {workspaceTabs ? '删除' : '批量删除'}{rowSelection.length > 0 ? ` (${rowSelection.length})` : ''}
+  </Button>;
+  const listActions = <Space wrap spacing={12} className="inference-cluster-toolbar-actions">
     <Button theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={writeDisabled} onClick={() => edit()}>添加集群</Button>
+    {workspaceTabs && deleteClusters}
+    <Button icon={<Eye size={14} aria-hidden="true"/>}
+      onClick={() => openMonitoring(rowSelection.length === 1 ? rowSelection[0] : undefined)}>监控</Button>
+    {!inferenceDemo && <Text link={{ href: '?demo=inference-interactive#/admin-2/clusters' }}>{t('进入可操作演示')}</Text>}
   </Space>;
   const metrics = <div className="admin-analysis-metrics admin-analysis-metrics-three">
     <AnalysisMetric title="GPU 总量" value={state.clusters.reduce((sum, item) => sum + item.totalGpu, 0)}/>
@@ -324,7 +349,7 @@ export function ClusterManagement({
     <AnalysisMetric title="运行集群" value={state.clusters.filter(item => item.status === '运行中').length}/>
   </div>;
   return <div className="admin-page-stack">
-    <AdminPageHeading title={detail ? detail.name : '集群'} artwork={!detail ? resourceArtwork : undefined}
+    <AdminPageHeading title={detail ? detail.name : t('资源管理', 'Resource Management')} artwork={!detail ? resourceArtwork : undefined}
       description={!detail ? t('管理集群、节点和 GPU。', 'Manage clusters, nodes, and GPUs.') : undefined}>
       {detail ? <Space><Button onClick={() => onNavigate('clusters')}>返回列表</Button>
         <Button disabled={writeDisabled} onClick={() => edit(detail)}>编辑集群</Button>
@@ -345,7 +370,7 @@ export function ClusterManagement({
           { key: '描述', value: detail.description || '—' }, { key: '创建时间', value: clusterTimestamp(detail.createdAt) },
         ]}/>
       </Card>
-      <Card title="系统负载" headerExtraContent={<Button size="small" onClick={() => setMonitoringId(detail.id)}>查看监控</Button>}>
+      <Card title="系统负载" headerExtraContent={<Button size="small" onClick={() => openMonitoring(detail.id)}>查看监控</Button>}>
         <ResourceMetrics rows={clusterNodes(detail.id)} devices={gpuChildren(detail.id)} summaryOnly/>
       </Card>
       <Tabs keepDOM lazyRender activeKey={params.get('tab') === 'gpus' ? 'gpus' : params.get('tab') === 'pools' && isCloudCluster(detail.provider) ? 'pools' : 'nodes'}
@@ -372,7 +397,8 @@ export function ClusterManagement({
         {workspaceTabs}
         <div className="admin-list-toolbar" role="group" aria-label="集群筛选">
           {workspaceTabs && listActions}
-          <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} showClear aria-label="搜索集群" value={query} onChange={setQuery} placeholder="搜索 Cluster ID、名称或可用区"/>
+          <Input className="admin-list-search" suffix={<IconSearch aria-hidden="true"/>} showClear
+            aria-label="搜索集群" value={query} onChange={setQuery} placeholder="名称搜索"/>
           <Choice label="集群提供商" options={[[ 'all', '全部提供商' ], ...CLUSTER_PROVIDERS.map(value => [value, value])]} value={provider} onChange={setProvider}/>
           <Choice label="集群状态" options={[[ 'all', '全部状态' ], ...clusterStatus.map(value => [value, value])]} value={status} onChange={setStatus}/>
           <FilterReset onClick={() => { setQuery(''); setProvider('all'); setStatus('all'); setSelected([]); }}/>
@@ -380,14 +406,11 @@ export function ClusterManagement({
           <Button disabled={!expandableIds.length} onClick={() => setExpanded(previous => allPoolsExpanded
             ? previous.filter(id => !expandableIds.includes(id)) : [...new Set([...previous, ...expandableIds])])}>
             {allPoolsExpanded ? '收起全部' : '展开全部'}</Button>
-          <Button type="danger" disabled={writeDisabled || !rowSelection.length || rows.some(row => rowSelection.includes(row.id) && removalIssue(row))}
-            onClick={() => queueAction({ kind: 'delete', ids: rowSelection })}>
-            批量删除{rowSelection.length > 0 ? ` (${rowSelection.length})` : ''}
-          </Button>
+          {!workspaceTabs && deleteClusters}
         </div>
         <Table columns={columns} dataSource={rows} rowKey="id" scroll={{ x: 'max(100%, 1080px)' }} expandedRowRender={poolRows}
           rowExpandable={canExpandPools} expandedRowKeys={expanded} onExpandedRowsChange={rows => setExpanded(rows.map(row => row.id))}
-          rowSelection={readOnlyDemo ? undefined : { selectedRowKeys: rowSelection, onChange: setSelected }}
+          rowSelection={readOnlyDemo ? undefined : { width: 32, selectedRowKeys: rowSelection, onChange: setSelected }}
           pagination={{ pageSize: 10, size: 'small', showTotal: true, showSizeChanger: true }} empty="没有符合条件的集群"/>
       </Card>
       {workspaceTabs && metrics}
@@ -420,10 +443,5 @@ export function ClusterManagement({
         return Boolean(await writeCluster({ type: 'update', id: topology.id, changes: { topologyLayers } }));
       }}
       onClose={() => { setTopologyId(''); if (params.has('topology')) onNavigate('clusters'); }}/>}
-    {monitoringId && <AdminModal visible title={monitorTitle || '集群监控'} width="min(880px, calc(100vw - 32px))" footer={null} onCancel={() => setMonitoringId('')}>
-      <ResourceMetrics rows={monitoringId === 'all' ? demoNodes : clusterNodes(monitoringId)}
-        devices={monitoringId === 'all' ? infrastructure?.['ops-gpus'] : gpuChildren(monitoringId)}
-        title="集群资源使用率" onClose={() => setMonitoringId('')}/>
-    </AdminModal>}
   </div>;
 }

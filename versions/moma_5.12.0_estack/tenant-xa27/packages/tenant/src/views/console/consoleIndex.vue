@@ -7,7 +7,7 @@
         v-else
         class="console-content-container"
       >
-        <div class="console-left">
+        <div v-if="!isTenantGlobalBrowseRoute(route.name) && route.name !== 'tenantApprovals'" class="console-left">
           <leftMenu v-if="showLeftMenu"></leftMenu>
         </div>
 
@@ -48,6 +48,7 @@ import { isInIframe } from '@/utils/mode'
 import InternetDefault from '@/views/console/components/internetDefault.vue'
 import useUserStore from '@/store/modules/user'
 import useConfigStore from '@/store/modules/config'
+import { isTenantGlobalBrowseRoute } from '@prototype/tenant-xa27-navigation.mjs'
 
 const useUser = useUserStore()
 const config = useConfigStore()
@@ -56,7 +57,7 @@ const router = useRouter()
 const route = useRoute()
 
 // These views fetch on mount. A new workspace must load its own rows and model actions.
-const projectDataViews = ['modelSquareList', 'modelSquareDetails', 'modelDetail', 'smartRouteList', 'modelRanking', 'orderManageList']
+const projectDataViews = ['smartRouteList', 'orderManageList']
 const projectDataKey = computed(() => route.query.scope === 'project' && projectDataViews.includes(route.name)
   ? route.query.workspaceId
   : undefined)
@@ -80,5 +81,5 @@ const isUserAbnormal = computed(() => {
 </script>
 
 <style lang="scss">
-@import '~@/styles/console.scss';
+@use '~@/styles/console.scss';
 </style>

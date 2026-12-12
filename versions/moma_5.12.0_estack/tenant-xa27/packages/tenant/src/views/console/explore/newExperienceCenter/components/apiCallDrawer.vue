@@ -239,7 +239,7 @@
 <script setup>
 import { originUrl } from '@moma/shared'
 import { useAppConfig } from '@/utils/appConfig'
-import { ref, nextTick, defineExpose, computed, defineProps, onMounted, defineEmits, watch } from 'vue'
+import { ref, nextTick, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { queryApiKeyList } from '@/api/experience'
 import { queryAllProject, createProject, getAiccSDKUrl } from '@/api/modelSquare'

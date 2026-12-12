@@ -160,11 +160,6 @@ export function mappingSourceVersion(state,service) {
     .map(row=>[row.selectionId,row.reason,channelFingerprint(row)]);
   return JSON.stringify([service.id,service.callId,service.model.updatedAt,candidates]);
 }
-export function mappingState(state,service,supply) {
-  let issue=mappingReadiness(state,service,supply);
-  if(!issue)try{const preview=mappingPreview(state,service,mappingConfig(supply,service.model));issue=channelBlockReason(preview.channel.provider,preview.channel) || (supply.validationStatus!=='通过'?'模型映射尚未验证':'');}catch(error){issue=error.message;}
-  return {label:issue?'待验证':supply.status==='已启用'?'已启用':supply.validationStatus==='通过'?'已验证 · 未启用':'待验证',issue,pending:Boolean(supply.serviceMapping?.pending),references:mappingReferences(state,supply)};
-}
 function checkedConfig(state,service,input,supply) {
   if(!input || typeof input!=='object')throw Error('请选择模型映射配置');
   const config=Object.fromEntries(['providerId','endpointId','associationId','catalogueModelId','upstreamModelId','platformInterface'].map(key=>[key,input[key]]));

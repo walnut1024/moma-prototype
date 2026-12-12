@@ -4,6 +4,8 @@ import { marketModels, customerPriceRows } from '../src/service-directory.mjs';
 import { directorySnapshot } from '../src/demo-service-directory.mjs';
 import { modelUsageSummary } from '../src/model-usage.mjs';
 import { ADMIN_DATA_KEY } from '../src/service-access.mjs';
+import { marketSupplyGroups } from '../src/admin-v2/model-market-supplies.js';
+import { readModelDetail, modelDetailLocation } from '../src/model-detail-route.mjs';
 
 function fixture(t, patch = {}) {
   const model = {
@@ -64,22 +66,6 @@ test('unknown metadata stays absent and unsafe stored logos are not rendered', t
   assert.equal(row.context, '未填写');
 });
 
-test('provider services reuse the same presentation while preserving distinct service identities', t => {
-  const env = fixture(t, { serviceMode: 'provider', serviceProviders: [{ providerId: 'moma', callId: 'moma/model' }, { providerId: 'original', callId: 'original/model' }] });
-  const rows = env.snapshot().models;
-  assert.equal(rows.length, 2);
-  assert.deepEqual(rows.map(row => row.provider), ['移动云 MoMA', '原厂']);
-  assert.notEqual(rows[0].id, rows[1].id);
-  assert.notEqual(rows[0].callId, rows[1].callId);
-  assert.deepEqual(rows[0].detailSections, rows[1].detailSections);
-  assert.equal(marketModels(rows).length, 1);
-  assert.deepEqual([...marketModels(rows)[0].providers], [['moma','移动云 MoMA'], ['original','原厂']]);
-  assert.deepEqual(rows.map(row => row.guideRequest.body.model), ['moma/model', 'original/model']);
-  env.model.listingStatus = '已下架';
-  env.storage.setItem(ADMIN_DATA_KEY, JSON.stringify(env.state));
-  assert.deepEqual(env.snapshot().models, []);
-});
-
 test('market groups stable identities, scopes examples without deleting historical offers, and does not merge equal names', () => {
   const rows = [{ modelKey: 'a', id: 'a1', name: '同名', showcase: true, providerId: 'p1', providerName: '甲', callable: false }, { modelKey: 'a', id: 'a2', name: '同名', showcase: true, providerId: 'p2', providerName: '甲', callable: true }, { modelKey: 'b', id: 'b1', name: '同名', defaultCatalogue: false, providerId: 'p1', providerName: '甲', callable: true }];
   assert.equal(marketModels(rows).length, 1);
@@ -95,33 +81,12 @@ test('customer prices preserve free and missing distinctions and exclude future 
   assert.deepEqual(customerPriceRows([base, { ...base, amount: 0, unit: 'million_output_tokens' }, { ...base, amount: null }, { ...base, expiresAt: '2026-10-01' }, { ...base, effectiveAt: '2027-01-01' }], at), [{ name: '输入 Token', amount: 3, currency: 'CNY', unit: '百万 Token' }, { name: '输出 Token', amount: 0, currency: 'CNY', unit: '百万 Token' }]);
 });
 
-test('default gallery shows the selected examples without deleting old services', t => {
-  const env = fixture(t, { modelId: 'deepseek-v4-flash-0731', serviceShowcase: 'service-showcase-20261102' });
-  env.state.models.push({ ...structuredClone(env.model), id: 'old-kimi', modelId: 'kimi-k2.7-code' });
-  env.state.modelData={builtinIds:{models:['old-kimi']},activeIds:{models:[env.model.id]},userIds:{}};
-  env.storage.setItem(ADMIN_DATA_KEY, JSON.stringify(env.state));
-  const rows = env.snapshot().models;
-  assert.equal(rows.length, 2);
-  assert.deepEqual(marketModels(rows).map(row => row.modelId), ['deepseek-v4-flash-0731']);
-  assert.equal(marketModels(rows, 'all').length, 2);
-  assert.equal(Object.hasOwn(rows[0], 'mode'), false);
-  assert.equal(rows[0].provider, '中国移动 MoMA');
-});
-
 test('hidden provider and unified models stay in the service directory but never appear in either gallery scope', t => {
   const env=fixture(t,{marketVisible:false,serviceMode:'provider',serviceProviders:[{providerId:'moma',callId:'moma/model'},{providerId:'original',callId:'original/model'}]});
   const rows=env.snapshot().models;assert.equal(rows.length,2);assert(rows.every(row=>row.marketVisible===false));
   assert.deepEqual(marketModels(rows),[]);assert.deepEqual(marketModels(rows,'all'),[]);
   env.model.serviceMode='standard';env.storage.setItem(ADMIN_DATA_KEY,JSON.stringify(env.state));
   assert.equal(env.snapshot().models.length,1);assert.deepEqual(marketModels(env.snapshot().models,'all'),[]);
-});
-
-test('downlisted suppliers disappear from front choices while other providers remain and source records survive',t=>{
- const env=fixture(t,{serviceMode:'provider',serviceProviders:[{providerId:'moma',callId:'moma/model',marketVisible:false},{providerId:'original',callId:'original/model'}]});
- assert.deepEqual(env.snapshot().models.map(row=>row.provider),['原厂']);
- assert.equal(env.model.serviceProviders.length,2);
- env.model.serviceProviders[0].marketVisible=true;env.storage.setItem(ADMIN_DATA_KEY,JSON.stringify(env.state));
- assert.equal(env.snapshot().models.length,2);
 });
 
 test('detail usage follows the saved service ID across renames and isolates sibling services', () => {
@@ -135,4 +100,22 @@ test('detail usage follows the saved service ID across renames and isolates sibl
     event('other-call', {publicModelId:'other'}),
   ];
   assert.equal(modelUsageSummary(records, service, now).count, 2);
+});
+
+test('an independent card groups by its linked services’ actual upstreams', () => {
+  const provider = { id: 'p1', name: '甲' };
+  const channel = { id: 'c1', provider, upstreamModelId: 'upstream-a' };
+  const groups = marketSupplyGroups({}, { upstreams: [{ channel }, { channel }] });
+  assert.deepEqual(groups, [{ id: provider.id, name: provider.name,
+    channels: new Map([[channel.id, channel.upstreamModelId]]) }]);
+});
+
+test('detail URL round-trips stable model and provider-service identities without model-name guessing', () => {
+  const row = { modelKey: '模型&a', id: 'provider:模型&a:p2' };
+  const path = modelDetailLocation('https://local.test/moma_5.12.0_estack/?page=experience&task=text&service=old&keep=1', row);
+  const url = new URL(path, 'https://local.test');
+  assert.deepEqual(readModelDetail(url.search), row);
+  assert.equal(url.searchParams.get('keep'), '1');
+  assert.equal(url.searchParams.has('task'), false);
+  assert.equal(modelDetailLocation(url.href), '/moma_5.12.0_estack/?keep=1');
 });

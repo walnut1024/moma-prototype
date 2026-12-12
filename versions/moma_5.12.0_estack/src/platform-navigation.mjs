@@ -10,6 +10,7 @@ export function platformNavigation(active, { english = false, canAccessWorkbench
   const items = [
     { id: 'home', href: '/', label: english ? 'Home' : '首页' },
     { id: 'market', href: tenantXa27Location('page=model-market'), label: english ? 'Model Marketplace' : '模型广场' },
+    { id: 'ranking', href: tenantXa27Location('page=model-ranking'), label: english ? 'Rankings' : '排行榜' },
     { id: 'console', href: tenantXa27Location(''), label: english ? 'Console' : '控制台' },
   ];
   const home = workbenchRole ? WORKSPACE_HOME[availableWorkspaces(workbenchRole)[0]] : WORKSPACE_HOME.operations;

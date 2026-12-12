@@ -112,7 +112,7 @@ const periodLabel = computed(() => '对比前 ' + metricDays.value + ' 天 · �
 const budget = computed(() => props.project ? budgetSummary(props.state, props.project) : null)
 const budgetOpen = ref(false)
 const resources = computed(() => [
-  { action: 'market', label: '可用模型', icon: 'tokens', count: (workspaceState.value.enabled[props.project?.id || workspaceState.value.lastProject] || []).length },
+  { action: props.project ? 'models' : 'call', label: '可用模型', icon: 'tokens', count: (workspaceState.value.enabled[props.project?.id || workspaceState.value.lastProject] || []).length },
   { action: 'routes', label: '智能路由策略', icon: 'requests',
     count: (workspaceState.value.routes || []).filter(row => row.projectId === (props.project?.id || workspaceState.value.lastProject)).length },
   {

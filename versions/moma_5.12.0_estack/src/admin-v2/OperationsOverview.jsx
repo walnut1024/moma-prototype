@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { IconActivity, IconArrowLeft, IconChevronRight, IconLayers, IconTick } from './xa24/HaloIcons.jsx';
 import Table from './xa24/HaloTable.jsx';
 import { XaButton as Button, XaCard as Card, XaHelp as AnalysisHelp, XaModal as Modal,
@@ -30,9 +30,12 @@ const overviewIcons = {
   mau: <><circle cx="8" cy="5" r="3"/><path d="M1 17v-2q0-5 7-5 2 0 3 1 M12 14h2l1-3 2 6 1-3h1"/></>,
 };
 const rankMedals = [
-  <><path d="m2 6 4 3 4-6 4 6 4-3-2 11H4Z"/><path d="M5 18h10"/></>,
-  <><path d="m6 14-2 5 5-2 M14 14l2 5-5-2"/><circle cx="10" cy="9" r="7"/></>,
-  <path d="M3 2h14v8c0 4-3 6-7 9-4-3-7-5-7-9Z"/>,
+  <><path d="m3.5 8.4 4.4 2.5L12 5l4.1 5.9 4.4-2.5-2 10.4h-13Z"/>
+    <path className="ov-rank-glint" d="m5.3 10.8 2.8 1.6L12 7.3l3.9 5.1 2.8-1.6M7 17.5h10"/></>,
+  <><path d="m8.4 15.3-2 5.4 3.2-1.1L12 21l2.4-1.4 3.2 1.1-2-5.4Z"/><circle cx="12" cy="10.6" r="7.2"/>
+    <circle className="ov-rank-glint" cx="12" cy="10.6" r="5.9"/></>,
+  <><path d="M5 4.7h14v7.1c0 4-2.6 6.4-7 9-4.4-2.6-7-5-7-9Z"/>
+    <path className="ov-rank-glint" d="M6.4 6.1h11.2v5.5c0 3-1.8 5.1-5.6 7.6-3.8-2.5-5.6-4.6-5.6-7.6Z"/></>,
 ];
 const loadCharts = () => import('../components/AnalyticsCharts');
 const TrendChart = lazy(() => loadCharts().then(({ TimeSeriesChart }) => ({ default: TimeSeriesChart })));
@@ -61,13 +64,11 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
     { label: '注册用户数', value: number(summary.registered), unit: '人', icon: overviewIcons.registered },
     { label: '认证用户数', value: number(summary.certified), unit: '人', icon: overviewIcons.certified,
       help: '仅统计已有实人认证通过记录的注册用户。' },
-    { label: '上架模型数量', value: number(summary.listed), unit: '个', icon: overviewIcons.listed,
-      badge: summary.firstListings > 0 ? '新增 ' + number(summary.firstListings) : undefined,
-      badgeTitle: '本月首次上架模型数' },
+    { label: '上架模型数量', value: number(summary.listed), unit: '个', icon: overviewIcons.listed },
     { label: '单日 Token 消耗量', ...token(summary.daily.total), icon: overviewIcons.daily },
   ];
   const secondary = [
-    { label: '单日最大小时峰值消耗 Token', ...token(summary.peak), badge: '峰值', icon: overviewIcons.peak },
+    { label: '单日最大小时峰值消耗 Token', ...token(summary.peak), icon: overviewIcons.peak },
     { label: '本月累计消耗量', ...token(summary.monthTokens.total, true), icon: overviewIcons.monthly },
     { label: '本月消费金额', value: spend, icon: overviewIcons.spend, badge: summary.spend.length ? '消费' : undefined,
       help: '仅汇总本月调用记录中已确认的客户扣费，各币种分别展示。' },
@@ -134,7 +135,7 @@ export default function OperationsOverview({ state, workbenchName, shortcuts, on
 function OverviewMetrics({ metrics, label }) {
   return <Card className="ov-panel ov-kpi-panel xa24-page-card">
     <dl className="ov-kpis ov-summary-kpis" aria-label={label}>
-      {metrics.map(({ label: title, value, unit, icon, badge, badgeTitle, help }) => <div key={title} className="ov-kpi">
+      {metrics.map(({ label: title, value, unit, icon, badge, help }) => <div key={title} className="ov-kpi">
         <dt>
           <svg className="ov-kpi-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
             strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon}</svg>
@@ -142,11 +143,25 @@ function OverviewMetrics({ metrics, label }) {
         </dt>
         <dd className="ov-kpi-value xa24-metric-value">
           <strong>{value}</strong>{unit && value !== '—' && <span>{unit}</span>}
-          {badge && <small className="ov-kpi-badge" data-peak={badge === '峰值'} title={badgeTitle}>{badge}</small>}
+          {badge && <small className="ov-kpi-badge">{badge}</small>}
         </dd>
       </div>)}
     </dl>
   </Card>;
+}
+
+function OverviewRank({ place }) {
+  const gradient = useId();
+  const medal = rankMedals[place - 1];
+  return <span className="ov-rank" data-medal={medal ? place : undefined}>
+    {medal && <svg viewBox="0 0 24 24" fill={`url(#${gradient})`} aria-hidden="true" focusable="false">
+      <defs><linearGradient id={gradient} x2="0" y2="1">
+        <stop className="ov-rank-shine"/><stop className="ov-rank-metal" offset="1"/>
+      </linearGradient></defs>
+      {medal}
+    </svg>}
+    <span>{place}</span>
+  </span>;
 }
 
 function OverviewTop({ kind, rows, total, onOpen }) {
@@ -155,11 +170,8 @@ function OverviewTop({ kind, rows, total, onOpen }) {
   const title = label + '用量 Top 10';
   const top = rows.slice(0, 10);
   const columns = [
-    { title: '排名', key: 'rank', width: 70, fixed: 'left', align: 'center', render: (_, __, index) =>
-      <span className="ov-rank" data-medal={index < 3 ? index + 1 : undefined}>
-        {rankMedals[index] && <svg viewBox="0 0 20 20" aria-hidden="true">{rankMedals[index]}</svg>}
-        <span>{index + 1}</span>
-      </span> },
+    { title: '排名', key: 'rank', width: 70, fixed: 'left', align: 'center',
+      render: (_, __, index) => <OverviewRank place={index + 1}/> },
     { title: label, dataIndex: 'name', width: isCustomer ? 120 : 140, render: (name, row) =>
       <Button size="small" theme="borderless" className="ov-rank-name" onClick={() => onOpen(row)}>{name}</Button> },
     { title: 'Token 用量', dataIndex: 'total', width: 120,

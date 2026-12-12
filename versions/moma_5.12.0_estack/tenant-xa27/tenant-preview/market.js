@@ -1,11 +1,12 @@
 import defaultIcon from '@/assets/img/agent/agentModelDefault.svg?raw'
 import { currentWorkspace as selectedWorkspace, isTenantAdmin, isEnterprise } from '@workspace/workspaceNavigation.js'
-import { currentCatalogue, currentWorkspace, MARKET_CHANGE, marketCommand, tenantBase, tenantSnapshot } from './live.js'
+import { currentCatalogue, MARKET_CHANGE, tenantBase, tenantSnapshot } from './live.js'
 import { customerPriceRows, experienceTasks, marketModels } from '../../src/service-directory.mjs'
 import { supportsPublicChatCompletions } from '../../src/admin-v2/service-directory.js'
 import { projectServiceEnabled } from '../../src/project-access.mjs'
 import { activeTenantVersion, tenantRouteLabel } from '../../src/tenant-routing.mjs'
 import { tenantXa27MediaHref } from '../../src/tenant-xa27-navigation.mjs'
+import { marketSamples } from './market-samples.mjs'
 
 const domains = {
   text: 'TEXT', multimodal: 'TEXT', image: 'VISION', video: 'VISION', vision: 'VISION',
@@ -65,7 +66,7 @@ function modelRow(model, project, linkedExamples) {
   const outputFormats = (model.profile?.outputModalities || []).flatMap(item => modalities[item] || [])
   const cardId = model.card_id || model.modelKey
   return {
-    modelName: model.name || model.modelId, modelId: model.modelKey, modelDesc: model.description || '',
+    modelName: model.name || model.modelId, modelId: model.modelKey, modelDesc: model.description || '', approvalCardId: cardId,
     callExampleCardId: linkedExamples.has(cardId) ? cardId : undefined,
     domainType: domainFor(model), modelLabels: Array.isArray(model.tags) ? model.tags : [], modelFamily: model.classification?.series || model.profile?.family || '',
     subTypes: unique([...tasks, ...services.flatMap(experienceTasks)]).map(task => experienceSubTypes[task]),
@@ -86,6 +87,28 @@ function modelRow(model, project, linkedExamples) {
   }
 }
 
+const normalizedModelName = value => value?.normalize('NFKC').toLowerCase().replace(/[\s_-]+/gu, '')
+
+function appendMarketSamples(rows, catalogue) {
+  const identities = [...(catalogue.cards || []), ...(catalogue.services || [])]
+  const realIds = new Set(identities.flatMap(row => [row.card_id, row.model_id, row.modelKey, row.canonical_slug, row.modelId, row.id]))
+  const realNames = new Set([...identities.map(row => row.name), ...rows.map(row => row.modelName)].map(normalizedModelName))
+  const samples = marketSamples
+    .filter(sample => !realIds.has(sample.id) && !realNames.has(normalizedModelName(sample.name)))
+    .map(sample => ({
+      ...modelRow({
+        modelKey: sample.id, name: sample.name, type: sample.type, description: sample.description,
+        capabilities: { context: sample.context },
+        profile: {
+          inputModalities: sample.inputModalities, outputModalities: sample.outputModalities, releaseDate: sample.publishedAt
+        },
+      }, null, new Set()),
+      sample: true, samplePublisher: sample.provider, sampleSource: sample.source, sampleLogo: sample.logo,
+      expSupported: false, apiSupported: false, previewEnabled: false, subscribed: false,
+    }))
+  return [...rows, ...samples]
+}
+
 export function homeAvailableModelCount(project) {
   const snapshot = tenantSnapshot()
   const modelAccess = snapshot.workspace?.projects.find(row => row.id === project?.id)
@@ -98,12 +121,12 @@ function filters(rows, params) {
   const subset = (selected, value) => !selected?.length || selected.includes(value)
   const intersects = (selected, values) => !selected?.length || values.some(value => selected.includes(value))
   return rows.filter(row =>
-    (!keyword || [row.modelName, row.modelDesc, row.modelFamily, ...row.providers.map(item=>item.providerName)].some(item => item?.toLowerCase().includes(keyword))) &&
+    (!keyword || [row.modelName, row.modelDesc, row.modelFamily, row.samplePublisher, ...row.providers.map(item=>item.providerName)].some(item => item?.toLowerCase().includes(keyword))) &&
     subset(params.domainTypes, row.domainType) && subset(params.modelFamilies, row.modelFamily) &&
     subset(params.modelParams, row.modelParams) && intersects(params.labels, row.modelLabels) &&
     intersects(params.inputFormats, row.inputFormats) && intersects(params.outputFormats, row.outputFormats) &&
     intersects(params.providerNames, row.providers.map(item => item.providerName)) &&
-    (params.subscribeRequired == null || row.subscribeRequired === params.subscribeRequired) &&
+    (params.subscribeRequired == null || !row.sample && row.subscribeRequired === params.subscribeRequired) &&
     (!params.contextSizeMin || row.contextSize >= params.contextSizeMin) &&
     (!params.contextSizeMax || row.contextSize <= params.contextSizeMax) &&
     ['apiSupported','expSupported','functionCallSupported','webSearchSupported'].every(key => params[key] == null || Boolean(row[key]) === params[key]))
@@ -145,22 +168,24 @@ export function textModels(catalogue, workspace, params = {}, project = selected
   return models
 }
 
-export async function marketData(path, params, method) {
+export async function marketData(path, params, method, { globalMarketplace = false } = {}) {
   if (!/\/(?:model-square|model-detail|inferences|models\/base|models\/offer|providers)(?:\/|$)/.test(path)) return
+  const experienceModels = path.includes('/inferences/') && /\/by-family(?:\/pools)?$/.test(path)
+  const readOnlyPost = method === 'post' && (experienceModels || /\/(?:model-square\/(?:query|query-hot)|models\/offer\/query)$/.test(path))
+  if (method !== 'get' && !readOnlyPost) return
   const leaf = decodeURIComponent(path.split('/').pop())
   if (leaf === 'icon') return new Blob([defaultIcon], { type: 'image/svg+xml' })
-  const modelEnable = leaf === 'model-enable'
-  const workspace = modelEnable ? await currentWorkspace() : tenantSnapshot().workspace
-  const project = selectedProject(workspace) || null
-  const readOnlyPost = method === 'post' && /\/(?:model-square\/(?:query|query-hot)|models\/offer\/query|inferences\/.+\/by-family(?:\/pools)?)$/.test(path)
-  const state = await (!modelEnable && (method === 'get' || readOnlyPost)
-    ? readCatalogue(workspace, project?.id) : currentCatalogue(project?.id))
-  const { rows, services } = serviceRows(state, workspace, project)
-  const matched = name => rows.find(row => row.modelId === name) || rows.find(row => row.modelName === name)
+  const { workspace } = tenantSnapshot()
+  const project = globalMarketplace && !experienceModels ? null : selectedProject(workspace) || null
+  const state = await readCatalogue(workspace, project?.id)
+  const { rows: catalogueRows, services } = serviceRows(state, workspace, project)
   if (path.includes('/inferences/')) {
-    if (path.endsWith('/by-family/pools') || path.endsWith('/by-family')) return textModels(state, workspace, params, project)
+    if (experienceModels) return textModels(state, workspace, params, project)
     return services.map(serviceRow)
   }
+  const showSamples = globalMarketplace && path.includes('/model-square/') && leaf !== 'query-hot'
+  const rows = showSamples ? appendMarketSamples(catalogueRows, state) : catalogueRows
+  const matched = name => rows.find(row => row.modelId === name) || rows.find(row => row.modelName === name)
   if (path.includes('/models/base')) return matched(leaf) || rows
   if (leaf === 'offer' || path.endsWith('/models/offer/query')) {
     const id = params.chaGroupId || params.modelId || params.inferenceId
@@ -192,18 +217,6 @@ export async function marketData(path, params, method) {
   if (leaf === 'model-labels') return dictionary(rows.flatMap(row => row.modelLabels))
   if (leaf === 'dict-tunes' || leaf === 'model-funcs') return []
   if (leaf === 'ids') return matched(decodeURIComponent(path.split('/').at(-2)))?.inferenceIds || []
-  if (leaf === 'model-enable' && method === 'post') {
-    const row = matched(params.modelName)
-    if (!project?.canEdit || !row) throw Error('无权限操作项目模型')
-    const modelIds = row.inferenceIds.map(item => item.modelId)
-    const currentPermissions = project.modelPermissions || [...new Set(services
-      .filter(item => item.callable && projectServiceEnabled(project,item)).map(item=>item.serviceModelId))].map(modelId=>({ modelId }))
-    const keep = currentPermissions.filter(item => !modelIds.includes(item.modelId))
-    const add = params.enabled === true ? row.inferenceIds
-      .filter(item => item.subscribed).map(item => project.modelPermissions?.find(rule => rule.modelId === item.modelId) || { modelId: item.modelId }) : []
-    await marketCommand('projectUpdate', { projectId: project.id, type: 'models', input: [...keep, ...add] }, { snapshot: workspace })
-    return { result: true, enabled: Boolean(params.enabled), projectId: project.id }
-  }
   if (path.includes('/model-square/')) {
     const model = matched(leaf)
     if (!model) throw Error('模型不存在或当前账号无权查看')
@@ -219,17 +232,27 @@ export function orderOfferRows(catalogue) {
   }))
 }
 
-export function modelExperienceHref(model, { enableSearch } = {}) {
-  const { catalogue, workspace } = tenantSnapshot()
-  const project = selectedProject(workspace)
-  if (!project) return null
+function experienceService(catalogue, project, model) {
+  if (model.sample || project?.status !== '正常') return null
   const candidates = model.inferenceIds?.length ? model.inferenceIds : [model]
-  const service = (catalogue?.services || []).find(row => row.callable &&
+  return catalogue?.services?.find(row => row.callable &&
     projectServiceEnabled(project, row) && experienceTasks(row).length &&
     candidates.some(candidate => {
       const id = candidate.chaGroupId || candidate.id
       return id ? id === row.id : candidate.inferenceId === row.callId
     }))
+}
+
+export function modelExperienceProjects(model) {
+  const { catalogue, workspace } = tenantSnapshot()
+  return (workspace?.projects || []).filter(project => experienceService(catalogue, project, model))
+}
+
+export function modelExperienceHref(model, { projectId, enableSearch } = {}) {
+  const { catalogue, workspace } = tenantSnapshot()
+  const project = projectId === undefined
+    ? selectedProject(workspace) : workspace?.projects.find(row => row.id === projectId)
+  const service = experienceService(catalogue, project, model)
   if (!service) return null
   const task = experienceTasks(service)[0]
   if (task !== 'text') return tenantXa27MediaHref(task, project.id) + '&service=' + encodeURIComponent(service.id)

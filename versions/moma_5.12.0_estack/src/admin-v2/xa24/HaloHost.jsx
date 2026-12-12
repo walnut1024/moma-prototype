@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createApp, defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { routerKey } from '@cmss-bfs/haloe/dist/es/node_modules/vue-router/dist/vue-router.js';
 import Haloe from '@cmss-bfs/haloe/dist/es/index.js';
 
 const PortalTarget = defineComponent({
@@ -58,6 +59,8 @@ export default function HaloHost({
     };
     const target = (key, tag = 'span', accept) => h(PortalTarget, { key, portalKey: key, tag, accept, register });
     const app = createApp({ render: () => snapshot.value?.(target) });
+    // React owns navigation. HaloE cards use native links when the router is null.
+    app.provide(routerKey, null);
     app.use(Haloe, { transfer: false });
     app.mount(node.current);
     return () => {

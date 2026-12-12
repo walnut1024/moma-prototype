@@ -14,6 +14,11 @@
 .admin-resource-time-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .admin-resource-time-fields .haloe-date-picker { width: 100%; }
 .admin-resource-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.inference-cluster-toolbar-actions { margin-inline-end: auto; }
+.inference-resource-panel .admin-list-search { inline-size: min(100%, 300px); }
+.inference-cluster-name .haloe-btn-text,
+.inference-cluster-row-actions .haloe-btn-text { padding-inline: 0; }
+.inference-cluster-name svg { fill: #e6a23c; color: #e6a23c; }
 @media (max-width: 600px) {
   .admin-analysis-metrics.admin-analysis-metrics-three { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }

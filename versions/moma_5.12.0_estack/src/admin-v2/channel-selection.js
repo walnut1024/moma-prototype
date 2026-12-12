@@ -1,9 +1,5 @@
-import { catalogueChannels, channelCheckCurrent, channelFingerprint, channelInterfaceIssue } from './provider-channels.js';
+import { channelCheckCurrent, channelFingerprint, channelInterfaceIssue } from './provider-channels.js';
 import { connectionCredentialsReady, connectionRecoveryRequired, connectionTestCurrent, connectionTestPassed } from './connection-state.js';
-import { displayedCatalogueIds, providerCatalogueModel } from './moma-provider.js';
-import { supplyModelRecord } from './supply-models.js';
-
-export const channelSelectionId = row => JSON.stringify([row.providerId || row.provider?.id, row.associationId || row.association?.id]);
 
 export function channelSelectionSnapshot(row) {
   if (!row.association?.endpointId) return null;
@@ -11,43 +7,6 @@ export function channelSelectionSnapshot(row) {
     providerId: row.provider.id, endpointId: row.association.endpointId, associationId: row.association.id,
     modelId: row.modelId, expectedFingerprint: channelFingerprint(row.association),
   };
-}
-
-export function catalogueMappingRows(state, provider, entries) {
-  const models = entries || (provider ? displayedCatalogueIds(provider, state).map(modelId => ({ provider, modelId })) : []);
-  const rows = models.flatMap(({ provider: owner, modelId }) => {
-    const model = supplyModelRecord(state, owner, modelId) || providerCatalogueModel(owner, modelId);
-    const mappings = catalogueChannels(state, owner, modelId).filter(row => row.endpointId);
-    return (mappings.length ? mappings : [null]).map(association => {
-      const row = { provider: owner, model, modelId, association };
-      return { ...row, selectionId: association ? channelSelectionId(row) : JSON.stringify([owner.id, modelId, 'unconfigured']) };
-    });
-  });
-  if (!entries) return rows;
-  const configured = new Set(rows.filter(row => row.association).map(row => row.provider.id)), seen = new Set();
-  return rows.filter(row => {
-    if (!row.association && configured.has(row.provider.id)) return false;
-    const key = row.association ? row.selectionId : row.provider.id;
-    if (seen.has(key)) return false;
-    seen.add(key); return true;
-  });
-}
-
-export function filterChannelRows(rows, query) {
-  const needle = query.trim().toLowerCase();
-  return needle ? rows.filter(row => [row.provider.name, row.model?.name, row.model?.modelId, row.modelId, row.association?.name, row.association?.endpointId, row.association?.upstreamModelId].filter(Boolean).join(' ').toLowerCase().includes(needle)) : rows;
-}
-
-export function channelRowsPage(rows, page, size) {
-  const current = Math.min(Math.max(1, page), Math.max(1, Math.ceil(rows.length / size)));
-  return { page: current, rows: rows.slice((current - 1) * size, current * size) };
-}
-
-export function selectChannelRows(selection, rows, checked) {
-  const snapshots = rows.map(channelSelectionSnapshot).filter(Boolean);
-  const ids = new Set(snapshots.map(channelSelectionId));
-  const retained = selection.filter(row => !ids.has(channelSelectionId(row)));
-  return checked ? [...retained, ...snapshots] : retained;
 }
 
 export function channelStatus(provider, association) {
