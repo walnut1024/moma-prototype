@@ -32,7 +32,12 @@ export async function marketRequest(path, body, { signal, cache } = {}) {
   return data
 }
 
-export async function loadTenant() {
+export async function loadTenant({ allowGuest = false } = {}) {
+  if (allowGuest) {
+    catalogue = await requestCatalogue()
+    workspace = catalogue.account ? await marketRequest('workspace') : null
+    return { workspace, catalogue }
+  }
   const data = await Promise.all([marketRequest('workspace'), requestCatalogue()])
   workspace = data[0]
   catalogue = data[1]

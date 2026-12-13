@@ -38,13 +38,15 @@
 .new-model-services .new-service-cell > * { justify-self: start; max-width: 100%; }
 .new-model-services .new-service-channel-actions .haloe-btn { padding-inline: 4px; }
 .new-service-form { display: grid; gap: 12px; }
-.new-service-create { gap: 16px; }
-.new-service-create > .admin-form-field > label {
+.new-service-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.new-service-basic { gap: 16px; }
+.new-service-readonly { display: flex; align-items: center; min-height: 32px; min-width: 0; overflow-wrap: anywhere; }
+.new-service-basic > .admin-form-field > label {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.new-service-create > .admin-form-field > label > span[aria-hidden="true"] { color: var(--xa24-danger, #d92d20); }
+.new-service-basic > .admin-form-field > label > span[aria-hidden="true"] { color: var(--xa24-danger, #d92d20); }
 .new-service-endpoint-options { min-inline-size: 0; }
 .new-service-endpoint-options .haloe-checkbox-group {
   display: flex;
@@ -61,17 +63,17 @@
   overflow-wrap: anywhere;
 }
 @media (min-width: 601px) {
-  .new-service-create > .admin-form-field {
+  .new-service-basic > .admin-form-field {
     display: grid;
-    grid-template-columns: 9rem minmax(0, 1fr);
+    grid-template-columns: 10rem minmax(0, 1fr);
     align-items: start;
     gap: 4px 16px;
   }
-  .new-service-create > .admin-form-field > label {
+  .new-service-basic > .admin-form-field > label {
     min-block-size: 32px;
     margin: 0;
   }
-  .new-service-create > .admin-form-field > :not(label) { grid-column: 2; }
+  .new-service-basic > .admin-form-field > :not(label) { grid-column: 2; }
 }
 @media (pointer: coarse) {
   .new-service-endpoint-options .haloe-checkbox-wrapper { min-block-size: 44px; }

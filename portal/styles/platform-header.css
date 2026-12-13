@@ -1,14 +1,14 @@
 :root {
   --moma-header-height: 71px;
   --moma-header-brand-row: 46px;
-  --moma-header-gutter: max(clamp(20px, 4.45vw, 76px), calc((100dvw - 1680px) / 2));
+  --moma-header-gutter: 24px;
 }
 
 .moma-header-frame {
   box-sizing: border-box;
   display: grid;
   /* Keep the menu's position independent of page content and account controls. */
-  grid-template-columns: minmax(0, calc(100dvw - 2 * var(--moma-header-gutter) - 740px)) 424px minmax(0, 1fr);
+  grid-template-columns: minmax(228px, 1fr) 420px minmax(350px, 1fr);
   grid-template-areas: "brand nav controls";
   align-items: center;
   column-gap: 20px;
@@ -23,6 +23,7 @@
 
 .moma-header-brand {
   grid-area: brand;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -60,7 +61,7 @@
   grid-area: nav;
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.8vw, 24px);
+  gap: 4px;
   min-inline-size: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -70,8 +71,10 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-block-size: 36px;
-  border-block-end: 2px solid transparent;
+  position: relative;
+  min-block-size: 38px;
+  padding-inline: 12px;
+  border-radius: 8px;
   color: #40546f;
   font-size: 14px;
   font-weight: 500;
@@ -80,8 +83,30 @@
   white-space: nowrap;
 }
 
-.moma-header-nav > a:is(:hover, [aria-current]) { color: #1757c1; }
-.moma-header-nav > a[aria-current="page"] { border-block-end-color: currentColor; }
+.moma-header-nav > a[data-entry="console"] { margin-inline-start: 20px; }
+.moma-header-nav > a[data-entry="console"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -12px;
+  inline-size: 1px;
+  block-size: 16px;
+  background: #d6deeb;
+}
+.moma-header-nav > a:hover { color: #1757c1; background: #f3f6fb; }
+.moma-header-nav > a[aria-current="page"] {
+  color: #1556bf;
+  font-weight: 600;
+  background: #eaf2ff;
+}
+.moma-header-nav > a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: calc(50% - 9px);
+  block-size: 3px;
+  border-radius: 3px;
+  background: currentColor;
+}
 .moma-header-frame :is(.moma-header-brand, .moma-header-nav > a):focus-visible { outline: 2px solid #1757c1; outline-offset: -2px; }
 
 .moma-header-controls {
@@ -92,6 +117,13 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+
+@container (max-width: 125px) {
+  .moma-header-name { display: none; }
+}
+
+.moma-header-nav:lang(en) > a { padding-inline: 5px; font-size: 12px; }
+.moma-header-nav:lang(en) { gap: 0; }
 
 @media (max-width: 1160px) {
   :root { --moma-header-height: 87px; }
@@ -104,12 +136,18 @@
 @media (max-width: 610px) {
   .moma-header-logo { inline-size: 31px; block-size: 31px; }
   .moma-header-name { font-size: 14px; }
-  .moma-header-name small { font-size: 9px; }
-  .moma-header-nav > a { font-size: 12px; }
+  .moma-header-name small { display: none; }
+  :root { --moma-header-gutter: 12px; }
+  .moma-header-nav { gap: 0; }
+  .moma-header-nav:lang(en) > a { white-space: normal; max-width: 86px; text-align: center; line-height: 1.15; padding-inline: 3px; }
+  .moma-header-nav > a { font-size: 13px; padding-inline: clamp(4px, calc(10vw - 28px), 12px); }
+  .moma-header-nav > a[data-entry="console"] { margin-inline-start: 12px; }
+  .moma-header-nav > a[data-entry="console"]::before { inset-inline-start: -6px; }
 }
 
 @media (max-width: 360px) {
-  .moma-header-nav { gap: 6px; }
+  .moma-header-nav > a { font-size: 12px; }
+  .moma-header-nav:lang(en) > a { font-size: 11px; max-width: 72px; }
 }
 
 .moma-account-trigger {
@@ -222,3 +260,18 @@
   .moma-account-trigger,
   .moma-account-panel :is(.moma-account-actions, .moma-account-footer) > :is(a, button) { min-block-size: 44px; }
 }
+
+.moma-login:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding-inline: 16px;
+  border-radius: 8px;
+  background: #1757c1;
+  color: white;
+  font-size: 14px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.moma-login:hover { background: #114ab5; }

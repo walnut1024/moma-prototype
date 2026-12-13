@@ -140,7 +140,7 @@ async function orders(path, params, state) {
         timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium'
       }).format(new Date(row.createdAt)) : '—'
       return { id:row.id,instanceId:row.id,chaGroupId:row.offerId || row.productId,chaGroupType:plans?'8':'2',
-        chaGroupName:service?.name || record?.serviceName || row.product?.name || row.callId,
+        modelId:service?.modelKey, chaGroupName:service?.name || record?.serviceName || row.product?.name || row.callId,
         packageName:row.product?.name,vendorName:service?.providerName || record?.providerName,domainType:domainFor(service || {}),
         modelSeries:service?.classification?.series,createdAt:row.createdAt,effectTime,orderTime:row.createdAt,startTime:row.createdAt,
         endTime:row.expiresAt,expireTime:row.expiresAt,scenes,ordered,resourceStatus:status,
@@ -169,8 +169,14 @@ async function respond(method, url, data = {}) {
   const params={...Object.fromEntries(parsed.searchParams),...(method==='get' ? data?.params : data)}
   const leaf=path.split('/').pop()
   const { workspace, catalogue }=tenantSnapshot()
-  if (!workspace) throw Error('租户工作区尚未就绪')
   const globalMarketplace = isTenantMarketplaceRoute(router.currentRoute.value.name)
+  if (!workspace) {
+    if (!globalMarketplace) throw Error('请先登录')
+    if (leaf === 'apikey' || leaf === 'projects-common' || path.endsWith('/projects/list/available')) return []
+    const result = await marketData(path, params, method, { globalMarketplace })
+    if (result !== undefined) return result
+    throw Error('请先登录')
+  }
 
   if (path.includes('/experience-center')) {
     const response=await projectSessionResponse(method,path,params)

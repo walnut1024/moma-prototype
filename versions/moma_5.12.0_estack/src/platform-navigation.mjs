@@ -13,7 +13,7 @@ export function platformNavigation(active, { english = false, canAccessWorkbench
     { id: 'ranking', href: tenantXa27Location('page=model-ranking'), label: english ? 'Rankings' : '排行榜' },
     { id: 'console', href: tenantXa27Location(''), label: english ? 'Console' : '控制台' },
   ];
-  const home = workbenchRole ? WORKSPACE_HOME[availableWorkspaces(workbenchRole)[0]] : WORKSPACE_HOME.operations;
+  const home = WORKSPACE_HOME[availableWorkspaces(workbenchRole)[0]];
   if (canAccessWorkbench && home) {
     items.push({ id: 'workbench', href: appBase + '#/admin-2/' + home, label: english ? 'Admin Workbench' : '管理工作台' });
   }

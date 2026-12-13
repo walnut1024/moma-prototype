@@ -16,7 +16,8 @@ import useUser from '@/store/modules/user'
 import PreviewHeader from '@workspace/PreviewHeader.vue'
 import { initializeWorkspace, registerWorkspaceRoutes } from '@workspace/workspaceNavigation'
 import '@workspace/sidebarLocale'
-import { loadTenant, MARKET_CHANGE } from './live.js'
+import { isTenantMarketplaceRoute } from '@prototype/tenant-xa27-navigation.mjs'
+import { loadTenant, loginLocation, tenantBase, MARKET_CHANGE } from './live.js'
 
 // HaloE 3.5 forwards $attrs to Input already. Its extra v-on binding
 // would also turn the placeholder string into an event handler.
@@ -28,7 +29,9 @@ ESelect.components.SearchBar = {
   }
 }
 
-export function mountTenant(config, initial, brand) {
+export async function mountTenant(config, brand) {
+  const initialRoute = router.resolve(window.location.hash.slice(1) || '/')
+  const initial = await loadTenant({ allowGuest: isTenantMarketplaceRoute(initialRoute.name) })
   const app = createApp({
     setup: () => () => h('div', { class: 'xa-tenant-shell' }, [h(PreviewHeader, { brand }), h(RouterView)])
   })
@@ -51,8 +54,16 @@ export function mountTenant(config, initial, brand) {
     }
     initializeWorkspace(workspace, catalogue)
   }
-  refresh(initial)
-  window.addEventListener(MARKET_CHANGE, () => void loadTenant().then(refresh).catch(console.error))
+  if (initial.workspace) {
+    refresh(initial)
+    window.addEventListener(MARKET_CHANGE, () => void loadTenant().then(refresh).catch(console.error))
+  } else {
+    router.beforeEach(to => {
+      if (isTenantMarketplaceRoute(to.name)) return
+      window.location.assign(loginLocation(tenantBase + '#' + to.fullPath))
+      return false
+    })
+  }
 
   registerWorkspaceRoutes(router)
   const components = { LoadingCircle, ConsoleComp, Pagination, SvgIcon }

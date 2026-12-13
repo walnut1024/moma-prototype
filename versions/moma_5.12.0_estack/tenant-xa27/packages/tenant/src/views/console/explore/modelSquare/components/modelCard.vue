@@ -4,18 +4,7 @@
     :class="{ 'sample-card': modelItem.sample }"
     @click="router.push(detailLocation(modelItem))"
   >
-    <template v-if="!modelItem.sample">
-      <div v-if="modelItem.hot" class="top-right-img">
-        <img :src="hotIconSrc" alt="hot" />
-      </div>
-      <div v-else-if="isUnavailableModel" class="top-right-img">
-        <img :src="comingIconSrc" :alt="$t('explore.modelSquare.modelNotAvailableTips')" />
-      </div>
-      <div v-else class="top-right-hot">
-        <img src="@/assets/img/hotIcon.svg" height="14" width="14" alt="tuneDeploy" style="margin-right: 3px" />
-        {{ modelItem.hotNum }}
-      </div>
-    </template>
+    <slot name="summary" :icon="iconUrl" :detail="detailLocation(modelItem)" :access="access">
     <div class="card-title xa-card-title">
       <!-- icon 返回前渲染灰色占位块（替代原先 visibility:hidden 的留白），接口返回后响应式切换为真实图标 -->
       <div
@@ -35,31 +24,12 @@
           :content="modelItem.name"
           text-color="#1f1f21"
         />
-        <!-- <div class="model-id">
-          <CheckEllipsis
-            :content="'ID' + '：' + (modelItem?.modelIds[0] || '')"
-            text-color="rgba(125, 126, 135, 1)"
-          />
-        </div> -->
       </RouterLink>
+      <MarketStatus :access="access" />
+      <span v-if="modelItem.hotNum > 0 && !access.status" class="card-heat">
+        <img src="@/assets/img/hotIcon.svg" height="14" width="14" alt="" />{{ modelItem.hotNum }}
+      </span>
     </div>
-    <!-- <div
-      class="card-warning"
-      v-if="notSupportText"
-    >
-      <e-icon
-        type="warning-filled"
-        color="#F5750C"
-        size="14"
-      >
-      </e-icon>
-      <div class="warning-text">
-        <CheckEllipsisF
-          :content="notSupportText"
-          text-color="#3e3f43"
-        />
-      </div>
-    </div> -->
     <div class="card-desc">
       <CheckEllipsis
         :content="modelItem.desc"
@@ -67,7 +37,7 @@
         multi-line="two"
       />
     </div>
-    <div class="card-providers">
+    <div class="card-providers" v-if="providerSummary">
       <CheckEllipsis
         :content="providerSummary"
         text-color="rgba(125, 126, 135, 1)"
@@ -101,38 +71,31 @@
       </div>
       <div v-if="modelItem.contextWindow">{{ $t('explore.modelSquare.contextWindow') }}：{{ modelItem.contextWindow }}K</div>
     </div>
-    <!-- <div class="card-updateTime">
-      <div v-if="modelItem.updatedTime">{{ $t('explore.modelSquare.updatedAt') }} {{ modelItem.updatedTime }}</div>
-      <e-divider
-        type="vertical"
-        v-if="modelItem.operate"
-      />
-      <div>{{ modelItem.operate }}</div>
-    </div> -->
-    <div
-      v-if="!modelItem.sample"
-      class="card-btns"
-      @click.stop
-    >
-      <e-button
-        v-if="showOrderButton"
-        no-border
-        @click="onClickOrder($event)"
-        >{{ $t('explore.modelSquare.subscribeNow') }}</e-button
-      >
-      <e-button
-        v-if="showExperienceButton"
-        class="exp-btn"
-        type="primary"
-        @click="experienceProjectPicker.open(modelItem)"
-        >{{ $t('workspace.agentApp.card.experienceNow') }}</e-button
-      >
-      <e-button
-        v-if="showApiButton"
-        no-border
-        @click="onApiCall($event)"
-        >{{ $t('explore.modelSquare.apiCall') }}</e-button
-      >
+    </slot>
+    <div class="card-btns" @click.stop>
+      <span v-if="access.notice" class="access-notice">{{ t('explore.modelSquare.access.' + access.notice) }}</span>
+      <e-button v-if="access.order" type="primary" @click="modelToOrder(access.order)">
+        {{ t('explore.modelSquare.subscribeNow') }}
+      </e-button>
+      <e-button v-else-if="access.select" type="primary" @click="router.push(detailLocation(modelItem))">
+        {{ t('explore.modelSquare.access.selectService') }}
+      </e-button>
+      <e-button v-else-if="access.projects?.length" type="primary" @click="experienceProjectPicker.configure(access.projects)">
+        {{ t('explore.modelSquare.access.configure') }}
+      </e-button>
+      <OrganizationModelApproval v-else-if="access.request" :model="modelItem" />
+      <e-button v-else-if="!access.api" no-border @click="router.push(detailLocation(modelItem))">
+        {{ t('explore.modelSquare.access.details') }}
+      </e-button>
+      <e-button v-if="access.login && enableModelExperience" type="primary" @click="loginForModel">
+        {{ t('explore.modelSquare.access.loginExperience') }}
+      </e-button>
+      <e-button v-if="access.experience && enableModelExperience" type="primary" @click="experienceProjectPicker.open(modelItem)">
+        {{ t('workspace.agentApp.card.experienceNow') }}
+      </e-button>
+      <e-button v-if="access.api && enableApiCall" no-border @click="emit('apiCall', modelItem)">
+        {{ t('explore.modelSquare.apiCall') }}
+      </e-button>
       <e-button
         no-border
         @click="onGoDeploy($event, modelItem)"
@@ -182,24 +145,21 @@ const modelIconCache = new Map()
 <script setup>
 import { computed, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { canPlaceOrder } from '@workspace/workspaceNavigation'
+import { workspaceState } from '@workspace/workspaceNavigation'
+import { marketAccess } from '@preview/market-access.mjs'
+import { tenantApprovals } from '@preview/approvals.js'
+import { loginLocation, tenantBase } from '@preview/live.js'
+import MarketStatus from './MarketStatus.vue'
+import OrganizationModelApproval from '@workspace/OrganizationModelApproval.vue'
 import { marketSampleLogos } from '@preview/market-sample-logos.js'
 import useConfigStore from '@/store/modules/config'
 import { useRoute, useRouter } from 'vue-router'
 import { useProxy } from '@/utils/vueApis'
-import { getCurrentLocale } from '@/i18n'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
 import ProjectModal from './projectModal.vue'
 import ExperienceProjectPicker from './experienceProjectPicker.vue'
 import PoolPop from './poolPop.vue'
-import { modelTagColorMap } from '@/utils/common'
 import { getIcpPlatformStatus, queryAllProject, queryModelIds, queryDefaultPool, queryIcon } from '@/api/modelSquare'
-import { isMomaMode } from '@/utils/mode'
-import useUserStore from '@/store/modules/user'
-import hotIcon from '@/assets/img/experience/hot.svg'
-import hotIconEn from '@/assets/img/modelSquare/hotEN.svg'
-import comingIcon from '@/assets/img/modelSquare/comming-icon.svg'
-import comingIconEn from '@/assets/img/modelSquare/comingEN.svg'
 import modelArrowIcon from '@/assets/img/experience/modelArrow.svg'
 import modelTextIcon from '@/assets/img/experience/modelText.svg'
 import modelAudioIcon from '@/assets/img/experience/modelAudio.svg'
@@ -210,8 +170,6 @@ import { modelToOrder } from '@/views/console/explore/modelSquare/components/goT
 const { t } = useI18n()
 const emit = defineEmits(['openForbiddenModal', 'openMarketModal', 'apiCall'])
 const { config } = useConfigStore()
-const useUser = useUserStore()
-const { userInfo } = useUser
 const router = useRouter()
 const route = useRoute()
 const proxy = useProxy()
@@ -229,27 +187,12 @@ const props = defineProps({
   providerDisplayNameMap: { type: Object, default: () => ({}) }
 })
 const currentType = ref('')
-const isUnavailableModel = computed(() => {
-  const { hot, deploySupported, tuneSupported, expSupported, apiSupported } = props.modelItem || {}
-  return !deploySupported && !tuneSupported && !expSupported && !apiSupported
-})
+const access = computed(() => marketAccess(props.modelItem, workspaceState.value, tenantApprovals.value))
 const enableModelExperience = computed(() => {
   const val = config?.openModelExperience
   return val === undefined || val === null ? true : [true, 1, '1', 'true'].includes(val)
 })
 
-const showOrderButton = computed(() =>
-  canPlaceOrder.value && !isUnavailableModel.value && !props.modelItem.subscribed &&
-  props.modelItem.providers?.some(provider => provider.orderable)
-)
-const showExperienceButton = computed(() =>
-  enableModelExperience.value && props.modelItem.expSupported && (!props.modelItem.subscribeRequired || props.modelItem.subscribed)
-)
-const showApiButton = computed(() =>
-  props.modelItem.apiSupported && props.enableApiCall && (!props.modelItem.subscribeRequired || props.modelItem.subscribed)
-)
-
-// 厂商标签：从 modelItem.tags 中提取 vendor 类型
 const vendorTags = computed(() => {
   return (props.modelItem?.tags || []).filter((s) => s.type === 'vendor' && s.text)
 })
@@ -258,7 +201,8 @@ const providerSummary = computed(() => {
   if (model.sample) return `${t('explore.modelSquare.samplePublisher')}：${model.samplePublisher} · ${model.modelDate}`
   const map = props.providerDisplayNameMap || {}
   const names = (model.providers || []).map(p => map[p.providerName] || p.providerName).filter(Boolean)
-  return `${t('explore.modelSquare.providerLabel')}：${names.join('、')}`
+  if (!names.length) return ''
+  return `${t('explore.modelSquare.providerLabel')}：${[...new Set(names)].join('、')}`
 })
 const currentModelId = ref('')
 const currentPoolId = ref('')
@@ -274,82 +218,12 @@ const openProjectModal = () => {
     projectModalRef.value.projectModal = true
   })
 }
-const notSupportText = computed(() => {
-  if (isLiteEnv.value) {
-    return ''
-  }
-  const { deploySupported, tuneSupported, deployReady, tuneReady, expSupported, apiSupported } = props.modelItem
-  if (isUnavailableModel.value) {
-    return t('explore.modelSquare.modelNotAvailable')
-  }
-  if (deploySupported && !tuneSupported) {
-    return t('explore.modelSquare.modelNotSupportTuning')
-  }
-  if (!deploySupported && tuneSupported) {
-    return t('explore.modelSquare.modelNotSupportDeploy')
-  }
-  return ''
-})
-
 const modelInputOutputMap = {
   TEXT: modelTextIcon,
   AUDIO: modelAudioIcon,
   VIDEO: modelVideoIcon,
   IMAGE: modelImageIcon
 }
-
-const getDisabled = (model = props.modelItem) => {
-  let disabled = false
-  // 免费模型未签约，提示签约
-  if (!model.subscribeRequired && !props.hasInit && !userInfo?.isInnerUser) {
-    disabled = true
-    emit('openMarketModal', false)
-  } else if (!model.subscribeRequired && props.hasInit && !userInfo?.isInnerUser && !props.hasVoiceInit && model.domainType == 'SPEECH') {
-    // 语音没有签约，在点击语音卡片时，进行签约。true表示弹窗isVoice
-    disabled = true
-    emit('openMarketModal', true)
-  } else if (model.subscribeRequired && !model.subscribed) {
-    // 付费模型未签约、未订购，提示签约
-    if (!props.hasInit && !userInfo?.isInnerUser) {
-      disabled = true
-      emit('openMarketModal', false)
-    } else if (props.hasInit && !props.hasVoiceInit && !userInfo?.isInnerUser && model.domainType == 'SPEECH') {
-      // 语音没有签约，在点击语音卡片时，进行签约。true表示弹窗isVoice
-      disabled = true
-      emit('openMarketModal', true)
-    }
-    // 付费模型已签约、已过期、未订购，提示订购
-    else if ((props.hasInit || userInfo?.isInnerUser) && model.domainType !== 'SPEECH' && (props.isExpEnd || props.tokenNum === 0)) {
-      disabled = true
-      emit('openForbiddenModal')
-    }
-    // 语音免费用量不足或者到期且未订购
-    else if (
-      props.hasVoiceInit &&
-      model.domainType == 'SPEECH' &&
-      (props.hasVoiceEnd || props.remainVoiceChart === 0 || props.remainVoiceDuration == 0)
-    ) {
-      disabled = true
-    }
-  }
-  return disabled
-}
-
-const currentApiUrl = computed(() => {
-  return props.modelItem.inferenceIds[0]?.apiUrl
-})
-const currentInferenceId = computed(() => {
-  return props.modelItem.inferenceIds[0]?.inferenceId
-})
-const currentApiExp = computed(() => {
-  return props.modelItem?.apiExample || ''
-})
-const domainType = computed(() => {
-  return props.modelItem.domainType
-})
-const showWebSearch = computed(() => {
-  return config.WEB_SEARCH && config.CAN_SEARCH.includes(props.modelItem?.name)
-})
 
 const isLiteEnv = computed(() => config.LITE_ENV)
 
@@ -540,25 +414,14 @@ const fetchIcon = (modelName) => {
     .catch(() => {})
 }
 if (!props.modelItem?.sample) fetchIcon(props.modelItem?.name)
-const hotIconSrc = computed(() => {
-  return getCurrentLocale() === 'en-US' ? hotIconEn : hotIcon
-})
-const comingIconSrc = computed(() => {
-  return getCurrentLocale() === 'en-US' ? comingIconEn : comingIcon
-})
 const onIconError = () => {
   // 真实图标加载失败时回退占位块（缓存不清除，避免同一坏图标反复触发）
   iconUrl.value = null
 }
 
-const onApiCall = (event) => {
-  event.stopPropagation()
-  emit('apiCall', props.modelItem)
-}
-
-const onClickOrder = (event) => {
-  event?.stopPropagation?.()
-  modelToOrder({ ...props.modelItem, poolId: route.query.poolId })
+function loginForModel() {
+  const detail = router.resolve(detailLocation(props.modelItem))
+  window.location.assign(loginLocation(tenantBase + '#' + detail.fullPath))
 }
 </script>
 
@@ -572,25 +435,15 @@ const onClickOrder = (event) => {
   box-sizing: border-box;
   position: relative;
   transition: 0.25s;
-  &.sample-card .card-title {
-    .model-icon { width: 28px; }
-    .model-name { max-width: none; }
-  }
-  .top-right-img {
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: auto;
-    height: auto;
-  }
-  .top-right-hot {
-    display: flex;
+  .card-heat {
+    display: inline-flex;
     align-items: center;
-    position: absolute;
-    top: 18px;
-    right: 20px;
+    gap: 4px;
+    font-size: 12px;
+    color: #626d81;
   }
   .card-title {
+    column-gap: 6px;
     height: 40px;
     min-height: 40px;
     color: #1f1f21;
@@ -619,7 +472,7 @@ const onClickOrder = (event) => {
     .model-name {
       flex: 1;
       min-width: 0;
-      max-width: calc(100% - 90px); // 预留右上角热推角标位置
+      overflow: hidden;
       display: block;
       text-decoration: none;
       flex-direction: column;
@@ -671,73 +524,12 @@ const onClickOrder = (event) => {
     font-size: 12px;
     font-weight: 400;
   }
-  .card-updateTime {
-    margin-top: auto; // 推至卡片底部（对齐 ecloud）
-    display: flex;
-    align-items: center;
-    color: #7d7e87;
-    padding-top: 10px;
-    border-top: 1px solid #ddd;
-  }
-  // 鼠标悬停或键盘聚焦卡片时显示操作。
   .card-btns {
-    display: none;
     position: absolute;
-    left: 24px;
-    right: 24px;
-    bottom: 8px;
-    z-index: 1;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
-    // 每个按钮槽位（e-tooltip / PoolPop / e-button）等分占宽，内部按钮撑满
-    > * {
-      flex: 1 1 0;
-      min-width: 63px;
-      max-width: 100%;
-      margin-left: 0 !important; // 覆盖模板里 e-button 的 margin-left:8px
-    }
-    .haloe-btn:nth-child(odd) {
-      background-color: #1a6aff;
-      color: #fff;
-    }
-    :deep(.haloe-tooltip-rel),
-    :deep(.haloe-popconfirm-rel) {
-      width: 100%;
-      display: block;
-      button {
-        width: 100%;
-      }
-    }
-    :deep(button),
-    :deep(.haloe-btn) {
-      width: 100%;
-      margin-left: 0; // 清掉组件库按钮默认间距，左右对称交给 gap 控制
-      margin-right: 0;
-    }
-    // 无边框按钮：灰底样式（对齐 ecloud）
-    :deep(.haloe-btn-no-border) {
-      color: #3e3f43;
-      background-color: #eff1f7;
-      border-color: #eff1f7;
-      padding: 0;
-      i {
-        display: none;
-      }
-    }
-  }
-  &:is(:hover, :focus-within) {
-    transform: translateY(-4px);
-    box-shadow: 0px 0px 10px 1px rgba(0, 0, 0, 0.08);
-    .card-updateTime {
-      display: none;
-    }
-    .card-btns {
-      display: flex;
-      // .exp-btn {
-      //   background: linear-gradient(-50.08deg, rgb(96, 102, 255), rgb(8, 48, 255), rgb(0, 60, 247));
-      // }
-    }
+    align-items: center;
+    gap: 8px;
+    > * { flex: 1; min-width: 0; margin: 0; }
+    .access-notice { flex: 2; font-size: 12px; line-height: 16px; color: #53647d; }
   }
 }
 .model-tooltip {

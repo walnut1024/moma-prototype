@@ -43,6 +43,7 @@ test('workspace menus and direct access respect commercial and private-site rest
 
 test('an authorized backend role opens its own workbench home in planning', () => {
   const options = { canAccessWorkbench: true };
+  assert.deepEqual(platformNavigation('home', options).map(item => item.id), ['home', 'market', 'ranking', 'console']);
   assert.equal(platformNavigation('workbench', { ...options, workbenchRole: '平台管理员' }).at(-1).href,
     '/planning/#/admin-2/dashboard');
   assert.equal(platformNavigation('workbench', { ...options, workbenchRole: '运维人员' }).at(-1).href,

@@ -821,13 +821,13 @@ function PrototypeApp() {
                 {platformBrand === PLATFORM_NAME && <small lang="en">{PLATFORM_EN_NAME}</small>}
               </span>
             </a>}
-        {!auth.route && <nav className="moma-platform-nav moma-header-nav" aria-label={workbench && english ? 'Platform navigation' : '平台导航'}>
+        {!auth.route && <nav className="moma-platform-nav moma-header-nav" lang={workbench && english ? "en" : "zh-CN"} aria-label={workbench && english ? 'Platform navigation' : '平台导航'}>
           {platformNavigation(platformTab, {
             english: workbench && english,
             canAccessWorkbench: Boolean(auth.adminAccount),
             workbenchRole: auth.adminAccount?.role,
           }).map(item => (
-            <a key={item.id} href={item.href} aria-current={item.current ? 'page' : undefined}
+            <a key={item.id} data-entry={item.id} href={item.href} aria-current={item.current ? 'page' : undefined}
               onClick={confirmPlatformNavigation}>{item.label}</a>
           ))}
         </nav>}

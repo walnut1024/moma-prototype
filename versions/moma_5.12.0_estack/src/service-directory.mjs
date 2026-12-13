@@ -9,6 +9,7 @@ export function servicePresentation(model) {
   const cardLabels = typeof model.preview === 'boolean' ? { precision: '模型精度', parameters: '参数量' } : {};
   const facts = descriptors => descriptors.map(({ key, label, kind, unit }) => {
     const value = profile[key], choices = kind === 'architecture' ? ARCHITECTURE_OPTIONS : kind === 'license' ? LICENSE_OPTIONS : kind === 'lifecycle' ? [['stable', '稳定版'], ['preview', '预览版'], ['deprecated', '已退役']] : [];
+    if (kind === 'json' && value && typeof value === 'object') return { label, value: JSON.stringify(value) };
     return { label: cardLabels[key] || label, value: value == null || value === '' || value === 'unknown' ? '' : kind === 'support' ? (value === 'supported' ? '支持' : '暂无') : Array.isArray(value) ? value.join('、') : (choices.find(([id]) => id === value)?.[1] || String(value)) + (unit ? ` ${unit}` : '') };
   }).filter(row => row.value !== '');
   let logo = ''; try { if (profile.logo) logo = normalizeModelLogo(profile.logo); } catch { /* Invalid stored images are not rendered. */ }

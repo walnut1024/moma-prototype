@@ -53,6 +53,8 @@ mkdirSync(path.join(dist, "server"), { recursive: true });
 mkdirSync(path.join(dist, ".openai"), { recursive: true });
 copyFileSync(index, path.join(client, "index.html"));
 cpSync(path.join(root, "portal"), path.join(client, "portal"), { recursive: true });
+await build({ entryPoints: [path.join(root, 'portal/navigation.js')], outfile: path.join(client, 'portal/navigation.js'),
+  bundle: true, format: 'esm', minify: true });
 cpSync(source, path.join(client, appDirectory), { recursive: true });
 for (const config of ["_redirects", "_headers"]) copyFileSync(path.join(root, config), path.join(client, config));
 await build({ entryPoints: [worker], outfile: path.join(dist, 'server', 'index.js'), plugins:[modelWorkerDataPlugin],

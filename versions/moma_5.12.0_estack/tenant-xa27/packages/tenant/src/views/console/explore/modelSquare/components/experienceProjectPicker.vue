@@ -16,7 +16,10 @@
 <script setup>
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { workspaceLocation } from '@workspace/workspaceNavigation'
 import { EMessage } from '@cmss-bfs/haloe'
+import { loginLocation, tenantSnapshot } from '@preview/live.js'
 import { modelExperienceHref, modelExperienceProjects } from '@preview/market.js'
 
 const { t, locale } = useI18n()
@@ -28,10 +31,15 @@ const unavailable = {
 const visible = ref(false)
 const projectId = ref('')
 const projects = shallowRef([])
+const router = useRouter()
 let model
 let options
 
 function launch(project) {
+  if (!model && project) {
+    router.push(workspaceLocation('models', project.id))
+    return true
+  }
   const href = project && modelExperienceHref(model, { ...options, projectId: project.id })
   if (href) {
     window.open(href, '_blank', 'noopener')
@@ -42,9 +50,22 @@ function launch(project) {
 }
 
 function open(nextModel, nextOptions) {
+  if (!tenantSnapshot().workspace) {
+    window.location.assign(loginLocation())
+    return
+  }
   model = nextModel
   options = nextOptions
-  projects.value = modelExperienceProjects(model)
+  choose(modelExperienceProjects(model))
+}
+
+function configure(managed) {
+  model = null
+  choose(managed)
+}
+
+function choose(rows) {
+  projects.value = rows
   if (projects.value.length <= 1) {
     launch(projects.value[0])
     return
@@ -57,5 +78,5 @@ function confirm() {
   if (launch(projects.value.find(project => project.id === projectId.value))) visible.value = false
 }
 
-defineExpose({ open })
+defineExpose({ open, configure })
 </script>

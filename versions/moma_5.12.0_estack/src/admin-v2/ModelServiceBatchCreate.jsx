@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { modelTypeLabel } from '../model-types.mjs';
 import { resourceId } from '../resource-id.mjs';
-import { AdminSideSheet } from './AdminOverlay';
+import { AdminModal } from './AdminOverlay';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
@@ -74,7 +74,7 @@ function reviewIssues(drafts, sources, services) {
 }
 
 export default function ModelServiceBatchCreate({
-  state, sources, services, canEdit, saving, discard, onCancel, onDiscard, onContinue, onDirty, onCreate, onView,
+  state, sources, services, canEdit, saving, discardActions, onCancel, onDirty, onCreate, onView,
 }) {
   const t = useChannelText();
   const formId = useId();
@@ -98,7 +98,7 @@ export default function ModelServiceBatchCreate({
   const issues = reviewIssues(selected, sourceById, services);
   const tooMany = selected.length > MAX_BATCH_MODEL_SERVICES;
   const blocked = issues.size > 0 || tooMany;
-  const locked = !canEdit || saving || discard;
+  const locked = !canEdit || saving || Boolean(discardActions);
   const sourceLabel = t('模型展示名称 / 上游模型 ID', 'Model Display Name / Upstream Model ID');
   const protocolLabel = t('对外协议', 'Public API Protocol');
 
@@ -202,8 +202,8 @@ export default function ModelServiceBatchCreate({
     </div>;
   }
 
-  return <AdminSideSheet visible placement="right" width="min(1180px, 100vw)" title={t('批量新建模型服务', 'Batch Create Model Services')}
-    onCancel={onCancel} footer={<div className="batch-service-footer">
+  return <AdminModal visible centered maskClosable={false} closeOnEsc={!saving} width="min(1180px, calc(100vw - 32px))" title={t('批量新建模型服务', 'Batch Create Model Services')}
+    onCancel={onCancel} footer={discardActions || <div className="batch-service-footer">
       <Text aria-live="polite">{created || !selected.length ? '' : t(
         '可创建 {ready} 个 · 待处理 {issues} 个', '{ready} ready · {issues} to review',
       ).replace('{ready}', selected.length - issues.size).replace('{issues}', issues.size)}</Text>
@@ -301,10 +301,7 @@ export default function ModelServiceBatchCreate({
         </section>
         {tooMany && <div id={formId + '-limit'} tabIndex={-1}><Notice error>{t('每批最多创建 {count} 个模型服务', 'Create up to {count} model services per batch').replace('{count}', MAX_BATCH_MODEL_SERVICES)}</Notice></div>}
         {error && <Notice error>{error}</Notice>}
-        {discard && <Notice><Space wrap><Text>{t('放弃本次未保存的修改？')}</Text>
-          <Button onClick={onContinue}>{t('继续编辑')}</Button><Button type="danger" onClick={onDiscard}>{t('放弃修改')}</Button>
-        </Space></Notice>}
       </>}
     </form>
-  </AdminSideSheet>;
+  </AdminModal>;
 }

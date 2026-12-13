@@ -114,7 +114,7 @@ export async function catalogueModelServices(db, tenant, cards, audience, displa
         description:card?.content.description || service.description || '',
         profile:{...serviceProfile(service),...card?.content.profile,tasks:serviceProfile(service).tasks || []},
         capabilities:card?.content.capabilities || {},
-        ...(internal && {internal:true}),
+        ...(internal && {internal:true, authorized:true}),
         salePrices:internal ? [] : (allowed || authorized ? prices || [] : []).map(({amount,currency,unit,effectiveAt,expiresAt}) =>
           ({amount,currency,unit,effectiveAt,expiresAt})),
         salePriceId:!internal && prices && (allowed || authorized) ? price.id : undefined,

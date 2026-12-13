@@ -1,5 +1,5 @@
 import { PRIVATE_SITE, readPublicSiteSetting, SITE_BRAND_ENDPOINT } from '@prototype/site-config.mjs'
-import { loadTenant, tenantBase } from './live.js'
+import { tenantBase } from './live.js'
 import '@cmss-bfs/haloe/dist/styles/haloe.css'
 import '@/styles/index.scss'
 import '@workspace/style.css'
@@ -19,12 +19,9 @@ async function loadEntry() {
 
 Promise.all([
   loadConfiguration(),
-  loadTenant(),
   PRIVATE_SITE ? readPublicSiteSetting(SITE_BRAND_ENDPOINT) : null,
   loadEntry()
-]).then(([config, initial, site, { mountTenant }]) => {
-  mountTenant(config, initial, site?.brand)
-}).catch(error => {
+]).then(([config, site, { mountTenant }]) => mountTenant(config, site?.brand)).catch(error => {
   if (error.status === 401) return
   const root = document.querySelector('#app')
   root.textContent = error.message

@@ -48,7 +48,7 @@
           <div class="model-name">
             <span
               class="link"
-              @click="toModelDetails(row.chaGroupName)"
+              @click="toModelDetails(row)"
               >{{ row.chaGroupName }}</span
             >
             <div
@@ -447,7 +447,7 @@ const dateColor = (expireTime) => {
 }
 const onGoOrder = (chaGroupId) => modelToOrder({ chaGroupId }, '_blank')
 const orderPreModelHour = () => modelToOrder(null, '_blank')
-const toModelDetails = (modelName) => router.push({ name:'modelSquareDetails', query:{...scopeQuery(), modelName} })
+const toModelDetails = row => router.push({ name:'modelSquareDetails', query:{...scopeQuery(), modelId:row.modelId, modelName:row.chaGroupName} })
 const scopeQuery = () => route.query.workspaceId ? {scope:'project',workspaceId:route.query.workspaceId} : {scope:'space'}
 
 const onPageChange = (val) => {

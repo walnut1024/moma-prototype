@@ -269,6 +269,7 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     const call=(input,cookie=customer)=>request('/market/completions',{cookie,body:input});
     const pausedOffer = services.find(row=>row.callId===sources[2].callId);
     await command('pauseSales',{offerKey:sources[2].channelId,expectedUpdatedAt:model().updatedAt,confirmed:true},modelId);
+    assert.equal((await catalogue(customer)).find(row=>row.id===pausedOffer.id).salesPaused,true);
     assert.equal((await order(pausedOffer.id)).status,409);
     await command('startSales',release([sources[2].channelId],[a]),modelId);
     assert.equal((await order(services[0].id,admin)).status,401);

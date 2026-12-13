@@ -281,7 +281,8 @@ html { scroll-behavior: smooth; }
 @media (max-width: 370px) {
 }
 @media (prefers-reduced-motion: reduce) {
-  :where(html:not([data-motion-override])) { scroll-behavior: auto; }
+  /* ScrollTrigger restores the initial scroll behavior as an inline style. */
+  html:not([data-motion-override]) { scroll-behavior: auto !important; }
   :where(html:not([data-motion-override])) *, :where(html:not([data-motion-override])) *::before, :where(html:not([data-motion-override])) *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
 

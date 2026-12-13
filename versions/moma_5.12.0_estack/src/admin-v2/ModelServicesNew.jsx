@@ -7,7 +7,7 @@ import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Descriptions from './AdminDescriptions';
-import { AdminSideSheet } from './AdminOverlay';
+import { AdminModal, AdminSideSheet } from './AdminOverlay';
 import { Banner, Button, Card, CheckboxGroup, Empty, Input, InputNumber, RadioGroup, Radio, Select, Space, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import { resourceId } from '../resource-id.mjs';
@@ -242,22 +242,29 @@ function serviceEndpoints(service, sources) {
   return { supported, endpoints: ['text', 'multimodal'].includes(service.type) ? chatEndpoints : [...supported] };
 }
 
-function BasicInformation({ service, sources }) {
-  const t = useChannelText();
+function serviceReadOnlyFields(service, sources, t) {
   const { supported, endpoints } = serviceEndpoints(service, sources);
   const endpointList = endpoints.length ? <Space wrap>
     {endpoints.map(path => supported.has(path)
       ? <Tag key={path}><CopyId label={endpointLabel} value={platformEndpoint(path)}/></Tag>
-      : <Tag key={path} type="ghost">{platformEndpoint(path)} · 未配置</Tag>)}
-  </Space> : null;
-  const details = [
-    ['模型服务名称', service.name],
+      : <Tag key={path} type="ghost">{platformEndpoint(path)} · {t('未配置')}</Tag>)}
+  </Space> : '—';
+  return [
     ['模型服务 ID', <CopyId label="模型服务 ID" value={modelServiceDisplayId(service.id)}/>],
     [MODEL_ID_LABEL, <CopyId label={MODEL_ID_LABEL} value={service.callId}/>],
-    ['服务地址', service.example ? 'https://model-gateway.example.invalid' + API_PREFIX : window.location.origin + API_PREFIX],
-    ...(service.protocols ? [[protocolLabel, <Space wrap>{MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id))
+    ['模型类型', t(MODEL_TASK_LABELS[service.type] || typeLabel(service.type))],
+    ...(service.protocols?.length ? [[protocolLabel, <Space wrap>{MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id))
       .map(({ id, label }) => <Tag key={id}>{t(label)}</Tag>)}</Space>]] : []),
     [endpointLabel, endpointList],
+  ];
+}
+
+function BasicInformation({ service, sources }) {
+  const t = useChannelText();
+  const details = [
+    ['模型服务名称', service.name],
+    ...serviceReadOnlyFields(service, sources, t),
+    ['服务地址', service.example ? 'https://model-gateway.example.invalid' + API_PREFIX : window.location.origin + API_PREFIX],
     ['服务状态', <AdminStatus value={serviceStatus(service)} label={t(serviceStatus(service))}/>],
     ['标签', service.tags],
     ['备注', service.note],
@@ -473,6 +480,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         .catch(issue => setEditState(current => current?.values === values ? { ...current, error: issue.message, checking: false } : current));
     }
   };
+  const editService = row => open('edit', {
+    target: row.id, name: row.name, note: row.note ?? '', description: row.description ?? '',
+  });
   const change = patch => setEditState(current => ({ ...current, values: { ...current.values, ...patch }, error: '', dirty: true }));
   const error = message => setEditState(current => ({ ...current, error: message }));
   const save = async (record, action = 'save', expectedSale) => {
@@ -540,21 +550,15 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     const record = values.target ? data.rows.find(row => row.id === values.target) : service;
     try {
       if (kind === 'import') { await save(values, 'import'); return; }
-      if (kind === 'edit') {
-        if (!record) throw Error('未找到指定模型服务');
-        const name = values.name.trim();
-        if (!name) throw Error('请填写模型服务名称');
-        await save({ ...record, name });
-        return;
-      }
-      if (kind === 'create' || kind === 'editDetails') {
+      if (kind === 'create' || kind === 'edit') {
+        if (kind === 'edit' && !record) throw Error('未找到指定模型服务');
         const fields = {
           name: values.name.trim(),
-          callId: kind === 'create' ? values.callId.trim() : service.callId,
-          note: values.note?.trim() || '',
-          description: values.description?.trim() || '',
+          callId: kind === 'create' ? values.callId.trim() : record.callId,
+          note: values.note === record?.note ? record.note : values.note.trim(),
+          description: values.description === record?.description ? record.description : values.description.trim(),
         };
-        const issue = serviceFormIssue(fields, data.rows, service?.id);
+        const issue = serviceFormIssue(fields, data.rows, record?.id);
         if (issue) throw Error(issue);
         if (kind === 'create') {
           if (values.type && !Object.hasOwn(MODEL_SERVICE_TYPES, modelServiceType(values.type))) throw Error('请选择有效的模型类型');
@@ -563,7 +567,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           const initial = { ...fields, type: values.type || '', protocols: values.protocols, id: values.id, listed: false, channels: [], priorityGroups: [0] };
           if (await save(initial)) location.hash = detailHref(initial.id, 'channels');
         } else {
-          await save({ ...service, ...fields });
+          await save({ ...record, ...fields });
         }
         return;
       }
@@ -697,7 +701,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       const toggle = <Button theme="borderless" disabled={!canEdit}
         onClick={() => open(row.listed ? 'unlist' : 'list', { target: row.id })}>{t(row.listed ? '停止服务' : '启动服务')}</Button>;
       const edit = <Button theme="borderless" disabled={!canEdit}
-        onClick={() => open('edit', { name: row.name, target: row.id })}>{t("编辑")}</Button>;
+        onClick={() => editService(row)}>{t("编辑")}</Button>;
       return <Space spacing={12} wrap>
         <>{edit}{toggle}</>
         <Button theme="borderless" type="danger" disabled={!canEdit || row.listed}
@@ -731,7 +735,8 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const endpointErrorId = formId + '-endpoints-error';
   const reviewSource = kind === 'channel' && values.id ? candidatesById.get(values.channelId) : null;
   const target = values?.target ? data.rows.find(row => row.id === values.target) : service;
-  const nameDraft = ['create', 'edit', 'editDetails'].includes(kind) ? values.name.trim() : '';
+  const serviceForm = kind === 'create' || kind === 'edit';
+  const nameDraft = serviceForm ? values.name.trim() : '';
   const duplicateName = nameDraft && data.rows.some(row => row.id !== target?.id && row.name.trim() === nameDraft);
   const groupMembers = kind === 'removeGroup' ? target?.channels.filter(row => row.priority === values.priority).length : 0;
   const groupRemovalBlocked = kind === 'removeGroup' && (!target || !servicePriorityGroups(target).includes(values.priority) || groupMembers > 0);
@@ -739,7 +744,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const checkIssue = kind === 'unlist' ? dialog?.check?.stopIssue : dialog?.check?.deleteIssue;
   const checkBlocked = requiresCheck && (!dialog.check || dialog.check.revision !== target?.revision || Boolean(checkIssue));
   const titles = {
-    import: '导入浏览器记录', create: '新建模型服务', edit: '编辑模型服务名称', editDetails: '编辑信息', list: '启动服务', unlist: '停止服务',
+    import: '导入浏览器记录', create: '新建模型服务', edit: t('编辑模型服务', 'Edit Model Service'), list: '启动服务', unlist: '停止服务',
     channel: '核对连接配置', newGroup: '添加优先级组',
     addChannels: t('关联上游模型 · 优先级 {priority}', 'Link Provider Models · Priority {priority}').replace('{priority}', values?.priority),
     startChannel: '启用上游模型', stopChannel: '停用上游模型',
@@ -747,14 +752,18 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     weights: t('配置优先级与权重 · 优先级 {priority}', 'Configure Priority and Weights · Priority {priority}').replace('{priority}', values?.originalPriority),
     remove: '删除模型服务', failover: '配置故障转移策略',
   };
-  const editorWidth = kind === 'weights' ? 640 : kind === 'addChannels' ? 680 : 740;
-  const useEditorSheet = ['create', 'edit', 'editDetails', 'weights', 'addChannels'].includes(kind);
-  const ServiceEditor = useEditorSheet ? AdminSideSheet : Modal;
+  const useEditorSheet = kind === 'weights' || kind === 'addChannels';
+  const ServiceEditor = serviceForm ? AdminModal : useEditorSheet ? AdminSideSheet : Modal;
   const dismissEditor = () => {
     if (saving) return;
     if (dirty) setEditState(current => ({ ...current, discard: true }));
     else close();
   };
+  const discardActions = dialog?.discard && <div key="discard" className="new-service-actions">
+    <Text role="alert">{t('放弃本次未保存的修改？')}</Text>
+    <Button onClick={() => setEditState(current => ({ ...current, discard: false }))}>{t('继续编辑')}</Button>
+    <Button type="danger" onClick={close}>{t('放弃修改')}</Button>
+  </div>;
   const serviceList = <>
     <div className="new-service-toolbar xa24-toolbar">
       <Space wrap>
@@ -802,7 +811,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     </> : service ? <>
       <AdminPageHeading title={service.name}>
         <Button theme={service.listed ? 'solid' : undefined} disabled={!canEdit || Boolean(dialog)}
-          onClick={() => open('editDetails', service)}>{t('编辑信息')}</Button>
+          onClick={() => editService(service)}>{t('编辑信息')}</Button>
         <Button theme={service.listed ? undefined : 'solid'} disabled={!canEdit || Boolean(dialog)}
           onClick={() => open(service.listed ? 'unlist' : 'list', { target: service.id })}>
           {t(service.listed ? '停止服务' : '启动服务')}
@@ -842,8 +851,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     </> : <Card><Empty description="未找到指定模型服务"><Button onClick={() => { location.hash = pageHref; }}>返回{pageTitle}</Button></Empty></Card>}
     {kind === 'batchCreate' && <Suspense fallback={null}>
       <ModelServiceBatchCreate state={state} sources={registeredChannels} services={data.rows} canEdit={canEdit}
-        saving={saving} discard={dialog.discard} onCancel={dismissEditor} onDiscard={close}
-        onContinue={() => setEditState(current => ({ ...current, discard: false }))}
+        saving={saving} discardActions={discardActions} onCancel={dismissEditor}
         onDirty={batchDirty => setEditState(current => current?.kind !== 'batchCreate' || current.dirty === batchDirty
           ? current : { ...current, dirty: batchDirty })} onCreate={saveBatch} onView={rows => {
           setBatchIds(new Set(rows.map(row => row.id)));
@@ -853,31 +861,32 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
         }}/>
     </Suspense>}
     {dialog && !['failover', 'batchCreate'].includes(kind) && <ServiceEditor title={t(titles[kind])}
-      {...(useEditorSheet ? { visible: true, placement: 'right', width: `min(${editorWidth}px, 100vw)`, onCancel: dismissEditor }
+      {...(serviceForm ? { visible: true, centered: true, size: 'large', onCancel: dismissEditor }
+        : useEditorSheet ? { visible: true, placement: 'right', width: `min(${kind === 'weights' ? 640 : 680}px, 100vw)`, onCancel: dismissEditor }
         : { onClose: dismissEditor })}
-      maskClosable={false} footer={<>
-        <Button disabled={saving} onClick={() => dirty ? setEditState(current => ({ ...current, discard: true })) : close()}>{t("取消")}</Button>
+      maskClosable={false} footer={discardActions || <div key="submit" className="new-service-actions">
+        <Button disabled={saving} onClick={dismissEditor}>{t("取消")}</Button>
         <Button theme="solid" type={kind === 'removeGroup' ? 'danger' : undefined}
-          disabled={!canEdit || dialog.discard || checkBlocked || associationBlocked || groupRemovalBlocked || ((kind === 'weights' || kind === 'newGroup') && !Number.isSafeInteger(values.priority)) || (kind === 'weights' && (!dirty || editingGroup.length > 0 && weighted && !weightsValid))} loading={saving} form={formId} htmlType="submit">{kind === 'removeGroup' ? t('确认移除', 'Remove Group') : t(
+          disabled={!canEdit || (kind === 'edit' && !dirty) || checkBlocked || associationBlocked || groupRemovalBlocked || ((kind === 'weights' || kind === 'newGroup') && !Number.isSafeInteger(values.priority)) || (kind === 'weights' && (!dirty || editingGroup.length > 0 && weighted && !weightsValid))} loading={saving} form={formId} htmlType="submit">{kind === 'removeGroup' ? t('确认移除', 'Remove Group') : t(
           kind === 'import' ? '确认导入' : kind === 'create' ? '创建模型服务' : kind === 'list' ? '确认启动' : kind === 'unlist' ? '确认停服'
             : kind === 'remove' ? '确认删除' : kind === 'channel' && values.id ? '确认更新关联' : kind === 'newGroup' ? '添加优先级组' : kind === 'addChannels' ? '确认关联' : '保存'
         )}</Button>
-      </>}>
-      <form id={formId} className={kind === 'create' ? 'new-service-form new-service-create' : 'new-service-form'}
+      </div>}>
+      <form id={formId} className={serviceForm ? 'new-service-form new-service-basic' : 'new-service-form'}
         onSubmit={event => { event.preventDefault(); apply(); }}>
-        {['create', 'edit', 'editDetails'].includes(kind) &&
+        {serviceForm && <>
           <Field label="模型服务名称" required hint={duplicateName ? t('已有同名模型服务，请核对名称。', 'A model service already uses this name. Verify the name.') : undefined}>
             <Input aria-label={t("模型服务名称")} placeholder={kind === 'create' ? t('请输入模型服务名称', 'Enter model service name') : undefined}
               value={values.name} maxLength={120} onChange={value => change({ name: value })}/>
           </Field>
-        }
-        {['create', 'editDetails'].includes(kind) && <>
-          <Field label={<FieldLabel name={MODEL_ID_LABEL} description={t("调用方在 API 请求的 model 字段填写此值。")}/>}
-            hint={kind === 'editDetails' ? MODEL_ID_LOCKED : undefined} required={kind === 'create'}>
-            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} readOnly={kind === 'editDetails'} maxLength={128}
-              placeholder={kind === 'create' ? t('请输入模型 ID', 'Enter model ID') : undefined}
-              onChange={kind === 'create' ? value => change({ callId: value }) : undefined}/>
-          </Field>
+          {kind === 'edit' && target && serviceReadOnlyFields(target, usableRegisteredSources(target), t).map(([label, value]) =>
+            <Field label={label} key={label} help={label === MODEL_ID_LABEL ? MODEL_ID_LOCKED : undefined}>
+              <div className="new-service-readonly">{value}</div>
+            </Field>)}
+          {kind === 'create' && <Field label={MODEL_ID_LABEL} help="调用方在 API 请求的 model 字段填写此值。" required>
+            <Input aria-label={t(MODEL_ID_LABEL)} value={values.callId} maxLength={128}
+              placeholder={t('请输入模型 ID', 'Enter model ID')} onChange={value => change({ callId: value })}/>
+          </Field>}
           {kind === 'create' && <Field label="模型类型" required>
             <Select value={values.type} optionList={[
               ...typeOptions.map(({ value, label }) => ({ value, label: t(label) })),
@@ -954,10 +963,6 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           reload();
           close();
         }}>放弃本次修改并载入最新配置</Button>}
-        {dialog.discard && <Banner type="warning" closeIcon={null} description={<Space wrap>
-          <Text>放弃本次未保存的修改？</Text><Button onClick={() => setEditState(current => ({ ...current, discard: false }))}>继续编辑</Button>
-          <Button type="danger" onClick={close}>放弃修改</Button>
-        </Space>}/>}
       </form>
     </ServiceEditor>}
   </div>;

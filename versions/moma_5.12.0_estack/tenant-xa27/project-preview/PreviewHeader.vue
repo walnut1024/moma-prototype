@@ -7,17 +7,18 @@
         <small v-if="brandName === PLATFORM_NAME" lang="en">{{ PLATFORM_EN_NAME }}</small>
       </span>
     </a>
-    <nav class="moma-header-nav" :aria-label="english ? 'Platform navigation' : '平台导航'">
+    <nav class="moma-header-nav" :lang="english ? 'en' : 'zh-CN'" :aria-label="english ? 'Platform navigation' : '平台导航'">
       <template v-for="item in platformLinks" :key="item.id">
         <RouterLink v-if="['market', 'ranking', 'console'].includes(item.id)" :to="item.href.split('#')[1]" custom v-slot="{ navigate }">
-          <a :href="item.href" :aria-current="item.current ? 'page' : undefined" @click="navigate">{{ item.label }}</a>
+          <a :data-entry="item.id" :href="item.href" :aria-current="item.current ? 'page' : undefined" @click="navigate">{{ item.label }}</a>
         </RouterLink>
-        <a v-else :href="item.href">{{ item.label }}</a>
+        <a v-else :data-entry="item.id" :href="item.href">{{ item.label }}</a>
       </template>
     </nav>
     <div class="moma-header-controls xa-header-controls">
-      <PlatformNotifications :english="english" />
-      <PlatformAccountMenu :english="english" :spaces="spaces" :switching="switching"
+      <a v-if="!workspaceState.identity && !workbenchAccount" class="moma-login" :href="loginLocation(tenantBase + '#' + route.fullPath)">{{ english ? 'Sign in' : '登录' }}</a>
+      <PlatformNotifications v-if="workspaceState.identity" :english="english" />
+      <PlatformAccountMenu v-if="workspaceState.identity" :english="english" :spaces="spaces" :switching="switching"
         :approval-route="approvalRoute" :approval-settings="canManageApprovals" :pending-count="pendingCount"
         @switch-space="switchSpace" />
     </div>
@@ -36,7 +37,7 @@ import { appBase } from '../../src/prototype-ui.mjs'
 import { PLATFORM_EN_NAME, PLATFORM_NAME, platformNavigation } from '../../src/platform-navigation.mjs'
 import { isTenantMarketplaceRoute } from '../../src/tenant-xa27-navigation.mjs'
 import { workspaceSession, workspaceState } from './workspaceNavigation'
-import { marketRequest } from '../tenant-preview/live.js'
+import { loginLocation, marketRequest, tenantBase } from '../tenant-preview/live.js'
 import PlatformAccountMenu from './PlatformAccountMenu.vue'
 import PlatformNotifications from './PlatformNotifications.vue'
 import ApprovalRequestDialog from './ApprovalRequestDialog.vue'
@@ -150,7 +151,7 @@ onMounted(() => {
   window.addEventListener('focus', refreshWorkbenchAccount)
   window.addEventListener('focus', refreshApprovalNotices)
   window.addEventListener(approvalsChanged, refreshApprovalAfterWrite)
-  approvalPoll = window.setInterval(refreshApprovalNotices, 30000)
+  if (workspaceState.value.identity) approvalPoll = window.setInterval(refreshApprovalNotices, 30000)
   document.addEventListener('visibilitychange', handleWorkbenchVisibility)
 })
 

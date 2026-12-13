@@ -30,6 +30,11 @@ test('XA tenant requests keep the existing same-origin session, revision and sal
     });
     assert.equal(requests[2].options.headers['X-MoMA-Request'], '1');
     assert.deepEqual(updates,['projectUpdate','orders']);
+    requests.length = 0;
+    assert.deepEqual(await loadTenant({ allowGuest:true }), { workspace:null, catalogue });
+    assert.deepEqual(requests.map(row => row.path), ['/api/v1/market/catalogue?includeCallExamples=1']);
+    catalogue.account = { id:'user-a' };
+    assert.deepEqual(await loadTenant({ allowGuest:true }), { workspace, catalogue });
   } finally {
     globalThis.fetch = originalFetch;
     if (originalWindow === undefined) delete globalThis.window;

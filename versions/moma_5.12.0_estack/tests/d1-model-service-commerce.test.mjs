@@ -141,6 +141,7 @@ test('independent services retain separate sale, order, price and call identitie
   const both = (await catalogue()).services.filter(row=>row.card_id===cardId);
   assert.deepEqual(new Set(both.map(row=>row.id)),new Set([a.id,b.id]));
   assert.notEqual(both[0].salePriceId,both[1].salePriceId);
+  assert.deepEqual(both.filter(row=>row.ordered).map(row=>row.id),[a.id]);
 
   const messages = [{role:'user',content:'独立销售调用验收'}];
   const invokeWeb = (model,requestId = resourceId('request')) => request('/market/completions',{cookie,
@@ -320,7 +321,7 @@ test('a new internal service needs tenant and project authorization but no sale 
   assert.equal(authorizedTenant.modelAuthorizationAudit[service.id].grantedBy,actorName);
   assert.ok(Date.parse(authorizedTenant.modelAuthorizationAudit[service.id].grantedAt)>=beforeAuthorization);
   const eligible = (await workspace()).projectServices.find(row=>row.id===service.id);
-  assert.ok(eligible);
+  assert.equal(eligible.authorized,true);
   const {callable,canOrder,ordered,salePrices} = eligible;
   assert.deepEqual({callable,canOrder,ordered,salePrices},{callable:true,canOrder:false,ordered:false,salePrices:[]});
   ok(await assign(projectA));

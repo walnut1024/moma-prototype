@@ -1,7 +1,8 @@
 import defaultIcon from '@/assets/img/agent/agentModelDefault.svg?raw'
 import { currentWorkspace as selectedWorkspace, isTenantAdmin, isEnterprise } from '@workspace/workspaceNavigation.js'
 import { currentCatalogue, MARKET_CHANGE, tenantBase, tenantSnapshot } from './live.js'
-import { customerPriceRows, experienceTasks, marketModels } from '../../src/service-directory.mjs'
+import { customerPriceRows, experienceTasks, marketModels, servicePresentation } from '../../src/service-directory.mjs'
+import { modelProfileDraft } from '../../src/admin-v2/model-profile.js'
 import { supportsPublicChatCompletions } from '../../src/admin-v2/service-directory.js'
 import { projectServiceEnabled } from '../../src/project-access.mjs'
 import { activeTenantVersion, tenantRouteLabel } from '../../src/tenant-routing.mjs'
@@ -58,31 +59,50 @@ function serviceRow(service) {
   }
 }
 
+const supported = value => value === 'supported' ? true : value === 'unsupported' ? false : undefined
+
 function modelRow(model, project, linkedExamples) {
   const services = model.services || []
-  const tasks = experienceTasks(model)
+  const profile = modelProfileDraft(model)
+  const tasks = experienceTasks({ ...model, profile })
   const applies = service => !project || projectServiceEnabled(project, service)
-  const inputFormats = (model.profile?.inputModalities || []).flatMap(item => modalities[item] || [])
-  const outputFormats = (model.profile?.outputModalities || []).flatMap(item => modalities[item] || [])
+  const inputFormats = (profile.inputModalities || []).flatMap(item => modalities[item] || [])
+  const outputFormats = (profile.outputModalities || []).flatMap(item => modalities[item] || [])
+  const parameterBillions = Number.isFinite(profile.parameters) && profile.parameters > 0 ? profile.parameters : null
   const cardId = model.card_id || model.modelKey
+  const projects = tenantSnapshot().workspace?.projects || []
+  const providers = services.map(service => ({
+    ...serviceRow(service), inputFormats, outputFormats, prices: customerPriceRows(service.salePrices || []),
+    paused: service.stage === 'paused' || service.salesPaused === true,
+    authorized: service.authorized === true,
+    publicSale: service.stage === 'formal' && Boolean(service.salePrices?.length),
+    callable: service.callable === true,
+    apiEnable: service.callable && projects.some(row => row.status === '正常' && projectServiceEnabled(row, service))
+  }))
   return {
     modelName: model.name || model.modelId, modelId: model.modelKey, modelDesc: model.description || '', approvalCardId: cardId,
+    kind: model.type, publisher: model.classification?.author || profile.author,
+    tasks: unique([...(profile.tasks || []), ...services.flatMap(row => row.profile?.tasks || [])]),
+    scenarios: profile.scenarios || [], languages: profile.languages || [], resultTypes: profile.resultTypes || [],
     callExampleCardId: linkedExamples.has(cardId) ? cardId : undefined,
-    domainType: domainFor(model), modelLabels: Array.isArray(model.tags) ? model.tags : [], modelFamily: model.classification?.series || model.profile?.family || '',
+    domainType: domainFor(model), modelLabels: Array.isArray(model.tags) ? model.tags : [], modelFamily: model.classification?.series || profile.family || '',
     subTypes: unique([...tasks, ...services.flatMap(experienceTasks)]).map(task => experienceSubTypes[task]),
-    modelParams: model.profile?.parameters, modelAccuracy: model.profile?.precision,
+    parameterBillions, modelParams: parameterBillions ? parameterBillions + 'B' : undefined, modelAccuracy: profile.precision,
     contextSize: model.capabilities?.context, contextWindow: model.capabilities?.context == null ? null : Math.round(model.capabilities.context / 1024),
-    modelDate: model.profile?.releaseDate, heat: model.heat,
-    inputFormats, outputFormats, inferenceIds: services.map(serviceRow), modelIds: unique([model.modelKey, ...services.map(row=>row.serviceModelId)]),
+    modelDate: profile.releaseDate, heat: model.heat,
+    outputTokens: model.capabilities?.output, streamingSupported: model.capabilities?.streaming,
+    reasoningSupported: supported(profile.reasoning), structuredSupported: supported(profile.structured),
+    cacheSupported: supported(profile.cache), batchSupported: supported(profile.batch),
+    inputFormats, outputFormats, inferenceIds: providers, modelIds: unique([model.modelKey, ...services.map(row=>row.serviceModelId)]),
     vendorTypes: [],
-    providers: services.map(service => ({ ...serviceRow(service), inputFormats, outputFormats })),
+    providers, preview: model.preview === true,
     expSupported: tasks.length > 0 || services.some(service => experienceTasks(service).length > 0),
     previewRole: isEnterprise.value ? isTenantAdmin.value ? 'tenant-admin' : project?.canManage ? 'project-admin' : 'member' : 'personal',
     previewProjectId: project?.id || '',
     previewEnabled: services.some(service => service.callable && applies(service)),
     subscribed: services.some(service => service.callable && applies(service)),
     subscribeRequired: services.some(service => (service.salePrices || []).length > 0),
-    apiSupported: services.some(service => service.callable), functionCallSupported: model.capabilities?.tools,
+    apiSupported: providers.some(row => row.apiEnable), functionCallSupported: model.capabilities?.tools,
     webSearchSupported: model.capabilities?.webSearch
   }
 }
@@ -100,6 +120,7 @@ function appendMarketSamples(rows, catalogue) {
         modelKey: sample.id, name: sample.name, type: sample.type, description: sample.description,
         capabilities: { context: sample.context },
         profile: {
+          author: sample.provider, tasks: sample.tasks, parameters: sample.parameters,
           inputModalities: sample.inputModalities, outputModalities: sample.outputModalities, releaseDate: sample.publishedAt
         },
       }, null, new Set()),
@@ -107,6 +128,25 @@ function appendMarketSamples(rows, catalogue) {
       expSupported: false, apiSupported: false, previewEnabled: false, subscribed: false,
     }))
   return [...rows, ...samples]
+}
+
+function relatedModels(model, rows) {
+  return rows.filter(row => row.modelId !== model.modelId).map(row => {
+    const task = row.tasks.some(value => model.tasks.includes(value))
+    const kind = row.kind && row.kind === model.kind
+    const output = row.outputFormats.some(value => model.outputFormats.includes(value))
+      || row.resultTypes.some(value => model.resultTypes.includes(value))
+    const publisher = row.publisher && row.publisher === model.publisher
+    return { row, score: (task ? 8 : 0) + (kind ? 4 : 0) + (output ? 2 : 0) + (publisher ? 1 : 0) }
+  }).filter(item => item.score).sort((a, b) => b.score - a.score).slice(0, 3)
+    .map(({ row: { modelId, modelName, publisher, modelDesc, sampleLogo, sample, kind, modelDate, inputFormats, outputFormats } }) =>
+      ({ modelId, modelName, publisher, modelDesc, sampleLogo, sample, kind, modelDate, inputFormats, outputFormats }))
+}
+
+function documentationLink(value) {
+  if (!value || !URL.canParse(value)) return
+  const url = new URL(value)
+  if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href
 }
 
 export function homeAvailableModelCount(project) {
@@ -140,8 +180,9 @@ function sorted(rows, params) {
 
 export function serviceRows(catalogue, workspace, project = selectedProject(workspace)) {
   const linkedExamples = new Set(catalogue.callExampleCardIds)
+  const cards = (catalogue.cards || []).map(card => ({ ...card, modelKey: card.model_id || card.card_id }))
   return { project, services: catalogue.services || [],
-    rows: marketModels(catalogue.services || [], 'all', catalogue.cards || []).map(row => modelRow(row, project, linkedExamples)) }
+    rows: marketModels(catalogue.services || [], 'all', cards).map(row => modelRow(row, project, linkedExamples)) }
 }
 
 export function textModels(catalogue, workspace, params = {}, project = selectedProject(workspace)) {
@@ -220,7 +261,14 @@ export async function marketData(path, params, method, { globalMarketplace = fal
   if (path.includes('/model-square/')) {
     const model = matched(leaf)
     if (!model) throw Error('模型不存在或当前账号无权查看')
-    return model
+    if (!globalMarketplace) return model
+    const source = state.cards?.find(card => (card.card_id || card.model_id) === model.approvalCardId)
+      || services.find(service => service.marketVisible !== false && service.modelKey === model.modelId)
+    const { detailSections = [], detailDescription = '' } = source ? servicePresentation(source) : {}
+    return {
+      ...model, detailSections, detailDescription, documentation: documentationLink(source?.profile?.documentation),
+      relatedModels: relatedModels(model, rows),
+    }
   }
 }
 

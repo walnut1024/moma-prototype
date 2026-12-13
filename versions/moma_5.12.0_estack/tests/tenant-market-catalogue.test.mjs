@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { contextLabel, facets, matchesFilters, scenarios } from '../tenant-xa27/packages/tenant/src/views/console/explore/modelSquare/discovery.js';
+import { marketAccess } from '../tenant-xa27/tenant-preview/market-access.mjs';
 import { transform } from 'esbuild';
 
 const entry = new URL('../tenant-xa27/tenant-preview/market.js', import.meta.url);
@@ -41,7 +43,7 @@ function setup(marketSamples = []) {
   };
   const module = { exports: {} };
   runInNewContext(code, {
-    module, URLSearchParams, window: events,
+    module, URL, URLSearchParams, window: events,
     require: path => Object.hasOwn(dependencies, path) ? dependencies[path] : requireMarket(path),
   });
   return {
@@ -77,8 +79,19 @@ test('global model square shares the raw in-flight catalogue while switching pro
     browse('/model-square/model-Alpha', {}, 'get'),
   ]);
   assert.deepEqual(requests.map(request => request.projectId), [undefined]);
-  requests[0].resolve(catalogue);
+  const { name, type, classification, profile, tags, heat } = catalogue.services[0];
+  const card = {
+    model_id:'model-Alpha', card_id:'card-a', name, type, classification, tags, heat,
+    profile: { ...profile, parameters:'35B', reasoning:'supported', cache:'unsupported',
+      supportedParameters:['temperature'], defaultParameters:{ temperature:0 },
+      detailDescription:'模型详细介绍', documentation:'https://models.example.test/alpha' },
+    capabilities: { output:4096, streaming:true },
+  };
+  requests[0].resolve({ ...catalogue, cards:[card] });
   const [list, hot, families, providers, formats, labels, detail] = await all;
+  assert.equal(list.totalSize, 1);
+  assert.equal(list.dataRows[0].approvalCardId, 'card-a');
+  assert.equal(detail.providers[0].chaGroupId, 'offer-Alpha');
   assert.equal(list.dataRows[0].modelName, 'Alpha');
   assert.equal(list.dataRows[0].previewRole, 'member');
   assert.equal(list.dataRows[0].previewProjectId, '');
@@ -90,6 +103,17 @@ test('global model square shares the raw in-flight catalogue while switching pro
   assert.equal(labels.map(row => row.label).join(','), 'Alpha,Beta');
   assert.equal(detail.modelName, 'Alpha');
   assert.equal(detail.previewProjectId, '');
+  assert.equal(list.dataRows[0].parameterBillions, 35);
+  assert.equal(detail.reasoningSupported, true);
+  assert.equal(detail.cacheSupported, false);
+  assert.equal(detail.structuredSupported, undefined);
+  assert.equal(detail.detailDescription, card.profile.detailDescription);
+  assert.equal(detail.documentation, card.profile.documentation);
+  const facts = detail.detailSections.flatMap(section => section.facts);
+  assert.ok(facts.some(fact => fact.value === '4096 Token'));
+  assert.ok(facts.some(fact => fact.value === '{"temperature":0}'));
+  assert.equal(detail.relatedModels.map(row => row.modelId).join(), 'model-Beta');
+  assert.equal(Object.hasOwn(detail.relatedModels[0], 'providers'), false);
 });
 
 const sample = {
@@ -113,6 +137,10 @@ test('an empty global catalogue can browse sample models without inventing servi
   assert.equal(list.dataRows[0].modelId, sample.id);
   assert.equal(detail.sample, true);
   assert.equal(detail.samplePublisher, sample.provider);
+  assert.deepEqual(scenarios(detail), ['picture']);
+  assert.ok(matchesFilters(facets(detail), { ability:['图像生成'] }));
+  assert.deepEqual(facets(detail).publisher, [sample.provider]);
+  assert.deepEqual(facets(detail).context, [8]);
   assert.equal(detail.sampleSource, sample.source);
   assert.equal(list.dataRows[0].sampleLogo, sample.logo);
   assert.equal(detail.sampleLogo, sample.logo);
@@ -209,3 +237,40 @@ test('model trial links use an explicitly selected eligible active project', () 
   assert.equal(modelExperienceHref(beta, { projectId: 'project-b', enableSearch: true }),
     '/planning/tenant/#/console/experienceCenter?inferenceId=moma%2FBeta&scope=project&workspaceId=project-b&enableSearch=true');
 });
+
+test('market cards distinguish public discovery, tenant entitlements and project permissions', () => {
+  const sale = { publicSale:true, orderable:true, expSupported:true };
+  const model = { providers:[sale], approvalCardId:'a' };
+  const member = { identity:{spaceId:'company'}, projects:[{status:'正常',role:'member'}] };
+  const admin = { ...member, isTenantAdmin:true };
+  assert.deepEqual(marketAccess(model,{}), {status:null,login:true});
+  assert.deepEqual(marketAccess({...model,preview:true},admin), {status:'upcoming'});
+  assert.equal(marketAccess(model,{identity:{spaceId:'personal'}}).order,sale);
+  assert.equal(marketAccess(model,admin).order,sale);
+  assert.deepEqual(marketAccess(model,member), {status:'notOrdered',notice:'contactAdmin'});
+  const approvals = {canRequestModel:true, requestableModels:[{cardId:'a'}]};
+  assert.equal(marketAccess(model,{...admin,internal:true},approvals).request,true);
+  assert.equal(marketAccess(model,{...member,internal:true},approvals).notice,'contactAdmin');
+  const active = {...sale, isOrdered:true, callable:true, paused:true};
+  model.providers = [active];
+  assert.equal(marketAccess(model,member).notice,'contactProject');
+  assert.deepEqual(marketAccess(model,admin).projects,admin.projects);
+  active.apiEnable = true;
+  assert.deepEqual(marketAccess(model,member), {status:'ordered',paused:true,api:true,experience:true});
+  model.providers.push(sale);
+  assert.equal(marketAccess(model,admin).status,'partial');
+});
+
+test('market filters combine alternatives, keep missing specifications unknown and distinguish month-only release dates', () => {
+  const now=Date.parse('2026-12-13')
+  const model={ kind:'text', publisher:'Example', inputFormats:['TEXT'], outputFormats:['TEXT'], modelLabels:[], tasks:[], providers:[] }
+  const row=facets({ ...model, parameterBillions:35, contextSize:1000000, modelDate:'2026-12-08' },now)
+  assert.equal(contextLabel(1000000),'1M')
+  assert.equal(contextLabel(131072),'128K')
+  assert.ok(matchesFilters(row,{ kind:['audio','text'], context:[1024], parameters:[10], release:[7] }))
+  assert.ok(!matchesFilters(row,{ kind:['audio','text'], publisher:['Other'] }))
+  const month=facets({ ...model, modelDate:'2026-12' },now)
+  assert.deepEqual(month.release,['2026-12'])
+  assert.deepEqual(month.parameters,[])
+  assert.deepEqual(month.context,[])
+})
