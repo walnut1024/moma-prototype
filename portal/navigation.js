@@ -3,7 +3,6 @@ import { API_PREFIX } from '../versions/moma_5.12.0_estack/api-path.js';
 
 const nav = document.querySelector('.moma-header-nav');
 const login = document.querySelector('.portal-actions .moma-login');
-const directory = document.querySelector('.portal-directory');
 
 function addLink(item) {
   const link = document.createElement('a');
@@ -50,21 +49,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     request?.abort();
     nav.querySelector('[data-entry="workbench"]')?.remove();
-    directory.open = false;
   } else refreshNavigation();
-});
-
-document.addEventListener('click', event => {
-  if (!directory.contains(event.target) || event.target.closest('a')) directory.open = false;
-});
-function closeDirectory() {
-  directory.open = false;
-  directory.querySelector('summary').focus({ preventScroll: true });
-}
-directory.querySelector('button').addEventListener('click', closeDirectory);
-directory.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && directory.open) closeDirectory();
-});
-directory.addEventListener('focusout', event => {
-  if (event.relatedTarget && !directory.contains(event.relatedTarget)) directory.open = false;
 });
