@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Copy, Plus } from 'lucide-react';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
+import { callExampleFormats, findExampleFormat, isUpstreamExample } from './call-example-formats.mjs';
 import { useChannelText } from './channel-language';
 import { Modal, Notice } from './ServiceUI';
 import { Button, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -127,19 +128,16 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   const wasCreating = useRef(false);
   const createFormId = useId();
   const selected = library?.templates.find(template => template.id === selectedId);
-  const templateLabel = selected && selected.protocol + ' · ' + (selected.custom ? selected.mode : t(selected.mode));
+  const formats = callExampleFormats(library?.templates ?? []);
+  const availableFormats = formats.filter(format => !isUpstreamExample(format.protocol));
+  const selectedFormat = formats.find(format => format.scenarios.includes(selected));
+  const templateLabel = selected && selectedFormat.name + ' · ' + (selected.custom ? selected.mode : t(selected.mode));
   const referenceCount = selected?.custom
     ? selected.referenceCount + sampleCards.filter(card => card.callExampleTemplateIds?.includes(selectedId)).length
     : null;
   const canDelete = library?.canEdit && referenceCount === 0 &&
     loadState === 'ready' && !draft && !creation && !busy;
-  const templateGroups = new Map();
-  for (const template of library?.templates ?? []) {
-    const groupKey = normalizeCallExampleTemplateName(template.protocol);
-    if (!templateGroups.has(groupKey)) templateGroups.set(groupKey, []);
-    templateGroups.get(groupKey).push(template);
-  }
-  const sortedGroups = [...templateGroups.values()].sort(([first], [second]) => formatOrder.compare(first.protocol, second.protocol));
+  const sortedGroups = formats.filter(format => format.scenarios.length).sort((a, b) => formatOrder.compare(a.name, b.name));
   const dirtyCreation = creation && (creation.protocol || creation.mode || creation.format !== creation.initialFormat);
   const dirty = busy || Boolean(dirtyCreation) || Boolean(draft && draft.code !== draft.originalCode);
   const creating = creation !== null;
@@ -208,10 +206,20 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
 
   async function createTemplate() {
     if (submitting.current || !creation || !library?.canEdit || loadState !== 'ready') return;
-    const protocol = (creation.format || creation.protocol).trim();
+    const input = (creation.format || creation.protocol).trim();
+    const format = findExampleFormat(formats, input);
+    const protocol = format?.protocol ?? input;
     const mode = creation.mode.trim();
     if (!protocol || !mode) {
       setCreation(current => ({ ...current, error: t('请填写接口格式和场景名称') }));
+      return;
+    }
+    if (isUpstreamExample(protocol)) {
+      setCreation(current => ({ ...current, error: t('请选择对外接口格式', 'Select a client API format') }));
+      return;
+    }
+    if (format?.scenarios.some(item => normalizeCallExampleTemplateName(item.mode) === normalizeCallExampleTemplateName(mode))) {
+      setCreation(current => ({ ...current, error: t('该接口格式和场景已有模板') }));
       return;
     }
     submitting.current = true;
@@ -253,7 +261,7 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
       });
       const templates = library.templates.filter(template => template.id !== selectedId);
       setLibrary({ ...library, templates });
-      setSelectedId(templates.find(template => template.protocol === selected.protocol)?.id ?? defaultTemplateId);
+      setSelectedId(selectedFormat.scenarios.find(template => template.id !== selectedId)?.id ?? defaultTemplateId);
       setConfirmingDelete(false);
       Toast.success(t('模板已删除', 'Template deleted'));
     } catch (error) {
@@ -284,17 +292,16 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
           {library?.canEdit && <Button ref={addButton} size="small" theme="borderless" className="call-example-copy"
             disabled={loadState !== 'ready' || creating || Boolean(draft) || confirmingDelete}
             icon={<Plus size={14} aria-hidden="true"/>} onClick={() => {
-              const format = sortedGroups.find(group => group.some(({ id }) => id === selectedId))?.[0].protocol ?? '';
+              const format = availableFormats.includes(selectedFormat) ? selectedFormat.protocol : '';
               setCreation({ format, initialFormat: format, protocol: '', mode: '', error: '' });
             }}>
             {t('新增模板')}
           </Button>}
         </div>
-        <ul role="list">{sortedGroups.map(scenarios => {
-          const { protocol } = scenarios[0];
+        <ul role="list">{sortedGroups.map(({ name, scenarios }) => {
           const headingId = 'call-example-format-' + scenarios[0].id;
-          return <li className="call-example-template-group" key={protocol}>
-            <h3 id={headingId}>{protocol}</h3>
+          return <li className="call-example-template-group" key={name}>
+            <h3 id={headingId}>{name}</h3>
             <ul className="call-example-template-scenarios" role="list" aria-labelledby={headingId}>
               {scenarios.map(({ id, mode, custom }) => <li key={id}>
                 <button className="call-example-template-row" type="button" aria-current={!creating && selectedId === id || undefined}
@@ -312,6 +319,9 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
         {!creating && selected && <div className="call-example-current">
           <h2>{templateLabel}</h2>
           <span className="call-example-language-status">{t(selected.custom ? '自定义' : '内置')}</span>
+          {isUpstreamExample(selected.protocol) && <span className="call-example-language-status">
+            {t('仅供上游调用，模型广场不展示', 'Upstream only. Hidden from the model marketplace.')}
+          </span>}
           {selected.custom && library.canEdit && <div className="call-example-delete">
             {referenceCount > 0 && <span className="call-example-language-status" role="status">
               {t('已有 {count} 张模型卡片引用，请先解除关联。', 'Unlink this template from all {count} model cards before deleting.')
@@ -330,7 +340,7 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
             <label htmlFor={createFormId + '-format'}>{t('接口格式')}</label>
             <select ref={createSelect} id={createFormId + '-format'} name="format" value={creation.format} disabled={busy}
               onChange={event => updateCreation('format', event.target.value)}>
-              {sortedGroups.map(([{ protocol }]) => <option key={protocol} value={protocol}>{protocol}</option>)}
+              {availableFormats.map(({ protocol, name }) => <option key={name} value={protocol}>{name}</option>)}
               <option value="">{t('自定义接口格式')}</option>
             </select>
           </div>

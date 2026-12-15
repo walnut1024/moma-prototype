@@ -5,7 +5,7 @@ import { startLocalBackend } from '../database/local-runtime.js';
 import { callExampleTemplateDefinitions, chatCompletionSnippets, optionalCallExampleLanguages } from '../src/admin-v2/call-example-snippets.mjs';
 import { resourceId } from '../src/resource-id.mjs';
 import { savePublishedSiteSetting } from '../server/site-settings.js';
-import { saveCallExampleSnippet } from '../server/call-example-templates.js';
+import { readPublicCallExampleScenarios, saveCallExampleSnippet } from '../server/call-example-templates.js';
 
 const origin = 'https://example.test';
 const baseUrl = 'https://model-gateway.example.test/api/v3';
@@ -63,10 +63,12 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const initial = await request(adminPath, { cookie: operator });
   assert.equal(initial.headers.get('cache-control'), 'no-store');
   assert.deepEqual(initialTemplates.map(({ id }) => id).sort(), [
-    anthropic, 'anthropic-messages-stream', 'ark-video', 'dashscope-video', 'minimax-video',
-    builtIn, streaming, 'openai-embeddings', 'openai-responses', 'openai-responses-stream',
+    anthropic, 'anthropic-messages-stream', builtIn, streaming, 'openai-embeddings',
+    'openai-responses', 'openai-responses-stream', 'openai-video',
   ]);
   assert.deepEqual(await initial.json(), { baseUrl, canEdit: true, templates: initialTemplates });
+  const services = await request('/model-services-new', { cookie: administrator });
+  assert.equal((await services.json()).baseUrl, baseUrl);
   assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), chatExample(defaults));
   const builtInCreation = await request(adminPath, { cookie: operator,
     body: { action: 'create', protocol: ' ａｎｔｈｒｏｐｉｃ   MESSAGES ', mode: ' 普通对话 ' } });
@@ -195,6 +197,9 @@ test('call templates are role-gated, saved per language, and shared with the sig
   assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
 
   const create = (protocol, mode) => ({ action: 'create', protocol, mode });
+  for (const protocol of ['Ark Video', 'DashScope Rerank', 'MiniMax Video v2']) {
+    assert.equal((await request(adminPath, { cookie: operator, body: create(protocol, '自定义场景') })).status, 400);
+  }
   for (const body of [create('', '向量化'), create('Test API', '   '), create('X'.repeat(81), '向量化'),
     create('Test\u202e API', '向量化'), create('Test API', '换\n行'), { action: 'create', templateId: 'custom' }]) {
     assert.equal((await request(adminPath, { cookie: operator, body })).status, 400);
@@ -275,6 +280,24 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const examplesFor = cardId => request(`${tenantPath}?card=${encodeURIComponent(cardId)}`, { cookie: tenant });
   const customScenario = { protocol: added.protocol, mode: added.mode, custom: true, templates: [savedCustom] };
   assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [customScenario] });
+  const providerCode = { language: 'cURL', code: curl.code, revision: 1 };
+  await savePublishedSiteSetting(local.db, 'call-template:ark-video:cURL', providerCode);
+  assert.deepEqual((await readTemplate('ark-video')).snippets[0], providerCode);
+  for (const id of ['ark-video', 'dashscope-video', 'minimax-video']) {
+    assert.equal(await readPublicCallExampleScenarios(local.db, [id]), null);
+  }
+  storedMeta.modelData.marketCallExampleTemplateIds[linkedCardId] = 'ark-video';
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [] });
+  storedMeta.modelData.marketAdditionalCallExampleTemplateIds = { [linkedCardId]: ['openai-video', added.id] };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  const video = initialTemplates.find(row => row.id === 'openai-video');
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [
+    { protocol: 'OpenAI Videos', mode: '视频生成', custom: false, templates: video.snippets.filter(row => row.code) },
+    customScenario,
+  ] });
+  assert.deepEqual((await readTemplate('ark-video')).snippets[0], providerCode);
+  storedMeta.modelData.marketCallExampleTemplateIds[linkedCardId] = added.id;
   storedMeta.modelData.marketAdditionalCallExampleTemplateIds = { [linkedCardId]: [builtIn], [hiddenCardId]: [builtIn] };
   await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
   assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [customScenario, ...tenantTemplates.scenarios] });

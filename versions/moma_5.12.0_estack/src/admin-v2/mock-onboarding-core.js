@@ -354,7 +354,7 @@ function handle(state, path, { method = 'GET', body = {}, token } = {}) {
   const customTestRequest = (channel, model) => {
     const forwarding = customForwarding(channel.customAdapter, channel, model.type, model.upstreamModelId);
     if (forwarding) return { request: { method: forwarding.method, url: forwarding.url, auth: forwarding.auth, conversion: forwarding.conversion } };
-    return channel.endpointPath ? { request: { method: 'POST', url: modelTaskUrl(channel, model.type) } } : {};
+    return channel.endpointPath ? { request: { method: 'POST', url: modelTaskUrl(channel, model.type, { upstreamModelId: model.upstreamModelId }) } } : {};
   };
   if (method === 'POST' && route === '/tests') return once(state, 'startTests', body, () => {
     const channel = channelById(state, body.channelId); assertAvailable(state, channel);

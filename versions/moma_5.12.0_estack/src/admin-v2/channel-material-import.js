@@ -1,4 +1,5 @@
-import { CHANNEL_LIST_TYPES, channelProtocolPaths, prepareListedChannelInterface } from './channel-connection-directory.js';
+import { channelProtocolPaths, prepareListedChannelInterface } from './channel-connection-directory.js';
+import { API_FORMATS, formatsForAddress } from './api-formats.js';
 import { CHANNEL_INTERFACES } from './channel-interface.js';
 import { OFFICIAL_CHANNEL_PRESETS } from './official-channel-presets.js';
 import { OFFICIAL_SUPPLY_CATALOGUE } from './official-supply-catalogue.js';
@@ -21,7 +22,7 @@ export function channelMaterialOptions(provider) {
       for (const { baseUrl, protocol } of channel.addresses) {
         const url = new URL(baseUrl);
         const endpointPath = url.pathname.replace(/\/+$/, '');
-        const type = CHANNEL_LIST_TYPES.find(row =>
+        const type = formatsForAddress(baseUrl).find(row => API_FORMATS.includes(row) &&
           (CHANNEL_INTERFACES.find(adapter => adapter.id === row.id)?.protocol ??
             (row.id === 'openai-embeddings' ? 'OpenAI' : '其他')) === protocol &&
           row.paths.some(path => endpointPath.endsWith(path)));

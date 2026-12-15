@@ -1,5 +1,6 @@
 import { callExampleTemplateDefinitions, chatCompletionSnippets, normalizeCallExampleTemplateName,
-  optionalCallExampleLanguages } from '../src/admin-v2/call-example-snippets.mjs';
+  optionalCallExampleLanguages, upstreamVideoTemplates } from '../src/admin-v2/call-example-snippets.mjs';
+import { isUpstreamExample } from '../src/admin-v2/call-example-formats.mjs';
 import { readPublishedSiteSetting, savePublishedSiteSetting } from './site-settings.js';
 
 const templateNamespace = 'call-template:';
@@ -10,7 +11,7 @@ const snippetKey = (id, language) => templateKey(id) + ':' + language;
 const publicTemplate = callExampleTemplateDefinitions.find(template => template.id === 'openai-chat');
 const optionalSnippets = optionalCallExampleLanguages.map(language => ({ language, code: '' }));
 const emptySnippets = [...chatCompletionSnippets.map(({ language }) => ({ language, code: '' })), ...optionalSnippets];
-const builtInTemplates = new Map(callExampleTemplateDefinitions.map(template => [template.id, template]));
+const builtInTemplates = new Map([...callExampleTemplateDefinitions, ...upstreamVideoTemplates].map(template => [template.id, template]));
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
 
 // Count each card once, including drafts, hidden cards and cards derived from services.
@@ -48,7 +49,7 @@ function templateSummary(settings, template, referenceCount = 0) {
   return { id, protocol, mode, ...(custom && { custom, referenceCount }), snippets: readSnippets(settings, template) };
 }
 
-export async function readPublicCallExampleScenarios(db, templateIds, templateLanguages = {}) {
+export async function readPublicCallExampleScenarios(db, templateIds, templateLanguages = {}, { skipUpstream = false } = {}) {
   const ids = templateIds.length ? templateIds : [publicTemplate.id];
   if (ids.some(id => !builtInTemplates.has(id) && !customTemplatePattern.test(id))) return null;
   // Read the selected scenarios and their language revisions in a single snapshot.
@@ -61,6 +62,10 @@ export async function readPublicCallExampleScenarios(db, templateIds, templateLa
     const builtIn = builtInTemplates.get(id);
     const template = builtIn || settings.get(templateKey(id));
     if (!template) return null;
+    if (isUpstreamExample(template.protocol)) {
+      if (skipUpstream) continue;
+      return null;
+    }
     const languages = templateLanguages[id];
     const templates = readSnippets(settings, { ...template, id })
       .filter(({ language, code }) => code.trim() && (!languages || languages.includes(language)));
@@ -84,7 +89,10 @@ export async function readCallExampleTemplates(db) {
   ]);
   const counts = new Map(references.results.map(row => [row.templateId, row.count]));
   const protocolLabels = new Map();
-  return [...callExampleTemplateDefinitions, ...customTemplates(settings)].map(template => {
+  // Keep linked and edited provider templates accessible to their administrators.
+  const retained = upstreamVideoTemplates.filter(({ id }) => counts.has(id) ||
+    emptySnippets.some(({ language }) => settings.has(snippetKey(id, language))));
+  return [...callExampleTemplateDefinitions, ...retained, ...customTemplates(settings)].map(template => {
     const key = normalizeCallExampleTemplateName(template.protocol);
     if (!protocolLabels.has(key)) protocolLabels.set(key, template.protocol);
     return templateSummary(settings, { ...template, protocol: protocolLabels.get(key) }, counts.get(template.id));
@@ -92,6 +100,7 @@ export async function readCallExampleTemplates(db) {
 }
 
 export async function createCallExampleTemplate(db, protocol, mode) {
+  if (isUpstreamExample(protocol)) fail(400, 'INVALID_INPUT', '请选择对外接口格式');
   const protocolKey = normalizeCallExampleTemplateName(protocol);
   const modeKey = normalizeCallExampleTemplateName(mode);
   const isMatchingProtocol = template => normalizeCallExampleTemplateName(template.protocol) === protocolKey;

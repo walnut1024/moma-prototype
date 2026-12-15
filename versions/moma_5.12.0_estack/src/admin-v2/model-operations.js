@@ -45,6 +45,7 @@ import { channelFingerprint, channelInterfaceIssue } from './provider-channels.j
 import { supplierChannelAssociations, supplierChannelName } from './supplier-resources.js';
 import { platformPriceVersions } from './platform-service-client.js';
 import { modelOperationsExamplesTransaction } from './model-operations-examples.js';
+import { API_FORMATS } from './api-formats.js';
 import { CHANNEL_SOURCE_TYPES, channelListType, channelProtocolPaths, prepareListedChannelInterface } from './channel-connection-directory.js';
 import { CHANNEL_INTERFACES } from './channel-interface.js';
 import { serviceMappingTransaction, mappingSourceVersion } from './service-model-mappings.js';
@@ -628,8 +629,8 @@ export function operationsTransaction(state, action) {
     if (data.channelSourceType !== undefined) {
       if (!CHANNEL_SOURCE_TYPES.includes(data.channelSourceType)) throw Error('请选择有效的连接类型');
       if (provider.sourceType !== data.channelSourceType) throw Error('请选择匹配连接类型的已启用服务商。');
-      const presetPath = channelProtocolPaths({ interfaceType: data.modelProtocol })[0];
-      if (!presetPath) throw Error('请选择接口格式');
+      if (!API_FORMATS.some(({ id }) => id === data.modelProtocol)) throw Error('请选择接口格式');
+      const presetPath = channelProtocolPaths({ interfaceType: data.modelProtocol, baseUrl: data.baseUrl })[0];
       if (endpointPath !== undefined && endpointPath !== presetPath) throw Error('接口端点由接口格式决定');
       endpointPath = presetPath;
     }

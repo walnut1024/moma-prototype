@@ -65,6 +65,9 @@ test('HTTP/D1 derives new connection endpoints and enforces separate upstream ke
   assert.equal(rejected.status, 422);
   assert.match((await rejected.json()).error.message, /接口端点由接口格式/);
   const missingFormat = await create({}, 'D1 缺少接口格式');
+  assert.equal((await create({modelProtocol:'rerank'}, 'D1 未指定厂商')).status, 422);
+  assert.equal((await create({modelProtocol:'minimax-video'}, 'D1 不支持新建第一版视频')).status, 422);
+  assert.equal((await create({modelProtocol:'cohere-rerank-v2'}, 'D1 版本不匹配')).status, 422);
   assert.equal(missingFormat.status, 422);
   assert.match((await missingFormat.json()).error.message, /请选择接口格式/);
   const afterRejection = await read();
@@ -73,7 +76,11 @@ test('HTTP/D1 derives new connection endpoints and enforces separate upstream ke
 
   const cases = [
     [{modelProtocol:'openai-embeddings'}, 'D1 向量连接', '/embeddings'],
-    [{modelProtocol:'rerank'}, 'D1 重排序连接', '/rerank'],
+    [{modelProtocol:'cohere-rerank-v1'}, 'D1 重排序连接', '/rerank'],
+    [{modelProtocol:'cohere-rerank-v2', baseUrl:'https://example.invalid/v2/'}, 'D1 重排序第二版', '/rerank'],
+    [{modelProtocol:'dashscope-rerank', baseUrl:'https://example.invalid/compatible-api/v1/'}, 'D1 百炼重排序', '/reranks'],
+    [{modelProtocol:'minimax-video-v2', baseUrl:'https://example.invalid/'}, 'D1 视频第二版', '/v2/video_generation'],
+    [{modelProtocol:'gemini', baseUrl:'https://example.invalid/'}, 'D1 多模态', '/v1beta/models/{model}:generateContent'],
     [{modelProtocol:'openai-responses'}, 'D1 自动端点', '/responses'],
     [{modelProtocol:'dashscope-video', endpointPath:defaultVideoPath}, 'D1 正确端点', defaultVideoPath],
     [{channelSourceType:undefined, modelProtocol:'dashscope-video', endpointPath:alternatePath}, 'D1 旧入口自定义端点', alternatePath],
@@ -86,14 +93,14 @@ test('HTTP/D1 derives new connection endpoints and enforces separate upstream ke
     assert.equal(endpoint.modelProtocol, fields.modelProtocol);
     assert.equal(endpoint.endpointPath, path);
     const stored = await local.db.prepare('SELECT base_url, record_json FROM channels WHERE id=?').bind(endpoint.id).first();
-    assert.equal(stored.base_url, modern.baseUrl.slice(0, -1));
+    assert.equal(stored.base_url, (fields.baseUrl || modern.baseUrl).slice(0, -1));
     assert.equal(JSON.parse(stored.record_json).endpointPath, path);
   }
 
   await t.test('retrieval protocols discover and test only their own model task under the configured URL prefix', async () => {
     const simulate = (path, data) => request('/simulation/' + path, {operationId:crypto.randomUUID(), ...data});
     for (const [modelProtocol, type, endpointPath] of [
-      ['openai-embeddings', 'embedding', '/embeddings'], ['rerank', 'rerank', '/rerank'],
+      ['openai-embeddings', 'embedding', '/embeddings'], ['cohere-rerank-v1', 'rerank', '/rerank'],
     ]) {
       const endpoint = state.endpoints.find(row => row.modelProtocol === modelProtocol && row.baseUrl === modern.baseUrl.slice(0, -1));
       const created = await simulate('channels', {

@@ -1,44 +1,35 @@
 import { modelCategory } from '../model-types.mjs';
-import { CHANNEL_LIST_TYPES } from './channel-connection-directory.js';
+import { ALL_API_FORMATS, GATEWAY_FORMATS, formatForId, formatsForAddress, isGatewayFormat } from './api-formats.js';
 import { channelAddresses } from './provider-channels.js';
-import { workbenchProtocolLabel } from './workbench-protocol.js';
 
-const language = ['text', 'multimodal'];
-const listedTypes = {
-  openai: language,
-  'openai-responses': language,
-  anthropic: language,
-  'openai-embeddings': ['embedding'],
-  rerank: ['rerank'],
-  'ark-video': ['video'],
-  'dashscope-video': ['video'],
-  'minimax-video': ['video'],
-};
+export const MODEL_SERVICE_PROTOCOLS = GATEWAY_FORMATS;
 
-export const MODEL_SERVICE_PROTOCOLS = [
-  ...CHANNEL_LIST_TYPES.filter(({ id }) => Object.hasOwn(listedTypes, id)).map(({ id, label, prefix = id === 'anthropic' ? '' : '/v1', paths }) => ({
-    id, label: workbenchProtocolLabel(label), path: prefix + paths[0], paths, types: listedTypes[id],
-  })),
-  { id: 'images', label: '图像生成', path: '/v1/images/generations', paths: ['/images/generations'], types: ['image'] },
-  { id: 'speech', label: '语音合成', path: '/v1/audio/speech', paths: ['/audio/speech'], types: ['audio'] },
-  { id: 'transcription', label: '语音识别', path: '/v1/audio/transcriptions', paths: ['/audio/transcriptions'], types: ['audio'] },
-];
+const isServiceProtocol = id => isGatewayFormat(id) || id === 'rerank';
+export const declaredServiceProtocols = ids => ALL_API_FORMATS.filter(({ id }) => isServiceProtocol(id) && ids?.includes(id));
+export const previousProviderFormats = ids => ALL_API_FORMATS.filter(({ id }) => !isServiceProtocol(id) && ids?.includes(id));
 
-export const retrievalProtocols = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => id === 'openai-embeddings' || id === 'rerank');
-export const platformEndpoint = path => path.replace(/^\/v1(?=\/)/, '');
-
-export function serviceEndpointOption({ path, label }, kind, t) {
-  const endpoint = kind === 'create' ? platformEndpoint(path).replace(/^\//, '') : platformEndpoint(path);
-  if (retrievalProtocols.some(option => option.path === path)) return `${t(label)} · ${endpoint}`;
-  return kind === 'batchCreate' ? t(label) : endpoint;
+export function serviceGatewayBase(baseUrl, { id, fixedVersion, prefix }) {
+  if (!baseUrl || !isServiceProtocol(id)) return '';
+  const base = baseUrl.replace(/\/+$/, '');
+  if (!fixedVersion) return base;
+  return base.replace(/\/v\d+(?:beta\d*)?$/, '') + prefix;
 }
 
-export const serviceProtocolOptions = type => MODEL_SERVICE_PROTOCOLS.filter(({ types }) =>
-  !type || types.some(task => type === task || type === modelCategory(task)));
+export const serviceEndpointPath = format => format.id === 'rerank' ? format.paths[0] : format.path;
+export const serviceEndpointOption = format => format.name + ' · ' + serviceEndpointPath(format);
 
-export function modelServiceProtocolIssue(protocols, type) {
+function supportsTask({ types }, type) {
+  return !type || types.some(task => type === task || type === modelCategory(task));
+}
+
+export function serviceProtocolOptions(type, original = []) {
+  return ALL_API_FORMATS.filter(format => (isGatewayFormat(format.id) || format.id === 'rerank' && original.includes('rerank'))
+    && supportsTask(format, type));
+}
+
+export function modelServiceProtocolIssue(protocols, type, original) {
   if (protocols === undefined || Array.isArray(protocols) && !protocols.length) return '请选择至少一种对外协议';
-  const options = new Map(serviceProtocolOptions(type).map(option => [option.id, option]));
+  const options = new Map(serviceProtocolOptions(type, original).map(option => [option.id, option]));
   if (!Array.isArray(protocols) || new Set(protocols).size !== protocols.length ||
     protocols.some(id => !options.has(id))) return '请选择与模型类型匹配的对外协议';
   const tasks = options.get(protocols[0]).types;
@@ -46,19 +37,60 @@ export function modelServiceProtocolIssue(protocols, type) {
     ? '' : '请选择适用同一模型任务的对外协议';
 }
 
+const rerankIds = new Set(['cohere-rerank-v1', 'cohere-rerank-v2', 'rerank']);
+// LiteLLM 1.109.0 maps these provider adapters to its public video and rerank routes.
+const providerRoutes = new Map([
+  ['ark-video', 'openai-video'],
+  ['dashscope-video', 'openai-video'],
+  ['minimax-video-v2', 'openai-video'],
+  ['dashscope-rerank', 'cohere-rerank-v1'],
+]);
+
+function publicRoute(format, address) {
+  const { id, path } = format;
+  if (isServiceProtocol(id) && !rerankIds.has(id)) return id;
+  if (!URL.canParse(address)) return null;
+  const url = new URL(address);
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+  const pathname = url.pathname.replace(/\/+$/, '');
+  if (id === 'rerank') {
+    const version = pathname.match(/\/(v\d+(?:beta\d*)?)\/rerank$/)?.[1];
+    return pathname.endsWith('/rerank') && (!version || version === 'v1' || version === 'v2') ? id : null;
+  }
+  if (!pathname.endsWith(path)) return null;
+  return rerankIds.has(id) ? id : providerRoutes.get(id);
+}
+
 export function sourceServiceProtocols(source) {
   if (!source.type || !source.endpoint || source.simulated) return [];
-  const pathnames = channelAddresses(source.provider, source).flatMap(({ baseUrl }) =>
-    URL.canParse(baseUrl) ? [new URL(baseUrl).pathname.replace(/\/+$/, '')] : []);
-  return serviceProtocolOptions(source.type).filter(({ id, paths }) =>
-    id === source.endpoint.modelProtocol || paths.some(path => pathnames.some(address => address.endsWith(path))))
-    .map(({ id }) => id);
+  const selected = source.endpoint.modelProtocol;
+  const declared = selected && selected !== 'custom' ? formatForId(selected) : null;
+  if (selected && selected !== 'custom' && (!declared || !supportsTask(declared, source.type))) return [];
+  if (declared && isGatewayFormat(selected) && !rerankIds.has(selected)) return [selected];
+  const addresses = channelAddresses(source.provider ?? {}, source);
+  const routes = addresses.flatMap(({ baseUrl }) => {
+    const matches = declared ? [declared] : formatsForAddress(baseUrl, source.upstreamModelId);
+    return matches.filter(format => supportsTask(format, source.type)).map(format => publicRoute(format, baseUrl));
+  });
+  return [...new Set(routes.filter(Boolean))];
+}
+
+export function serviceEndpoints(service, sources) {
+  const available = new Set(service.example
+    ? service.endpoints.flatMap(path => formatsForAddress(path).map(format => format.id))
+    : sources.flatMap(source => service.protocols ? compatibleServiceProtocols(service, source) : sourceServiceProtocols(source)));
+  return ALL_API_FORMATS.filter(format => isServiceProtocol(format.id) && (service.protocols
+    ? service.protocols.includes(format.id)
+    : available.has(format.id) && supportsTask(format, service.type)))
+    .map(format => ({ ...format, supported: available.has(format.id) }));
 }
 
 export function compatibleServiceProtocols(service, source) {
   if (service.type && modelCategory(service.type) !== modelCategory(source.type)) return [];
   const native = sourceServiceProtocols(source);
-  return service.protocols.filter(id => native.includes(id));
+  // /rerank, /v1/rerank and /v2/rerank all dispatch to the same arerank handler.
+  return service.protocols.filter(id => native.includes(id)
+    || rerankIds.has(id) && native.some(protocol => rerankIds.has(protocol)));
 }
 
 export function serviceProtocolCoverage(service, sources) {

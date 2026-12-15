@@ -115,7 +115,7 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
           } },
         ]}/>
       {invalid && <Notice error>
-        {t('部分关联的模板已删除或缺少示例代码。', 'Some linked templates or code examples are no longer available.')}
+        {t('部分关联的模板已删除、缺少代码或仅供上游调用。', 'Some linked templates are missing, have no code or are for upstream use only.')}
         <Button theme="borderless" size="small" disabled={disabled} onClick={() => select(valid)}>
           {t('移除失效关联', 'Remove broken links')}
         </Button>

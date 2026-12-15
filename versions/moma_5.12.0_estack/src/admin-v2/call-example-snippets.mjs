@@ -1,5 +1,5 @@
 import { anthropicMessageSnippets, openAiChatNodeSnippet, openAiChatStreamingSnippets, openAiEmbeddingSnippets, openAiResponseSnippets } from './call-example-http-snippets.mjs';
-import { arkVideoSnippets, dashScopeVideoSnippets, miniMaxVideoSnippets } from './call-example-video-snippets.mjs';
+import { arkVideoSnippets, dashScopeVideoSnippets, miniMaxVideoSnippets, openAiVideoSnippets } from './call-example-video-snippets.mjs';
 
 export const callExampleTemplateMaxLength = 24_000;
 
@@ -161,17 +161,21 @@ public class ChatCompletion {
   openAiChatNodeSnippet(),
 ];
 
-export const callExampleTemplateDefinitions = [
-  { id: 'anthropic-messages', protocol: 'Anthropic Messages', mode: '普通对话', snippets: anthropicMessageSnippets() },
-  { id: 'anthropic-messages-stream', protocol: 'Anthropic Messages', mode: '流式对话', snippets: anthropicMessageSnippets(true) },
+export const upstreamVideoTemplates = [
   { id: 'ark-video', protocol: 'Ark Video', mode: '视频生成', snippets: arkVideoSnippets() },
   { id: 'dashscope-video', protocol: 'DashScope Video', mode: '视频生成', snippets: dashScopeVideoSnippets() },
   { id: 'minimax-video', protocol: 'MiniMax Video', mode: '视频生成', snippets: miniMaxVideoSnippets() },
+];
+
+export const callExampleTemplateDefinitions = [
+  { id: 'anthropic-messages', protocol: 'Anthropic Messages', mode: '普通对话', snippets: anthropicMessageSnippets() },
+  { id: 'anthropic-messages-stream', protocol: 'Anthropic Messages', mode: '流式对话', snippets: anthropicMessageSnippets(true) },
   { id: 'openai-chat', protocol: 'OpenAI Chat', mode: '普通对话', snippets: chatCompletionSnippets },
   { id: 'openai-chat-stream', protocol: 'OpenAI Chat', mode: '流式对话', snippets: openAiChatStreamingSnippets() },
   { id: 'openai-embeddings', protocol: 'OpenAI Embeddings', mode: '向量化', snippets: openAiEmbeddingSnippets() },
   { id: 'openai-responses', protocol: 'OpenAI Responses', mode: '普通对话', snippets: openAiResponseSnippets() },
   { id: 'openai-responses-stream', protocol: 'OpenAI Responses', mode: '流式对话', snippets: openAiResponseSnippets(true) },
+  { id: 'openai-video', protocol: 'OpenAI Videos', mode: '视频生成', snippets: openAiVideoSnippets() },
 ];
 
 export const optionalCallExampleLanguages = ['C#（.NET）', 'PHP', 'Ruby', 'Rust', 'Swift'];

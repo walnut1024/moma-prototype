@@ -1,4 +1,5 @@
 import { customForwarding } from './channel-custom-adapter.js';
+import { formatForId, formatMatchesAddress, isKnownEndpoint } from './api-formats.js';
 import { previewChannelRequestRules } from './channel-request-rules.js';
 
 export const CHANNEL_INTERFACES = [
@@ -7,7 +8,6 @@ export const CHANNEL_INTERFACES = [
   { id: 'anthropic', label: 'Anthropic Messages API', protocol: 'Anthropic' },
 ];
 
-const listedTasks = { 'openai-embeddings': 'embedding', rerank: 'rerank', 'ark-video': 'video', 'dashscope-video': 'video', 'minimax-video': 'video' };
 const modelTypes = ['text', 'multimodal', 'embedding', 'rerank', 'image', 'video', 'audio'];
 const completePaths = {
   openai: ['/chat/completions', '/embeddings', '/rerank', '/responses', '/images/generations', '/audio/transcriptions', '/audio/speech'],
@@ -16,12 +16,11 @@ const completePaths = {
 };
 
 export function channelProtocolSupportsTask(protocolId, modelType) {
-  if (Object.hasOwn(listedTasks, protocolId)) return listedTasks[protocolId] === modelType;
-  return CHANNEL_INTERFACES.some(row => row.id === protocolId) && ['text', 'multimodal'].includes(modelType);
+  return formatForId(protocolId)?.types.includes(modelType) ?? false;
 }
 
 export function retrievalTask(protocolId) {
-  const task = listedTasks[protocolId];
+  const task = formatForId(protocolId)?.types[0];
   return task === 'embedding' || task === 'rerank' ? task : null;
 }
 
@@ -66,14 +65,27 @@ export function suggestChannelRoot({ interfaceType, baseUrl, allowHttp = false }
   return urlText(url);
 }
 
-export function connectionRequestUrl(baseUrl, endpointPath) {
+export function connectionRequestUrl(baseUrl, endpointPath, upstreamModelId) {
+  if (upstreamModelId && endpointPath.includes('{model}')) {
+    endpointPath = endpointPath.replace('{model}', encodeURIComponent(upstreamModelId.toWellFormed()));
+  }
   return baseUrl.replace(/\/+$/, '') + endpointPath;
+}
+
+export function channelEndpointMatches(id, baseUrl, path) {
+  if (!isKnownEndpoint(path)) return true;
+  if (/\/v\d+(?:beta\d*)?\/*$/.test(baseUrl) && /^\/(?:(?:api|compatible-api)\/)?v\d+(?:beta\d*)?\//.test(path)) return false;
+  return formatMatchesAddress(id, connectionRequestUrl(baseUrl, path));
 }
 
 export function modelListRequestUrl(endpoint) {
   const adapter = endpoint.customAdapter?.models;
-  if (endpoint.interfaceType === 'custom' && !adapter && !retrievalTask(endpoint.modelProtocol)) return null;
+  if (endpoint.interfaceType === 'custom' && !adapter &&
+      (!retrievalTask(endpoint.modelProtocol) || endpoint.modelProtocol === 'dashscope-rerank')) return null;
   const base = new URL(endpoint.baseUrl);
+  if (!adapter && endpoint.modelProtocol?.startsWith('cohere-rerank-')) {
+    return connectionRequestUrl(base.href.replace(/\/v[12]\/?$/, ''), '/v1/models');
+  }
   return adapter ? new URL(adapter.path, base).href : connectionRequestUrl(base.href, '/models');
 }
 
@@ -81,7 +93,7 @@ function checkedChannelPath(serviceUrl, value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\s\\?#]/u.test(value)) {
     throw Error('接口端点须填写以 / 开头的路径，不含域名、参数或片段');
   }
-  const path = checkedUrl(serviceUrl.origin + value, serviceUrl.protocol === 'http:').pathname;
+  const path = checkedUrl(serviceUrl.origin + value, serviceUrl.protocol === 'http:').pathname.replace('%7Bmodel%7D', '{model}');
   if (path !== value) throw Error('接口端点须填写规范路径，不能包含路径跳转');
   return path;
 }
@@ -91,8 +103,12 @@ export function prepareChannelInterface({ interfaceType, baseUrl, taskUrls = {},
   if (!preset) throw new Error('请选择已支持的接口格式');
   const url = checkedUrl(baseUrl, allowHttp);
   const path = endpointPath == null ? null : checkedChannelPath(url, endpointPath);
-  if (modelProtocol != null && (!path || (Object.hasOwn(listedTasks, modelProtocol) ? interfaceType !== 'custom' : modelProtocol !== interfaceType))) {
-    throw Error('接口格式与接口端点配置不一致');
+  if (modelProtocol != null) {
+    const format = formatForId(modelProtocol);
+    const adapter = format?.task || modelProtocol === 'custom' ? 'custom' : format?.id;
+    if (!path || adapter !== interfaceType || format && !channelEndpointMatches(modelProtocol, urlText(url), path)) {
+      throw Error('接口格式与接口端点配置不一致');
+    }
   }
   if (path && url.pathname.replace(/\/+$/, '').endsWith(path)) {
     throw Error('服务地址已包含接口端点，请删除服务地址末尾的重复部分');
@@ -132,7 +148,7 @@ export function modelTaskUrl(endpoint, modelType, { probe, upstreamModelId } = {
     const route = customForwarding(endpoint.customAdapter, endpoint, modelType, upstreamModelId);
     if (route) return route.url;
     if (upstreamModelId && endpoint.customAdapter?.routes.some(row => row.task === modelType)) throw Error('没有匹配当前模型的自定义转发规则');
-    return endpointPath ? connectionRequestUrl(baseUrl, endpointPath) : taskUrls[modelType] || baseUrl;
+    return endpointPath ? connectionRequestUrl(baseUrl, endpointPath, upstreamModelId) : taskUrls[modelType] || baseUrl;
   }
   const task = ['anthropic', 'openai-responses'].includes(interfaceType)
     ? ['text', 'multimodal'].includes(modelType) ? interfaceType === 'anthropic' ? 'messages' : 'responses' : null

@@ -12,6 +12,15 @@
   gap: 12px 20px;
 }
 .batch-service-fields .haloe-select { width: 100%; }
+.batch-service-fields .admin-form-field { min-inline-size: 0; }
+.batch-service-endpoint {
+  display: block;
+  padding: 6px 10px;
+  min-block-size: var(--xa24-control-height);
+  border-radius: var(--xa24-control-radius);
+  background: #f2f5fa;
+  overflow-wrap: anywhere;
+}
 
 .batch-service-form > section {
   padding-top: 16px;

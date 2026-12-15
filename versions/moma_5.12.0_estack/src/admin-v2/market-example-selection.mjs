@@ -1,3 +1,6 @@
+import { workbenchProtocolLabel } from './workbench-protocol.js';
+import { isUpstreamExample } from './call-example-formats.mjs';
+
 // Map order is the display order. A null value follows all languages with code.
 export function savedExamples(row) {
   return new Map((row.callExampleTemplateIds || []).map(id => [id, row.callExampleLanguages?.[id] ?? null]));
@@ -46,6 +49,7 @@ export function exampleView(templates, selection, search, t) {
   const available = new Map();
   let total = 0;
   for (const { id, protocol, mode, custom, snippets } of templates) {
+    if (isUpstreamExample(protocol)) continue;
     const label = custom ? mode : t(mode);
     const languages = snippets.filter(item => item.code.trim()).map(item => item.language);
     const saved = selection.get(id);
@@ -53,11 +57,12 @@ export function exampleView(templates, selection, search, t) {
     total += selected.length;
     available.set(id, { languages, selected });
 
-    const matches = normalize(protocol + ' ' + label).includes(query);
+    const name = workbenchProtocolLabel(protocol);
+    const matches = [name, protocol].some(value => normalize(value + ' ' + label).includes(query));
     const visible = matches ? languages : languages.filter(language => normalize(t(language)).includes(query));
     if (!matches && !visible.length) continue;
-    if (!groups.has(protocol)) groups.set(protocol, []);
-    groups.get(protocol).push({ id, protocol, mode: label, custom, languages, selected, visible });
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push({ id, protocol: name, mode: label, custom, languages, selected, visible });
   }
   const valid = new Map();
   let invalid = false;

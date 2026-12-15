@@ -35,6 +35,8 @@ test('model details render only the chosen scenario for the active service and r
   app.mount({})
   await setImmediate()
   const { snippets, scenarioKey, scenarios: choices, tipKey } = example
+  assert.deepEqual(choices.value.map(item => item.protocolLabel), ['OpenAI Chat Completions', 'OpenAI Chat Completions', 'Custom'])
+  assert.equal(choices.value[0].key, JSON.stringify([chat.protocol, chat.mode]))
   assert.deepEqual(snippets.value, [{ language: 'Python', code: 'chat https://api.example.com/v1 service-a' }])
   scenarioKey.value = choices.value[1].key
   assert.deepEqual(snippets.value, [{ language: 'Java', code: 'stream "service-a"' }])

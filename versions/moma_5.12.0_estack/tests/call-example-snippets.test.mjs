@@ -1,8 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { callExampleBaseUrl, chatCompletionSnippets, renderChatCompletionSnippets, validateChatCompletionTemplate } from '../src/admin-v2/call-example-snippets.mjs';
+import { callExampleBaseUrl, callExampleTemplateDefinitions, chatCompletionSnippets, renderChatCompletionSnippets, validateChatCompletionTemplate } from '../src/admin-v2/call-example-snippets.mjs';
 
 const languages = ['cURL', 'Python', 'Golang', 'Java', 'Node.js'];
+
+test('OpenAI video examples create and query jobs through the proxy without a provider endpoint', () => {
+  const video = callExampleTemplateDefinitions.find(template => template.id === 'openai-video');
+  const output = renderChatCompletionSnippets({ baseUrl: 'https://gateway.example.test', modelId: 'video-model' }, video.snippets);
+  assert.deepEqual(output.map(item => item.language), languages);
+  for (const { language, code } of video.snippets) assert.equal(validateChatCompletionTemplate(language, code), '');
+  for (const { code } of output) {
+    assert.ok(code.includes('https://gateway.example.test/v1'));
+    assert.ok(code.includes('/videos"'));
+    assert.ok(code.includes('/videos/'));
+    assert.ok(code.includes('video-model'));
+    assert.doesNotMatch(code, /video_generation|video-synthesis|generations\/tasks|X-DashScope|\{\{MODEL_ID\}\}/);
+  }
+});
 
 test('all language templates render the configured address and exact call name while keeping the key local', () => {
   const codeSamples = renderChatCompletionSnippets({

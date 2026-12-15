@@ -6,10 +6,12 @@ import {
   channelSetupIssue, contextRoutingEnabled, preferredServiceChannels,
   readNewServices, serviceChannelShares, serviceFormIssue, serviceFormIssues, simulatedServiceChannels,
 } from '../src/admin-v2/model-services-new.js';
+import { GATEWAY_FORMATS, formatForId } from '../src/admin-v2/api-formats.js';
 import { prepareListedChannelInterface } from '../src/admin-v2/channel-connection-directory.js';
+import { describeApprovalMutation } from '../server/approval-business.js';
 import {
-  compatibleServiceProtocols, modelServiceProtocolIssue, platformEndpoint, serviceEndpointOption,
-  serviceProtocolCoverage, serviceProtocolOptions, sourceServiceProtocols,
+  compatibleServiceProtocols, modelServiceProtocolIssue, serviceEndpointOption,
+  serviceEndpoints, serviceGatewayBase, serviceProtocolCoverage, serviceProtocolOptions, sourceServiceProtocols,
 } from '../src/admin-v2/model-service-protocols.js';
 
 test('the new service catalogue and detail have independent routes', () => {
@@ -38,9 +40,9 @@ test('client API protocols constrain provider models by both endpoint and model 
   const service = { type: 'text', protocols: ['openai', 'anthropic'] };
   assert.match(modelServiceProtocolIssue([], 'text'), /至少一种/);
   assert.match(modelServiceProtocolIssue(['ark-video'], 'text'), /模型类型/);
-  assert.match(modelServiceProtocolIssue(['openai', 'ark-video'], ''), /同一模型任务/);
+  assert.match(modelServiceProtocolIssue(['openai', 'openai-video'], ''), /同一模型任务/);
   assert.equal(modelServiceProtocolIssue(service.protocols, service.type), '');
-  assert.deepEqual(sourceServiceProtocols(video), ['ark-video']);
+  assert.deepEqual(sourceServiceProtocols(video), ['openai-video']);
   assert.deepEqual(compatibleServiceProtocols(service, video), []);
   assert.deepEqual(compatibleServiceProtocols(service, source('multimodal', ['/v1/chat/completions'])), []);
   assert.deepEqual(compatibleServiceProtocols(service, chat), ['openai']);
@@ -48,36 +50,111 @@ test('client API protocols constrain provider models by both endpoint and model 
   assert.equal(serviceProtocolCoverage(service, [dual]), true);
 });
 
-test('embedding and rerank services keep distinct public protocols and match both listed and full-path upstreams', () => {
-  const tasks = [
-    ['embedding', 'openai-embeddings', 'OpenAI Embeddings', '/embeddings'],
-    ['rerank', 'rerank', 'Rerank', '/rerank'],
-  ];
-  const baseUrl = 'https://example.test/v1';
-  const sources = tasks.map(([type, interfaceType, , endpointPath]) => ({
-    type, managed: true, provider: {}, endpoint: prepareListedChannelInterface({ interfaceType, baseUrl, endpointPath }),
-  }));
-  for (const [type, id, label, endpoint] of tasks) {
-    const service = { type, protocols: [id] };
-    const options = serviceProtocolOptions(type);
-    assert.deepEqual(options.map(option => option.id), [id]);
-    assert.equal(serviceProtocolOptions().filter(option => option.id === id).length, 1);
-    assert.equal(options[0].label, label);
-    assert.equal(options[0].path, '/v1' + endpoint);
-    assert.equal(platformEndpoint(options[0].path), endpoint);
-    for (const kind of ['create', 'edit', 'batchCreate']) {
-      const text = serviceEndpointOption(options[0], kind, value => value);
-      assert.ok(text.includes(label) && text.endsWith(kind === 'create' ? endpoint.slice(1) : endpoint));
+test('service creation, linking and editing retain each supported API format and its task', () => {
+  assert.deepEqual(serviceProtocolOptions(), GATEWAY_FORMATS);
+  for (const format of GATEWAY_FORMATS) {
+    const { id, types, name, paths, prefix } = format;
+    const endpoint = prepareListedChannelInterface({ interfaceType: id, baseUrl: 'https://example.test' + prefix, endpointPath: paths[0] });
+    assert.equal(serviceProtocolOptions().filter(item => item.id === id).length, 1);
+    assert.equal(serviceEndpointOption(format), name + ' · ' + format.path);
+    for (const type of types) {
+      const service = { type, protocols: [id] };
+      const source = { type, endpoint, provider: {}, managed: true };
+      assert.equal(modelServiceProtocolIssue(service.protocols, type), '');
+      assert.deepEqual(compatibleServiceProtocols(service, source), [id]);
+      assert.equal(serviceProtocolCoverage(service, [source]), true);
+      assert.deepEqual(serviceEndpoints(service, [source]), [{ ...format, supported: true }]);
+      assert.deepEqual(serviceEndpoints(service, []), [{ ...format, supported: false }]);
+      assert.deepEqual(serviceEndpoints({ type }, [source]), [{ ...format, supported: true }]);
     }
-    assert.equal(modelServiceProtocolIssue(service.protocols, type), '');
-    for (const source of sources) {
-      assert.equal(serviceProtocolCoverage(service, [source]), source.type === type);
-    }
-    const byPath = { type, provider: {}, endpoint: {}, apiAddresses: [{ baseUrl: baseUrl + endpoint }] };
-    assert.deepEqual(compatibleServiceProtocols(service, byPath), [id]);
-    assert.equal(serviceProtocolCoverage(service, [{ ...byPath, apiAddresses: [{ baseUrl: baseUrl + '/chat/completions' }] }]), false);
   }
-  assert.ok(modelServiceProtocolIssue(['openai-embeddings', 'rerank'], ''));
+  assert.ok(modelServiceProtocolIssue(['openai-embeddings', 'cohere-rerank-v1'], ''));
+});
+
+test('rerank versions share one gateway handler while provider routes require matching versions and paths', () => {
+  const source = (type, path, modelProtocol) => ({
+    type, endpoint: { modelProtocol }, provider: {}, apiAddresses: [{ baseUrl: 'https://example.test' + path }],
+  });
+  const service = { type: 'rerank', protocols: ['cohere-rerank-v1', 'cohere-rerank-v2', 'rerank'] };
+  assert.ok(modelServiceProtocolIssue(['rerank'], 'rerank'));
+  assert.equal(modelServiceProtocolIssue(['rerank'], 'rerank', ['rerank']), '');
+  assert.equal(serviceEndpointOption(formatForId('rerank')), 'Rerank · /rerank');
+  for (const path of ['/rerank', '/v1/rerank', '/v2/rerank']) {
+    const legacy = source('rerank', path);
+    assert.deepEqual(sourceServiceProtocols(legacy), ['rerank']);
+    assert.equal(serviceProtocolCoverage(service, [legacy]), true);
+  }
+  for (const id of ['cohere-rerank-v1', 'cohere-rerank-v2', 'dashscope-rerank']) {
+    const upstream = source('rerank', formatForId(id).path, id);
+    assert.equal(serviceProtocolCoverage(service, [upstream]), true);
+    assert.deepEqual(sourceServiceProtocols(source('rerank', '/private/tasks', id)), []);
+  }
+  assert.deepEqual(sourceServiceProtocols(source('rerank', '/v1/rerank', 'cohere-rerank-v2')), []);
+  assert.deepEqual(sourceServiceProtocols(source('rerank', '/v3/rerank')), []);
+  assert.deepEqual(sourceServiceProtocols(source('rerank', '/api/v1/services/rerank/text-rerank/text-rerank', 'dashscope-rerank')), []);
+  assert.deepEqual(sourceServiceProtocols(source('embedding', '/v1/rerank', 'cohere-rerank-v1')), []);
+  assert.deepEqual(sourceServiceProtocols(source('embedding', '/v1/embeddings', 'unknown-format')), []);
+});
+
+test('only supported video adapters with exact paths can serve the public videos route', () => {
+  const source = (path, modelProtocol) => ({
+    type: 'video', endpoint: { modelProtocol }, provider: {}, apiAddresses: [{ baseUrl: 'https://example.test' + path }],
+  });
+  const service = { type: 'video', protocols: ['openai-video'] };
+  assert.deepEqual(serviceProtocolOptions('video').map(({ id }) => id), service.protocols);
+  for (const id of ['ark-video', 'dashscope-video', 'minimax-video-v2']) {
+    const format = formatForId(id);
+    const upstream = source(format.path, id);
+    assert.equal(serviceProtocolCoverage(service, [upstream]), true);
+    assert.deepEqual(sourceServiceProtocols(source(format.path)), service.protocols);
+    assert.deepEqual(sourceServiceProtocols(source(format.paths[0], id)), []);
+    assert.deepEqual(serviceEndpoints({ type: 'video', protocols: [id] }, [upstream]), []);
+    assert.ok(modelServiceProtocolIssue([id], 'video'));
+  }
+  assert.deepEqual(sourceServiceProtocols(source('/api/v1/services/aigc/image2video/video-synthesis', 'dashscope-video')), []);
+  assert.deepEqual(sourceServiceProtocols(source('/v2/video_generation', 'minimax-video')), []);
+  assert.deepEqual(sourceServiceProtocols(source('/v1/video_generation')), []);
+  assert.deepEqual(sourceServiceProtocols(source('/video_generation')), []);
+});
+
+test('each relative endpoint composes with the displayed gateway base exactly once', () => {
+  const gateway = 'https://example.test/tenant/api/v1';
+  for (const [id, address] of [
+    ['openai', '/api/v1/chat/completions'],
+    ['openai-embeddings', '/api/v1/embeddings'],
+    ['gemini', '/api/v1beta/models/{model}:generateContent'],
+    ['cohere-rerank-v2', '/api/v2/rerank'],
+    ['openai-video', '/api/v1/videos'],
+  ]) {
+    const option = formatForId(id);
+    assert.equal(serviceGatewayBase(gateway, option) + option.paths[0], 'https://example.test/tenant' + address);
+  }
+  const configured = 'https://example.test/tenant/api/v3';
+  for (const id of ['openai', 'openai-responses', 'anthropic', 'openai-embeddings']) {
+    assert.equal(serviceGatewayBase(configured, formatForId(id)), configured);
+  }
+  assert.equal(serviceGatewayBase(configured, formatForId('minimax-video')), '');
+  assert.equal(serviceGatewayBase(undefined, formatForId('openai-video')), '');
+  assert.equal(serviceGatewayBase(configured + '/', formatForId('openai-video')), gateway);
+  assert.equal(serviceGatewayBase(configured, formatForId('cohere-rerank-v1')), gateway);
+});
+
+test('approvals distinguish a protocol version change even when the relative paths are the same', async () => {
+  const before = { name: '重排序', protocols: ['cohere-rerank-v1'] };
+  const next = { ...before, protocols: ['cohere-rerank-v2'], routingCustom: true };
+  const approval = await describeApprovalMutation({ path: '/model-services-new', body: {}, validation: { before, next } });
+  assert.deepEqual(approval.ruleIds, ['platform-routing', 'model-operations']);
+  assert.deepEqual(approval.before.接口端点, ['/v1/rerank']);
+  assert.deepEqual(approval.after.接口端点, ['/v2/rerank']);
+  assert.deepEqual(approval.before.对外协议, [formatForId('cohere-rerank-v1').name]);
+  assert.deepEqual(approval.after.对外协议, [formatForId('cohere-rerank-v2').name]);
+  const video = await describeApprovalMutation({ path: '/model-services-new', body: {}, validation: {
+    before: { protocols: ['ark-video'] }, next: { protocols: ['openai-video'] },
+  } });
+  assert.deepEqual(video.before.原接口格式, [formatForId('ark-video').name]);
+  assert.equal(video.before.对外协议, undefined);
+  assert.equal(video.before.接口端点, undefined);
+  assert.deepEqual(video.after.接口端点, ['/v1/videos']);
 });
 
 test('simulated channel options use the service ID and retain saved choices when registered supply becomes usable', () => {

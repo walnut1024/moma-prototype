@@ -138,7 +138,7 @@ function TrialExample({ type }) {
 }
 
 const endpointOptions = MODEL_SERVICE_PROTOCOLS.filter(item => item.types.includes('text'))
-  .map(item => ({ value: item.id, label: item.path }));
+  .map(item => ({ value: item.id, label: item.name + ' · ' + item.path }));
 
 function TrialConditions({ scope, update, workspace, services }) {
   const t = useChannelText();

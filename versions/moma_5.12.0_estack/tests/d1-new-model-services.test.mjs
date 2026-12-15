@@ -14,7 +14,7 @@ test('new model services share D1, protect imported records, and inherit the per
   const endpoint = '/model-services-new';
   const accessCode = randomBytes(18).toString('hex');
   const hash = createHash('sha256').update(accessCode).digest('hex');
-  const { db, runtime } = await startLocalBackend({ demo: true, loginHashes: { 'admin-001': hash, 'admin-002': hash } });
+  const { db, runtime } = await startLocalBackend({ demo: true, gatewayBaseUrl: '', loginHashes: { 'admin-001': hash, 'admin-002': hash } });
   t.after(() => runtime.dispose());
 
   async function request(path, { cookie, body, site = origin, operationId = body?.operationId } = {}) {
@@ -51,7 +51,7 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.equal((await request(endpoint, { cookie: inApp, body: imported, site: 'https://other.test' })).status, 403);
   assert.equal((await run({ ...imported, row: { ...model, callId: 'invalid call id ' } })).status, 400);
   const empty = (await request(endpoint, { cookie: chrome })).data;
-  assert.deepEqual(empty, { defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [] });
+  assert.deepEqual(empty, { baseUrl: '', defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [] });
   assert.deepEqual(initialRoutingParameters, {
     numRetries: 2, retryAfter: 0, timeout: 6000, allowedFails: 3, cooldownTime: 5, max_fallbacks: 5,
   }, 'unconfigured failover values are display defaults only');
@@ -115,7 +115,7 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.deepEqual((await run(command('import', model))).data, { id: model.id, row: null });
   assert.deepEqual(await db.prepare('SELECT deleted_at,revision FROM new_model_services WHERE id=?').bind(model.id).first(), deleted);
   assert.deepEqual((await request(endpoint, { cookie: chrome })).data, {
-    defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [model.id],
+    baseUrl: '', defaults: { strategy: 'simple-shuffle' }, rows: [], deletedIds: [model.id],
   });
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE entity_type='new-model-service'").first('n'), 5);
   assert.equal((await request('/health')).data.schemaVersion, 21);
@@ -452,5 +452,20 @@ test('new model services share D1, protect imported records, and inherit the per
     assert.equal((await save(empty, (await readApp()).revision)).status, 200);
     assert.equal((await remove()).status, 200);
     assert.deepEqual((await readApp()).complexityRouting, empty);
+  });
+
+  await t.test('provider routes cannot be created as public endpoints and saved formats change only on request', async () => {
+    const video = { ...service, id: resourceId('model-service'), callId: 'video-test', name: '视频服务', type: 'video', protocols: ['ark-video'] };
+    assert.equal((await run(command('save', video))).status, 400);
+    const created = await run(command('save', { ...video, protocols: ['openai-video'] }));
+    assert.equal(created.status, 200, JSON.stringify(created.data));
+    await db.prepare("UPDATE new_model_services SET record_json=json_set(record_json,'$.protocols',json(?)) WHERE id=?")
+      .bind(JSON.stringify(video.protocols), video.id).run();
+    const edited = await run(command('save', { ...video, note: '更新备注' }, created.data.row.revision));
+    assert.equal(edited.status, 200, JSON.stringify(edited.data));
+    assert.deepEqual(edited.data.row.protocols, ['ark-video']);
+    const replaced = await run(command('save', { ...edited.data.row, protocols: ['openai-video'] }, edited.data.row.revision));
+    assert.equal(replaced.status, 200, JSON.stringify(replaced.data));
+    assert.deepEqual(replaced.data.row.protocols, ['openai-video']);
   });
 });

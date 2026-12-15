@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { renderChatCompletionSnippets } from '../../src/admin-v2/call-example-snippets.mjs'
+import { workbenchProtocolLabel } from '../../src/admin-v2/workbench-protocol.js'
 import { marketRequest } from './live.js'
 
 const messages = 'explore.newExperienceCenter.'
@@ -7,7 +8,7 @@ const messages = 'explore.newExperienceCenter.'
 export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
   const library = shallowRef()
   const scenarios = computed(() => (library.value?.scenarios || []).map(item => ({
-    ...item, key: JSON.stringify([item.protocol, item.mode])
+    ...item, protocolLabel: workbenchProtocolLabel(item.protocol), key: JSON.stringify([item.protocol, item.mode])
   })))
   const scenarioKey = shallowRef('')
   const scenario = computed(() => scenarios.value.find(item => item.key === scenarioKey.value))

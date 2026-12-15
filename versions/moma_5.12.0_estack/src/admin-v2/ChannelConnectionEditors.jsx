@@ -120,13 +120,14 @@ export function ChannelConnectionEditor({ state, connection, ops, close, inlineF
   const kindChanged = draft.type !== initialSelection;
   const listedType = CHANNEL_LIST_TYPES.find(row => row.id === draft.type);
   const draftType = !kindChanged ? initialType : listedType?.task ? 'custom' : draft.type;
-  const pathChanged = draft.endpointPath !== (endpoint.endpointPath ?? null);
-  const replacingProtocol = Boolean((kindChanged || pathChanged) && listedType);
   const addressChanged = draft.url.trim() !== (endpoint.baseUrl || '');
   const allowHttp = provider.sourceType === 'selfHosted';
-  const endpointPath = draft.endpointPath ?? channelProtocolPaths({
-    interfaceType: draft.type, baseUrl: draft.url, allowHttp,
-  }, kindChanged ? undefined : connection)[0];
+  const followsBaseUrl = addressChanged && !kindChanged && draft.endpointPath === endpoint.endpointPath &&
+    endpoint.endpointPath === channelProtocolPaths({ interfaceType: initialSelection, baseUrl: endpoint.baseUrl })[0];
+  const endpointPath = draft.endpointPath == null || followsBaseUrl
+    ? channelProtocolPaths({ interfaceType: draft.type, baseUrl: draft.url })[0] : draft.endpointPath;
+  const pathChanged = draft.endpointPath != null && endpointPath !== endpoint.endpointPath;
+  const replacingProtocol = Boolean((kindChanged || pathChanged) && listedType);
   const sourceTypeChanged = draft.sourceType !== initialSourceType;
   const staleType = sourceTypeChanged && sourceType !== initialSourceType;
   const noteChanged = note.trim() !== initialNote;
@@ -148,7 +149,7 @@ export function ChannelConnectionEditor({ state, connection, ops, close, inlineF
   const cancel = () => { if (!busy && !testing) ops.proceed(close); };
   const submitReview = () => {
     try {
-      const legacyRoot = listedType?.task && !channelProtocolUsesFullAddress(draft.type, connection);
+      const legacyRoot = !endpoint.endpointPath && listedType?.task && !channelProtocolUsesFullAddress(draft.type, connection);
       const next = { baseUrl: draft.url.trim(), ...(customChanged ? { customAdapter: null } : {}) };
       if (listedType && (replacingProtocol || addressChanged && !legacyRoot)) {
         if (kindChanged) next.taskUrls = {};
@@ -253,7 +254,8 @@ export function ChannelConnectionEditor({ state, connection, ops, close, inlineF
       {t(unlinked ? '保存连接' : '应用配置')}
     </Button>}
   </>;
-  return <Modal drawer wide title={title} description="" onClose={cancel} footer={actions}>
+  return <Modal wide className={edit ? 'channel-directory-create-dialog' : 'xa24-modal-centered'}
+    title={title} onClose={cancel} footer={actions}>
     <div ref={stageContent} tabIndex={-1}>
       {edit ? <form id={formId} className="supplier-configuration-form" noValidate onSubmit={submit}>
         <div className="supplier-configuration-body">
@@ -272,7 +274,7 @@ export function ChannelConnectionEditor({ state, connection, ops, close, inlineF
             </Field>
             <ChannelProtocolFields protocol={draft.type} baseUrl={draft.url} allowHttp={allowHttp} disabled={locked} root={root}
               showHelp allowCustom={initialSelection === 'custom'} current={kindChanged ? undefined : connection}
-              endpointPath={draft.endpointPath} onEndpointPathChange={endpointPath => update({ endpointPath })}
+              endpointPath={endpointPath} onEndpointPathChange={endpointPath => update({ endpointPath })}
               onProtocolChange={type => update({ type, endpointPath: type === initialSelection ? endpoint.endpointPath ?? null : null })}
               onBaseUrlChange={url => update({ url })}/>
           </>}

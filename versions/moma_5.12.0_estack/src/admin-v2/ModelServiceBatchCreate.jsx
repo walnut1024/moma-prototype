@@ -6,12 +6,13 @@ import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
 import { useChannelText } from './channel-language';
-import { MODEL_SERVICE_PROTOCOLS, compatibleServiceProtocols, modelServiceProtocolIssue, serviceEndpointOption } from './model-service-protocols.js';
+import { GATEWAY_FORMATS } from './api-formats.js';
+import { compatibleServiceProtocols, modelServiceProtocolIssue } from './model-service-protocols.js';
 import { MAX_BATCH_MODEL_SERVICES, MODEL_SERVICE_TYPES, SERVICE_DESCRIPTION_LIMIT, modelServiceType, serviceFormIssue } from './model-services-new';
 import { supplierDirectory } from './moma-provider';
 import { channelFingerprint } from './provider-channels';
 import { Field, Notice } from './ServiceUI';
-import { workbenchProtocolLabel } from './workbench-protocol';
+import { protocolSelectOptions, workbenchProtocolLabel } from './workbench-protocol';
 import { Button, Checkbox, Input, Select, Space, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import './model-service-batch-create.css';
 
@@ -100,6 +101,7 @@ export default function ModelServiceBatchCreate({
   const locked = !canEdit || saving || Boolean(discardActions);
   const sourceLabel = t('模型展示名称 / 上游模型 ID', 'Model Display Name / Upstream Model ID');
   const protocolLabel = t('对外协议', 'Public API Protocol');
+  const selectedProtocol = GATEWAY_FORMATS.find(option => option.id === protocol);
 
   function changeProtocol(value) {
     const matching = connectionsForProtocol(connections, value);
@@ -219,13 +221,16 @@ export default function ModelServiceBatchCreate({
     <form id={formId} className="batch-service-form" noValidate onSubmit={submit}>
       <div className="batch-service-fields">
         <Field label={protocolLabel} required>
-          <Select filter aria-label={protocolLabel} value={protocol || undefined}
-            optionList={MODEL_SERVICE_PROTOCOLS.map(option => ({ value: option.id, label: serviceEndpointOption(option, 'batchCreate', t) }))}
+          <Select aria-label={protocolLabel} value={protocol || undefined}
+            optionList={protocolSelectOptions(t, GATEWAY_FORMATS)}
             placeholder={t('请选择本批共用的对外协议', 'Select a public protocol for this batch')}
             disabled={locked || Boolean(created)} onChange={changeProtocol}/>
           {removedCount > 0 && <Text type="secondary" size="small" role="status">{t(
             '有 {count} 个上游模型不支持当前协议，已移出。', '{count} selected upstream models were removed because they do not support this protocol.'
           ).replace('{count}', removedCount)}</Text>}
+        </Field>
+        <Field label={t('接口端点')}>
+          <code className="batch-service-endpoint" aria-live="polite">{selectedProtocol?.path ?? '—'}</code>
         </Field>
         <Field label={t('选择模型连接', 'Choose a Model Connection')} required>
           <Select filter value={connection?.value}

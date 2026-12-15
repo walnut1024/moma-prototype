@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelModelCandidates, matchesChannelModel } from '../src/admin-v2/channel-model-candidates.js';
+import { formatForId } from '../src/admin-v2/api-formats.js';
 import { channelDiscoveryPreview, directoryDiscoveryPolicy, ignoredDiscoveryModel } from '../src/admin-v2/channel-discovery-diff.js';
 
 const chat = 'OpenAI Chat Completions';
@@ -78,6 +79,31 @@ test('manual addition matches both a relative task path and a complete saved API
     assert.deepEqual(candidates({ [field]: endpoint[field].replace('/v1/', '/v2/') }), [], protocol);
     modelTemplates[0].type = type === 'embedding' ? 'rerank' : 'embedding';
     assert.deepEqual(candidates(), [], protocol);
+  }
+});
+
+test('manual addition respects declared versions, custom endpoints and the upstream ID in Gemini URLs', () => {
+  for (const [id, type, endpointPath, url] of [
+    ['gemini', 'text', '/models/{model}:generateContent', 'https://same.example/v1beta/models/model-one:generateContent'],
+    ['cohere-rerank-v2', 'rerank', '/rerank', 'https://same.example/v2/rerank'],
+    ['cohere-rerank-v1', 'rerank', '/custom-rank', 'https://same.example/v1/custom-rank'],
+    ['speech', 'audio', '/audio/speech', 'https://same.example/v1/audio/speech'],
+  ]) {
+    const protocol = formatForId(id).label;
+    const baseUrl = url.slice(0, -endpointPath.replace('{model}', 'model-one').length);
+    const endpoint = { id: 'target', providerId: 'provider', interfaceType: 'custom', modelProtocol: id, baseUrl, endpointPath };
+    const bindings = [binding('model-one', url, protocol), binding('model-two', url + '-other', protocol),
+      binding('model-three', url, type === 'rerank' ? 'Rerank' : chat)];
+    if (id === 'gemini') bindings.push(binding('model-four', url, protocol));
+    const provider = { id: 'provider', catalogModelIds: ['one'], catalogModels: [offer('one', bindings)] };
+    const state = { modelTemplates: [{ id: 'one', modelId: 'one', name: '模型', type }], providers: [provider],
+      endpoints: [endpoint], models: [], modelSupplies: [], modelData: {} };
+    const candidates = channelModelCandidates(state, { provider, endpoint, models: [] });
+    assert.deepEqual(candidates.map(row => row.upstreamModelId), ['model-one'], id);
+    if (id === 'gemini') {
+      bindings[0] = binding('other', baseUrl + endpointPath, protocol);
+      assert.deepEqual(channelModelCandidates(state, { provider, endpoint, models: [] }).map(row => row.upstreamModelId), ['other']);
+    }
   }
 });
 

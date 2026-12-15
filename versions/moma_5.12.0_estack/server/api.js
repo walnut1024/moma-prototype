@@ -601,7 +601,7 @@ async function route(request, env, requestId, approved = false) {
     if (cardId !== null && (!identifier(cardId) || projectId !== null && !identifier(projectId))) fail(400, 'INVALID_INPUT', '模型卡片或项目标识无效');
     const { templateIds, templateLanguages } = cardId
       ? await marketCallExampleSelection(db, session, { cardId, projectId, license }) : { templateIds: [] };
-    const scenarios = await readPublicCallExampleScenarios(db, templateIds, templateLanguages);
+    const scenarios = await readPublicCallExampleScenarios(db, templateIds, templateLanguages, { skipUpstream: true });
     if (!scenarios) fail(404, 'TEMPLATE_NOT_FOUND', '关联的调用示例不可用');
     return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), scenarios });
   }
@@ -819,7 +819,9 @@ async function route(request, env, requestId, approved = false) {
     if (!WRITE_ROLES.includes(actor.role)) fail(403, 'FORBIDDEN', '当前账号无模型运营访问权限');
     if (method === 'GET') {
       const inspect = url.searchParams.get('inspect');
-      return json(inspect === null ? await newModelServices(db) : await inspectNewModelService(db, inspect));
+      return json(inspect === null
+        ? { ...await newModelServices(db), baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL) }
+        : await inspectNewModelService(db, inspect));
     }
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     const {body,options} = await approvalInput({actor});

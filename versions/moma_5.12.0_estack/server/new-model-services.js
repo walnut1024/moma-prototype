@@ -26,7 +26,7 @@ const object = value => value && typeof value === 'object' && !Array.isArray(val
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
 const validCallId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value);
 const sameProtocols = (a, b) => Array.isArray(a) && Array.isArray(b)
-  && a.length === b.length && b.every(protocol => a.includes(protocol));
+  && a.length === b.length && new Set(b).size === b.length && b.every(protocol => a.includes(protocol));
 const exposedRow = row => {
   const { modelId: _modelId, modelName: _modelName, modelDetails: _modelDetails, ...service } = JSON.parse(row.record_json);
   return { ...service, revision: row.revision };
@@ -226,11 +226,11 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
     if (before && config.callId !== before.callId) invalid(MODEL_ID_LOCKED);
     const requestedProtocols = row.protocols === undefined ? before?.protocols : row.protocols;
     const type = config.type ?? before?.type;
-    if (!imported && (!before || requestedProtocols !== undefined)) {
-      const issue = modelServiceProtocolIssue(requestedProtocols, type);
+    const protocolsChanged = before && requestedProtocols !== undefined && !sameProtocols(before.protocols, requestedProtocols);
+    if (!imported && (!before || protocolsChanged || (requestedProtocols !== undefined && type !== before.type))) {
+      const issue = modelServiceProtocolIssue(requestedProtocols, type, before?.protocols);
       if (issue) invalid(issue);
     }
-    const protocolsChanged = before && requestedProtocols !== undefined && !sameProtocols(before.protocols, requestedProtocols);
     const protocols = imported ? undefined : before && !protocolsChanged ? before.protocols : requestedProtocols;
     const protocolService = { protocols, type };
     if (!before) {

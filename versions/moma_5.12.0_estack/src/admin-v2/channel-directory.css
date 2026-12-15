@@ -18,6 +18,19 @@
 .channel-identity .channel-name-link.haloe-btn { justify-self: start; padding-inline: 0; }
 .channel-name-link :is(.xa24-button-content, .xa24-ellipsis) { min-width: 0; color: inherit; }
 .channel-connection-details { min-width: 0; }
+.xa24-admin .channel-format-select .haloe-select-item {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+  padding-block: 6px;
+}
+.xa24-admin .channel-format-select .haloe-select-selected-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .channel-editor-section-heading, .channel-candidate-banner {
   display: flex;
   flex-wrap: wrap;

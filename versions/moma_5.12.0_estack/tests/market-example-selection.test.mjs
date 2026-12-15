@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { formatForId } from '../src/admin-v2/api-formats.js';
 import {
   exampleCheckState, examplePayload, exampleView, sameExamples, savedExamples, toggleExamples,
 } from '../src/admin-v2/market-example-selection.mjs';
@@ -13,6 +14,33 @@ const templates = [
 ];
 const t = label => label === '普通对话' ? 'Conversation' : label;
 const view = (selection, search = '') => exampleView(templates, selection, search, t);
+
+test('linked scenarios keep their IDs and language choices under the standard protocol name', () => {
+  const format = formatForId('openai');
+  const linked = [
+    { id: 'first', protocol: 'OpenAI Chat', mode: '普通对话', snippets },
+    { id: 'second', protocol: format.label, mode: '定制场景', custom: true, snippets },
+  ];
+  const saved = new Map([['second', ['Python']], ['first', null]]);
+  const result = exampleView(linked, saved, format.name, t);
+  assert.equal(result.rows[0].protocol, format.name);
+  assert.deepEqual(result.rows[0].group.map(item => item.id), ['first', 'second']);
+  assert.deepEqual(result.valid, saved);
+  assert.equal(exampleView(linked, saved, 'OpenAI Chat', t).rows[0].id, 'first');
+});
+
+test('upstream-only scenarios cannot be newly linked and existing selections are not silently rewritten', () => {
+  const linked = [
+    { id: 'ark-video', protocol: 'Ark Video', mode: '视频生成', snippets },
+    { id: 'openai-video', protocol: 'OpenAI Videos', mode: '视频生成', snippets },
+  ];
+  const selection = new Map([['ark-video', null], ['openai-video', ['Python']]]);
+  const result = exampleView(linked, selection, '', t);
+  assert.deepEqual(result.rows.map(row => row.id), ['openai-video']);
+  assert.equal(result.invalid, true);
+  assert.deepEqual([...result.valid], [['openai-video', ['Python']]]);
+  assert.equal(selection.has('ark-video'), true);
+});
 
 test('checking a protocol skips empty templates and serializes language subsets only', () => {
   const saved = savedExamples({ callExampleTemplateIds: ['video'] });

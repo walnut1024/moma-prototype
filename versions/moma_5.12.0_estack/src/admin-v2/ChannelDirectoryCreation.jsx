@@ -12,7 +12,8 @@ import ChannelProtocolFields, { ReadOnlyChannelProtocolFields } from './ChannelP
 import { Notice } from './ModelOperationsUI';
 import SupplierCreationDialog from './SupplierCreationDialog';
 import SupplierApiKeyField from './SupplierApiKeyField';
-import { CHANNEL_LIST_TYPES, CHANNEL_SOURCE_TYPES, channelSourceTypeLabel, prepareListedChannelInterface } from './channel-connection-directory';
+import { CHANNEL_SOURCE_TYPES, channelProtocolPaths, channelSourceTypeLabel, prepareListedChannelInterface } from './channel-connection-directory';
+import { API_FORMATS } from './api-formats';
 import { CHANNEL_INTERFACES, prepareChannelAdapterOptions, prepareChannelInterface, suggestChannelRoot } from './channel-interface';
 import { maskProviderApiKey, providerApiKeysDraft, UPSTREAM_API_KEY_LIMIT } from './provider-management';
 import { workspaceStoragePrefix } from '../workspace-storage.mjs';
@@ -59,7 +60,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
   const keyLimitError = referenceKeys.length > UPSTREAM_API_KEY_LIMIT
     ? t('每个连接最多配置 {limit} 把上游 API 密钥').replace('{limit}', UPSTREAM_API_KEY_LIMIT)
     : undefined;
-  const listedType = reference ? CHANNEL_LIST_TYPES.find(item => item.id === value.interfaceType) : null;
+  const listedType = reference ? API_FORMATS.find(item => item.id === value.interfaceType) : null;
   const channelSourceType = value.channelSourceType ??
     (CHANNEL_SOURCE_TYPES.includes(provider?.sourceType) ? provider.sourceType : 'thirdParty');
   const builtIn = reference && channelSourceType === 'selfHosted';
@@ -72,12 +73,12 @@ export default function ChannelDirectoryCreation({ state, providers, connections
   const eligibleProviders = reference ? providers.filter(row =>
     row.status === '已启用' && !row.profileRemovedAt && row.sourceType === channelSourceType) : [];
   const eligibleProvider = eligibleProviders.find(row => row.id === providerId);
-  const formatName = listedType ? workbenchProtocolLabel(listedType.label) : '';
+  const formatName = listedType?.name || '';
   const providerDefaultName = eligibleProvider && formatName
     ? eligibleProvider.name.slice(0, 60 - formatName.length - 3) + ' - ' + formatName : '';
   const channelName = value.name ?? (builtIn ? selectedInstance?.name.slice(0, 60) ?? '' : providerDefaultName);
   const allowHttp = provider?.sourceType === 'selfHosted';
-  const endpointPath = listedType?.paths[0];
+  const endpointPath = listedType ? channelProtocolPaths({ interfaceType: listedType.id, baseUrl: value.baseUrl })[0] : undefined;
   const lock = useRef(false);
   const creationId = useRef(crypto.randomUUID());
   useEffect(() => {
@@ -259,7 +260,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
       ]}/>;
 
   const modelCount = builtIn ? 1 : models.length;
-  if (createdId) return <Modal drawer wide title="连接已创建" description={[builtIn ? t('内置模型推理') : provider?.name, channelName.trim()].filter(Boolean).join(' / ')}
+  if (createdId) return <Modal className="xa24-modal-centered" title="连接已创建" description={[builtIn ? t('内置模型推理') : provider?.name, channelName.trim()].filter(Boolean).join(' / ')}
     onClose={close} footer={<>
       <Button onClick={close}>{t("返回连接列表")}</Button>
       <Button theme="solid" onClick={() => locate(createdId)}>查看新连接</Button>
@@ -269,7 +270,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
       : '打开连接后可添加上游模型并执行连接测试。'}</Typography.Paragraph>
   </Modal>;
 
-  if (reference && saved.length) return <Modal drawer wide title={t('批量创建完成')} description={provider?.name}
+  if (reference && saved.length) return <Modal wide className="xa24-modal-centered" title={t('批量创建完成')} description={provider?.name}
     onClose={close} footer={<Button onClick={close}>{t('返回连接列表')}</Button>}>
     {createdConnections}
   </Modal>;
@@ -317,7 +318,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
               }}/>
           </Field>
           <ChannelProtocolFields protocol={value.interfaceType} baseUrl={value.baseUrl} allowHttp={allowHttp}
-            disabled={writing} root={suggestedRoot} endpointPath={endpointPath} readOnlyEndpoint showHelp showPaths
+            disabled={writing} root={suggestedRoot} endpointPath={endpointPath} readOnlyEndpoint showHelp
             onProtocolChange={interfaceType => set({ interfaceType })} onBaseUrlChange={baseUrl => set({ baseUrl })}/>
         </>}
       </section>
@@ -343,7 +344,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
     const createCount = preview.rows.filter(row => !row.error).length;
     const duplicateCount = preview.rows.filter(row => row.duplicate).length;
     const invalidCount = preview.rows.length - createCount - duplicateCount;
-    return <SupplierCreationDialog drawer={!reference} wide title={reference ? t('预览批量创建') : '核对创建连接'}
+    return <SupplierCreationDialog wide className="xa24-modal-centered" title={reference ? t('预览批量创建') : '核对创建连接'}
       cancel={() => !busy && setPreview(null)} cancelLabel="返回修改" submit={create}
       action={reference ? `创建 ${createCount} 个连接` : '确认创建'} disabled={writing || !createCount}>
       <Typography.Paragraph>{provider?.name} · {preview.baseUrl}</Typography.Paragraph>
@@ -363,7 +364,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
     </SupplierCreationDialog>;
   }
 
-  return <SupplierCreationDialog drawer wide title={source ? '复制连接' : '新建连接'}
+  return <SupplierCreationDialog wide className="channel-directory-create-dialog" title={source ? '复制连接' : '新建连接'}
     description={configuring ? [provider?.name, pendingType?.name || adapters.find(row => row.id === value.interfaceType)?.label].filter(Boolean).join(' / ') : '选择服务商与上游接口'}
     cancel={() => !busy && ops.proceed(close)}
     footer={!source && configuring && !saved.length && <Button disabled={busy} onClick={() => setConfiguring(false)}>返回选择接口</Button>}

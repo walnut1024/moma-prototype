@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   channelHttpProbeAddresses, channelListPaths, channelListType, channelProtocolPaths, channelRequestUrls, prepareListedChannelInterface,
 } from '../src/admin-v2/channel-connection-directory.js';
-import { modelTaskUrl } from '../src/admin-v2/channel-interface.js';
+import { modelListRequestUrl, modelTaskUrl } from '../src/admin-v2/channel-interface.js';
 import { inferenceConnectionTargets } from '../src/admin-v2/inference-connection-targets.js';
 
 const baseUrl = 'https://provider.example/gateway/v1';
@@ -33,6 +33,39 @@ test('directory, detail, probe and model requests agree on the saved protocol an
       assert.throws(() => prepareListedChannelInterface({ interfaceType, baseUrl, endpointPath }), /接口端点/);
     }
   }
+});
+
+test('provider prefixes, model names and discovery paths stay separate from the selected format', () => {
+  const root = 'https://example.test/gateway';
+  function selected(interfaceType, baseUrl) {
+    const [endpointPath] = channelProtocolPaths({ interfaceType, baseUrl });
+    return prepareListedChannelInterface({ interfaceType, endpointPath, baseUrl });
+  }
+  for (const prefix of ['', '/v2/']) {
+    const channel = selected('cohere-rerank-v2', root + prefix);
+    assert.equal(modelListRequestUrl(channel), root + '/v1/models');
+    assert.equal(modelTaskUrl(channel, 'rerank'), root + '/v2/rerank');
+  }
+  assert.throws(() => selected('cohere-rerank-v2', root + '/v1'), /不一致/);
+  for (const prefix of ['', '/v1/']) {
+    assert.equal(modelTaskUrl(selected('openai-video', root + prefix), 'video'), root + '/v1/videos');
+  }
+  assert.throws(() => prepareListedChannelInterface({
+    interfaceType: 'cohere-rerank-v1', baseUrl, endpointPath: '/v1/rerank',
+  }), /不一致/);
+  for (const prefix of ['', '/compatible-api', '/compatible-api/v1/']) {
+    const dashscope = selected('dashscope-rerank', root + prefix);
+    assert.equal(modelListRequestUrl(dashscope), null);
+    assert.equal(modelTaskUrl(dashscope, 'rerank'), root + '/compatible-api/v1/reranks');
+  }
+  assert.throws(() => selected('dashscope-rerank', root + '/compatible-mode/v1'), /不一致/);
+  assert.throws(() => prepareListedChannelInterface({
+    interfaceType: 'dashscope-rerank', baseUrl, endpointPath: '/compatible-api/v1/reranks',
+  }), /不一致/);
+  assert.equal(modelTaskUrl(selected('anthropic', baseUrl), 'text'), baseUrl + '/messages');
+  const gemini = selected('gemini', root);
+  assert.equal(modelTaskUrl(gemini, 'text', { upstreamModelId: 'vendor/model' }), root + '/v1beta/models/vendor%2Fmodel:generateContent');
+  assert.equal(modelTaskUrl(gemini, 'text'), root + '/v1beta/models/{model}:generateContent');
 });
 
 test('ready inference instances expose the task-specific protocol for a shared OpenAI base URL', () => {

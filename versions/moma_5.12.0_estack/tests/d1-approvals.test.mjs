@@ -103,8 +103,8 @@ test('model service endpoint edits show the before and after paths and keep rout
   assert.equal(queued.status, 202, JSON.stringify(queued.data));
   const { approval } = queued.data;
   assert.deepEqual(approval.nodes.map(node => node.ruleId), ['model-operations']);
-  assert.deepEqual(approval.before.接口端点, ['/chat/completions']);
-  assert.deepEqual(approval.after.接口端点, ['/chat/completions', '/responses']);
+  assert.deepEqual(approval.before.接口端点, ['/v1/chat/completions']);
+  assert.deepEqual(approval.after.接口端点, ['/v1/chat/completions', '/v1/responses']);
   assert.deepEqual(await stored(), initial);
   ok(await request('/approvals', approver, { action: 'approve', id: approval.id }));
   const applied = await request('/approvals', applicant, { action: 'apply', id: approval.id });
@@ -117,8 +117,8 @@ test('model service endpoint edits show the before and after paths and keep rout
     routingStrategy: 'latency-based-routing' }, updated.revision, '取消 Chat 端点并调整路由');
   assert.equal(combined.status, 202, JSON.stringify(combined.data));
   assert.deepEqual(combined.data.approval.nodes.map(node => node.ruleId).sort(), ['model-operations', 'platform-routing']);
-  assert.deepEqual(combined.data.approval.before.接口端点, ['/chat/completions', '/responses']);
-  assert.deepEqual(combined.data.approval.after.接口端点, ['/responses']);
+  assert.deepEqual(combined.data.approval.before.接口端点, ['/v1/chat/completions', '/v1/responses']);
+  assert.deepEqual(combined.data.approval.after.接口端点, ['/v1/responses']);
   assert.deepEqual(await stored(), updated);
 });
 

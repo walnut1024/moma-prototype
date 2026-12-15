@@ -26,7 +26,7 @@ export function inferenceConnectionTargets(state) {
     const openAI = endpoint.interfaceType === 'openai' || !endpoint.interfaceType && endpoint.protocol === 'OpenAI';
     const interfaceType = endpoint.modelProtocol || (openAI ? interfaceForModel[model.type] : endpoint.interfaceType);
     if (!channelProtocolSupportsTask(interfaceType, model.type)) return [];
-    const endpointPath = endpoint.endpointPath || channelProtocolPaths({ interfaceType })[0];
+    const endpointPath = endpoint.endpointPath || channelProtocolPaths({ interfaceType, baseUrl: endpoint.baseUrl })[0];
     if (!endpointPath) return [];
     let config;
     try {

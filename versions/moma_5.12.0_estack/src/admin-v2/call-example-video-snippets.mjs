@@ -1,8 +1,18 @@
 const prompt = 'A paper boat floats down a quiet stream.';
 const modelParameter = '{{MODEL_ID}}';
 const setApiKey = "Set the service API key locally with export MOMA_API_KEY='YOUR_API_KEY'";
-const taskIdPattern = '[A-Za-z0-9_-]+';
+// The proxy returns a Base64 video ID, including any trailing padding.
+const taskIdPattern = '[A-Za-z0-9_+=-]+';
 const fileIdPattern = '[0-9]+';
+
+const openAiVideo = {
+  javaClass: 'OpenAiVideo',
+  baseUrl: 'https://api.example.com/v1',
+  createPath: '/videos',
+  taskPath: '/videos/',
+  fields: { prompt },
+  results: ['Use the returned id as TASK_ID to check the status of the video.'],
+};
 
 const arkVideo = {
   javaClass: 'ArkVideo',
@@ -92,7 +102,7 @@ ${creationHeaders}      --data-binary '${requestBody(format, { rawModel: true })
     ;;
   1)
     case "$1" in
-      ''|*[!A-Za-z0-9_-]*) printf '%s\\n' 'Invalid task ID.' >&2; exit 1 ;;
+      ''|*[!A-Za-z0-9_+=-]*) printf '%s\\n' 'Invalid task ID.' >&2; exit 1 ;;
     esac
     url="$base_url${format.taskPath}$1"
     ;;
@@ -351,6 +361,10 @@ function videoSnippets(format) {
     { language: 'Java', code: javaSnippet(format) },
     { language: 'Node.js', code: nodeSnippet(format) },
   ];
+}
+
+export function openAiVideoSnippets() {
+  return videoSnippets(openAiVideo);
 }
 
 export function arkVideoSnippets() {

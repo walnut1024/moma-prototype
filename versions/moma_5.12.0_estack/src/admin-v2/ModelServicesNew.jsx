@@ -2,7 +2,7 @@ import { modelServiceDisplayId } from '../model-identities.mjs';
 import { MODEL_TASK_LABELS, MODEL_TYPE_LABELS } from '../model-types.mjs';
 import { modelServiceExamples } from './model-service-samples.mjs';
 import { useChannelText } from './channel-language';
-import { API_PREFIX } from '../../api-path';
+import { API_FORMATS } from './api-formats.js';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { Fragment, lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -22,16 +22,16 @@ import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { Choice, CopyId, Field, FieldLabel, Modal, Notice } from './ServiceUI';
 import { displayTime } from './model-management';
-import { CHANNEL_LIST_TYPES, channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
+import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
 import { connectionDisplayName, connectionExamplesFor } from './inference-connection-example.mjs';
 import { supplierDirectory } from './moma-provider';
 import { workbenchProtocolLabel } from './workbench-protocol';
 import {
-  compatibleServiceProtocols, MODEL_SERVICE_PROTOCOLS, modelServiceProtocolIssue, platformEndpoint,
-  retrievalProtocols, serviceEndpointOption, serviceProtocolCoverage, serviceProtocolOptions,
+  compatibleServiceProtocols, declaredServiceProtocols, modelServiceProtocolIssue, previousProviderFormats,
+  serviceEndpointOption, serviceEndpointPath, serviceEndpoints, serviceGatewayBase, serviceProtocolCoverage, serviceProtocolOptions,
 } from './model-service-protocols';
 import { channelFingerprint } from './provider-channels';
-import { additionalMappingOptions, registeredServiceUpstreams, mappingInterfaces } from './service-model-mappings';
+import { registeredServiceUpstreams } from './service-model-mappings';
 import { pages } from './navigation.mjs';
 import { DEFAULT_ROUTING_STRATEGY, ROUTING_STRATEGIES } from './service-routing-strategies.mjs';
 import {
@@ -47,7 +47,6 @@ const pageTitle = pages['listing-new'].label;
 const ModelServiceBatchCreate = lazy(() => import('./ModelServiceBatchCreate'));
 const { Text } = Typography;
 const tabs = [['basic', '基本信息', Info], ['channels', '关联上游模型', Paperclip], ['failover', '故障转移策略', Shuffle]];
-const chatEndpoints = ['/v1/chat/completions', '/v1/messages', '/v1/responses', '/v1/completions'];
 const priorityHelp = <>
   <div><strong>组间顺序</strong>　数值越小，优先级越高。优先使用当前请求可用的最高优先级组；该组没有可用上游模型，或调用失败且满足故障转移条件时，再尝试下一组。</div>
   <div><strong>组内选择</strong>　同组上游模型按当前路由策略选择。使用「加权随机」时，按可用上游模型的权重比例分配请求。</div>
@@ -60,10 +59,10 @@ const defaultEndpointByTask = {
   text: 'openai',
   multimodal: 'openai',
   image: 'images',
-  video: 'ark-video',
+  video: 'openai-video',
   audio: 'transcription',
   embedding: 'openai-embeddings',
-  rerank: 'rerank',
+  rerank: 'cohere-rerank-v1',
 };
 const blank = { name: '', callId: '', type: 'text', protocols: [defaultEndpointByTask.text], note: '', description: '' };
 const typeOptions = Object.entries(MODEL_TASK_LABELS).map(([value, label]) => ({ value, label }));
@@ -88,6 +87,11 @@ function channelKey(row) {
   return row.simulated ? row.id : JSON.stringify([row.provider.id, row.endpointId || row.endpoint.id]);
 }
 
+function ServiceProtocolList({ options }) {
+  return <div className="new-service-protocols">{options.map(option =>
+    <span key={option.id}>{serviceEndpointOption(option)}</span>)}</div>;
+}
+
 function BatchChannelFields({ state, service, candidates, linked, values, change, remainingSlots }) {
   const t = useChannelText();
   const connections = useMemo(() => {
@@ -105,11 +109,11 @@ function BatchChannelFields({ state, service, candidates, linked, values, change
     value: channelKey(row), label: t(row.name) + ' - ' + t('模拟连接'), format: '未配置接口格式',
   }))];
   const formats = [...new Set([
-    ...CHANNEL_LIST_TYPES.map(type => workbenchProtocolLabel(type.label)),
+    ...API_FORMATS.map(format => format.name),
     ...options.map(row => row.format),
   ])];
   const selectedFormats = values.formats;
-  const declaredProtocols = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols?.includes(id));
+  const declaredProtocols = declaredServiceProtocols(service.protocols);
   const compatibleConnections = new Set(candidates.map(channelKey));
   const availableConnections = service.protocols
     ? options.filter(row => compatibleConnections.has(row.value))
@@ -128,7 +132,7 @@ function BatchChannelFields({ state, service, candidates, linked, values, change
   }
   return <>
     {service.protocols ? <Field label={protocolLabel}>
-      <Space wrap>{declaredProtocols.map(({ id, label }) => <Tag key={id}>{t(label)}</Tag>)}</Space>
+      <ServiceProtocolList options={declaredProtocols}/>
     </Field> : <Field label={t('接口格式')} required><Select multiple filter aria-label={t('接口格式')}
       placeholder={t('选择接口格式（可多选）')} style={{ width: '100%' }}
       optionList={formats.map(format => ({ value: format, label: t(format) }))} value={selectedFormats} onChange={changeFormats}/></Field>}
@@ -147,7 +151,7 @@ function BatchChannelFields({ state, service, candidates, linked, values, change
         { title: '上游模型 ID', dataIndex: 'upstreamModelId' },
         ...(declaredProtocols.length > 1 ? [{ title: protocolLabel, render: (_, row) => {
           const matching = compatibleServiceProtocols(service, row);
-          return declaredProtocols.filter(({ id }) => matching.includes(id)).map(({ label }) => t(label)).join('、');
+          return declaredProtocols.filter(({ id }) => matching.includes(id)).map(({ name }) => name).join('、');
         } }] : []),
         { title: '状态', render: (_, row) => reason(row) || '可添加' },
       ]}/>
@@ -232,25 +236,11 @@ function NumberField({ label, value, onChange, min = 0, disabled = false }) {
     onChange={next => onChange(numericValue(next))}/></Field>;
 }
 
-function serviceEndpoints(service, sources) {
-  if (service.example) return { supported: new Set(service.endpoints), endpoints: service.endpoints };
-  if (service.protocols) {
-    const available = new Set(sources.flatMap(source => compatibleServiceProtocols(service, source)));
-    const declared = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id));
-    return { endpoints: declared.map(({ path }) => path), supported: new Set(declared.filter(({ id }) => available.has(id)).map(({ path }) => path)) };
-  }
-  const supported = new Set();
-  for (const source of sources) {
-    const descriptor = { type: source.type || service.type, profile: source.profile };
-    const retrieval = retrievalProtocols.find(({ types }) => types.includes(descriptor.type));
-    if (retrieval) {
-      if (compatibleServiceProtocols({ type: service.type, protocols: [retrieval.id] }, source).length) supported.add(retrieval.path);
-      continue;
-    }
-    for (const [path] of mappingInterfaces(descriptor)) supported.add(path);
-    for (const { path } of additionalMappingOptions(descriptor, source)) supported.add(path);
-  }
-  return { supported, endpoints: ['text', 'multimodal'].includes(service.type) ? chatEndpoints : [...supported] };
+function ServiceEndpoint({ option, ellipsis = false, relative = false }) {
+  const t = useChannelText();
+  const path = relative ? option.paths[0] : serviceEndpointPath(option);
+  return option.supported ? <CopyId label={endpointLabel} value={path} ellipsis={ellipsis}/>
+    : <Text type="tertiary">{path} · {t('未配置')}</Text>;
 }
 
 function serviceIdentityFields(service, t) {
@@ -261,29 +251,34 @@ function serviceIdentityFields(service, t) {
   ];
 }
 
-function BasicInformation({ service, sources }) {
+function BasicInformation({ service, sources, baseUrl }) {
   const t = useChannelText();
   const [serviceId, modelId, modelType] = serviceIdentityFields(service, t);
-  const { supported, endpoints } = serviceEndpoints(service, sources);
-  const protocols = service.protocols
-    ? MODEL_SERVICE_PROTOCOLS.filter(({ id }) => service.protocols.includes(id))
-    : retrievalProtocols.filter(({ path }) => supported.has(path));
-  const endpointList = endpoints.length ? <Space spacing={8} wrap>
-    {endpoints.map(path => <span key={path} className="new-service-endpoint-chip">
-      {supported.has(path) ? <CopyId label={endpointLabel} value={platformEndpoint(path)}/>
-        : <><code>{platformEndpoint(path)}</code><span className="new-service-endpoint-note"> · {t('未配置')}</span></>}
-    </span>)}
-  </Space> : '—';
+  const endpoints = serviceEndpoints(service, sources);
+  const previous = previousProviderFormats(service.protocols);
+  const addresses = Map.groupBy(endpoints, option => serviceGatewayBase(baseUrl, option));
+  const serviceAddresses = !baseUrl || !endpoints.length ? t('未配置', 'Not configured') : <div className="new-service-protocols">
+    {[...addresses].map(([base, options]) => <div key={base}>
+      {addresses.size > 1 && <div>{options.map(({ name }) => name).join('、')}</div>}
+      <code className="new-service-address">{base}</code>
+    </div>)}
+  </div>;
+  const endpointList = endpoints.length ? <div className="new-service-protocols">
+    {endpoints.map(option => <div key={option.id}>
+      {endpoints.length > 1 && <span>{option.name} · </span>}
+      <span className="new-service-endpoint-chip"><ServiceEndpoint option={option} relative={!!baseUrl}/></span>
+    </div>)}
+  </div> : '—';
   const details = [
     serviceId, modelId,
-    ['服务地址', <code className="new-service-address">{(service.example ? 'https://model-gateway.example.invalid' : window.location.origin) + API_PREFIX}</code>],
+    ['服务地址', serviceAddresses],
     [endpointLabel, endpointList],
     ['服务状态', <span className="new-service-status-chip"><AdminStatus value={serviceStatus(service)} label={t(serviceStatus(service))}/></span>],
     ['创建人', service.createdBy],
     ['创建时间', displayTime(service.createdAt)],
     modelType,
-    ...(protocols.length ? [[protocolLabel, <Space wrap>{protocols
-      .map(({ id, label }) => <Tag key={id}>{t(label)}</Tag>)}</Space>]] : []),
+    ...(endpoints.length ? [[protocolLabel, <Space wrap>{endpoints.map(({ id, name }) => <Tag key={id}>{name}</Tag>)}</Space>]] : []),
+    ...(previous.length ? [[t('原接口格式', 'Previous API format'), previous.map(format => format.name).join('、')]] : []),
     ['标签', service.tags],
     ['备注', service.note],
     ['服务描述', service.description],
@@ -299,6 +294,9 @@ function BasicInformation({ service, sources }) {
 
 function ChannelModels({ service, rows, canEdit, open, fixedActions }) {
   const t = useChannelText();
+  const declared = declaredServiceProtocols(service.protocols);
+  const previous = previousProviderFormats(service.protocols);
+  const needsProtocol = previous.length > 0 && !declared.length;
   const [input, setInput] = useState('');
   const [status, setStatus] = useState('all');
   const [tokens, setTokens] = useState(null);
@@ -337,7 +335,16 @@ function ChannelModels({ service, rows, canEdit, open, fixedActions }) {
         <dt>{t(MODEL_ID_LABEL)}</dt>
         <dd><CopyId label={MODEL_ID_LABEL} value={service.callId}/></dd>
       </div>
+      {!!declared.length && <div>
+        <dt>{t(protocolLabel)}</dt>
+        <dd><ServiceProtocolList options={declared}/></dd>
+      </div>}
+      {!!previous.length && <div>
+        <dt>{t('原接口格式', 'Previous API format')}</dt>
+        <dd>{previous.map(format => format.name).join('、')}</dd>
+      </div>}
     </dl>
+    {needsProtocol && <Text type="secondary">{t('请先编辑模型服务，选择对外协议。', 'Edit the service and select a public API protocol first.')}</Text>}
     <div className="xa24-toolbar new-service-detail-toolbar">
       <div className="new-service-list-filters">
         <Input className="new-service-list-search" prefix={<IconSearch aria-hidden="true"/>} value={input} onChange={setInput}
@@ -372,7 +379,7 @@ function ChannelModels({ service, rows, canEdit, open, fixedActions }) {
           })}>配置优先级与权重</Button>
           <span title={group.length >= MAX_GROUP_UPSTREAM_MODELS ? GROUP_UPSTREAM_MODEL_LIMIT : undefined}
             tabIndex={group.length >= MAX_GROUP_UPSTREAM_MODELS ? 0 : undefined}>
-            <Button disabled={!canEdit || group.length >= MAX_GROUP_UPSTREAM_MODELS} onClick={() => open('addChannels', {
+            <Button disabled={!canEdit || needsProtocol || group.length >= MAX_GROUP_UPSTREAM_MODELS} onClick={() => open('addChannels', {
               ids: [], connections: [], formats: [], priority
             })}>{t('关联上游模型', 'Link Provider Models')}</Button>
           </span>
@@ -477,10 +484,11 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const dialog = editState?.serviceId === serviceId ? editState : null;
   const { kind, values } = dialog || {};
   const serviceForm = kind === 'create' || kind === 'edit';
-  const protocolOptions = serviceForm ? serviceProtocolOptions(values.type) : [];
+  const protocolOptions = serviceForm ? serviceProtocolOptions(values.type, values.initialProtocols) : [];
   const protocolsChanged = kind === 'edit' && (values.protocols.length !== values.initialProtocols.length
     || values.protocols.some(protocol => !values.initialProtocols.includes(protocol)));
-  const protocolError = kind === 'create' || protocolsChanged ? modelServiceProtocolIssue(values.protocols, values.type) : '';
+  const protocolError = kind === 'create' || protocolsChanged
+    ? modelServiceProtocolIssue(values.protocols, values.type, values.initialProtocols) : '';
   const writable = !sourceConflict && ['平台管理员', '运营人员'].includes(state.currentRole);
   const canEdit = !data.loading && !data.error && writable;
   const registeredChannels = useMemo(() => registeredServiceUpstreams(state), [state]);
@@ -529,8 +537,8 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     }
   };
   const editService = row => {
-    const supported = row.protocols ? null : serviceEndpoints(row, usableRegisteredSources(row)).supported;
-    const protocols = row.protocols ?? serviceProtocolOptions(row.type).filter(({ path }) => supported.has(path)).map(({ id }) => id);
+    const protocols = (row.protocols ? declaredServiceProtocols(row.protocols) : serviceEndpoints(row, usableRegisteredSources(row)))
+      .map(({ id }) => id);
     open('edit', { target: row.id, revision: row.revision, name: row.name, type: row.type, protocols, initialProtocols: protocols,
       note: row.note ?? '', description: row.description ?? '' });
   };
@@ -637,6 +645,9 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
           throw Error(dialog.check?.stopIssue || '服务配置已变化，请重新检查');
         }
         if (kind === 'list') {
+          if (previousProviderFormats(record.protocols).length) {
+            throw Error(t('请先编辑模型服务，选择对外协议。', 'Edit the service and select a public API protocol first.'));
+          }
           const sources = usableRegisteredSources(record);
           if (record.protocols && !serviceProtocolCoverage(record, sources)) throw Error(protocolCoverageIssue);
           if (!sources.length) throw Error('请先关联并启用测试通过的上游模型');
@@ -731,18 +742,16 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     }
   };
 
-  const endpointColumn = { title: endpointLabel, width: 182, render: (_, row) => {
-    const { endpoints, supported } = serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row));
-    const paths = row.protocols ? endpoints : [...supported];
-    return paths.length ? <div className="new-service-cell">{paths.map(path => {
-      const protocol = retrievalProtocols.find(option => option.path === path);
-      return <Fragment key={path}>
-        {protocol && <span className="new-service-cell-meta">{t(protocol.label)}</span>}
-        {supported.has(path)
-          ? <CopyId label={endpointLabel} value={platformEndpoint(path)} ellipsis copyAtStart={false}/>
-          : <Text type="tertiary">{platformEndpoint(path)} · {t('未配置')}</Text>}
-      </Fragment>;
-    })}</div> : '—';
+  const endpointColumn = { title: endpointLabel, width: 264, render: (_, row) => {
+    const endpoints = serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row));
+    const previous = previousProviderFormats(row.protocols);
+    return endpoints.length || previous.length ? <div className="new-service-cell">
+      {previous.map(option => <Text key={option.id} type="tertiary">{t('原接口格式', 'Previous API format')} · {option.name}</Text>)}
+      {endpoints.map(option =>
+      <Fragment key={option.id}>
+        <span className="new-service-cell-meta">{option.name}</span>
+        <ServiceEndpoint option={option} ellipsis/>
+      </Fragment>)}</div> : '—';
   } };
   const typeColumn = {
     title: <TableFieldHelp name="模型类型" description={t('模型主要支持的任务类型。', 'The main task supported by the model.')}/>,
@@ -811,6 +820,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const endpointErrorId = formId + '-endpoints-error';
   const reviewSource = kind === 'channel' && values.id ? candidatesById.get(values.channelId) : null;
   const target = values?.target ? data.rows.find(row => row.id === values.target) : service;
+  const previousFormats = kind === 'edit' ? previousProviderFormats(target?.protocols) : [];
   const nameDraft = serviceForm ? values.name.trim() : '';
   const duplicateName = nameDraft && data.rows.some(row => row.id !== target?.id && row.name.trim() === nameDraft);
   const groupMembers = kind === 'removeGroup' ? target?.channels.filter(row => row.priority === values.priority).length : 0;
@@ -887,7 +897,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
       </Card>
     </> : data.loading ? <Card>正在读取模型服务…</Card> : example ? <>
       <h1 className="sr-only">{detailName}</h1>
-      <Card className="xa24-page-card new-service-detail-card"><BasicInformation service={example} sources={[]}/></Card>
+      <Card className="xa24-page-card new-service-detail-card"><BasicInformation service={example} sources={[]} baseUrl={data.baseUrl}/></Card>
     </> : service ? <>
       <h1 className="sr-only">{detailName}</h1>
       <Card className="xa24-page-card new-service-detail-card">
@@ -905,7 +915,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
                   {t(service.listed ? '停止服务' : '启动服务')}
                 </Button>
               </Space>
-              {id === 'basic' && <BasicInformation service={service} sources={usableRegisteredSources(service)}/>}
+              {id === 'basic' && <BasicInformation service={service} sources={usableRegisteredSources(service)} baseUrl={data.baseUrl}/>}
               {id === 'channels' && <ChannelModels service={{ ...service, routingStrategy }} rows={channels} canEdit={canEdit}
                 open={open} fixedActions={fixedTableColumns}/>}
               {id === 'failover' && <>
@@ -985,16 +995,21 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
                 change({ type, protocols: protocols.length ? protocols : [defaultEndpointByTask[type]] });
               }} style={{ width: '100%' }}/>
           </Field>}
+          {!!previousFormats.length &&
+            <Field label={t('原接口格式', 'Previous API format')} hint={t('选择对外协议后将替换原接口格式。', 'Selecting a client protocol replaces the previous API format.')}>
+              <div className="new-service-readonly">{previousFormats.map(format => format.name).join('、')}</div>
+            </Field>}
           <Field label={<FieldLabel name={supportedEndpointsLabel} description={kind === 'edit'
             ? t(editEndpointsHelp, 'Endpoints must match the linked upstream models. While the service is running, every selected endpoint needs an available upstream model.')
-            : supportedEndpointsHelp}/>} required={protocolOptions.length > 0}
+            : supportedEndpointsHelp}/>} required={protocolOptions.length > 0 && (!previousFormats.length || protocolsChanged)}
             error={endpointError ? <span id={endpointErrorId}>{values.protocols.length
               ? t(endpointError) : t('请至少勾选一个接口端点', 'Select at least one API endpoint.')}</span> : undefined}>
             {protocolOptions.length ? <CheckboxGroup className="new-service-endpoint-options" aria-label={t(supportedEndpointsLabel)} disabled={saving || !canEdit}
               aria-describedby={endpointError ? endpointErrorId : undefined} aria-invalid={Boolean(endpointError) || undefined}
               value={values.protocols} options={protocolOptions.map(option => ({
-                value: option.id, label: serviceEndpointOption(option, kind, t),
-                disabled: !values.protocols.includes(option.id) && Boolean(modelServiceProtocolIssue([...values.protocols, option.id], values.type)),
+                value: option.id, label: serviceEndpointOption(option),
+                disabled: !values.protocols.includes(option.id) && Boolean(modelServiceProtocolIssue(
+                  [...values.protocols, option.id], values.type, values.initialProtocols)),
               }))}
               onChange={protocols => change({ protocols })}/>
               : <Text type="tertiary">{t('该模型类型暂无可选接口端点', 'No API endpoints are available for this model type.')}</Text>}

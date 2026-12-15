@@ -2,7 +2,7 @@ import { useChannelText } from './channel-language';
 import { useId, useLayoutEffect, useEffect, useState } from 'react';
 import { Card, Select, Tag, Typography } from './xa24/HaloUI.jsx';
 import AdminPageHeading from './AdminPageHeading';
-import { protocols, channels, services, examples, branchId, canForward, endpoint, planDemoRequest } from './model-link-demo.mjs';
+import { protocols, upstreamFormats, channels, services, examples, branchId, canForward, endpoint, planDemoRequest } from './model-link-demo.mjs';
 import './model-links.css';
 
 const columns = ['接口格式', '网关', '模型服务', '路由策略', '接口格式转换', '连接', '上游模型'];
@@ -131,14 +131,14 @@ export default function ModelLinks() {
                 const id = branchId(service, route), channel = channels[route.channel];
                 const native = input === channel.format, compatible = canForward(input, channel);
                 const captions = branchState(id);
-                const format = protocols[channel.format].name;
+                const format = upstreamFormats[channel.format].name;
                 return <div className="model-links-branch" key={id}>
                   {node(id + '-conversion', <><strong>{native ? '原生转发' : compatible ? '跨接口格式转换' : '缺少转换配置'}</strong>
                     <small>{protocols[input].name}{!native && ' → ' + format}</small></>, captions + (compatible ? '' : ' model-links-unavailable'))}
                   {node(id + '-channel', <><div className="model-links-node-heading"><strong>{translateLabel("连接")}{route.channel}</strong><Status enabled={channel.enabled}/></div>
                     <dl className="model-links-channel-fields">
-                      <dt>API Format</dt><dd>{format}</dd>
-                      <dt>API Endpoint</dt><dd><code>{endpoint(channel)}</code></dd>
+                      <dt>{translateLabel('接口格式')}</dt><dd>{format}</dd>
+                      <dt>{translateLabel('完整请求地址')}</dt><dd><code>{endpoint(channel)}</code></dd>
                     </dl></>, captions)}
                   {node(id, <><div className="model-links-node-heading"><code>{route.model}</code><Status enabled={route.enabled}/></div>
                     <div className="model-links-weights"><span>{translateLabel("优先级")}{route.priority}</span>

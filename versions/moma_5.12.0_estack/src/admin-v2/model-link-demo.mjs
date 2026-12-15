@@ -1,11 +1,18 @@
+import { formatForId } from './api-formats.js';
+
 export const protocols = {
-  chat: { name: 'OpenAI Chat', path: '/v1/chat/completions' },
-  responses: { name: 'OpenAI Responses', path: '/v1/responses' },
-  messages: { name: 'Anthropic Messages', path: '/v1/messages' },
-  embeddings: { name: 'OpenAI Embeddings', path: '/v1/embeddings' },
-  ark: { name: 'Ark Video', path: '/api/v3/contents/generations/tasks' },
-  dashscope: { name: 'DashScope Video', path: '/api/v1/services/aigc/video-generation/video-synthesis' },
-  minimax: { name: 'MiniMax Video', path: '/v1/video_generation' }
+  chat: formatForId('openai'),
+  responses: formatForId('openai-responses'),
+  messages: formatForId('anthropic'),
+  embeddings: formatForId('openai-embeddings'),
+  cohere: formatForId('cohere-rerank-v2'),
+  videos: formatForId('openai-video'),
+};
+export const upstreamFormats = {
+  ...protocols,
+  ark: formatForId('ark-video'),
+  dashscope: formatForId('dashscope-video'),
+  minimax: formatForId('minimax-video-v2'),
 };
 export const channels = {
   A: { enabled: true, format: 'chat', convertsFrom: 'messages', origin: 'https://api-a.example.com' },
@@ -14,12 +21,13 @@ export const channels = {
   D: { enabled: true, format: 'chat', origin: 'https://api-d.example.com' },
   E: { enabled: true, format: 'responses', origin: 'https://api-e.example.com' },
   F: { enabled: true, format: 'embeddings', origin: 'https://api-f.example.com' },
-  Ark: { enabled: true, format: 'ark', origin: 'https://ark.example.com' },
-  DashScope: { enabled: true, format: 'dashscope', origin: 'https://dashscope.example.com' },
-  MiniMax: { enabled: true, format: 'minimax', origin: 'https://minimax.example.com' }
+  G: { enabled: true, format: 'cohere', origin: 'https://api-g.example.com' },
+  Ark: { enabled: true, format: 'ark', convertsFrom: 'videos', origin: 'https://ark.example.com' },
+  DashScope: { enabled: true, format: 'dashscope', convertsFrom: 'videos', origin: 'https://dashscope.example.com' },
+  MiniMax: { enabled: true, format: 'minimax', convertsFrom: 'videos', origin: 'https://minimax.example.com' }
 };
 export const services = [
-  { id: 'video', name: 'Seedance', callId: 'video-gen', type: '视觉模型 · 视频生成', enabled: true, protocols: ['ark', 'dashscope', 'minimax'],
+  { id: 'video', name: '视频生成', callId: 'video-gen', type: '视觉模型 · 视频生成', enabled: true, protocols: ['videos'],
     policy: '加权随机', weighted: true, detail: '先按接口格式筛选，再比较优先级与权重',
     routes: [
       { channel: 'Ark', model: 'seedance-video-demo', enabled: true, priority: 0, weight: 50 },
@@ -46,23 +54,27 @@ export const services = [
     routes: [{ channel: 'A', model: 'vendor-a/deepseek-r1', enabled: true, priority: 0, weight: 100 }] },
   { id: 'embedding', name: 'BGE-M3', callId: 'text-embedding', type: '向量模型', enabled: true, protocols: ['embeddings'],
     policy: '加权随机', weighted: true, detail: '先选优先级，再按组内权重分流',
-    routes: [{ channel: 'F', model: 'vendor-f/text-embedding', enabled: true, priority: 0, weight: 100 }] }
+    routes: [{ channel: 'F', model: 'vendor-f/text-embedding', enabled: true, priority: 0, weight: 100 }] },
+  { id: 'rerank', name: 'Rerank v3.5', callId: 'rerank-v3.5', type: '重排序模型', enabled: true, protocols: ['cohere'],
+    policy: '加权随机', weighted: true, detail: '先选优先级，再按组内权重分流',
+    routes: [{ channel: 'G', model: 'rerank-v3.5', enabled: true, priority: 0, weight: 100 }] }
 ];
 export const examples = [
-  { protocol: 'ark', service: 'video', draw: 0 },
-  { protocol: 'dashscope', service: 'video', draw: 0 },
-  { protocol: 'minimax', service: 'video', draw: 0 },
+  { protocol: 'videos', service: 'video', hit: 'Ark', draw: 0.2 },
+  { protocol: 'videos', service: 'video', hit: 'DashScope', draw: 0.6 },
+  { protocol: 'videos', service: 'video', hit: 'MiniMax', draw: 0.9 },
   { protocol: 'chat', service: 'glm', hit: 'A', draw: 0.3 },
   { protocol: 'chat', service: 'glm', hit: 'B', draw: 0.82 },
   { protocol: 'responses', service: 'glm', draw: 0 },
   { protocol: 'messages', service: 'glm', hit: 'B', draw: 0.82 },
   { protocol: 'embeddings', service: 'embedding', draw: 0 },
+  { protocol: 'cohere', service: 'rerank', draw: 0 },
   { protocol: 'chat', service: 'kimi' },
   { protocol: 'messages', service: 'r1' }
 ];
 
 export const branchId = (service, route) => service.id + '-' + route.channel;
-export const endpoint = channel => channel.origin + protocols[channel.format].path;
+export const endpoint = channel => channel.origin + upstreamFormats[channel.format].path;
 export const canForward = (input, channel) => input === channel.format || input === channel.convertsFrom;
 
 export function planDemoRequest(example) {
@@ -110,7 +122,7 @@ export function planDemoRequest(example) {
     : '唯一可用候选 · ') + '命中连接 ' + chosen.channel });
 
   const channel = channels[chosen.channel];
-  const format = protocols[channel.format].name;
+  const format = upstreamFormats[channel.format].name;
   const id = branchId(service, chosen);
   const conversion = id + '-conversion';
   const upstream = id + '-channel';

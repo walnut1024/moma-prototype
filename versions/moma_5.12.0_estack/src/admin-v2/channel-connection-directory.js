@@ -1,7 +1,7 @@
-import { workbenchProtocolLabel } from './workbench-protocol.js';
+import { ALL_API_FORMATS, formatForId as channelTypeById, formatMatchesAddress, formatsForAddress, isKnownEndpoint } from './api-formats.js';
 import { connectionDisplayName } from './inference-connection-example.mjs';
 import { channelIdentity } from '../model-identities.mjs';
-import { CHANNEL_INTERFACES, connectionRequestUrl, modelTaskUrl, prepareChannelInterface } from './channel-interface.js';
+import { CHANNEL_INTERFACES, channelEndpointMatches, connectionRequestUrl, modelTaskUrl, prepareChannelInterface } from './channel-interface.js';
 import { connectionKeys, connectionTestCurrent, connectionTestPending, connectionRecoveryRequired, connectionBlockReason } from './connection-state.js';
 import { costRecords } from './model-pricing-workspace.js';
 import { supplyModelRecord } from './supply-models.js';
@@ -17,35 +17,23 @@ export function channelSourceTypeLabel(sourceType) {
   }
 }
 
-export const CHANNEL_LIST_TYPES = [
-  { id: 'openai', label: 'OpenAI Chat Completions', paths: ['/chat/completions'] },
-  { id: 'openai-responses', label: 'OpenAI Responses', paths: ['/responses'] },
-  { id: 'anthropic', label: 'Anthropic Messages', paths: ['/v1/messages'] },
-  { id: 'openai-embeddings', label: 'OpenAI Embeddings', paths: ['/embeddings'], task: true },
-  { id: 'rerank', label: 'Rerank', paths: ['/rerank'], task: true },
-  { id: 'ark-video', label: '火山方舟 Video Generation', paths: ['/contents/generations/tasks'], task: true, prefix: '/api/v3' },
-  { id: 'dashscope-video', label: 'DashScope Video Generation', prefix: '/api/v1', paths: [
-    '/services/aigc/video-generation/video-synthesis', '/services/aigc/image2video/video-synthesis',
-  ], task: true },
-  { id: 'minimax-video', label: 'MiniMax Video Generation', paths: ['/video_generation'], task: true },
-];
-const channelTypeById = id => CHANNEL_LIST_TYPES.find(type => type.id === id);
-const channelTypeForUrl = url => {
-  const normalized = url?.replace(/\/+$/, '');
-  return CHANNEL_LIST_TYPES.find(type => type.paths.some(path => normalized?.endsWith(path)));
-};
+export const CHANNEL_LIST_TYPES = ALL_API_FORMATS;
+const channelTypeForUrl = url => formatsForAddress(url)[0];
 
 export function prepareListedChannelInterface({ interfaceType, baseUrl, endpointPath, allowHttp }) {
   const type = channelTypeById(interfaceType);
   if (!type) throw Error('请选择接口格式');
-  if (endpointPath == null && type.task && channelTypeForUrl(baseUrl?.trim()) !== type) {
-    throw Error(`请填写 ${workbenchProtocolLabel(type.label)} 的完整请求地址，路径以 ${type.paths.join(' 或 ')} 结尾`);
+  if (endpointPath == null && type.task && !formatMatchesAddress(type.id, baseUrl)) {
+    throw Error(`请填写 ${type.name} 的完整请求地址，路径以 ${type.paths.join(' 或 ')} 结尾`);
   }
   const config = prepareChannelInterface({ interfaceType: type.task ? 'custom' : type.id, baseUrl, endpointPath, allowHttp });
-  const addressType = channelTypeForUrl(config.baseUrl);
-  if (addressType && addressType !== type) throw Error(`服务地址与所选接口格式 ${workbenchProtocolLabel(type.label)} 不匹配`);
-  const pathType = channelTypeForUrl(config.endpointPath);
-  if (pathType && pathType !== type) throw Error('接口格式与接口端点配置不一致');
+  if (isKnownEndpoint(config.baseUrl)) {
+    if (!formatMatchesAddress(type.id, config.baseUrl)) throw Error('服务地址与所选接口格式 ' + type.name + ' 不匹配');
+    if (endpointPath) throw Error('服务地址已包含接口端点，请删除服务地址末尾的重复部分');
+  }
+  if (endpointPath && !channelEndpointMatches(type.id, config.baseUrl, endpointPath)) {
+    throw Error('接口格式与接口端点配置不一致');
+  }
   return endpointPath == null ? config : { ...config, modelProtocol: type.id };
 }
 
@@ -120,9 +108,15 @@ export function channelProtocolUsesFullAddress(interfaceType, current) {
   return !current?.endpoint.endpointPath && (interfaceType === 'custom' || Boolean(type?.task && !legacyEmbeddingsRoot));
 }
 
-export function channelProtocolPaths({ interfaceType }, current) {
+export function channelProtocolPaths({ interfaceType, baseUrl }, current) {
   if (current?.endpoint.endpointPath && current.endpoint.modelProtocol === interfaceType) return [current.endpoint.endpointPath];
-  return channelTypeById(interfaceType)?.paths ?? [];
+  const type = channelTypeById(interfaceType);
+  if (!type) return [];
+  const root = typeof baseUrl === 'string' ? baseUrl.trim().replace(/\/+$/, '') : '';
+  if (/\/v\d+(?:beta\d*)?$/.test(root) || !type.fixedVersion && type.id !== 'anthropic') return type.paths;
+  const family = type.prefix.slice(0, type.prefix.lastIndexOf('/'));
+  const prefix = family && root.endsWith(family) ? type.prefix.slice(family.length) : type.prefix;
+  return type.paths.map(path => prefix + path);
 }
 
 export function connectionDirectoryRows(state, providers) {

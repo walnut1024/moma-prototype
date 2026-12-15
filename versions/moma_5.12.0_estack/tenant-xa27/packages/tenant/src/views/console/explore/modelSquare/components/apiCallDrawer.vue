@@ -124,7 +124,7 @@
           <span>{{ t('explore.newExperienceCenter.callExampleScenario') }}</span>
           <e-select v-model="scenarioKey" transfer :aria-label="t('explore.newExperienceCenter.callExampleScenario')">
             <e-option v-for="item in scenarios" :key="item.key" :value="item.key"
-              :label="item.protocol + ' · ' + (item.custom ? item.mode : t('explore.newExperienceCenter.callExampleModes.' + item.mode))" />
+              :label="item.protocolLabel + ' · ' + (item.custom ? item.mode : t('explore.newExperienceCenter.callExampleModes.' + item.mode))" />
           </e-select>
         </div>
         <p v-if="useSharedExample && !labelList.length" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>

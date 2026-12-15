@@ -155,8 +155,17 @@
   background: #f2f5fa;
   overflow-wrap: anywhere;
 }
-.new-service-endpoint-chip .ss-code { font-family: monospace; }
-.new-service-endpoint-note { color: var(--xa24-muted); }
+.new-service-protocols {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.new-service-endpoint-chip .ss-code {
+  font-family: monospace;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .new-service-detail-card .new-service-information .haloe-tag {
   max-inline-size: 100%;
   min-block-size: 24px;
@@ -214,9 +223,9 @@
 .new-service-endpoint-options { min-inline-size: 0; }
 .new-service-endpoint-options .haloe-checkbox-group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
+  flex-direction: column;
+  align-items: start;
+  gap: 4px;
   min-block-size: 32px;
 }
 .new-service-endpoint-options .haloe-checkbox-wrapper {

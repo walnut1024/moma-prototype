@@ -7,9 +7,13 @@ import { modelTypeLabel } from '../model-types.mjs';
 const requestAddress = value => (value || '').trim().replace(/\/+$/, '');
 const validUpstreamId = value => Boolean(value && value.length <= 200 && !/[\s\p{Cc}]/u.test(value));
 
-function taskUrl(endpoint, model) {
-  try { return requestAddress(modelTaskUrl(endpoint, model.type)); }
-  catch { return ''; }
+function matchesBinding(endpoint, model, format, { protocol, url, upstream }) {
+  if (protocol !== format.label || !validUpstreamId(upstream) || !url) return false;
+  try {
+    const target = modelTaskUrl(endpoint, model.type, { upstreamModelId: upstream });
+    const address = format.id === 'gemini' ? url.replace(/\{model\}|%7Bmodel%7D/i, encodeURIComponent(upstream)) : url;
+    return requestAddress(address) === requestAddress(target);
+  } catch { return false; }
 }
 
 export function channelModelCandidates(state, channel) {
@@ -25,10 +29,7 @@ export function channelModelCandidates(state, channel) {
   return providerMaterialModels(state, provider).flatMap(({ master: model, entry }) => {
     const offer = entry?.offerFields;
     if (!offer?.bindings?.length || !channelProtocolSupportsTask(listed.id, model.type)) return [];
-    const targetUrl = taskUrl(endpoint, model);
-    if (!targetUrl) return [];
-    const ids = new Set(offer.bindings.filter(({ protocol, url, upstream }) =>
-      protocol === format && requestAddress(url) === targetUrl && validUpstreamId(upstream)).map(row => row.upstream));
+    const ids = new Set(offer.bindings.filter(binding => matchesBinding(endpoint, model, listed, binding)).map(row => row.upstream));
     if (ids.size !== 1) return [];
     const [upstreamModelId] = ids;
     if (channelInterfaceIssue(provider, { type: model.type, endpoint, upstreamModelId })) return [];

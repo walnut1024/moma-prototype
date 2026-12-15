@@ -1,4 +1,5 @@
 import { resourceId } from '../resource-id.mjs';
+import { formatsForAddress } from './api-formats.js';
 import { catalogueConnections } from './provider-model-connections.js';
 import { providerCatalogueIds } from './moma-provider.js';
 import { providerCataloguePrice } from './moma-catalogue-prices.js';
@@ -25,14 +26,15 @@ export function catalogueChannels(state, provider, modelId) {
     const entries = saved.filter(item => item.endpointId === endpoint.id);
     return (entries.length ? entries : [{ modelId, endpointId: endpoint.id }]).map(item => {
       const version = activeChannelProcurement(item);
+      const upstreamModelId = item.upstreamModelId ?? state.modelSupplies.find(supply => supply.endpointId === endpoint.id && (supply.catalogueModelId || supply.upstreamModelId) === modelId)?.upstreamModelId ?? modelId;
       return {
       ...item, id: item.id || channelIdentity(provider.id, modelId, endpoint.id),
       name: item.sourceName || (endpoint.supplierChannel ? endpoint.name : item.name || (endpoints.length > 1 ? `默认连接 ${index + 1}` : '默认连接')), origin: item.origin || 'undisclosed', upstreamProvider: item.upstreamProvider || '',
       ...(endpoint.supplierChannel ? { apiAddresses: [
-        { protocol: endpoint.protocol, baseUrl: channelModelUrl(endpoint, item.type || provider.catalogModels?.find(row => row.modelId === modelId)?.type, { probe: channelProbe(item) }) },
+        { protocol: endpoint.protocol, baseUrl: channelModelUrl(endpoint, item.type || provider.catalogModels?.find(row => row.modelId === modelId)?.type, { probe: channelProbe(item), upstreamModelId }) },
         ...(item.apiAddresses || []).slice(1),
       ] } : {}),
-      upstreamModelId: item.upstreamModelId ?? state.modelSupplies.find(supply => supply.endpointId === endpoint.id && (supply.catalogueModelId || supply.upstreamModelId) === modelId)?.upstreamModelId ?? modelId, endpoint,
+      upstreamModelId, endpoint,
       managed: Object.hasOwn(item, 'enabled'),
       enabled: item.enabled ?? ['运行中', '需关注'].includes(endpoint.status),
       pricing: version === undefined ? item.pricing || providerCataloguePrice(provider, modelId) : version?.pricing || { modelId, discountFactor: 1000000, scenarios: [] },
@@ -41,16 +43,15 @@ export function catalogueChannels(state, provider, modelId) {
   return [...rows, ...saved.filter(item => !item.endpointId).map(item => ({ ...item, managed: true, endpoint: { id: null, protocol: 'OpenAI', baseUrl: '', apiKeys: [] }, enabled: false, pricing: item.pricing || providerCataloguePrice(provider, modelId) }))];
 }
 export function channelUrl(provider, channel) {
-  if (channel.managed) return channelModelUrl(channel.endpoint, channel.type || provider.catalogModels?.find(row => row.modelId === channel.modelId)?.type, { probe: channelProbe(channel) });
+  if (channel.managed) return channelModelUrl(channel.endpoint, channel.type || provider.catalogModels?.find(row => row.modelId === channel.modelId)?.type, { probe: channelProbe(channel), upstreamModelId: channel.upstreamModelId });
   return supplyModelUrl({ provider, endpoint: channel.endpoint, catalogueModelId: channel.modelId }, provider.catalogModels?.find(item => item.modelId === channel.modelId)) || channel.endpoint.baseUrl;
 }
 export const channelAddresses = (provider, channel) => channel.apiAddresses?.length ? channel.apiAddresses : channel.endpoint.baseUrl ? [{ protocol: channel.endpoint.protocol, baseUrl: channelUrl(provider, channel) }] : [];
 export const modelApiExample = type => `https://api.example.com${({ text: '/v1/chat/completions', multimodal: '/v1/chat/completions', embedding: '/v1/embeddings', rerank: '/v1/rerank' })[type] || '/完整接口路径'}`;
 export function modelApiIssue(type, baseUrl) {
   if (!type) return '';
-  const known = [['/responses', ['text','multimodal'], 'Responses'], ['/chat/completions', ['text', 'multimodal'], 'Chat Completions'], ['/embeddings', ['embedding'], 'Embeddings'], ['/rerank', ['rerank'], 'Rerank'], ['/images/generations', ['image'], 'Images'], ['/audio/speech', ['audio'], 'Speech'], ['/audio/transcriptions', ['audio'], 'Transcriptions']];
-  const match = known.find(([suffix]) => baseUrl?.replace(/\/$/, '').endsWith(suffix));
-  return match && !match[1].includes(type) ? `当前模型类型不适用 ${match[2]} 接口，请修改服务地址。` : '';
+  const [match] = formatsForAddress(baseUrl);
+  return match && !match.types.includes(type) ? `当前模型类型不适用 ${match.name} 接口，请修改服务地址。` : '';
 }
 export function channelInterfaceIssue(provider, channel) {
   const type = channel.type || provider.catalogModels?.find(row => row.modelId === channel.modelId)?.type;
