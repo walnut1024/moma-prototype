@@ -40,6 +40,11 @@ export const ALL_API_FORMATS = [
 ];
 export const formatForId = id => ALL_API_FORMATS.find(item => item.id === id);
 
+export function versionedGatewayBase(baseUrl, { fixedVersion, prefix }) {
+  const base = baseUrl.replace(/\/+$/, '');
+  return fixedVersion ? base.replace(/\/v\d+(?:beta\d*)?$/, '') + prefix : base;
+}
+
 function endpointPath(address) {
   if (!address || typeof address !== 'string') return '';
   try { return new URL(address, 'https://example.invalid').pathname.replace(/\/+$/, ''); }

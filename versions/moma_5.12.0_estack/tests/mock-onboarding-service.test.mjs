@@ -45,6 +45,19 @@ function fixture(t) {
   return { op, post, channel, model, prove, price, service, trial, publish, stored, advance: ms => { clock += ms; }, clock: () => clock, fetchCalls: () => fetchCalls };
 }
 
+test('embedding and rerank probes count only input tokens and preserve missing usage', async t => {
+  const { channel, prove } = fixture(t);
+  const ch = await channel('input-only');
+  for (const [type, upstreamModelId] of [['rerank', 'Qwen3-Reranker-8B'], ['embedding', 'Qwen3-Embedding-8B']]) {
+    setMockScenario('success');
+    const [item] = (await prove(ch, { type, upstreamModelId })).items;
+    assert.deepEqual(item.usage, { requests: 1, input_tokens: 8, output_tokens: 0, total_tokens: 8 });
+    setMockScenario('metering_unknown');
+    assert.equal((await prove(ch, { type, upstreamModelId })).items[0].usage, null);
+  }
+  setMockScenario('success');
+});
+
 test('mock credentials and normal requests never fetch or persist raw secrets', async t => {
   const env = fixture(t), secret = 'temporary-not-a-production-secret-12345';
   const key = await env.post('/credentials', { providerId: 'supplier', name: 'Key', secret });

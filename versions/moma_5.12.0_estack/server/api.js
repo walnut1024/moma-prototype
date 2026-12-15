@@ -599,9 +599,11 @@ async function route(request, env, requestId, approved = false) {
     const cardId = url.searchParams.get('card');
     const projectId = url.searchParams.get('project');
     if (cardId !== null && (!identifier(cardId) || projectId !== null && !identifier(projectId))) fail(400, 'INVALID_INPUT', '模型卡片或项目标识无效');
-    const { templateIds, templateLanguages } = cardId
-      ? await marketCallExampleSelection(db, session, { cardId, projectId, license }) : { templateIds: [] };
-    const scenarios = await readPublicCallExampleScenarios(db, templateIds, templateLanguages, { skipUpstream: true });
+    const serviceId = url.searchParams.get('service');
+    if (serviceId !== null && (!cardId || !identifier(serviceId))) fail(400, 'INVALID_INPUT', '模型卡片或服务标识无效');
+    const { templateIds, templateLanguages, protocols } = cardId
+      ? await marketCallExampleSelection(db, session, { cardId, projectId, serviceId, license }) : { templateIds: [] };
+    const scenarios = await readPublicCallExampleScenarios(db, templateIds, templateLanguages, { skipUpstream: true, protocols });
     if (!scenarios) fail(404, 'TEMPLATE_NOT_FOUND', '关联的调用示例不可用');
     return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), scenarios });
   }

@@ -6,6 +6,7 @@ import { useChatExample } from '../tenant-preview/use-chat-example.js'
 
 test('model details render only the chosen scenario for the active service and reset on card changes', async t => {
   const cardId = ref('card-a')
+  const serviceId = ref()
   const modelId = ref('service-a')
   const chat = { protocol: 'OpenAI Chat', mode: '普通对话', custom: false,
     templates: [{ language: 'Python', code: 'chat {{BASE_URL}} {{MODEL_ID}}' }] }
@@ -15,16 +16,19 @@ test('model details render only the chosen scenario for the active service and r
     templates: [{ language: 'Python', code: 'custom {{MODEL_ID}}' }] }
   let scenarios = [chat, stream, custom]
   const requests = []
+  let releaseSlowRequest
   t.mock.method(globalThis, 'fetch', async url => {
     requests.push(url)
-    return Response.json({ baseUrl: 'https://api.example.com/v1', scenarios })
+    const rows = scenarios
+    if (url.endsWith('service=slow')) await new Promise(resolve => { releaseSlowRequest = resolve })
+    return Response.json({ baseUrl: 'https://api.example.com/v1', scenarios: rows })
   })
   globalThis.window = new EventTarget()
   const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} })
   let example
   const app = renderer.createApp({
     setup() {
-      example = useChatExample(ref(true), modelId, { cardId })
+      example = useChatExample(ref(true), modelId, { cardId, serviceId })
       return () => null
     }
   })
@@ -57,6 +61,19 @@ test('model details render only the chosen scenario for the active service and r
   assert.deepEqual(snippets.value, [])
   await setImmediate()
   assert.deepEqual(snippets.value, [{ language: 'Python', code: 'chat https://api.example.com/v1 service-b' }])
+  serviceId.value = 'slow'
+  await nextTick()
+  assert.deepEqual(snippets.value, [])
+  scenarios = [{ protocol: 'Cohere Rerank v2', mode: '重排序',
+    templates: [{ language: 'Python', code: '{{BASE_URL}}/rerank {{MODEL_ID}}' }] }]
+  serviceId.value = 'rerank'
+  modelId.value = 'rank-b'
+  await setImmediate()
+  assert.equal(requests.at(-1), '/api/v1/market/call-example-templates?card=card-b&service=rerank')
+  releaseSlowRequest()
+  await setImmediate()
+  assert.deepEqual(snippets.value, [{ language: 'Python', code: 'https://api.example.com/v2/rerank rank-b' }])
+
   scenarios = []
   window.dispatchEvent(new Event('focus'))
   await setImmediate()
@@ -64,6 +81,7 @@ test('model details render only the chosen scenario for the active service and r
   assert.match(tipKey.value, /chatExampleEmpty$/)
 
   scenarios = [chat]
+  modelId.value = 'service-b'
   cardId.value = undefined
   await setImmediate()
   assert.equal(requests.at(-1), '/api/v1/market/call-example-templates')

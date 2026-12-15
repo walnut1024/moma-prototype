@@ -1,4 +1,4 @@
-import { callExampleTemplateDefinitions, chatCompletionSnippets, normalizeCallExampleTemplateName,
+import { callExampleTemplateDefinitions, chatCompletionSnippets, exampleGatewayFormat, normalizeCallExampleTemplateName,
   optionalCallExampleLanguages, upstreamVideoTemplates } from '../src/admin-v2/call-example-snippets.mjs';
 import { isUpstreamExample } from '../src/admin-v2/call-example-formats.mjs';
 import { readPublishedSiteSetting, savePublishedSiteSetting } from './site-settings.js';
@@ -49,8 +49,12 @@ function templateSummary(settings, template, referenceCount = 0) {
   return { id, protocol, mode, ...(custom && { custom, referenceCount }), snippets: readSnippets(settings, template) };
 }
 
-export async function readPublicCallExampleScenarios(db, templateIds, templateLanguages = {}, { skipUpstream = false } = {}) {
-  const ids = templateIds.length ? templateIds : [publicTemplate.id];
+export async function readPublicCallExampleScenarios(db, templateIds, templateLanguages = {}, { skipUpstream = false, protocols } = {}) {
+  const compatible = template => !protocols || protocols.includes(exampleGatewayFormat(template.protocol)?.id);
+  const ids = templateIds.length ? templateIds : protocols
+    ? callExampleTemplateDefinitions.filter(compatible).map(template => template.id)
+    : [publicTemplate.id];
+  if (!ids.length) return [];
   if (ids.some(id => !builtInTemplates.has(id) && !customTemplatePattern.test(id))) return null;
   // Read the selected scenarios and their language revisions in a single snapshot.
   const keys = ids.flatMap(id => [templateKey(id), ...emptySnippets.map(({ language }) => snippetKey(id, language))]);
@@ -66,6 +70,7 @@ export async function readPublicCallExampleScenarios(db, templateIds, templateLa
       if (skipUpstream) continue;
       return null;
     }
+    if (!compatible(template)) continue;
     const languages = templateLanguages[id];
     const templates = readSnippets(settings, { ...template, id })
       .filter(({ language, code }) => code.trim() && (!languages || languages.includes(language)));

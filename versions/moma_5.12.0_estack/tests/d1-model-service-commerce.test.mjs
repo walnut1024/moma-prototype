@@ -143,6 +143,11 @@ test('independent services retain separate sale, order, price and call identitie
   assert.notEqual(both[0].salePriceId,both[1].salePriceId);
   assert.deepEqual(both.filter(row=>row.ordered).map(row=>row.id),[a.id]);
 
+  const examples = (id, card = cardId) => request(`/market/call-example-templates?card=${card}&service=${id}&project=${project.id}`, {cookie});
+  assert.deepEqual(ok(await examples(a.id)).scenarios.map(row => row.mode), ['普通对话', '流式对话']);
+  assert.equal((await examples(b.id)).status, 404, 'unsubscribed service');
+  assert.equal((await examples(a.id, resourceId('model-card'))).status, 404, 'service belongs to another card');
+
   const messages = [{role:'user',content:'独立销售调用验收'}];
   const invokeWeb = (model,requestId = resourceId('request')) => request('/market/completions',{cookie,
     body:{tenantId,projectId:project.id,requestId,model,messages,task:'text'}});

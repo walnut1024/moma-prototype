@@ -2,6 +2,8 @@ import { modelPresentation } from '../src/model-identities.mjs';
 import { resourceId } from '../src/resource-id.mjs';
 import { salesCustomer, lifecycleAccess, serviceReferences, serviceCallsEnabled, offerKey, salesPaused } from '../src/service-access.mjs';
 import { marketAudience, marketCardCatalogueEntry, marketCardExampleIds, marketCardInScope, marketCardModelId, marketCardsByModel, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
+import { projectAccess, projectServiceEnabled } from '../src/project-access.mjs';
+import { supportsPublicChatCompletions } from '../src/admin-v2/service-directory.js';
 import { servicePurpose } from '../src/admin-v2/service-purpose.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { createMockEngine } from '../src/admin-v2/mock-onboarding-core.js';
@@ -106,18 +108,30 @@ function catalogueAudience(workspace, session, projectId) {
   return marketAudience(reference, { tenantId, member, projectId });
 }
 
-export async function marketCallExampleSelection(db, session, { cardId, projectId, license }) {
+export async function marketCallExampleSelection(db, session, { cardId, projectId, serviceId, license }) {
   const unavailable = () => fail(404, 'MODEL_UNAVAILABLE', '模型卡片不可用');
   if (license.commercial === false && !session.tenant.internal) unavailable();
   const workspace = await db.prepare('SELECT meta_json, reference_json FROM model_workspace WHERE id=1').first();
-  const audience = catalogueAudience(workspace, session, projectId);
-  if (projectId && !audience.projectId) fail(403, 'PROJECT_FORBIDDEN', '当前成员无权查看此项目');
+  // Personal spaces use a default project and have no enterprise membership.
+  const personal = serviceId && session.tenant.type === '个人';
+  const audience = catalogueAudience(workspace, session, personal ? undefined : projectId);
+  const projects = personal ? projectAccess(JSON.parse(workspace.reference_json),
+    { tenantId: session.tenant.id, spaceId: 'personal' }, {}).projects : audience.projects;
+  if (projectId && !projects.some(project => project.id === projectId && project.status === '正常')) fail(403, 'PROJECT_FORBIDDEN', '当前成员无权查看此项目');
   const modelData = workspace && JSON.parse(workspace.meta_json).modelData;
   const cards = modelData?.marketCards || {};
   const templateIds = marketCardExampleIds(modelData, cardId);
   const selection = { templateIds, templateLanguages: modelData?.marketCallExampleLanguages?.[cardId] };
   const card = Object.hasOwn(cards, cardId) ? cards[cardId] : undefined;
+  if (serviceId) {
+    // Reuse the market's visibility, order and supply checks. The client chooses a service, never a protocol.
+    const { services } = await marketCatalogue(db, session, { display: true, projectId: audience.projectId, license });
+    const service = services.find(row => row.id === serviceId && (row.card_id || row.model_id) === cardId && row.callable);
+    if (!service || !projects.some(project => project.status === '正常' && (!projectId || project.id === projectId) && projectServiceEnabled(project, service))) unavailable();
+    selection.protocols = service.independentService ? service.protocols : supportsPublicChatCompletions(service.type) ? ['openai'] : [];
+  }
   if (!card) {
+    if (serviceId) return selection;
     if (!templateIds.length || !await derivedMarketCardVisible(db, session.tenant, cards, cardId)) unavailable();
     return selection;
   }

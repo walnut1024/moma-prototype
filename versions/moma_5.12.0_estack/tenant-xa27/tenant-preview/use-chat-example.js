@@ -5,7 +5,7 @@ import { marketRequest } from './live.js'
 
 const messages = 'explore.newExperienceCenter.'
 
-export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
+export function useChatExample(enabled, modelId, { cardId, projectId, serviceId } = {}) {
   const library = shallowRef()
   const scenarios = computed(() => (library.value?.scenarios || []).map(item => ({
     ...item, protocolLabel: workbenchProtocolLabel(item.protocol), key: JSON.stringify([item.protocol, item.mode])
@@ -17,6 +17,7 @@ export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
   const path = computed(() => {
     if (!cardId?.value) return 'call-example-templates'
     const query = new URLSearchParams({ card: cardId.value })
+    if (serviceId?.value) query.set('service', serviceId.value)
     if (projectId?.value) query.set('project', projectId.value)
     return 'call-example-templates?' + query
   })
@@ -59,7 +60,7 @@ export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
   })
 
   const snippets = computed(() => enabled.value && scenario.value?.templates?.length ? renderChatCompletionSnippets(
-    { baseUrl: library.value.baseUrl, modelId: modelId.value }, scenario.value.templates
+    { baseUrl: library.value.baseUrl, modelId: modelId.value, protocol: scenario.value.protocol }, scenario.value.templates
   ) : [])
   const tipKey = computed(() => {
     if (library.value === undefined) return 'common.loading'

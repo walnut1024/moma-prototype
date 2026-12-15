@@ -5490,7 +5490,7 @@ export default {
       exampleCode: '示例代碼',
       chatExampleMode: 'OpenAI Chat（普通對話）',
       callExampleScenario: '呼叫場景',
-      callExampleModes: { 普通对话: '普通對話', 流式对话: '串流對話', 向量化: '向量化', 视频生成: '影片生成' },
+      callExampleModes: { 普通对话: '普通對話', 流式对话: '串流對話', 向量化: '向量化', 视频生成: '影片生成', 重排序: '重排序', 图像生成: '圖像生成', 语音合成: '語音合成', 语音识别: '語音辨識' },
       copyExampleCode: '複製代碼',
       chatExampleSetKey: '請在本機終端設定環境變數 MOMA_API_KEY，將預留位置 YOUR_API_KEY 替換為你的 API Key。',
       chatExampleMissingBase: '目前部署尚未設定對客 API 服務位址，暫時無法產生呼叫示例。',

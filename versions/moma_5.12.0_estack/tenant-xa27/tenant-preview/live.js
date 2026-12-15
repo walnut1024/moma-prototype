@@ -55,9 +55,12 @@ export async function marketRequest(path, body, { signal, cache } = {}) {
   if (resource === 'call-example-templates' && catalogue?.sample &&
       catalogue.callExampleCardIds.includes(new URLSearchParams(query).get('card'))) {
     signal?.throwIfAborted()
-    const { callExampleTemplateDefinitions } = await import('../../src/admin-v2/call-example-snippets.mjs')
+    const params = new URLSearchParams(query)
+    const service = catalogue.services.find(row => row.card_id === params.get('card') && row.id === params.get('service'))
+    const protocols = service?.protocols || (service && ['text', 'multimodal'].includes(service.type) ? ['openai'] : [])
+    const { callExampleTemplateDefinitions, exampleGatewayFormat } = await import('../../src/admin-v2/call-example-snippets.mjs')
     return { baseUrl:'https://api.example.com/v1', scenarios:callExampleTemplateDefinitions
-      .filter(item => item.protocol === 'OpenAI Chat')
+      .filter(item => protocols.includes(exampleGatewayFormat(item.protocol)?.id))
       .map(({protocol, mode, snippets}) => ({protocol, mode, templates:snippets.filter(row => row.code.trim())})) }
   }
   const response = await fetch(MARKET_BASE + path, {

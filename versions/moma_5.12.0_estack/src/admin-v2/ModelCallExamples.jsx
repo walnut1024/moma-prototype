@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Copy, Plus } from 'lucide-react';
 import { cloudAdminRequest } from './admin-client.mjs';
-import { callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
+import { exampleGatewayBase, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
 import { callExampleFormats, findExampleFormat, isUpstreamExample } from './call-example-formats.mjs';
 import { useChannelText } from './channel-language';
 import { Modal, Notice } from './ServiceUI';
@@ -284,7 +284,7 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   }
 
   return <div className="call-example-library">
-    <SharedParameters t={t} baseUrl={library && (library.baseUrl || sampleBaseUrl)}/>
+    <SharedParameters t={t} baseUrl={library && exampleGatewayBase(library.baseUrl || sampleBaseUrl, selected?.protocol)}/>
     <div className="call-example-body">
       <section className="call-example-templates" aria-labelledby="call-example-template-list">
         <div className="call-example-template-heading">

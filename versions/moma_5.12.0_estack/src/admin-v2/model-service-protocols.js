@@ -1,5 +1,5 @@
 import { modelCategory } from '../model-types.mjs';
-import { ALL_API_FORMATS, GATEWAY_FORMATS, formatForId, formatsForAddress, isGatewayFormat } from './api-formats.js';
+import { ALL_API_FORMATS, GATEWAY_FORMATS, formatForId, formatsForAddress, isGatewayFormat, versionedGatewayBase } from './api-formats.js';
 import { channelAddresses } from './provider-channels.js';
 
 export const MODEL_SERVICE_PROTOCOLS = GATEWAY_FORMATS;
@@ -8,11 +8,8 @@ const isServiceProtocol = id => isGatewayFormat(id) || id === 'rerank';
 export const declaredServiceProtocols = ids => ALL_API_FORMATS.filter(({ id }) => isServiceProtocol(id) && ids?.includes(id));
 export const previousProviderFormats = ids => ALL_API_FORMATS.filter(({ id }) => !isServiceProtocol(id) && ids?.includes(id));
 
-export function serviceGatewayBase(baseUrl, { id, fixedVersion, prefix }) {
-  if (!baseUrl || !isServiceProtocol(id)) return '';
-  const base = baseUrl.replace(/\/+$/, '');
-  if (!fixedVersion) return base;
-  return base.replace(/\/v\d+(?:beta\d*)?$/, '') + prefix;
+export function serviceGatewayBase(baseUrl, format) {
+  return baseUrl && isServiceProtocol(format.id) ? versionedGatewayBase(baseUrl, format) : '';
 }
 
 export const serviceEndpointPath = format => format.id === 'rerank' ? format.paths[0] : format.path;

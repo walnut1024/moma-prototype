@@ -63,10 +63,20 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const initial = await request(adminPath, { cookie: operator });
   assert.equal(initial.headers.get('cache-control'), 'no-store');
   assert.deepEqual(initialTemplates.map(({ id }) => id).sort(), [
-    anthropic, 'anthropic-messages-stream', builtIn, streaming, 'openai-embeddings',
-    'openai-responses', 'openai-responses-stream', 'openai-video',
+    anthropic, 'anthropic-messages-stream', 'cohere-rerank-v1', 'cohere-rerank-v2', 'gemini', 'images',
+    builtIn, streaming, 'openai-embeddings', 'openai-responses', 'openai-responses-stream', 'openai-video', 'speech', 'transcription',
   ]);
   assert.deepEqual(await initial.json(), { baseUrl, canEdit: true, templates: initialTemplates });
+  const scoped = (ids, protocols, languages) => readPublicCallExampleScenarios(local.db, ids, languages, { protocols, skipUpstream: true });
+  const linkedExamples = [builtIn, 'cohere-rerank-v2', 'cohere-rerank-v1'];
+  assert.deepEqual((await scoped(linkedExamples, ['cohere-rerank-v1'])).map(row => row.protocol), ['Cohere Rerank v1']);
+  const onlyV2 = await scoped(linkedExamples, ['cohere-rerank-v2'], { 'cohere-rerank-v2': ['Python'] });
+  assert.deepEqual(onlyV2.map(row => row.protocol), ['Cohere Rerank v2']);
+  assert.deepEqual(onlyV2[0].templates.map(row => row.language), ['Python']);
+  assert.deepEqual(await scoped(linkedExamples, ['openai-embeddings']), []);
+  assert.deepEqual((await scoped([], ['openai-embeddings'])).map(row => row.protocol), ['OpenAI Embeddings']);
+  assert.deepEqual(await scoped([], []), []);
+  assert.equal((await request(tenantPath + '?service=abc', { cookie: tenant })).status, 400);
   const services = await request('/model-services-new', { cookie: administrator });
   assert.equal((await services.json()).baseUrl, baseUrl);
   assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), chatExample(defaults));

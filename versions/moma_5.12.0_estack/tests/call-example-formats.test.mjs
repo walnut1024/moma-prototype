@@ -4,7 +4,7 @@ import { GATEWAY_FORMATS, formatForId } from '../src/admin-v2/api-formats.js';
 import { callExampleFormats, findExampleFormat, isUpstreamExample } from '../src/admin-v2/call-example-formats.mjs';
 import { callExampleTemplateDefinitions } from '../src/admin-v2/call-example-snippets.mjs';
 
-test('template creation offers proxy formats without synthesizing missing scenarios', () => {
+test('every public gateway format has a built-in example and upstream formats stay private', () => {
   const formats = callExampleFormats(callExampleTemplateDefinitions);
   assert.deepEqual(formats.map(format => format.name), GATEWAY_FORMATS.map(format => format.name));
   const linked = formats.flatMap(format => format.scenarios);
@@ -21,7 +21,7 @@ test('template creation offers proxy formats without synthesizing missing scenar
   assert.ok(isUpstreamExample(' ARK   Video '));
   assert.ok(isUpstreamExample('MiniMax Video'));
   assert.equal(isUpstreamExample('Partner Video'), false);
-  assert.deepEqual(findExampleFormat(formats, formatForId('cohere-rerank-v2').name).scenarios, []);
+  for (const format of formats) assert.ok(format.scenarios.length, format.name);
 });
 
 test('existing protocol aliases reuse one group while old Rerank and provider-defined formats stay independent', () => {

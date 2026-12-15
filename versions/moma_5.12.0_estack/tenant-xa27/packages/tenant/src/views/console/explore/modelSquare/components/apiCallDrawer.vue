@@ -304,7 +304,7 @@ const props = defineProps({
 const tokenNumValue = computed(() => {
   return props.tokenNum
 })
-const linkedCardId = computed(() => props.sessionObj.callExampleCardId)
+const linkedCardId = computed(() => props.sessionObj.callExampleCardId || props.sessionObj.approvalCardId)
 const selectedProviderKey = ref('')
 const providerKey = item => item.serviceId || item.providerName
 const serviceFor = item => item?.serviceId && props.sessionObj.inferenceIds?.find(service => service.id === item.serviceId)
@@ -405,7 +405,7 @@ const legacyLabels = computed(() => getLabelList(props.sessionObj))
 const { snippets: sharedSnippets, tipKey: exampleTipKey, scenarios, scenarioKey } = useChatExample(
   useSharedExample,
   computed(() => exampleService.value?.inferenceId),
-  { cardId: linkedCardId, projectId: computed(() => currentWorkspace.value?.id) }
+  { cardId: linkedCardId, serviceId: computed(() => exampleService.value?.id), projectId: computed(() => currentWorkspace.value?.id) }
 )
 const chatModes = computed(() => {
   const rows = scenarios.value
@@ -415,7 +415,7 @@ const chatModes = computed(() => {
   return stream && chat ? [stream, chat] : []
 })
 const labelList = computed(() => {
-  if (!useSharedExample.value) return legacyLabels.value
+  if (!useSharedExample.value) return linkedCardId.value ? [] : legacyLabels.value
   const labels = sharedSnippets.value.map(item => item.language)
   const preferred = ['Python', 'Java', 'Golang', 'cURL']
   return [...preferred.filter(label => labels.includes(label)), ...labels.filter(label => !preferred.includes(label))]

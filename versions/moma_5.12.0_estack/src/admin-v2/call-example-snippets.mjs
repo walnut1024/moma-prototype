@@ -1,4 +1,7 @@
-import { anthropicMessageSnippets, openAiChatNodeSnippet, openAiChatStreamingSnippets, openAiEmbeddingSnippets, openAiResponseSnippets } from './call-example-http-snippets.mjs';
+import { GATEWAY_FORMATS, formatForId, versionedGatewayBase } from './api-formats.js';
+import { workbenchProtocolLabel } from './workbench-protocol.js';
+import { transcriptionSnippets } from './call-example-transcription-snippets.mjs';
+import { anthropicMessageSnippets, gatewaySnippets, openAiChatNodeSnippet, openAiChatStreamingSnippets, openAiEmbeddingSnippets, openAiResponseSnippets } from './call-example-http-snippets.mjs';
 import { arkVideoSnippets, dashScopeVideoSnippets, miniMaxVideoSnippets, openAiVideoSnippets } from './call-example-video-snippets.mjs';
 
 export const callExampleTemplateMaxLength = 24_000;
@@ -167,6 +170,18 @@ export const upstreamVideoTemplates = [
   { id: 'minimax-video', protocol: 'MiniMax Video', mode: '视频生成', snippets: miniMaxVideoSnippets() },
 ];
 
+function gatewayExample(id, javaClass, fields) {
+  const { name, group } = formatForId(id);
+  return { id, protocol: name, mode: id === 'gemini' ? '普通对话' : group,
+    snippets: id === 'transcription' ? transcriptionSnippets : gatewaySnippets(id, javaClass, fields) };
+}
+
+const rerankFields = {
+  query: 'What is the capital of France?',
+  documents: ['London is in England.', 'Paris is the capital of France.', 'Berlin is in Germany.'],
+  top_n: 2,
+};
+
 export const callExampleTemplateDefinitions = [
   { id: 'anthropic-messages', protocol: 'Anthropic Messages', mode: '普通对话', snippets: anthropicMessageSnippets() },
   { id: 'anthropic-messages-stream', protocol: 'Anthropic Messages', mode: '流式对话', snippets: anthropicMessageSnippets(true) },
@@ -175,6 +190,12 @@ export const callExampleTemplateDefinitions = [
   { id: 'openai-embeddings', protocol: 'OpenAI Embeddings', mode: '向量化', snippets: openAiEmbeddingSnippets() },
   { id: 'openai-responses', protocol: 'OpenAI Responses', mode: '普通对话', snippets: openAiResponseSnippets() },
   { id: 'openai-responses-stream', protocol: 'OpenAI Responses', mode: '流式对话', snippets: openAiResponseSnippets(true) },
+  gatewayExample('gemini', 'GeminiGenerateContent', { contents: [{ role: 'user', parts: [{ text: 'Hello!' }] }] }),
+  gatewayExample('cohere-rerank-v1', 'CohereRerankV1', rerankFields),
+  gatewayExample('cohere-rerank-v2', 'CohereRerankV2', rerankFields),
+  gatewayExample('images', 'OpenAIImages', { prompt: 'A lighthouse at sunset' }),
+  gatewayExample('speech', 'OpenAISpeech', { input: 'Hello!', voice: 'alloy', response_format: 'mp3' }),
+  gatewayExample('transcription'),
   { id: 'openai-video', protocol: 'OpenAI Videos', mode: '视频生成', snippets: openAiVideoSnippets() },
 ];
 
@@ -209,7 +230,7 @@ export function callExampleBaseUrl(configuredUrl) {
     const url = new URL(input);
     // Percent-encode path characters that Java URI requires to be escaped.
     const path = url.pathname.replace(/%(?![\da-f]{2})|[[\]^|]/gi, encodeURIComponent).replace(/\/+$/, '');
-    return url.origin + (/\/v\d+$/.test(path) ? path : path + '/v1');
+    return url.origin + (/\/v\d+(?:beta\d*)?$/.test(path) ? path : path + '/v1');
   } catch {
     return '';
   }
@@ -219,9 +240,19 @@ const modelCallNamePattern = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
 const shellStringContent = value => value.replaceAll("'", "'\"'\"'");
 const doubleQuotedStringContent = value => JSON.stringify(value).slice(1, -1);
 
+export function exampleGatewayFormat(protocol) {
+  const name = normalizeCallExampleTemplateName(workbenchProtocolLabel(protocol));
+  return GATEWAY_FORMATS.find(format => normalizeCallExampleTemplateName(format.name) === name);
+}
+
+export function exampleGatewayBase(baseUrl, protocol) {
+  const format = protocol && exampleGatewayFormat(protocol);
+  return baseUrl && format ? versionedGatewayBase(baseUrl, format) : baseUrl;
+}
+
 export function renderChatCompletionSnippets(parameters, sources = chatCompletionSnippets) {
-  const { baseUrl, modelId } = parameters || {};
-  const url = callExampleBaseUrl(baseUrl);
+  const { baseUrl, modelId, protocol } = parameters || {};
+  const url = exampleGatewayBase(callExampleBaseUrl(baseUrl), protocol);
   // Existing services can have longer call names than newly created services.
   if (!url || typeof modelId !== 'string' || modelId.trim() !== modelId || !modelCallNamePattern.test(modelId)) return [];
   const jsonModelId = JSON.stringify(modelId);
@@ -231,6 +262,13 @@ export function renderChatCompletionSnippets(parameters, sources = chatCompletio
       MODEL_ID: language === 'cURL' ? shellStringContent(jsonModelId)
         : language === 'Java' ? jsonModelId.replaceAll('\\', '\\\\') : doubleQuotedStringContent(modelId),
     };
-    return { language, code: code.replace(/\{\{(BASE_URL|MODEL_ID)\}\}/g, (_, name) => values[name]) };
+    return { language, code: code.replace(/\{\{(BASE_URL|MODEL_ID)\}\}/g, (placeholder, name, offset) => {
+      if (name === 'MODEL_ID') {
+        const before = code.slice(0, offset);
+        if (before.endsWith('/models/') && code.startsWith(':generateContent', offset + placeholder.length)) return encodeURIComponent(modelId);
+        if (language === 'cURL' && before.endsWith("--form-string 'model=")) return modelId;
+      }
+      return values[name];
+    }) };
   });
 }

@@ -4,6 +4,34 @@ import { callExampleBaseUrl, callExampleTemplateDefinitions, chatCompletionSnipp
 
 const languages = ['cURL', 'Python', 'Golang', 'Java', 'Node.js'];
 
+test('public task templates render versioned model paths and correct body types in all languages', () => {
+  const baseUrl = 'https://gateway.example.test/proxy/v1';
+  const modelId = 'team/model:latest';
+  const targets = {
+    gemini: '/v1beta/models/team%2Fmodel%3Alatest:generateContent',
+    'cohere-rerank-v1': '/v1/rerank', 'cohere-rerank-v2': '/v2/rerank',
+    images: '/v1/images/generations', speech: '/v1/audio/speech', transcription: '/v1/audio/transcriptions',
+  };
+  for (const [id, suffix] of Object.entries(targets)) {
+    const { protocol, snippets } = callExampleTemplateDefinitions.find(row => row.id === id);
+    const rendered = renderChatCompletionSnippets({ baseUrl, modelId, protocol }, snippets);
+    assert.deepEqual(rendered.map(row => row.language), languages);
+    for (const snippet of snippets) assert.equal(validateChatCompletionTemplate(snippet.language, snippet.code), '');
+    for (const { language, code } of rendered) {
+      assert.ok(code.includes('https://gateway.example.test/proxy' + suffix), id + ' ' + language);
+      assert.doesNotMatch(code, /\{\{MODEL_ID\}\}|\{\{BASE_URL\}\}|\/chat\/completions/);
+      if (id === 'gemini') assert.ok(code.includes('contents') && code.includes('parts'));
+      else assert.ok(code.includes(modelId));
+      if (id.startsWith('cohere')) for (const key of ['query', 'documents', 'top_n']) assert.ok(code.includes(key));
+      if (id === 'speech') assert.ok(code.includes('speech.mp3'));
+      if (id === 'transcription') {
+        assert.match(code, /audio\.wav/);
+        assert.doesNotMatch(code, /application\/json|model="team\/model/);
+      }
+    }
+  }
+});
+
 test('OpenAI video examples create and query jobs through the proxy without a provider endpoint', () => {
   const video = callExampleTemplateDefinitions.find(template => template.id === 'openai-video');
   const output = renderChatCompletionSnippets({ baseUrl: 'https://gateway.example.test', modelId: 'video-model' }, video.snippets);

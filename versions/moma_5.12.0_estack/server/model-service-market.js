@@ -1,4 +1,5 @@
 import { activeModelServiceSalePrice, matchingModelServicePrices } from '../src/admin-v2/model-service-sale.mjs';
+import { serviceEndpoints } from '../src/admin-v2/model-service-protocols.js';
 import { contextRoutingEnabled } from '../src/admin-v2/model-services-new.js';
 import { registeredServiceUpstreams } from '../src/admin-v2/service-model-mappings.js';
 import { priceRequest } from '../src/admin-v2/operations-analysis.js';
@@ -102,12 +103,14 @@ export async function catalogueModelServices(db, tenant, cards, audience, displa
     if (display ? !linked.length : !callable && !canOrder) return [];
     const upstream = routes[0]?.channel, provider = upstream?.provider;
     // A card supplies presentation. On order and project screens, use the service name even when no card is visible.
+    const protocols = display && callable ? serviceEndpoints(service, routes.map(route => route.channel))
+      .filter(format => format.supported).map(format => format.id) : undefined;
     const projections = display ? linked : [linked[0] || {}];
     return projections.map(({card,cardId}) => {
       const modelKey = card ? marketCardModelId(cardId,card) || cardId : service.id;
       return {
         id:service.id, model_service_id:service.id, serviceModelId:service.id,
-        independentService:true, model_id:modelKey, modelKey, card_id:cardId, canonical_slug:card ? card.content.canonical_slug || modelKey : service.callId,
+        independentService:true, protocols, model_id:modelKey, modelKey, card_id:cardId, canonical_slug:card ? card.content.canonical_slug || modelKey : service.callId,
         call_id:service.callId, callId:service.callId, name:service.name, type:service.type,
         provider_id:provider?.id, providerId:provider?.id, providerName:provider?.name,
         provider:upstream ? `${provider?.name || ''}（${upstream.name || upstream.upstreamModelId}）` : '',

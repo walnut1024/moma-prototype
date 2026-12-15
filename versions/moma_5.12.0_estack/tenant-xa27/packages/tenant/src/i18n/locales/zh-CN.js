@@ -5492,7 +5492,7 @@ export default {
       exampleCode: '示例代码',
       chatExampleMode: 'OpenAI Chat（普通对话）',
       callExampleScenario: '调用场景',
-      callExampleModes: { 普通对话: '普通对话', 流式对话: '流式对话', 向量化: '向量化', 视频生成: '视频生成' },
+      callExampleModes: { 普通对话: '普通对话', 流式对话: '流式对话', 向量化: '向量化', 视频生成: '视频生成', 重排序: '重排序', 图像生成: '图像生成', 语音合成: '语音合成', 语音识别: '语音识别' },
       copyExampleCode: '复制代码',
       chatExampleSetKey: '请在本地终端设置环境变量 MOMA_API_KEY，将占位符 YOUR_API_KEY 替换为你的 API Key。',
       chatExampleMissingBase: '当前部署尚未配置对客 API 服务地址，暂时无法生成调用示例。',

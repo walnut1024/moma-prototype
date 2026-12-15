@@ -5593,7 +5593,7 @@ export default {
       exampleCode: 'Example code',
       chatExampleMode: 'OpenAI Chat (non-streaming)',
       callExampleScenario: 'API scenario',
-      callExampleModes: { 普通对话: 'Chat', 流式对话: 'Streaming chat', 向量化: 'Embeddings', 视频生成: 'Video generation' },
+      callExampleModes: { 普通对话: 'Chat', 流式对话: 'Streaming chat', 向量化: 'Embeddings', 视频生成: 'Video generation', 重排序: 'Reranking', 图像生成: 'Image generation', 语音合成: 'Speech synthesis', 语音识别: 'Transcription' },
       copyExampleCode: 'Copy code',
       chatExampleSetKey: 'Set the MOMA_API_KEY environment variable in your local terminal, replacing YOUR_API_KEY with your API key.',
       chatExampleMissingBase: 'This deployment has no client-facing API address configured. The example is unavailable.',

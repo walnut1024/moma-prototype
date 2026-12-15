@@ -1,3 +1,5 @@
+import { formatForId } from './api-formats.js';
+
 const modelParameter = '{{MODEL_ID}}';
 const setApiKey = "Set the key in your local terminal: export MOMA_API_KEY='YOUR_API_KEY'";
 
@@ -42,11 +44,12 @@ function jsonRequestTemplate(payload, indent) {
   return JSON.stringify(payload, null, indent).replace(JSON.stringify(modelParameter), modelParameter);
 }
 
-function curlSnippet({ path, authHeader, authPrefix }, headers, payload) {
+function curlSnippet({ path, audio, authHeader, authPrefix }, headers, payload) {
   const command = [
     'curl --silent --show-error --fail-with-body --globoff --max-time 60' + (payload.stream ? ' --no-buffer' : ''),
     `--request POST '{{BASE_URL}}${path}'`,
     `--header "${authHeader}: ${authPrefix}$MOMA_API_KEY"`,
+    ...(audio ? ["--output 'speech.mp3'"] : []),
     ...Object.entries(headers).map(([name, value]) => `--header '${name}: ${value}'`),
     `--data-binary '${jsonRequestTemplate(payload)}'`,
   ].join(' \\\n  ');
@@ -62,14 +65,15 @@ fi
 ${command}`;
 }
 
-function pythonSnippet({ path, authHeader, authPrefix }, headers, payload) {
+function pythonSnippet({ path, audio, authHeader, authPrefix }, headers, payload) {
   const fields = Object.entries(payload).map(([key, value]) => {
     const literal = typeof value === 'boolean' ? (value ? 'True' : 'False') : JSON.stringify(value);
     return `    "${key}": ${literal},`;
   }).join('\n');
   const requestHeaders = Object.entries(headers).map(([name, value]) => `        "${name}": "${value}",`).join('\n');
   const apiKey = authPrefix ? `"${authPrefix}" + api_key` : 'api_key';
-  const printBody = payload.stream ? `        # Print each server-sent event line as it arrives.
+  const printBody = audio ? `        with open("speech.mp3", "wb") as file:
+            file.write(response.read())` : payload.stream ? `        # Print each server-sent event line as it arrives.
         for line in response:
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()` : '        print(response.read().decode("utf-8"))';
@@ -107,12 +111,18 @@ except (URLError, TimeoutError) as error:
     raise SystemExit(f"Request failed: {error}")`;
 }
 
-function goSnippet({ path, authHeader, authPrefix }, headers, payload) {
+function goLiteral(value) {
+  if (Array.isArray(value)) return `[]any{${value.map(goLiteral).join(', ')}}`;
+  if (value && typeof value === 'object') {
+    const fields = Object.entries(value).map(([name, field]) => `"${name}": ${goLiteral(field)}`);
+    return `map[string]any{${fields.join(', ')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function goSnippet({ path, audio, authHeader, authPrefix }, headers, payload) {
   const fields = Object.entries(payload).map(([key, value]) => {
-    const literal = key === 'messages'
-      ? `[]map[string]string{${value.map(message => JSON.stringify(message)).join(', ')}}`
-      : JSON.stringify(value);
-    return `        "${key}": ${literal},`;
+    return `        "${key}": ${goLiteral(value)},`;
   }).join('\n');
   const requestHeaders = Object.entries(headers).map(([name, value]) => `    request.Header.Set("${name}", "${value}")`).join('\n');
   const apiKey = authPrefix ? `"${authPrefix}" + apiKey` : 'apiKey';
@@ -122,8 +132,7 @@ function goSnippet({ path, authHeader, authPrefix }, headers, payload) {
     if err != nil {
         return err
     }
-    fmt.Println(string(body))
-    return nil`;
+    ${audio ? 'return os.WriteFile("speech.mp3", body, 0600)' : 'fmt.Println(string(body))\n    return nil'}`;
 
   return `package main
 
@@ -188,11 +197,15 @@ func main() {
 }`;
 }
 
-function javaSnippet({ path, javaClass, authHeader, authPrefix }, headers, payload) {
+function javaSnippet({ path, audio, javaClass, authHeader, authPrefix }, headers, payload) {
   const requestBody = jsonRequestTemplate(payload, 2).split('\n').map(line => '            ' + line).join('\n');
   const requestHeaders = Object.entries(headers).map(([name, value]) => `            .header("${name}", "${value}")`).join('\n');
   const apiKey = authPrefix ? `"${authPrefix}" + apiKey` : 'apiKey';
-  const printBody = payload.stream ? String.raw`        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+  const printBody = audio ? `        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException("HTTP " + response.statusCode());
+        }
+        java.nio.file.Files.write(java.nio.file.Path.of("speech.mp3"), response.body());` : payload.stream ? String.raw`        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream body = response.body()) {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String detail = new String(body.readAllBytes(), StandardCharsets.UTF_8);
@@ -241,18 +254,18 @@ ${printBody}
 }`;
 }
 
-function nodeSnippet({ path, authHeader, authPrefix }, headers, payload) {
+function nodeSnippet({ path, audio, authHeader, authPrefix }, headers, payload) {
   const apiKey = authPrefix ? `${JSON.stringify(authPrefix)} + apiKey` : 'apiKey';
   const requestHeaders = Object.entries(headers).map(([name, value]) =>
     `    ${JSON.stringify(name)}: ${JSON.stringify(value)},`).join('\n');
   const requestBody = JSON.stringify(payload, null, 2).replaceAll('\n', '\n  ');
   const streamImport = payload.stream ? 'import { pipeline } from "node:stream/promises";\n\n' : '';
-  const printBody = payload.stream
+  const printBody = audio ? 'await writeFile("speech.mp3", new Uint8Array(await response.arrayBuffer()));' : payload.stream
     ? '// Write server-sent events as they arrive.\nawait pipeline(response.body, process.stdout, { end: false });'
     : 'console.log(await response.text());';
 
   return `// Save as example.mjs and run: node example.mjs
-${streamImport}// ${setApiKey}
+${audio ? 'import { writeFile } from "node:fs/promises";\n' : streamImport}// ${setApiKey}
 const apiKey = process.env.MOMA_API_KEY;
 if (!apiKey || apiKey === "YOUR_API_KEY") {
   throw new Error("Set MOMA_API_KEY before running.");
@@ -277,7 +290,7 @@ ${printBody}`;
 }
 
 function httpRequest(format, stream) {
-  const payload = { model: modelParameter, ...format.fields };
+  const payload = format.path.includes(modelParameter) ? { ...format.fields } : { model: modelParameter, ...format.fields };
   if (stream !== undefined) payload.stream = stream;
   const headers = { 'Content-Type': 'application/json', ...format.headers };
   if (stream) headers.Accept = 'text/event-stream';
@@ -293,6 +306,11 @@ function httpSnippets(format, stream) {
     { language: 'Java', code: javaSnippet(format, headers, payload) },
     { language: 'Node.js', code: nodeSnippet(format, headers, payload) },
   ];
+}
+
+export function gatewaySnippets(id, javaClass, fields) {
+  const path = formatForId(id).paths[0].replace('{model}', modelParameter);
+  return httpSnippets({ path, javaClass, fields, audio: id === 'speech', authHeader: 'Authorization', authPrefix: 'Bearer ' });
 }
 
 export function anthropicMessageSnippets(stream = false) {
