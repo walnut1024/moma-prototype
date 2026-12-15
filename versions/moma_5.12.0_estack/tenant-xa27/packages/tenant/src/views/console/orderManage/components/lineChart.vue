@@ -4,6 +4,7 @@
 
 <script setup>
 import Echart from '@/views/console/components/Echarts'
+import { lineSeries } from '@prototype/line-series.mjs'
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
@@ -34,11 +35,8 @@ const options = computed(() => {
   for (let i = 0; i < props.legend.length; i++) {
     let data = {
       name: props.legend[i],
-      type: 'line',
+      ...lineSeries,
       color: props.color[i],
-      smooth: true,
-      smoothMonotone: 'x',
-      // showSymbol: false, //显示所有图形。
       data: props.dataYaxis[i],
       // 添加 lineStyle 属性
       lineStyle: {

@@ -20,6 +20,7 @@
     <div class="api-key-content xa-surface">
       <ExperienceApiKey
         :api-key="experienceKey"
+        :read-only="experienceKey?.sample === true"
         :revealed-key="experienceRevealedKey"
         :busy="experienceBusy"
         @create="onCreateExperienceKey"
@@ -70,7 +71,8 @@
             </span>
           </template>
           <template #apiKey="{ row }">
-            <ApiKeyCom :api-obj="row" />
+            <span v-if="sample">{{ row.secretPreview }}</span>
+            <ApiKeyCom v-else :api-obj="row" />
           </template>
           <template #actions="{ row }">
             <e-tooltip
@@ -91,6 +93,7 @@
             <div class="table-empty">
               <p>{{ $t('apiKeyManage.noData') }}</p>
               <e-button
+                v-if="!sample"
                 type="text"
                 @click="onCreateApiKey"
                 >{{ $t('apiKeyManage.createNow') }}</e-button
@@ -113,6 +116,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import useClipboard from 'vue-clipboard3'
 import { useAppConfig } from '@/utils/appConfig'
@@ -135,6 +139,7 @@ const maxApiKeyCount = useAppConfig()?.apikeymax ?? 100
 const createApiKeyModalRef = ref()
 const isOverMaxNum = ref(false)
 const tableData = ref([])
+const sample = computed(() => tableData.value.some(row => row.sample))
 const loading = ref(false)
 // 体验 API Key 与业务 API Key 分开展示；type=experience 由接口返回，个人页只展示体验 API Key。
 const experienceKey = ref(null)
@@ -185,12 +190,12 @@ const columns = computed(() => [
     ellipsis: true,
     tooltip: true
   },
-  {
+  ...(sample.value ? [] : [{
     title: t('apiKeyManage.action'),
     minWidth: 80,
     slot: 'actions',
     fixed: 'right'
-  }
+  }])
 ])
 
 const onCreateApiKey = () => {
@@ -223,7 +228,7 @@ const handleQueryApiKeyList = ({ reveal = false } = {}) => {
         experienceRevealedKey.value = safeDecryptApiKey(experience.apiKey, cryptKey) || ''
       }
       const MAX_LENGTH = maxApiKeyCount
-      const currentUserApiKey = businessList.filter((item) => item.createBy === currentUserName.value)
+      const currentUserApiKey = businessList.filter((item) => !item.sample && item.createBy === currentUserName.value)
       isOverMaxNum.value = currentUserApiKey.length > MAX_LENGTH - 1
     })
     .catch(() => {
@@ -328,8 +333,15 @@ const onDeleteApiKey = (id) => {
   })
 }
 
-onMounted(() => {
-  handleQueryApiKeyList()
+const route = useRoute()
+const router = useRouter()
+onMounted(async () => {
+  await handleQueryApiKeyList()
+  if (route.name === 'apiKeyManage' && route.query.createKey === '1') {
+    const { createKey, ...query } = route.query
+    const failure = await router.replace({ path:route.path, query })
+    if (!failure && !isOverMaxNum.value) onCreateApiKey()
+  }
 })
 </script>
 

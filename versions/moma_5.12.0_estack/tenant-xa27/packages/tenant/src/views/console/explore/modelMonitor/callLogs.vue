@@ -214,6 +214,7 @@
                       : '--'
               }}
             </template>
+            <template #cost="{ row }">{{ Number.isFinite(row.cost) ? row.cost.toFixed(6) : '—' }}</template>
             <template #tokens="{ row }">
               <div v-if="row.subType === 'VIDEO_DURATION' || row.subType === 'AUDIO_COMPREHENSION'">
                 <div class="token-wrap">
@@ -491,6 +492,7 @@ import useSelectScrollLoad from '@/composables/useSelectScrollLoad'
 import { cleanModelDisplayName } from '@/utils/common'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
+import { isEnterprise, workspaceState } from '@workspace/workspaceNavigation'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -575,6 +577,9 @@ const tableColumns = computed(() => [
   { title: t('callLog.colModelName'), key: 'model', minWidth: 140, ellipsis: true, tooltip: true },
   { title: t('callLog.callType'), key: 'invokeType', minWidth: 100, slot: 'invokeType' },
   { title: t('callLog.colApiKeyName'), key: 'apiKeyName', minWidth: 140, ellipsis: true, tooltip: true },
+  { title: t('callLog.colApiKeyId'), key: 'apiKey', minWidth: 160, ellipsis: true, tooltip: true },
+  ...(!workspaceState.value.internal && (!isEnterprise.value || workspaceState.value.isTenantAdmin)
+    ? [{ title: t('callLog.colCost'), key:'cost', slot:'cost', minWidth:112 }] : []),
   { title: t('callLog.colTokens'), key: 'tokens', minWidth: 200, slot: 'tokens' },
   { title: t('callLog.colCallResult'), key: 'callStatus', minWidth: 130, slot: 'callStatus' },
   { title: t('callLog.colFirstTokenCostTime'), key: 'firstTokenCostTime', minWidth: 120, slot: 'firstTokenCostTime' },

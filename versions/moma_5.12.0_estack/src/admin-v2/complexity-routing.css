@@ -343,3 +343,212 @@
   display: grid;
   gap: 4px;
 }
+
+.xa24-admin .complexity-trial {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+
+.xa24-admin .complexity-trial :is(h3, h4, dl, dd, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.xa24-admin .complexity-trial :is(h3, h4) {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-trial h3 {
+  font-size: 16px;
+  line-height: 32px;
+}
+
+.xa24-admin .complexity-trial-form,
+.xa24-admin .complexity-trial-result,
+.xa24-admin .complexity-trial-field,
+.xa24-admin .complexity-trial-breakdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+
+.xa24-admin .complexity-trial .complexity-trial-settings {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 20px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--xa24-divider);
+}
+
+.xa24-admin .complexity-trial :is(dt, small, li span:last-child),
+.xa24-admin .complexity-trial-breakdown :is(p, .complexity-trial-row span) {
+  color: var(--xa24-muted);
+}
+
+.xa24-admin .complexity-trial-field {
+  gap: 8px;
+}
+
+.xa24-admin .complexity-trial-examples,
+.xa24-admin .complexity-trial-actions,
+.xa24-admin .complexity-trial-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.xa24-admin .complexity-trial-actions {
+  justify-content: flex-end;
+}
+
+.xa24-admin .complexity-trial-row {
+  justify-content: space-between;
+}
+
+.xa24-admin .complexity-trial-result {
+  padding-inline-start: 24px;
+  border-inline-start: 1px solid var(--xa24-divider);
+  font-variant-numeric: tabular-nums;
+  scroll-margin-block-start: 20px;
+}
+
+.xa24-admin .complexity-trial-example {
+  display: grid;
+  gap: 6px;
+}
+
+.xa24-admin .complexity-trial-example h4 {
+  color: var(--xa24-primary);
+}
+
+.xa24-admin .complexity-trial-example small {
+  font-size: 12px;
+}
+
+.xa24-admin .complexity-trial .complexity-trial-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--xa24-primary-soft);
+}
+
+.xa24-admin .complexity-trial-summary > div:nth-child(2):last-child {
+  grid-column: 2 / -1;
+}
+
+.xa24-admin .complexity-trial-summary dd {
+  margin-block-start: 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-trial-summary > div:first-child dd,
+.xa24-admin .complexity-trial-bar[data-highlighted="true"] {
+  color: var(--xa24-primary);
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-trial-summary small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.xa24-admin .complexity-trial-breakdown {
+  gap: 12px;
+}
+
+.xa24-admin .complexity-trial-bar {
+  display: grid;
+  grid-template-columns: minmax(96px, 25%) 1fr minmax(54px, max-content);
+  gap: 12px;
+  align-items: center;
+}
+
+.xa24-admin .complexity-trial-bar strong {
+  text-align: end;
+  font-weight: 500;
+}
+
+.xa24-admin .complexity-trial-candidates {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--xa24-divider);
+}
+
+.xa24-admin .complexity-trial-candidates summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--xa24-primary);
+}
+
+.xa24-admin .complexity-trial-candidates ul {
+  max-block-size: 240px;
+  overflow-y: auto;
+}
+
+.xa24-admin .complexity-trial-candidates li {
+  padding-block: 8px;
+  border-block-end: 1px solid var(--xa24-divider);
+}
+
+@container (max-width: 700px) {
+  .xa24-admin .complexity-trial > section {
+    grid-column: 1 / -1;
+  }
+
+  .xa24-admin .complexity-trial-result {
+    padding: 16px 0 0;
+    border-inline-start: none;
+    border-block-start: 1px solid var(--xa24-divider);
+  }
+}
+
+@container (max-width: 480px) {
+  .xa24-admin .complexity-trial .complexity-trial-summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .xa24-admin .complexity-trial .complexity-trial-summary > div:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.xa24-admin .complexity-trial-conditions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(130px, 45%)), 1fr));
+  align-items: end;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.xa24-admin .complexity-trial-conditions legend {
+  margin-block-end: 10px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.xa24-admin .complexity-trial-conditions .xa24-select-host {
+  inline-size: 100%;
+}
+
+.xa24-admin .complexity-trial :is(.complexity-trial-bar, .complexity-trial-candidates) small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.xa24-admin .complexity-trial-candidates :is(p, ul) {
+  margin-top: 8px;
+}

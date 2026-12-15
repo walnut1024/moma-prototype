@@ -106,8 +106,7 @@
                 </RouterLink>
                 <div class="status">
                   <small v-if="item.fields.release.includes(7)" class="fresh">{{ label('newRelease') }}</small>
-                  <small v-if="item.sample">{{ t('explore.modelSquare.sampleModel') }}</small>
-                  <MarketStatus v-else :access="access"/>
+                  <MarketStatus :access="access"/>
                 </div>
                 <p>{{ item.modelDesc }}</p>
                 <div class="tags"><span v-for="tag in item.badges" :key="tag">{{ tag }}</span></div>

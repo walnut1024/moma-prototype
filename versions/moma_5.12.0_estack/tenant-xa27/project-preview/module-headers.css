@@ -1,4 +1,5 @@
 .xa-module-header {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -44,7 +45,7 @@
   min-width: 0;
 }
 
-body.xa-tenant .console-home .console-content-container .console-right .console-content-detail > .console-content-top.new:has(> .xa-module-header) {
+.xa-tenant-shell .console-home .console-content-container .console-right .right-container .console-content-detail > .console-content-top.new:has(> .xa-module-header) {
   padding: 0;
   background: transparent;
 }
@@ -53,7 +54,18 @@ body.xa-tenant .console-home .console-content-container .console-right .console-
 .workspace-content .console-content-top.new:has(> .xa-module-header) { flex-direction: column; }
 
 .api-key-manage-page > .xa-module-header { margin-bottom: var(--xa-card-gap); }
-.token-calculator-container > .xa-module-header { margin: 24px 24px var(--xa-card-gap); }
+.xa-module-header.illustrated {
+  min-height: 120px;
+  padding: 20px;
+  gap: 20px;
+  border-radius: 16px;
+  background: white;
+}
+.xa-module-header.illustrated .xa-module-art { order: -1; border-radius: 16px; }
+.xa-module-header[data-module="apiKeyManage"] { min-height: 128px; padding: 24px; }
+.xa-module-header[data-module="apiKeyManage"] .xa-module-title { font-weight: 500; }
+.xa-module-header.illustrated .xa-module-title { font-size: 22px; }
+.xa-module-header.illustrated .xa-module-description { font-size: 14px; line-height: 22px; margin-top: 8px; color: #303442; }
 
 @media (max-width: 900px) {
   .xa-module-header { flex-wrap: wrap; min-height: 84px; padding: 10px 16px; }

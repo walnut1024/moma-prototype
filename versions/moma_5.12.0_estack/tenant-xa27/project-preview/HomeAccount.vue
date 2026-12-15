@@ -1,7 +1,8 @@
 <template>
   <section class="home-account" :aria-label="project ? '项目费用、用量与套餐' : '账户费用、用量与订阅'">
     <div class="welcome-banner">
-      <h1>{{ $t('welcome.greeting') }} <span class="highlight">{{ $t('welcome.workbench') }}</span></h1>
+      <h1 v-if="project">{{ $t('nav.modelData') }}</h1>
+      <h1 v-else>{{ $t('welcome.greeting') }} <span class="highlight">{{ $t('welcome.workbench') }}</span></h1>
       <HomeToolbar v-if="!project">
         <template #balance>
           <div class="account-balance" :class="{ 'balance-low': accountBalance < 100 }">
@@ -193,6 +194,7 @@ import store from '@/store'
 import { useAppConfig } from '@/utils/appConfig'
 import { pageUrl } from '@moma/shared'
 import Echart from '@/views/console/components/Echarts'
+import { lineSeries } from '@prototype/line-series.mjs'
 import ModelTrendPicker from '@/views/console/components/ModelTrendPicker.vue'
 import ProjectBudgetStatus from './ProjectBudgetStatus.vue'
 import { rankModelTrendSeries, selectModelTrendSeries } from '@/utils/modelTrendSelection'
@@ -481,7 +483,7 @@ const chartOptions = (points, name, field, color, valueFormatter) => ({
     splitLine: { lineStyle: { color: '#e1e5ee', type: 'dashed' } }
   },
   series: [{
-    name, type: 'line', data: points.map(point => point[field]), symbol: 'circle', symbolSize: 5, smooth: 0.2, smoothMonotone: 'x',
+    ...lineSeries, name, data: points.map(point => point[field]),
     lineStyle: { width: 2, color }, itemStyle: { color }, areaStyle: { opacity: 0.08, color }
   }]
 })

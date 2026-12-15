@@ -2,9 +2,9 @@ import { modelServiceDisplayId } from '../model-identities.mjs';
 import { displayPresetDescription } from '../display-copy.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Typography } from './xa24/HaloUI.jsx';
+import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { TagInput, Upload } from './xa24/HaloUI.jsx';
-import { IconSearch, IconUpload } from './xa24/HaloIcons.jsx';
+import { IconUpload } from './xa24/HaloIcons.jsx';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { AdminSideSheet } from './AdminOverlay';
@@ -211,19 +211,32 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
 
   const listing = status === 'formal' || status === 'gray';
   const savedLinks = new Set(row.card.linked);
+  const selectedLinks = new Set(linked);
   const serviceById = new Map(services.map(service => [service.id, service]));
   const linkedRows = linked.filter(id => savedLinks.has(id)).map(id => serviceById.get(id) || { id });
+  const query = search.trim().toLowerCase();
   const candidates = marketCardLinkableServices(services, linked, row.card.linked)
-    .filter(service => !(savedLinks.has(service.id) && linked.includes(service.id)));
-  const matches = service => [service.serviceName, service.name, service.callId, service.id].join(' ')
-    .toLowerCase().includes(search.trim().toLowerCase());
+    .filter(service => !(savedLinks.has(service.id) && selectedLinks.has(service.id)))
+    .filter(service => [service.serviceName, service.name, service.callId, service.id].join(' ').toLowerCase().includes(query));
+  const selectedCount = candidates.filter(service => selectedLinks.has(service.id)).length;
+  const selectAllLabel = translateLabel('全选当前搜索结果中的模型服务', 'Select all matching model services');
   const showing = service => row.card.status === 'listed' && row.card.shown.includes(service.id) && serviceById.has(service.id);
-  const changeLink = id => { setLinked(current => toggle(current, id)); ops.dirty(true); };
-  const callIdColumn = { title: '模型 ID', render: (_, service) => <CopyId value={service.callId} label="模型 ID" copyAtStart ellipsis/> };
+  const linksChanged = ids => ids.length !== savedLinks.size || ids.some(id => !savedLinks.has(id));
+  const changeLinks = (rows, checked) => {
+    const next = new Set(linked);
+    for (const { id } of rows) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    const ids = [...next];
+    setLinked(ids);
+    ops.dirty(linksChanged(ids));
+  };
+  const callIdColumn = { title: '模型 ID', width: 260, render: (_, service) => <CopyId value={service.callId} label="模型 ID" copyAtStart ellipsis/> };
   const stateColumn = { title: '服务状态', width: 100, render: (_, service) =>
     service.callId ? <AdminStatus value={service.started ? '服务中' : '已停服'}/> : '不可用' };
   const serviceColumns = [
-    { title: '模型服务名称 / ID', render: (_, service) => <div className="market-link-service-identity">
+    { title: '模型服务名称 / ID', width: 320, render: (_, service) => <div className="market-link-service-identity">
       {service.serviceName && <Typography.Text ellipsis={{ showTooltip: true }}>{service.serviceName}</Typography.Text>}
       <CopyId value={modelServiceDisplayId(service.id)} label="模型服务 ID" copyAtStart ellipsis/>
     </div> },
@@ -235,36 +248,44 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
     ...row.card, content: row.card.content || { name: row.name, description: row.description }, shown,
     scope: status === 'gray' ? scope : { type: 'all' },
   }, services);
-  const linkChanged = linked.length !== row.card.linked.length || linked.some(id => !row.card.linked.includes(id));
   return <Modal wide centered={!linking} drawer={linking} className={linking ? 'market-link-dialog' : ''} title={linking ? '关联模型服务' : '设置可见性'}
     description={row.name} onClose={cancel}
-    footer={linking ? footer('保存关联', () => save('marketCardLink', { serviceIds: linked }), !linkChanged)
+    footer={linking ? footer('保存关联', () => save('marketCardLink', { serviceIds: linked }), !linksChanged(linked))
       : footer('保存可见性', () => save('marketCardSetStatus', {
         listing_stage: status, ...(listing && { serviceIds: shown }), ...(status === 'gray' && { scope }),
       }), !Object.hasOwn(marketCardStatuses, status) || issues.length > 0, status === 'withdrawn')}>
     {linking && <>
       <section aria-label={translateLabel("已关联模型服务")}>
-        <Typography.Title heading={6}>已关联模型服务（{linkedRows.length}）</Typography.Title>
+        <Typography.Title heading={6}>{translateLabel('已关联模型服务（{count}）', 'Linked Model Services ({count})').replace('{count}', linkedRows.length)}</Typography.Title>
         <Table rowKey="id" dataSource={linkedRows} pagination={false} scroll={{ x: 'max(100%, 600px)' }}
           empty="还没有关联模型服务" columns={[...serviceColumns, {
             title: '操作', width: 88, fixed: 'right', render: (_, service) => showing(service)
               ? <Typography.Text type="tertiary">{translateLabel("展示中")}</Typography.Text>
               : <Button theme="borderless" size="small" type="danger" disabled={unavailable}
-                aria-label={`移除 ${service.callId || service.id}`} onClick={() => changeLink(service.id)}>{translateLabel("移除")}</Button>,
+                aria-label={`${translateLabel('移除')} ${service.callId || service.id}`} onClick={() => changeLinks([service], false)}>{translateLabel("移除")}</Button>,
           }]}/>
-        {linkedRows.some(showing) && <Typography.Text type="tertiary">展示中的服务需先在「设置可见性」中取消展示，再移除关联。</Typography.Text>}
+        {linkedRows.some(showing) && <Typography.Text type="tertiary">
+          {translateLabel('展示中的服务需先在「设置可见性」中取消展示，再移除关联。', 'Hide displayed services in Visibility before unlinking them.')}
+        </Typography.Text>}
       </section>
       <section aria-label={translateLabel("可关联的模型服务")}>
         <Typography.Title heading={6}>{translateLabel("可关联的模型服务")}</Typography.Title>
-        <Input showClear prefix={<IconSearch aria-hidden="true"/>} aria-label="搜索可关联模型服务" value={search}
-          placeholder="搜索服务名称、模型 ID 或模型服务 ID" onChange={setSearch}/>
+        <Input showClear icon="search" aria-label={translateLabel('搜索可关联模型服务', 'Search available model services')} value={search}
+          placeholder={translateLabel('搜索服务名称、模型 ID 或模型服务 ID', 'Search by service name, model ID, or service ID')} onChange={setSearch}/>
         <Typography.Text type="tertiary">{translateLabel("请确认所选服务与卡片展示的是同一款模型。")}</Typography.Text>
-        <Table rowKey="id" dataSource={candidates.filter(matches)} pagination={false} scroll={{ x: 'max(100%, 600px)' }}
+        <Table rowKey="id" dataSource={candidates} pagination={false} scroll={{ x: 'max(100%, 600px)' }}
           empty={search.trim() ? '没有匹配的模型服务' : '暂无可关联的模型服务'}
-          columns={[{ title: '选择', width: 64, render: (_, service) => <Checkbox aria-label={`选择 ${service.callId}`}
-            checked={linked.includes(service.id)} disabled={unavailable}
-            onChange={() => changeLink(service.id)}/> }, ...serviceColumns]}/>
-        {linked.length > linkedRows.length && <Typography.Text type="tertiary">已选 {linked.length - linkedRows.length} 个待添加服务</Typography.Text>}
+          columns={[{ title: <>
+            <span className="sr-only" id={formId + '-all-services'}>{selectAllLabel}</span>
+            <Tooltip content={selectAllLabel}><Checkbox aria-labelledby={formId + '-all-services'} checked={candidates.length > 0 && selectedCount === candidates.length}
+              indeterminate={selectedCount > 0 && selectedCount < candidates.length} disabled={unavailable || !candidates.length}
+              onChange={event => changeLinks(candidates, event.target.checked)}/></Tooltip>
+          </>, width: 64, render: (_, service) => <Checkbox aria-label={`${translateLabel('选择')} ${service.callId}`}
+            checked={selectedLinks.has(service.id)} disabled={unavailable}
+            onChange={event => changeLinks([service], event.target.checked)}/> }, ...serviceColumns]}/>
+        {linked.length > linkedRows.length && <Typography.Text type="tertiary" role="status">
+          {translateLabel('已选 {count} 个待添加服务', '{count} services selected to add').replace('{count}', linked.length - linkedRows.length)}
+        </Typography.Text>}
       </section>
     </>}
     {!linking && <Field label="可见性" required><Select style={{ width: '100%' }} optionList={options(marketCardStatuses)}

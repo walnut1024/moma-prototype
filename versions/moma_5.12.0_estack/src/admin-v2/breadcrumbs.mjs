@@ -42,7 +42,7 @@ export function adminBreadcrumbs(active, params, names = {}) {
     if (Object.hasOwn(label, view)) add(label[view]);
   } else if (active === 'listing-new' && params.has('service')) {
     add(page.label, href(active, {}, ['service', 'tab']));
-    add('服务详情');
+    add(names.service || '服务详情');
   } else if (active === 'model-templates') {
     add('基础资料', '#/admin-2/model-templates');
     const label = view === 'classification' ? CLASSIFICATION_KINDS[classificationKind(params)] : page.label;

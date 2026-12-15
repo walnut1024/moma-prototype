@@ -72,6 +72,8 @@ test('HTTP/D1 derives new connection endpoints and enforces separate upstream ke
   assert.deepEqual(afterRejection.endpoints, state.endpoints);
 
   const cases = [
+    [{modelProtocol:'openai-embeddings'}, 'D1 向量连接', '/embeddings'],
+    [{modelProtocol:'rerank'}, 'D1 重排序连接', '/rerank'],
     [{modelProtocol:'openai-responses'}, 'D1 自动端点', '/responses'],
     [{modelProtocol:'dashscope-video', endpointPath:defaultVideoPath}, 'D1 正确端点', defaultVideoPath],
     [{channelSourceType:undefined, modelProtocol:'dashscope-video', endpointPath:alternatePath}, 'D1 旧入口自定义端点', alternatePath],
@@ -87,6 +89,33 @@ test('HTTP/D1 derives new connection endpoints and enforces separate upstream ke
     assert.equal(stored.base_url, modern.baseUrl.slice(0, -1));
     assert.equal(JSON.parse(stored.record_json).endpointPath, path);
   }
+
+  await t.test('retrieval protocols discover and test only their own model task under the configured URL prefix', async () => {
+    const simulate = (path, data) => request('/simulation/' + path, {operationId:crypto.randomUUID(), ...data});
+    for (const [modelProtocol, type, endpointPath] of [
+      ['openai-embeddings', 'embedding', '/embeddings'], ['rerank', 'rerank', '/rerank'],
+    ]) {
+      const endpoint = state.endpoints.find(row => row.modelProtocol === modelProtocol && row.baseUrl === modern.baseUrl.slice(0, -1));
+      const created = await simulate('channels', {
+        providerId:endpoint.providerId, name:endpoint.name, interfaceType:endpoint.interfaceType, baseUrl:endpoint.baseUrl,
+        modelProtocol, endpointPath:endpoint.endpointPath, clientChannelId:endpoint.id, credentialId:crypto.randomUUID(),
+      });
+      assert.equal(created.status, 200, await created.clone().text());
+      const channelId = (await created.json()).result.id;
+      const response = await simulate('discover', {channelId});
+      assert.equal(response.status, 200);
+      const {result} = await response.json();
+      assert.deepEqual(result.request, {method:'GET', url:modern.baseUrl + 'models'});
+      assert.ok(result.models.length && result.models.every(model => model.type === type));
+      const model = {id:crypto.randomUUID(), upstreamModelId:result.models[0].id, type};
+      const rejected = await simulate('tests', {channelId, models:[{...model, type:type === 'rerank' ? 'embedding' : 'rerank'}]});
+      assert.equal(rejected.status, 422);
+      const tested = await simulate('tests', {channelId, models:[model]});
+      assert.equal(tested.status, 200);
+      assert.deepEqual((await tested.json()).result.items[0].request, {method:'POST', url:endpoint.baseUrl + endpointPath});
+    }
+    state = await read();
+  });
 
   await t.test('manual directory creation rejects built-in inference and retains legacy connection authentication', async () => {
     const profile = {name:'D1 自有推理服务商', code:'d1-self-hosted', sourceType:'selfHosted'};

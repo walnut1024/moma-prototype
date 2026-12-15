@@ -117,6 +117,25 @@ export function marketCardLinkableServices(services, linked, saved = []) {
   return services.filter(row => !row.controlledOfferId && !aliases.has(row.id) && (row.inServiceList || saved.includes(row.id)));
 }
 
+export function marketCardExampleIds(modelData, cardId) {
+  const defaults = modelData?.marketCallExampleTemplateIds;
+  if (!defaults || !Object.hasOwn(defaults, cardId)) return [];
+  return [defaults[cardId], ...(modelData.marketAdditionalCallExampleTemplateIds?.[cardId] || [])];
+}
+
+export function validateMarketCardExamples(data) {
+  const { templateIds, templateLanguages = {} } = data;
+  if (!data.card_id || Object.keys(data).some(key => !['card_id', 'templateIds', 'templateLanguages', 'expectedRevision'].includes(key)) ||
+    !Array.isArray(templateIds) || templateIds.some(id => typeof id !== 'string' || !id.trim()) ||
+    new Set(templateIds).size !== templateIds.length) throw Error('请选择有效且不重复的 API 调用示例');
+  if (!templateLanguages || typeof templateLanguages !== 'object' || Array.isArray(templateLanguages) ||
+    Object.entries(templateLanguages).some(([id, languages]) => !templateIds.includes(id) ||
+      !Array.isArray(languages) || !languages.length || new Set(languages).size !== languages.length ||
+      languages.some(language => typeof language !== 'string' || !language.trim()))) {
+    throw Error('请为已关联的示例选择有效且不重复的语言');
+  }
+}
+
 export function marketCardIndex(state, orderedModels) {
   const cards = state.modelData?.marketCards || {};
   const saved = new Map(Object.entries(cards).map(([cardId, card]) =>
@@ -136,8 +155,9 @@ export function marketCardIndex(state, orderedModels) {
     const modelId = card ? marketCardModelId(cardId, card) : key;
     const serviceModel = services.get(modelId), material = materials.get(modelId);
     const model = serviceModel || material;
-    const callExampleTemplateId = state.modelData?.marketCallExampleTemplateIds?.[cardId];
-    const example = callExampleTemplateId ? { callExampleTemplateId } : {};
+    const callExampleTemplateIds = marketCardExampleIds(state.modelData, cardId);
+    const callExampleLanguages = state.modelData?.marketCallExampleLanguages?.[cardId];
+    const example = callExampleTemplateIds.length ? { callExampleTemplateIds, ...(callExampleLanguages && { callExampleLanguages }) } : {};
     if (card) return [{ ...(model || { id: cardId }), ...card.content, ...example, card, cardId, modelId, legacy: false }];
     if (!model) return [];
     const linked = legacyCardServices(state, modelId, references);
@@ -228,10 +248,10 @@ export function marketCardTransaction(state, action, orderedModels) {
   }
   const cardId = existing?.cardId || resourceId('model-card');
   if (operation === 'marketCardLinkExample') {
-    const { templateId } = data;
-    if (templateId !== null && (typeof templateId !== 'string' || !templateId)) throw Error('请选择有效的 API 调用示例');
+    validateMarketCardExamples(data);
+    const { templateIds, templateLanguages } = data;
     return { type: 'batch', label: '保存模型卡片调用示例', objectId: cardId, changes: [],
-      marketCard: { cardId, modelId: existing.modelId, name: existing.name, templateId } };
+      marketCard: { cardId, modelId: existing.modelId, name: existing.name, templateIds, templateLanguages } };
   }
   let card = existing ? {
     ...existing.card, content: existing.card.content || {

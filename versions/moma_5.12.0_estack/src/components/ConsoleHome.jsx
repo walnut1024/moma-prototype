@@ -61,7 +61,7 @@ export default function ConsoleHome({ tenant, personal, internal, models, onOpen
         {billing && weeklyCurrencies.length !== 1
           ? <p className="console-home-empty">{weeklyCurrencies.length ? '多币种费用详情见账单' : '暂无费用记录'}</p>
           : <TimeSeriesChart height={TREND_HEIGHT} type="area" overview compact showData={false}
-            labels={labels} series={[{label:billing ? '调用费用' : '请求量',color:'#644ee9',values:trendValues,showPoints:true}]}
+            labels={labels} series={[{label:billing ? '调用费用' : '请求量',color:'#644ee9',values:trendValues}]}
             unit={billing ? currency : '次'} label={trendLabel} />}
       </Card>
       <Card className="console-home-card" bordered={false}
@@ -74,7 +74,7 @@ export default function ConsoleHome({ tenant, personal, internal, models, onOpen
         <span className="console-home-trend-label">Token 用量趋势</span>
         {weekly.summary.tokens === null ? <p className="console-home-empty">暂无 Token 用量</p>
           : <TimeSeriesChart height={TREND_HEIGHT} type="area" overview compact showData={false}
-            labels={labels} series={[{label:'Token 用量',color:'#1a6aff',values:weekly.buckets.map(row=>row.totals.tokens ?? (row.totals.requests ? null : 0)),showPoints:true}]}
+            labels={labels} series={[{label:'Token 用量',color:'#1a6aff',values:weekly.buckets.map(row=>row.totals.tokens ?? (row.totals.requests ? null : 0))}]}
             unit="Token" label="近 7 天 Token 用量" />}
       </Card>
     </div>

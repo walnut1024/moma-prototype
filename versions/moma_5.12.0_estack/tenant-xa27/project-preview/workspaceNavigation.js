@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { t } from '@/i18n'
+import { isTenantMarketplaceRoute } from '@prototype/tenant-xa27-navigation.mjs'
 import { accessibleProjects, ownsBusinessKey, projectRole } from './demo'
 import { currentWorkspace as fetchWorkspace, marketRequest } from '../tenant-preview/live.js'
 import { workspaceSnapshot } from './live-data.mjs'
@@ -331,6 +332,11 @@ export function registerWorkspaceRoutes(router) {
   })
   setActivityProjectScope(projectScopeRoute(router.currentRoute.value))
   router.beforeEach((to, from) => {
+    if (to.name === 'modelRanking') {
+      const { scope, workspaceId, projectId, project, ...query } = to.query
+      if (scope === 'space' && workspaceId === undefined && projectId === undefined && project === undefined) return
+      return { path: to.path, query: { ...query, scope: 'space' }, hash: to.hash }
+    }
     if ((to.matched.some(record => record.name === 'orderManage' || record.name === 'order') || to.name === 'workspaceOrder') &&
       !canPlaceOrder.value) return { name: 'welcome' }
     if (to.name === 'workspaceOrder') {
@@ -347,6 +353,9 @@ export function registerWorkspaceRoutes(router) {
         return { path: to.path, query, hash: to.hash }
       }
       return
+    }
+    if (isTenantMarketplaceRoute(to.name) && currentWorkspace.value && to.query.scope !== 'project') {
+      return { path:to.path, query:{...to.query, scope:'project', workspaceId:currentWorkspace.value.id}, hash:to.hash }
     }
     const scopeProject = to.query.scope === 'project' ? to.query.workspaceId : null
     if (scopeProject && !availableWorkspaces.value.some(project => project.id === scopeProject && project.status === '正常')) return { name: 'welcome' }

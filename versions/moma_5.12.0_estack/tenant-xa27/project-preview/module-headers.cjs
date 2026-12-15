@@ -39,11 +39,6 @@ function moduleHeaderSource(relative, readSource, insert) {
         '',
         ''
       ].join('\n'), relative)
-    case 'src/views/console/tokenCalculator/index.vue':
-      return replaceSection(addHeaderComponent(readSource(), insert), '    <div class="token-calculator-header xa-surface">', '    <div class="token-calculator-content">', [
-        '    <PreviewModuleHeader page="tokenCalculator" :description="$t(\'tokenCalculator.subtitle\')" />',
-        ''
-      ].join('\n'), relative)
     default:
       return undefined
   }

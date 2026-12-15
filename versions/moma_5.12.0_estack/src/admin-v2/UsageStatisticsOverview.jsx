@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Chart } from '../components/AnalyticsCharts';
+import { lineSeries } from '../line-series.mjs';
 import { dayOf } from './analytics';
 import { Card, Button } from './xa24/HaloUI.jsx';
 import Xa28ChartIcon from './Xa28ChartIcon';
@@ -69,8 +70,7 @@ function UsageTrendChart({ title, unit, labels, values, name, domain }) {
       splitLine: { lineStyle: { type: 'dashed', color: trendAxisColor } },
     },
     series: [{
-      name, type: 'line', data: values, smooth: .25, showSymbol: values.filter(Number.isFinite).length === 1,
-      symbol: 'circle', symbolSize: 6, lineStyle: { width: 2 },
+      ...lineSeries, name, data: values, lineStyle: { width: 2 },
       areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
         colorStops: [{ offset: 0, color: '#4787ff29' }, { offset: 1, color: '#4787ff00' }] } },
     }],

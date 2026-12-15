@@ -16,7 +16,7 @@ import useUser from '@/store/modules/user'
 import PreviewHeader from '@workspace/PreviewHeader.vue'
 import { initializeWorkspace, registerWorkspaceRoutes } from '@workspace/workspaceNavigation'
 import '@workspace/sidebarLocale'
-import { isTenantMarketplaceRoute } from '@prototype/tenant-xa27-navigation.mjs'
+import { isTenantGlobalBrowseRoute } from '@prototype/tenant-xa27-navigation.mjs'
 import { loadTenant, loginLocation, tenantBase, MARKET_CHANGE } from './live.js'
 
 // HaloE 3.5 forwards $attrs to Input already. Its extra v-on binding
@@ -31,7 +31,7 @@ ESelect.components.SearchBar = {
 
 export async function mountTenant(config, brand) {
   const initialRoute = router.resolve(window.location.hash.slice(1) || '/')
-  const initial = await loadTenant({ allowGuest: isTenantMarketplaceRoute(initialRoute.name) })
+  const initial = await loadTenant({ allowGuest: isTenantGlobalBrowseRoute(initialRoute.name) })
   const app = createApp({
     setup: () => () => h('div', { class: 'xa-tenant-shell' }, [h(PreviewHeader, { brand }), h(RouterView)])
   })
@@ -59,7 +59,7 @@ export async function mountTenant(config, brand) {
     window.addEventListener(MARKET_CHANGE, () => void loadTenant().then(refresh).catch(console.error))
   } else {
     router.beforeEach(to => {
-      if (isTenantMarketplaceRoute(to.name)) return
+      if (isTenantGlobalBrowseRoute(to.name)) return
       window.location.assign(loginLocation(tenantBase + '#' + to.fullPath))
       return false
     })

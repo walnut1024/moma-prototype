@@ -265,7 +265,7 @@ function OverviewDetails({ state, now, workbenchName, shortcuts, onNavigate }) {
               ...data.supplyTypes.flatMap(([, label, color], index) =>
                 index !== 2 || data.months.some(row => row.supply[index] > 0)
                   ? [{ label, color, values: data.months.map(row => row.supply[index]) }] : []),
-              { label: '单日峰值（右轴）', color: '#6262bd', values: data.months.map(row => row.peak), rightAxis: true, showPoints: true },
+              { label: '单日峰值（右轴）', color: '#6262bd', values: data.months.map(row => row.peak), rightAxis: true },
             ]}/>
         </OverviewPlot>
       </div>
@@ -280,7 +280,7 @@ function OverviewDetails({ state, now, workbenchName, shortcuts, onNavigate }) {
         <OverviewChart component={TrendChart} label="每日 Token 用量" labels={data.daily.map(row => row.date.slice(5))}
           compact legendAtTop showData={false} type="area" unit="Token" height={262}
           series={[
-            { label: '每日 Token', color: '#256be3', values: data.daily.map(row => row.total), showPoints: true },
+            { label: '每日 Token', color: '#256be3', values: data.daily.map(row => row.total) },
             { label: '近 30 天均值', color: '#7d92b4', values: data.daily.map(() => data.mean), dashed: true },
           ]}/>
       </OverviewPlot>

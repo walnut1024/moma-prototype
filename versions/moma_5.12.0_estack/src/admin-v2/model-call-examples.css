@@ -174,8 +174,27 @@ button.call-example-template-row[aria-current="true"] {
 
 .call-example-snippets {
   display: grid;
+  align-content: start;
   gap: 8px;
   min-width: 0;
+}
+
+.call-example-current,
+.call-example-delete {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 32px;
+}
+
+.call-example-library .call-example-current h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-example-delete {
+  margin-inline-start: auto;
 }
 
 .call-example-snippet {

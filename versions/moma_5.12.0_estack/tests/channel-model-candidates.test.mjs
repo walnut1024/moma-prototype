@@ -65,6 +65,7 @@ test('manual addition matches both a relative task path and a complete saved API
   for (const [type, protocol, url, endpoint] of [
     ['text', chat, address, { interfaceType: 'openai', baseUrl: 'https://same.example', endpointPath: '/v1/chat/completions' }],
     ['embedding', 'OpenAI Embeddings', 'https://same.example/v1/embeddings', { interfaceType: 'custom', baseUrl: 'https://same.example/v1/embeddings' }],
+    ['rerank', 'Rerank', 'https://same.example/v1/rerank', { interfaceType: 'custom', baseUrl: 'https://same.example/v1/rerank' }],
   ]) {
     const id = type + '-offer', upstream = 'vendor/' + type;
     const provider = { id: 'provider', catalogModelIds: [id], catalogModels: [offer(id, [binding(upstream, url, protocol)])] };
@@ -75,6 +76,8 @@ test('manual addition matches both a relative task path and a complete saved API
     assert.deepEqual(candidates().map(row => row.upstreamModelId), [upstream], protocol);
     const field = endpoint.endpointPath ? 'endpointPath' : 'baseUrl';
     assert.deepEqual(candidates({ [field]: endpoint[field].replace('/v1/', '/v2/') }), [], protocol);
+    modelTemplates[0].type = type === 'embedding' ? 'rerank' : 'embedding';
+    assert.deepEqual(candidates(), [], protocol);
   }
 });
 

@@ -1,6 +1,29 @@
 import { dayOf } from './analytics.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+const personal = { id: 'demo-personal-free', name: '个人版-Free', accountType: 'individual', entitlement: 100_000_000, validDays: 30 };
+const team = { id: 'demo-team-free', name: '团队版-Free', accountType: 'enterprise', entitlement: 500_000_000, validDays: 30 };
+const opc = { id: 'demo-opc-zero', name: 'OPC 0元卡', accountType: 'individual', entitlement: 20_000_000, validDays: 7 };
+export const packageSamples = [personal, team, opc];
+
+const canShowClaimSamples = state => !state.storageError && !state.loading && !state.error && !state.loadError &&
+  (state.packageOrders ?? []).length === 0;
+
+export function canShowPackageSamples(state) {
+  return canShowClaimSamples(state) && (state.tokenPackages ?? []).length === 0;
+}
+
+export function packageReportSource(state, params, now) {
+  const packageId = params.get('package');
+  const sampleId = params.get('sample');
+  const sample = packageId === null && sampleId && canShowPackageSamples(state)
+    ? packageSamples.find(row => row.id === sampleId) : null;
+  const demo = Boolean(sample) || (packageId === null && sampleId === null && canShowClaimSamples(state));
+  const { orders, prices } = demo ? packageClaimDemo(now) : { orders: state.packageOrders ?? [], prices: [] };
+  const filterId = sample?.id ?? packageId;
+  return { demo, sample, prices, orders: filterId ? orders.filter(row => row.packageId === filterId) : orders };
+}
+
 const prices = [
   { model: 'DeepSeek V3.2', provider: '移动云', inputRate: 2, outputRate: 3 },
   { model: 'GLM-4.7', provider: '智谱 AI', inputRate: 2, outputRate: 8 },
@@ -28,11 +51,7 @@ export function packageClaimDemo(now = Date.now()) {
     Array.from({ length: count }, (_, index) => {
       const sample = daysAgo * accounts.length + index;
       const account = accounts[(sample + daysAgo * 5) % accounts.length];
-      const team = account.accountType === 'enterprise';
-      const opc = daysAgo > 0 && !team && sample % 3 === 2;
-      const packageId = team ? 'demo-team-free' : opc ? 'demo-opc-zero' : 'demo-personal-free';
-      const tier = team ? '团队版-Free' : opc ? 'OPC 0元卡' : '个人版-Free';
-      const entitlement = team ? 500_000_000 : opc ? 20_000_000 : 100_000_000;
+      const plan = account.accountType === 'enterprise' ? team : daysAgo > 0 && sample % 3 === 2 ? opc : personal;
       const duration = daysAgo === 0 ? now - today : DAY;
       const acquired = today - daysAgo * DAY + Math.floor(duration * (index + 1) / (count + 1));
       const models = [prices[sample % prices.length], prices[(sample + 1) % prices.length]];
@@ -45,8 +64,8 @@ export function packageClaimDemo(now = Date.now()) {
         const { inputRate, outputRate } = models[position];
         return sum + (entry.inputTokens * inputRate + entry.outputTokens * outputRate) / 1_000_000;
       }, 0);
-      return { ...account, id: `demo-claim-${sample + 1001}`, packageId, tier, entitlement, used, cost, usage,
-        createdAt: new Date(acquired).toISOString(), expiresAt: new Date(acquired + (opc ? 7 : 30) * DAY).toISOString(),
+      return { ...account, id: `demo-claim-${sample + 1001}`, packageId: plan.id, tier: plan.name, entitlement: plan.entitlement, used, cost, usage,
+        createdAt: new Date(acquired).toISOString(), expiresAt: new Date(acquired + plan.validDays * DAY).toISOString(),
         status: sample % 17 === 7 ? '已冻结' : sample % 19 === 8 ? '已取消' : '生效中' };
     }));
   return { orders, prices };

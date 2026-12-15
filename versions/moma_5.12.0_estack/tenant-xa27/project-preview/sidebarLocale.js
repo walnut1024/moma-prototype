@@ -26,7 +26,7 @@ const messages = {
     globalRanking: '全局排行',
     keys: 'API Key 管理',
     ranking: '模型排行',
-    calculator: 'Token 计算器',
+    calculator: 'Token计算器',
     console: '租户控制台',
     switchLanguage: '切换成 English',
     collapse: '收起左侧导航',

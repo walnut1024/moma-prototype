@@ -80,13 +80,15 @@
             justify="space-between"
           >
             <e-col span="23">
-              <e-slider
-                size="small"
-                v-model="formItem.temperature"
+              <input
+                type="range"
+                class="parameter-slider"
+                aria-label="temperature"
+                v-model.number="formItem.temperature"
                 :max="2"
                 :min="0.001"
                 :step="0.001"
-                tooltip-class="params-slider-tooltip"
+                :style="{ '--progress': (formItem.temperature / 2) * 100 + '%' }"
               />
             </e-col>
             <e-col
@@ -132,13 +134,15 @@
             justify="space-between"
           >
             <e-col span="23">
-              <e-slider
-                size="small"
-                v-model="formItem.top_p"
+              <input
+                type="range"
+                class="parameter-slider"
+                aria-label="top_p"
+                v-model.number="formItem.top_p"
                 :max="1"
                 :min="0.001"
                 :step="0.001"
-                tooltip-class="params-slider-tooltip"
+                :style="{ '--progress': (formItem.top_p / 1) * 100 + '%' }"
               />
             </e-col>
             <e-col
@@ -156,7 +160,7 @@
           </e-row>
         </div>
       </e-formItem>
-      <e-formItem prop="max_tokens"
+      <e-formItem v-if="maxTokensUplimit" prop="max_tokens"
         ><template #label>
           max_tokens
           <e-tooltip
@@ -177,13 +181,15 @@
             justify="space-between"
           >
             <e-col span="23">
-              <e-slider
-                size="small"
-                v-model="formItem.max_tokens"
+              <input
+                type="range"
+                class="parameter-slider"
+                aria-label="max_tokens"
+                v-model.number="formItem.max_tokens"
                 :step="1"
                 :min="1"
                 :max="maxTokensUplimit"
-                tooltip-class="params-slider-tooltip"
+                :style="{ '--progress': (formItem.max_tokens / maxTokensUplimit) * 100 + '%' }"
               />
             </e-col>
             <e-col
@@ -367,7 +373,8 @@ const fillPrompt = () => {
 const escapeCodeString = value => JSON.stringify(String(value || '')).slice(1, -1)
 const code = computed(() => {
   const templates = { Python: pythonParamCode, Java: javaParamCode, Golang: goParamCode }
-  return (templates[currentType.value] || '')
+  const template = templates[currentType.value] || ''
+  return (props.maxTokensUplimit ? template : template.replace(/^.*formitem\.max_tokens.*\n?/gm, ''))
     .replace(/formitem\.max_tokens/g, () => String(formItem.max_tokens))
     .replace(/formitem\.temperature/g, () => String(formItem.temperature))
     .replace(/formitem\.top_p/g, () => String(formItem.top_p))
@@ -581,8 +588,26 @@ ul {
   color: rgb(125, 126, 135);
   font-size: 14px;
 }
-:deep(.haloe-slider-wrap) {
+.parameter-slider {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
   margin: 0;
+  cursor: pointer;
+  background: linear-gradient(to right, #1a6aff var(--progress), #eff1f7 var(--progress)) center / 100% 6px no-repeat;
+
+  @mixin knob {
+    box-sizing: border-box;
+    border: 2px solid #1a6aff;
+    border-radius: 50%;
+    background: #fff;
+    width: 12px;
+    height: 12px;
+  }
+  &::-webkit-slider-thumb { appearance: none; @include knob; }
+  &::-moz-range-thumb { @include knob; }
+  &:focus-visible { outline: 2px solid #1a6aff; outline-offset: 2px; }
 }
 :deep(.haloe-input-number .haloe-input-number-large) {
   width: 500px;
@@ -608,10 +633,6 @@ ul {
     }
   }
 }
-:deep(.el-slider) {
-  --el-slider-main-bg-color: #1a6aff;
-  --el-slider-button-size: 12px;
-}
 .api-url-wrapper {
   position: relative;
   display: flex;
@@ -628,11 +649,5 @@ ul {
   .api-url-value {
     word-break: break-all;
   }
-}
-</style>
-<style lang="scss">
-//  slider组件提示框z-index设置为9999，避免被其他元素遮挡
-.params-slider-tooltip {
-  z-index: 9999 !important;
 }
 </style>

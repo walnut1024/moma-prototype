@@ -1,4 +1,5 @@
 import { modelMaterial } from './model-library.js';
+import { marketCardExampleIds } from '../market-cards.mjs';
 
 const names = { models: '模型', modelTemplates: '模型资料', providers: '服务商', endpoints: '连接', modelSupplies: '上游模型关联', serviceRoutes: '模型路由', modelSalePrices: '模型刊例价', modelOnboardings: '接入任务' };
 export const MODEL_OPERATION_NAMES = {startSales:'开售',salesSettings:'保存销售设置',enableService:'启动服务',disableService:'停止服务',stopSales:'停售',servicePurpose:'变更服务用途',serviceRouteConfigure:'保存上游模型关联与路由',guidedRouteConfigure:'保存接入路由',configureServiceModelIdentity:'修改模型 ID', serviceMappingCreate:"关联上游模型", serviceMappingSave:"保存上游模型关联", serviceMappingValidate:"验证上游模型关联", serviceMappingApply:"应用上游模型关联", serviceMappingDiscard:"放弃关联上游模型变更", serviceMappingEnable:"启用关联上游模型", serviceMappingDisable:"停用关联上游模型", serviceMappingRemove:"移除关联上游模型", serviceProviderListing:'修改模型服务展示', serviceProviderServing:'修改模型服务技术状态', marketVisibility: '修改模型广场可见性', templateDraft: '保存资料草稿', templatePublish: '发布模型资料', templateDiscard: '放弃资料草稿', commercialDraft: '保存销售配置草稿', commercialPublish: '发布销售配置', commercialDiscard: '放弃售卖草稿', serviceMode: '设置服务模式', configureServiceIdentity: '保存模型 ID', configureServiceProvider: '配置服务商服务', associateServiceProvider: '关联服务商', removeServiceProvider: '移除关联上游模型', removeServiceChannel: '移除关联上游模型', associateServiceChannels: '关联上游模型', associateServiceChannelsBatch: '批量关联上游模型', serviceRouteDraft: '保存路由草稿', serviceRoutePublish: '发布路由', serviceRouteRollback: '回滚路由', serviceRouteStop: '停用路由', serviceRouteRestore:'恢复路由', serviceFailoverConfigure:'保存故障转移', recordPlatformPublication: '保存平台验证结果', publish: '开售', unlist: '停售' };
@@ -91,12 +92,16 @@ export function modelAuditChanges(state,action) {
     return values;
   }
   if (action.marketCard) {
-    const { cardId, card, name, linked, templateId } = action.marketCard;
-    if (templateId !== undefined) {
-      const before = state.modelData?.marketCallExampleTemplateIds?.[cardId] ?? null;
-      return before === templateId ? [] : [{ object: name, field: 'API 调用示例', before, after: templateId }];
+    const { cardId, card, name, linked, templateIds } = action.marketCard;
+    if (templateIds !== undefined || card === null) {
+      const changes = card === null ? [{ object: name, field: '关联服务', before: linked, after: [] }] : [];
+      const before = marketCardExampleIds(state.modelData, cardId), after = templateIds ?? [];
+      if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ object: name, field: 'API 调用示例', before, after });
+      const languages = state.modelData?.marketCallExampleLanguages?.[cardId] ?? {};
+      const selected = action.marketCard.templateLanguages ?? {};
+      if (JSON.stringify(languages) !== JSON.stringify(selected)) changes.push({ object: name, field: '示例语言', before: languages, after: selected });
+      return changes;
     }
-    if (card === null) return [{ object: name, field: '关联服务', before: linked, after: [] }];
     const before = state.modelData?.marketCards?.[cardId];
     const fields = { status: '可见性', linked: '关联服务', shown: '展示服务', scope: '可见范围' };
     return Object.entries(fields).filter(([key]) => JSON.stringify(before?.[key]) !== JSON.stringify(card[key]))

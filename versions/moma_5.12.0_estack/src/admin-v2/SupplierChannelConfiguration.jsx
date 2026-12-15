@@ -17,7 +17,8 @@ import SupplyModelPicker from './SupplyModelPicker';
 import SupplierPriceFields from './SupplierPriceFields';
 import { providerApiKeysDraft, maskProviderApiKey } from './provider-management';
 import { ONBOARDING_PROVIDER_PRESETS, resolveOnboardingProvider, resolveOnboardingModel, onboardingModelOptions, similarOnboardingProviders } from './onboarding-presets';
-import { CHANNEL_INTERFACES, prepareChannelInterface, prepareChannelAdapterOptions } from './channel-interface';
+import { CHANNEL_INTERFACES, prepareChannelInterface, prepareChannelAdapterOptions, retrievalTask } from './channel-interface';
+import { channelListType } from './channel-connection-directory';
 import { workbenchProtocolLabel } from './workbench-protocol.js';
 import { previewChannelModels, validateChannelRows } from './channel-onboarding';
 import SupplierChannelBatchTest from './SupplierChannelBatchTest';
@@ -52,6 +53,7 @@ export default function SupplierChannelConfiguration({ state, provider: initialP
   const [nameError, setNameError] = useState('');
   const creationId = useRef(crypto.randomUUID()), nameInput = useRef(null);
   const endpoint = state.endpoints.find(row => row.id === endpointId && !row.deletedAt);
+  const requiredTask = retrievalTask(endpoint?.modelProtocol);
   const providers = supplierDirectory(state).filter(row => !row.id.startsWith('service-review-provider-'));
   let provider, providerIssue = '';
   try { provider = resolveOnboardingProvider(state, endpoint ? { providerId: endpoint.providerId } : { providerId: value.providerId === 'unselected' ? '' : value.providerId, providerPresetId: value.providerPresetId, newProvider: value.newProvider }); if (value.newProvider) provider.id = 'new-provider:' + creationId.current; } catch (error) { providerIssue = error.message; }
@@ -73,7 +75,7 @@ export default function SupplierChannelConfiguration({ state, provider: initialP
   const changeRows = next => { setRows(next); setApprovedScope(false); dirty(); };
   const setRow = (id, patch) => changeRows(rows.map(row => row.id === id ? { ...row, ...patch } : row));
   const setNewProviderName = name => { setValue(current => { const previousName = current.newProvider?.name.trim(), oldDefault = previousName ? previousName.slice(0, 54) + '连接' : '新连接'; return { ...current, newProvider: { name }, name: !current.name || current.name === oldDefault ? name.trim() ? name.trim().slice(0, 54) + '连接' : '新连接' : current.name }; }); dirty(); };
-  const startNewModel = row => setRow(row.id, { libraryId: '', modelPresetId: '', newModel: { modelId: row.upstreamModelId.trim().toLowerCase(), name: row.upstreamModelId.trim(), type: 'text' }, source: 'manual', confirmed: true });
+  const startNewModel = row => setRow(row.id, { libraryId: '', modelPresetId: '', newModel: { modelId: row.upstreamModelId.trim().toLowerCase(), name: row.upstreamModelId.trim(), type: requiredTask || 'text' }, source: 'manual', confirmed: true });
   const selectModel = (row, id, next = state) => {
     const model = onboardingModelOptions(next).find(item => item.id === id) || libraryRecord(next, id);
     const sameModel = pickerValue(row) === id;
@@ -164,7 +166,7 @@ export default function SupplierChannelConfiguration({ state, provider: initialP
   const pageRows = rows.slice((currentPage - 1) * 10, currentPage * 10);
   const modelColumns = [
     { title: '选择', dataIndex: 'selected', width: 56, render: (_, row, index) => (rows.length > 1 || row.selected === false) ? <Checkbox aria-label={`选择模型行 ${(currentPage - 1) * 10 + index + 1}`} checked={row.selected !== false} disabled={saving || !ops.can} onChange={event => setRow(row.id, { selected: event.target.checked })}/> : null },
-    { title: '模型', dataIndex: 'model', render: (_, row, index) => <>{row.newModel ? <div className="supplier-inline-model"><Choice label={`第 ${(currentPage - 1) * 10 + index + 1} 行模型类型`} value={row.newModel.type} options={Object.entries(MODEL_TYPES)} disabled={saving || !ops.can} onChange={type => setRow(row.id, { newModel: { ...row.newModel, type }, scenarios: [] })}/><Button type="tertiary" theme="borderless" disabled={saving || !ops.can} onClick={() => setRow(row.id, { newModel: null })}>从基础资料选择</Button></div> : <SupplyModelPicker ops={ops} includePresets referenceModelIds={presetFor(provider)?.catalogModelIds} state={state} value={pickerValue(row)} disabled={saving || !ops.can} onCreateInline={() => startNewModel(row)} onChange={(id, next) => selectModel(row, id, next)}/>}
+    { title: '模型', dataIndex: 'model', render: (_, row, index) => <>{row.newModel ? <div className="supplier-inline-model"><Choice label={`第 ${(currentPage - 1) * 10 + index + 1} 行模型类型`} value={row.newModel.type} options={Object.entries(MODEL_TYPES)} disabled={Boolean(requiredTask) || saving || !ops.can} onChange={type => setRow(row.id, { newModel: { ...row.newModel, type }, scenarios: [] })}/><Button type="tertiary" theme="borderless" disabled={saving || !ops.can} onClick={() => setRow(row.id, { newModel: null })}>从基础资料选择</Button></div> : <SupplyModelPicker ops={ops} requiredTask={requiredTask} includePresets referenceModelIds={presetFor(provider)?.catalogModelIds} state={state} value={pickerValue(row)} disabled={saving || !ops.can} onCreateInline={() => startNewModel(row)} onChange={(id, next) => selectModel(row, id, next)}/>}
       <small>{row.newModel ? '新模型 · 资料待完善' : row.modelPresetId ? '内置目录' : row.source === 'reference' ? '基础资料' : row.source === 'upstream' ? '上游发现' : row.libraryId ? '基础资料' : '待选择'}</small>
       {(row.source === 'upstream' || row.source === 'reference' && !row.confirmed) && <Checkbox aria-label={`确认身份匹配：第 ${(currentPage - 1) * 10 + index + 1} 行`} checked={row.confirmed === true} disabled={saving || !ops.can} onChange={event => setRow(row.id, { confirmed: event.target.checked })}>确认身份匹配</Checkbox>}</> },
     { title: '上游模型 ID', dataIndex: 'upstreamModelId', render: (_, row, index) => <><Input aria-label={`第 ${(currentPage - 1) * 10 + index + 1} 行上游模型 ID`} placeholder={t("填写上游模型 ID")} value={row.upstreamModelId} maxLength={row.newModel ? 80 : 200} aria-invalid={Boolean(rowError(row.id))} disabled={saving || !ops.can} onChange={upstreamModelId => setRow(row.id, { upstreamModelId, ...(row.newModel ? { newModel: { ...row.newModel, modelId: upstreamModelId.trim().toLowerCase(), name: upstreamModelId.trim() } } : {}) })}/>{rowError(row.id) && <small role="alert" className="supplier-key-error">{rowError(row.id)}</small>}</> },
@@ -194,7 +196,10 @@ export default function SupplierChannelConfiguration({ state, provider: initialP
   return <><SupplierCreationDialog wide drawer={Boolean(initialEndpoint)} drawerSide={reference ? "right" : "left"} embedded={guided} title={guided ? guidedStep === 0 ? '选择模型' : '接通供应' : initialEndpoint ? '添加上游模型' : '新模型&连接'} description={discoveryDescription || '选择服务商和模型，填写连接信息，保存后测试并启用。'} cancel={cancel} cancelLabel={cancelLabel || (guided ? '退出接入' : '取消')} disabled={saving || !ops.can || directory && initialEndpoint && !approvedScope || (guidedStep===0 ? !rows.every(row=>Boolean(resolvedModel(row))) : !provider)} action={saving ? '保存中…' : guidedStep === 0 ? '下一步：接通供应' : guided ? endpoint ? '复用供应并继续' : '保存连接并进入测试' : initialEndpoint ? '确认接入' : '保存模型及连接'} submit={guidedStep === 0 ? nextStep : save} footer={guidedStep === 1 && <Button theme="light" onClick={() => setGuidedStep(0)}>上一步</Button>}>
     {!guided && !initialEndpoint && <div className="supplier-row-actions"><Steps className="supplier-onboarding-steps" current={0} aria-label="接入步骤"><Steps.Step title="配置接入"/><Steps.Step title="测试与启用"/></Steps></div>}
     {!guided && initialProvider && !initialEndpoint && <div className="supplier-onboarding-context"><span>{t("服务商")}</span><strong>{initialProvider.name}</strong></div>}
-    {initialEndpoint && endpoint && <div className="supplier-onboarding-context"><span>{reference ? t('服务地址') : '复用的服务地址'}</span><CopyId copyAtStart value={endpoint.baseUrl} label={reference ? t('服务地址') : '服务地址'}/></div>}
+    {initialEndpoint && endpoint && <div className="supplier-onboarding-context" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {requiredTask && <strong>{workbenchProtocolLabel(channelListType({ endpoint }))} · {endpoint.endpointPath}</strong>}
+      <span>{reference ? t('服务地址') : '复用的服务地址'}</span><CopyId copyAtStart value={endpoint.baseUrl} label={reference ? t('服务地址') : '服务地址'}/>
+    </div>}
     {modelFields}
     {!guided && !initialProvider && supplierField}
     {!guided && !initialEndpoint && <Typography.Title heading={5} component="h3">{t("连接")}</Typography.Title>}

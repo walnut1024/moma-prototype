@@ -34,7 +34,7 @@
         :collapsed="collapsed" :active="isActive('home')" @select="navigate('home')" />
       <TenantNavItem v-if="isEnterprise" :label="$t('menu.projectSpace')" icon="workspace-icon-settings"
         :collapsed="collapsed" :active="isActive('projects')" @select="navigate('projects')" />
-      <TenantNavItem :label="$t('menu.modelSquare')" icon="menu-icon-model-square"
+      <TenantNavItem :label="$t('explore.modelSquare.title')" icon="menu-icon-model-square"
         :collapsed="collapsed" :active="isActive('square')" @select="navigate('square')" />
 
       <div v-if="canOrder" class="tenant-nav__section">{{ $t('menu.systemManage') }}</div>
@@ -63,11 +63,14 @@
       <TenantNavItem :label="$t('xaSidebar.globalRanking')" icon="menu-icon-rank"
         :collapsed="collapsed" :active="isActive('ranking')" @select="navigate('ranking')" />
     </div>
+    <SampleOrganization v-if="workspaceState.sampleOrganization && isTenantAdmin && workspaceState.canManageOrganization"
+      :page="samplePage" @close="samplePage = ''" />
   </nav>
 </template>
 
 <script setup>
 import TenantNavItem from './TenantNavItem.vue'
+import SampleOrganization from './SampleOrganization.vue'
 import { appBase } from '../../src/prototype-ui.mjs'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -87,7 +90,11 @@ defineProps({ collapsed: Boolean })
 const route = useRoute()
 const router = useRouter()
 const canOrder = computed(() => canPlaceOrder.value)
-const openOrganizationMembers = () => window.location.assign(appBase + '?page=organization-members')
+const samplePage = ref('')
+function openOrganizationMembers() {
+  if (workspaceState.value.sampleOrganization) samplePage.value = 'organization'
+  else window.location.assign(appBase + '?page=organization-members')
+}
 
 const filterOpen = ref(false)
 const filterTrigger = ref(null)

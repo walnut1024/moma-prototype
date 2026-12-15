@@ -1,19 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { channelConversationRequest, channelConversationText, modelListRequestUrl, prepareChannelInterface, suggestChannelRoot, modelTaskUrl } from '../src/admin-v2/channel-interface.js';
+import { channelConversationRequest, channelConversationText, channelProtocolSupportsTask, modelListRequestUrl, prepareChannelInterface, suggestChannelRoot, modelTaskUrl } from '../src/admin-v2/channel-interface.js';
 import { customForwarding, normalizeCustomAdapter, parseCustomManagement } from '../src/admin-v2/channel-custom-adapter.js';
 import { normalizeChannelRequestRules, previewChannelRequestRules } from '../src/admin-v2/channel-request-rules.js';
 
 const openai = { interfaceType: 'openai', baseUrl: 'https://api.example.com/v1' };
 
 test('complete standard task URLs require explicit confirmation instead of silent truncation', () => {
-  for (const [interfaceType, suffix] of [['openai', '/chat/completions'], ['openai', '/embeddings'], ['anthropic', '/messages']]) {
+  for (const [interfaceType, suffix] of [['openai', '/chat/completions'], ['openai', '/embeddings'], ['openai', '/rerank'], ['anthropic', '/messages']]) {
     const input = { interfaceType, baseUrl: `https://api.example.com/gateway/v1${suffix}/` };
     assert.equal(suggestChannelRoot(input), 'https://api.example.com/gateway/v1');
     assert.throws(() => prepareChannelInterface(input), error => error.code === 'full_task_url' && error.suggestedBaseUrl === 'https://api.example.com/gateway/v1');
   }
   assert.equal(suggestChannelRoot(openai), null);
   assert.throws(() => prepareChannelInterface({ ...openai, taskUrls: { text: 'https://api.example.com/a' } }), /不能覆盖/);
+});
+
+test('embedding and rerank connections isolate tasks and discover models below the provider prefix', () => {
+  const baseUrl = 'https://example.invalid/gateway/v1/';
+  for (const [modelProtocol, task, endpointPath] of [
+    ['openai-embeddings', 'embedding', '/embeddings'],
+    ['rerank', 'rerank', '/rerank'],
+  ]) {
+    const target = { interfaceType: 'custom', modelProtocol, baseUrl, endpointPath };
+    assert.equal(modelListRequestUrl(target), baseUrl + 'models');
+    assert.equal(modelTaskUrl(target, task), baseUrl.slice(0, -1) + endpointPath);
+    assert.equal(channelProtocolSupportsTask(modelProtocol, task), true);
+    for (const other of ['text', 'multimodal', 'embedding', 'rerank', 'video'].filter(type => type !== task)) {
+      assert.equal(channelProtocolSupportsTask(modelProtocol, other), false);
+      assert.throws(() => modelTaskUrl(target, other), /不适用于/);
+    }
+    assert.throws(() => prepareChannelInterface({ ...target, interfaceType: 'openai' }), /配置不一致/);
+    assert.throws(() => prepareChannelInterface({ ...target, endpointPath: null }), /配置不一致/);
+  }
+});
+
+test('custom and video tasks still require an explicit model discovery adapter', () => {
+  const custom = { interfaceType: 'custom', baseUrl: 'https://example.invalid/provider/v1/embeddings' };
+  assert.equal(modelListRequestUrl(custom), null);
+  assert.equal(modelListRequestUrl({ ...custom, modelProtocol: 'ark-video' }), null);
+  assert.equal(modelListRequestUrl({ ...custom, customAdapter: { models: { path: '/partner/models' } } }),
+    'https://example.invalid/partner/models');
 });
 
 test('custom task endpoints retain complete paths and isolate host boundaries', () => {

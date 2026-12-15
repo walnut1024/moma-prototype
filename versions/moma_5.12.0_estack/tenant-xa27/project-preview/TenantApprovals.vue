@@ -6,7 +6,7 @@
     </header>
     <ModuleHeader v-else page="callLog" title="审批管理" />
     <e-alert v-if="error" type="error" show-icon>{{ error }}</e-alert>
-    <template v-if="!loading && dashboard">
+    <template v-if="!loading && !error && dashboard">
       <template v-if="settings && dashboard.canManage">
         <div class="approval-tabs" role="tablist" aria-label="审批设置">
           <button type="button" role="tab" :aria-selected="settingsTab === 'rules'" @click="settingsTab = 'rules'">审批规则</button>
@@ -50,7 +50,7 @@
             </e-select>
             <e-select v-model="projectFilter" aria-label="筛选项目" placeholder="全部项目" transfer>
               <e-option value="" label="全部项目" />
-              <e-option v-for="project in projects" :key="project.id" :value="project.id" :label="project.name" />
+              <e-option v-for="project in recordProjects" :key="project.id" :value="project.id" :label="project.name" />
             </e-select>
             <e-select v-if="settings || tab === 'mine'" v-model="executionFilter" aria-label="筛选生效状态" placeholder="全部生效状态" transfer>
               <e-option value="" label="全部生效状态" />
@@ -182,7 +182,7 @@
       </div>
       <template #footer>
         <e-button @click="closeRecord(false)">关闭</e-button>
-        <template v-if="detail">
+        <template v-if="detail && !detail.readOnly">
           <e-button v-if="detail.canWithdraw" :disabled="busy" @click="decide('withdraw')">撤回申请</e-button>
           <e-button v-if="detail.canTerminate" :disabled="busy || !comment.trim()" @click="decide('terminate')">终止申请</e-button>
           <e-button v-if="detail.canApprove" :disabled="busy || !comment.trim()" @click="decide('reject')">驳回</e-button>
@@ -250,6 +250,8 @@ const dashboard = computed(() => tenantApprovals.value)
 const records = computed(() => dashboard.value?.records || [])
 const detail = computed(() => records.value.find(row => row.id === selected.value))
 const projects = computed(() => dashboard.value?.projects || availableWorkspaces.value)
+const recordProjects = computed(() => records.value[0]?.readOnly && workspaceState.value.sampleProjects
+  ? availableWorkspaces.value : projects.value)
 const views = [['pending', '待我审批'], ['execute', '待我生效'], ['processed', '我已处理']]
 const stageLabels = { admin: '平台审核', tenant: '企业内部审核', platform: '平台审核' }
 const historyLabels = {
@@ -276,7 +278,8 @@ const requestColumns = [
 ]
 const statusLabel = value => approvalStatuses[value] || ['—', 'default']
 const execLabel = value => executionStatuses[value] || ['—', 'default']
-const projectName = id => projects.value.find(project => project.id === id)?.name || id || '当前企业'
+const projectName = id => projects.value.find(project => project.id === id)?.name ||
+  recordProjects.value.find(project => project.id === id)?.name || id || '当前企业'
 const eligiblePeople = computed(() => {
   const rule = edit.value
   const allowed = rule?.projectId === rule?.originalProjectId ? rule?.eligibleApproverIds : undefined
@@ -300,7 +303,11 @@ const availableFilters = computed(() => [...new Map([
 const filteredRows = computed(() => records.value.filter(row => {
   if (!settings.value) {
     if (tab.value === 'mine' && !(row.mine ?? row.applicantId === dashboard.value?.actor?.id)) return false
-    if (tab.value === 'review' && !(reviewView.value === 'pending' ? row.canApprove : reviewView.value === 'execute' ? row.canApply : row.handled)) return false
+    if (tab.value === 'review') {
+      const view = reviewView.value
+      const matches = view === 'processed' ? row.handled : view === 'pending' ? row.canApprove : row.canApply
+      if (!matches && !(row.readOnly && row.sampleReview === view)) return false
+    }
   }
   if (statusFilter.value && row.approvalStatus !== statusFilter.value) return false
   if (ruleFilter.value && row.ruleId !== ruleFilter.value) return false

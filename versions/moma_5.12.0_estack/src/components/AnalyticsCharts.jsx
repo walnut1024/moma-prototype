@@ -12,6 +12,7 @@ import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { adminChartColor, chartPalette, chartColor, chartAxis, chartNumber, defaultChartSeries } from './chart-style.mjs';
+import { lineSeries } from '../line-series.mjs';
 import './analytics-charts.css';
 
 echarts.use([LineChart, BarChart, PieChart, HeatmapChart, GridComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent, SVGRenderer]);
@@ -137,18 +138,11 @@ export function TimeSeriesChart({ labels, series, unit = '', label, axisUnit, ti
     },
     yAxis: hasRightAxis ? [yAxis, { ...yAxis, name: '', splitLine: { show: false } }] : yAxis,
     series: series.map((item, index) => {
-      const seriesType = item.rightAxis || type !== 'bar' ? 'line' : 'bar';
-      const showSymbol = Boolean(onChoose) || compact && (labels.length === 1 || item.showPoints === true);
-      const isIsolated = i => Number.isFinite(item.values[i]) &&
-        !Number.isFinite(item.values[i - 1]) && !Number.isFinite(item.values[i + 1]);
-      const showIsolated = seriesType === 'line' && !showSymbol && item.values.some((_, i) => isIsolated(i));
       return {
-        name: item.label, type: seriesType, data: item.values,
+        ...(item.rightAxis || type !== 'bar' ? lineSeries : { type: 'bar' }),
+        name: item.label, data: item.values, connectNulls: false,
         yAxisIndex: item.rightAxis ? 1 : 0,
         label: type === 'bar' && item.showValues ? { show: true, position: 'top', color: muted, fontSize: 12 } : undefined,
-        smooth: workbenchOverview ? .25 : .2, connectNulls: false, showSymbol: showSymbol || showIsolated,
-        ...(showIsolated && { symbol: (_, params) => isIsolated(params.dataIndex) ? 'emptyCircle' : 'none' }),
-        showAllSymbol: item.showPoints === true || showIsolated ? true : 'auto', symbolSize: compact ? 6 : undefined,
         stack: stacked && type !== 'line' && !item.rightAxis ? 'total' : undefined,
         areaStyle: type === 'area' && !item.dashed ? {
           opacity: .12,

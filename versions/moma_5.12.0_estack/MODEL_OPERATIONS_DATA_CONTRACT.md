@@ -51,7 +51,7 @@ OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA
 | --- | --- | --- |
 | 模型接入 | provider.id、connection.id、channel.id、model_id | 来源、连接配置、上游调用值、实际能力、采购配置 |
 | 模型服务 | 模型服务 ID、已登记上游模型的稳定关联 ID | 服务名称、模型 ID、类型、路由、故障转移配置及启停 |
-| 模型广场 | 卡片 ID、模型服务 ID | 卡片展示名、介绍、图标、作者、可见范围及展示服务 |
+| 模型广场 | 卡片 ID、模型服务 ID、调用模板 ID | 卡片展示名、介绍、图标、作者、可见范围、展示服务及 API 调用示例的场景顺序和语言范围 |
 | 模型售卖 | 模型服务 ID、价格版本、计费项／单位／货币 ID | 每个服务至多一条售卖记录，含刊例价版本、售卖状态和销售范围 |
 | 模型授权 | 模型服务 ID、授权对象 ID | 内用授权范围、模型内部价及价格版本 |
 | 基础资料 → 模型 | 保留既有档案记录与模型身份引用 | 参考名称、类型、规格、能力及来源 |
@@ -62,7 +62,15 @@ OpenRouter 兼容接口使用调用标识作为 `id` 或请求体 `model`，MoMA
 
 卡片命令的可选字段 `logo` 保存到 `profile.logo`，可使用图片数据或资料导入的 HTTP(S) 图片地址。表单上传支持 1 MB 以内的 PNG、JPEG 和 WebP，保存等比缩小后的图标。编辑时省略该字段会保留原图标，提交空字符串会移除图标。
 
-模型售卖通过 `/model-service-sales` 读写，`model_service_sales.service_id` 为主键。列表以模型服务为来源，按服务 ID 读取已保存的售卖配置。没有售卖配置的条目显示「未开售」和「待配置」，读取时无需写入售卖记录。首次成功发布刊例价时，同一事务保存售卖记录和 v1。删除模型服务时，用实际保存的售卖记录判断销售配置是否存在。 灰度销售范围由该服务售卖记录的 `grayTenantIds` 保存。内部价格由 `/model-service-prices` 按同一服务 ID 读写 `model_service_prices`，与商业售卖分别维护。
+`marketCardLinkExample` 按 `card_id` 和 `expectedRevision` 保存有序的 `templateIds`，首项为默认场景。可选的 `templateLanguages` 以本次所选模板 ID 为键，值为该模板已填写代码的语言名数组。例如 `{"openai-chat":["cURL","Python"]}` 将普通对话限定为这两种语言。拒绝空数组、重复语言、未关联模板和缺少代码的语言。未指定语言或勾选全部语言的模板随模板库展示所有有代码的语言。
+
+`modelData` 按卡片 ID 分别在 `marketCallExampleTemplateIds` 和 `marketAdditionalCallExampleTemplateIds` 中保存默认及其余模板，只有部分勾选的语言写入 `marketCallExampleLanguages`。卡片列表读取为 `callExampleTemplateIds` 和 `callExampleLanguages`。已有卡片缺少语言限制时沿用全选。仅调整语言也记录变更。清空关联或删除卡片时清除该卡片的三处引用，不改动模板代码。
+
+租户接口 `GET /market/call-example-templates?card=…` 校验卡片可见范围，按保存顺序返回 `scenarios`。每个场景的 `templates` 只含范围内且仍有代码的语言。无可用语言时略过该场景，所有已关联场景均不可用时返回空列表。没有模板关联时沿用服务的默认示例。删除自定义模板前核对所有卡片的默认和附加引用，部分语言关联同样阻止删除。
+
+模型售卖通过 `/model-service-sales` 读写，`model_service_sales.service_id` 为主键。列表以模型服务为来源，按服务 ID 读取已保存的售卖配置。没有售卖配置的条目显示「未开售」和「待配置」，读取时无需写入售卖记录。首次成功发布刊例价时，同一事务保存售卖记录和 v1。灰度销售范围由该服务售卖记录的 `grayTenantIds` 保存。内部价格由 `/model-service-prices` 按同一服务 ID 读写 `model_service_prices`，与商业售卖分别维护。
+
+删除模型服务时按服务 ID 复核服务状态、售卖状态和[业务引用](PAGE-SPEC.md#模型服务与调用路由)。服务须已停服且无业务引用，售卖状态须为未开售或已停售。已有刊例价不影响删除。服务删除与关联售卖归档在同一事务中完成，保留历史价格版本、订单、调用和审计记录。
 
 卡片在 `linked` 保存关联服务 ID，在 `shown` 保存展示服务 ID。新订购校验卡片详情权限、展示服务、服务状态与销售范围，`model_service_orders` 按租户和服务保证有效订单唯一，保存原刊例价版本和快照。体验及 API 密钥调用按同一服务 ID 记录请求、价格版本和用量。已生效订单可在停售后继续调用运行中的服务。存量数据按原 ID 和已保存的明确引用读取。
 

@@ -14,6 +14,7 @@
 
 <script setup>
 import Echart from '@/views/console/components/Echarts'
+import { lineSeries } from '@prototype/line-series.mjs'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -24,10 +25,6 @@ const props = defineProps({
   chartId: String,
   unit: String,
   tooltipUnit: String,
-  showSymbol: {
-    type: Boolean,
-    default: false
-  },
   showTooltipTime: {
     type: Boolean,
     default: false
@@ -44,13 +41,8 @@ const options = computed(() => {
     }
     let data = {
       name: props.legend[i],
-      type: 'line',
+      ...lineSeries,
       color: props.color[index],
-      smooth: true,
-      smoothMonotone: 'x',
-      symbol: 'circle',
-      symbolSize: 6,
-      showSymbol: props.showSymbol, //显示所有图形。
       data: props.dataYaxis[index],
       // 添加 lineStyle 属性
       lineStyle: {
@@ -130,9 +122,9 @@ const options = computed(() => {
       top: 9,
       right: '40',
       width: '300px',
-      icon: 'circle',
-      itemHeight: 6, // 图例标记的高度
-      itemWidth: 6, // 图例标记的宽度
+      icon: 'roundRect',
+      itemHeight: 3,
+      itemWidth: 16,
       textStyle: {
         color: '#3E3F43',
         lineHeight: 1,

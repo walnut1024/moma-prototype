@@ -164,6 +164,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     operatingMode: internalSite ? 'internal' : 'factory',
   } };
   const [notice, setNotice] = useState(null);
+  const [serviceBreadcrumb, setServiceBreadcrumb] = useState(null);
   useEffect(() => {
     if (!notice) return;
     const timeout = setTimeout(() => setNotice(null), 3500);
@@ -294,9 +295,11 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
     && isManagedCustomerAccount(item) && (item.type !== '个人' || item.ownerId)) : null;
   const detailProject = projectTenant && state.projects.find(row=>row.id===detailParams.get('project') && row.tenantId===projectTenant.id);
   const projectName = detailProject && (projectTenant.type==='个人' ? '默认项目' : detailProject.name);
-  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && connectionDisplayName(detailConnection), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant });
+  const modelServiceDetail = active === 'listing-new' && detailParams.has('service');
+  const serviceName = modelServiceDetail && serviceBreadcrumb?.id === detailParams.get('service') ? serviceBreadcrumb.name : undefined;
+  const breadcrumbs = !canVisit ? [{ label: '无访问权限' }] : adminBreadcrumbs(active, detailParams, { internal:organizationView, onboardingIntent: state.modelOnboardings.find(row=>row.id===detailParams.get('draft'))?.intent, provider: detailProvider?.name, connection: detailConnection && connectionDisplayName(detailConnection), model: detailModel?.serviceName || detailModel?.name, deployment: state.deployments.find(item => item.id === detailParams.get('deployment'))?.name, enterprise: detailEnterprise?.name, personal: personalTenant?.name, customer: detailTenant?.name, project:projectName, projectTenant, service:serviceName });
   const resourceNames = new Set([detailProvider?.name, detailConnection?.name, detailEnterprise?.name,
-    personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectTenant?.name, projectName,
+    personalTenant?.name, detailTenant?.name, detailModel?.name, detailModel?.serviceName, projectTenant?.name, projectName, serviceName,
     state.deployments.find(item => item.id === detailParams.get('deployment'))?.name]);
   const breadcrumbLabel = label => english && !resourceNames.has(label) ? channelEnglish(label) : label;
   const organizationListIsLast = active === 'tenants' && Boolean(breadcrumbs.at(-1)?.href);
@@ -466,7 +469,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
       </div>
     </aside>}
     <div className="v2-content xa24-main" data-admin-layout={detailView ? 'detail' : 'entry'}>
-      {detailView && <header className="admin-context-bar">
+      {detailView && <header className={modelServiceDetail ? 'admin-context-bar new-service-context-bar' : 'admin-context-bar'}>
         <div className="admin-breadcrumb">
           {backBreadcrumb && <a className="admin-breadcrumb-back" href={backBreadcrumb.href}
             aria-label={english ? 'Back' : '返回'}>
@@ -522,7 +525,8 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
               approvalEnabled={approvals.data?.available?.some(rule => rule.id === 'software-license')}/>
             : active === 'business-analysis' ? <CommerceAnalysis state={state}/>
             : active === "model-market" ? <ModelMarket state={state} transact={transactModel} conflict={conflict} internal={internalSite}
-              activeTab={detailParams.get('tab')} onNavigate={navigate} examples={<ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty}/>}/>
+              activeTab={detailParams.get('tab')} onNavigate={navigate} renderExamples={sampleCards =>
+                <ModelCallExamples key={state.adminSession.accountId} dirtyRef={draftDirty} sampleCards={sampleCards}/>}/>
             : ['model-prices', 'enterprise-model-prices'].includes(active) ? <ModelPrices key={active} state={state}
               transact={transactModel} conflict={conflict} reload={reload} readOnly={active === 'model-prices' && commerceReadOnly}
               pricingOnly={active === 'enterprise-model-prices'}/>
@@ -532,8 +536,9 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
               workspaceTabs={workspaceTabs}/>
             : active === 'provider-materials' ? <ProviderMaterials state={state} transact={transactModel} conflict={conflict} reload={reload}/>
             : active === 'model-templates' ? <ModelMaterials state={state} transact={transactModel} conflict={conflict} reload={reload}/>
-            : active === 'listing-new' ? <ModelServicesNew state={factState} params={detailParams} dirtyRef={draftDirty} sourceConflict={conflict} reloadWorkspace={reload}/>
-            : active === 'smart-routing' ? <ComplexityRouting saved={state.complexityRouting} revision={state.revision}
+            : active === 'listing-new' ? <ModelServicesNew state={factState} params={detailParams} dirtyRef={draftDirty}
+              sourceConflict={conflict} reloadWorkspace={reload} onServiceBreadcrumb={setServiceBreadcrumb}/>
+            : active === 'smart-routing' ? <ComplexityRouting workspace={state} saved={state.complexityRouting} revision={state.revision}
               planningSettings={state.planningComplexityRoutingSettings}
               transact={transact} conflict={conflict} dirtyRef={draftDirty} readOnly={state.currentRole !== '平台管理员'}/>
             : active === 'model-links' ? <ModelLinks/>

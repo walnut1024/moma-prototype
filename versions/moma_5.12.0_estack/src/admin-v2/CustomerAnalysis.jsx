@@ -362,7 +362,7 @@ function Overview({ params }) {
       <Section title="日活跃客户数趋势">
         {points.length ? <TimeSeriesChart compact legendAtTop showData={false} type="area" unit="个" label="日活跃客户数趋势"
           height={238} domain={[0, 5000]} labels={points.map(row => row[0])}
-          series={[{ label: '日活跃客户数', color: '#0874f8', values: points.map(row => row[1]), smooth: true }]}/> : empty('所选日期暂无趋势样本')}
+          series={[{ label: '日活跃客户数', color: '#0874f8', values: points.map(row => row[1]) }]}/> : empty('所选日期暂无趋势样本')}
       </Section>
     </div>
     <div className="ca-three">

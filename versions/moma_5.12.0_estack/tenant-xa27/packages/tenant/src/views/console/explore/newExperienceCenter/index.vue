@@ -283,7 +283,7 @@ onMounted(() => {
   box-sizing: border-box;
   display: flex;
   position: relative;
-  padding: var(--xa-card-padding, 24px);
+  padding: 20px;
   overflow: hidden;
   .model-select {
     width: 280px;

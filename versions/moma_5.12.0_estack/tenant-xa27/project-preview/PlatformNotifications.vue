@@ -3,7 +3,7 @@
     :visible="open" :transfer="false" @on-clickoutside="open = false" @keydown.esc="dismiss">
     <button ref="trigger" class="notification-trigger" type="button" :aria-label="label"
       :aria-expanded="open" :aria-controls="panelId" @click="open = !open">
-      <e-icon type="bell" :size="20" aria-hidden="true" />
+      <OverviewIcon kind="bell" />
     </button>
     <template #list>
       <section :id="panelId" :aria-labelledby="titleId">
@@ -15,7 +15,7 @@
           {{ english ? 'Loading announcements…' : '正在加载公告…' }}
         </p>
         <p v-else-if="!announcements.length" class="notification-status" role="status">
-          <e-icon type="bell" :size="20" aria-hidden="true" />
+          <OverviewIcon kind="bell" />
           {{ english ? 'No announcements' : '暂无公告' }}
         </p>
         <ul v-else class="announcement-list" tabindex="0" :aria-label="english ? 'Announcements' : '平台公告'">
@@ -34,6 +34,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { marketRequest } from '../tenant-preview/live.js'
 import { workspaceState } from './workspaceNavigation'
+import OverviewIcon from './OverviewIcon.vue'
 
 const props = defineProps({ english: Boolean })
 const route = useRoute()

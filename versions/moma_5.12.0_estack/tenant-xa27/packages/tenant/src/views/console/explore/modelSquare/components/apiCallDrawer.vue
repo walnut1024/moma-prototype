@@ -1,10 +1,46 @@
 <template>
   <div class="apiCall-wrapper apiCall-inline">
-    <e-alert class="project-key-guide" type="info">{{ projectKeyGuide }}</e-alert>
+    <div class="project-key-guide">
+      <e-icon type="info-circle" size="15" color="#1a6aff" /><strong>{{ guide.title }}</strong> {{ guide.scope }}
+      <RouterLink v-if="canPlaceOrder" :to="{name:'orderManageList', query:projectQuery}">{{ t('smartRoute.apiCallDrawer.alertOrderManagePage') }} ↗</RouterLink>
+    </div>
+    <div class="apiCall-table">
+      <button type="button" class="apiCall-table-header" :aria-expanded="keysExpanded" @click="keysExpanded = !keysExpanded">
+        <span class="step">1</span>{{ t('smartRoute.apiCallDrawer.getApiKey') }}
+        <e-icon :type="keysExpanded ? 'chevron-up' : 'chevron-down'" size="16" class="toggle-arrow" />
+      </button>
+      <div class="apiCall-table-body key-step" v-show="keysExpanded">
+        <p>{{ guide.safety }}</p>
+        <div class="key-list">
+          <table>
+            <thead><tr>
+              <th v-for="column in guide.columns" :key="column">{{ column }}</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="key in latestKeys" :key="key.id">
+                <td>{{ key.name }}</td><td>{{ key.id }}</td><td>{{ maskApiKey(key.masked) }}</td>
+                <td>{{ key.description || '—' }}</td><td><e-tag :color="keyStatus(key)==='生效中' ? 'success' : 'default'">{{ keyStatus(key) }}</e-tag></td>
+                <td>{{ time(key.at) }}</td>
+              </tr>
+              <tr v-if="!latestKeys.length"><td colspan="6">{{ t('apiKeyManage.noData') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="key-actions" v-if="currentWorkspace">
+          <RouterLink v-if="!isEnterprise || currentWorkspace.canEdit" class="create-key" :to="keyLocation(true)">+ {{ guide.create }}</RouterLink>
+          <span>{{ t('smartRoute.apiCallDrawer.showLatestThree') }}
+            <RouterLink :to="keyLocation(false)">{{ t('smartRoute.apiCallDrawer.viewAllApiKeys') }} ↗</RouterLink>
+            {{ t('smartRoute.apiCallDrawer.afterAdd') }}
+            <button type="button" :disabled="refreshing" @click="refreshKeys">{{ t('smartRoute.apiCallDrawer.refresh') }}</button>
+          </span>
+          <span v-if="refreshFailed" role="alert">{{ t('explore.modelSquare.discovery.error') }}</span>
+        </div>
+      </div>
+    </div>
     <div class="apiCall-table">
       <button type="button" class="apiCall-table-header"
         :aria-expanded="exampleExpanded" @click="exampleExpanded = !exampleExpanded">
-        {{ $t('smartRoute.apiCallDrawer.callModelService') }}
+        <span class="step">2</span>{{ $t('smartRoute.apiCallDrawer.callModelService') }}
         <e-icon :type="exampleExpanded ? 'chevron-up' : 'chevron-down'" size="16" class="toggle-arrow" />
       </button>
       <div class="apiCall-table-body" v-show="exampleExpanded">
@@ -47,7 +83,7 @@
             >
           </div>
         </div>
-        <div class="model-provider">
+        <div v-if="sessionObj.providerList?.length > 1" class="model-provider">
           <!-- <span>模型服务商</span> -->
           <button
             v-for="item in sessionObj.providerList"
@@ -60,7 +96,7 @@
             {{ providerLabel(item) }}
           </button>
         </div>
-        <div class="header-bar">
+        <div class="header-bar" v-if="currentinferenceName?.includes('AICC')">
           <div
             class="api-style"
             @click.stop="clickDownloadVolcano"
@@ -84,6 +120,13 @@
             ></e-icon>
           </div>
         </div>
+        <div v-if="scenarios.length > 1 && !chatModes.length" class="example-scenario">
+          <span>{{ t('explore.newExperienceCenter.callExampleScenario') }}</span>
+          <e-select v-model="scenarioKey" transfer :aria-label="t('explore.newExperienceCenter.callExampleScenario')">
+            <e-option v-for="item in scenarios" :key="item.key" :value="item.key"
+              :label="item.protocol + ' · ' + (item.custom ? item.mode : t('explore.newExperienceCenter.callExampleModes.' + item.mode))" />
+          </e-select>
+        </div>
         <p v-if="useSharedExample && !labelList.length" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
         <div
           class="code-tabs-wrapper"
@@ -91,20 +134,20 @@
         >
           <e-tabs
             v-if="labelList.length > 0"
+            :key="scenarioKey"
             v-model="currentType"
-            class="code-tabs"
           >
             <e-tab-pane
-              v-for="(type, index) in labelList"
-              :key="index"
+              v-for="type in labelList"
+              :key="type"
               :name="type"
-              :label="type"
+              :label="type === 'cURL' ? 'Curl' : type"
             >
               <Codemirror
                 :key="useSharedExample ? currentCode : `${currentType}-${selectedProvider}-${streamMode}`"
                 :model-value="currentCode"
                 :style="{ marginTop: '12px', fontSize: '14px' }"
-                :autofocus="true"
+                :autofocus="false"
                 :indent-with-tab="true"
                 :tab-size="2"
                 :scrollbar-style="null"
@@ -126,7 +169,13 @@
           >
             <img :src="copyValue" alt="" width="20" height="20" />
           </button>
-          <div v-if="!linkedCardId && legacyLabels.length > 0" class="stream-toggle">
+          <div v-if="chatModes.length" class="stream-toggle">
+            <button v-for="item in chatModes" :key="item.key" type="button" class="stream-btn"
+              :aria-pressed="scenarioKey===item.key" :class="{active:scenarioKey===item.key}" @click="scenarioKey=item.key">
+              {{ item.mode==='流式对话' ? 'Streaming' : 'Non-Streaming' }}
+            </button>
+          </div>
+          <div v-else-if="!linkedCardId && legacyLabels.length > 0" class="stream-toggle">
             <span
               :class="['stream-btn', { active: streamMode === 'streaming' }]"
               @click="streamMode = 'streaming'"
@@ -147,11 +196,7 @@
           <!-- <span>{{ $t('explore.newExperienceCenter.callDataView') }}</span> -->
           <div class="token-style">
             {{ $t('explore.newExperienceCenter.accessModelThen') }}
-            <span
-              style="cursor: pointer; color: rgb(26, 106, 255)"
-              @click.stop="onModelToken"
-              >{{ $t('explore.newExperienceCenter.modelObsPage') }}</span
-            >
+            <RouterLink :to="{ name:'statisticsList', query:projectQuery }">{{ $t('explore.newExperienceCenter.modelObsPage') }}</RouterLink>
             {{ $t('explore.newExperienceCenter.modelCallDetail') }}
           </div>
         </div>
@@ -178,7 +223,10 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { canPlaceOrder } from '@workspace/workspaceNavigation'
+import { canPlaceOrder, currentWorkspace, isEnterprise, reloadWorkspace, workspaceLocation, workspaceState } from '@workspace/workspaceNavigation'
+import { recentBusinessKeys } from '@workspace/live-data.mjs'
+import { keyStatus, time } from '@workspace/demo'
+import { maskApiKey } from '@prototype/api-key-utils.mjs'
 import { useI18n } from 'vue-i18n'
 import { getAiccSDKUrl } from '@/api/modelSquare'
 import store from '@/store'
@@ -196,12 +244,40 @@ const { userInfo } = store.userStore
 const route = useRoute()
 const proxy = useProxy()
 const { t, locale } = useI18n()
-const projectKeyGuideCopy = {
-  'zh-CN': '请在项目空间管理 API Key，调用时使用所选项目的密钥。',
-  'zh-HK': '請在項目空間管理 API Key，呼叫時使用所選項目的密鑰。',
-  'en-US': 'Manage API keys in project spaces. Use a key from the project that will make the call.'
+const guides = {
+  'zh-CN': {
+    title:'API Key 说明', scope:'当前展示所选项目的按量付费业务密钥。',
+    safety:'请妥善保管 API Key，定期轮换，避免公开共享。完整密钥仅在创建时显示一次。',
+    columns:['密钥名称','密钥 ID','API 密钥','描述','状态','创建时间'], create:'创建 API Key'
+  },
+  'zh-HK': {
+    title:'API Key 說明', scope:'當前展示所選項目的按量付費業務密鑰。',
+    safety:'請妥善保管 API Key，定期輪換，避免公開共用。完整密鑰僅在建立時顯示一次。',
+    columns:['密鑰名稱','密鑰 ID','API 密鑰','描述','狀態','建立時間'], create:'建立 API Key'
+  },
+  'en-US': {
+    title:'About API keys', scope:'Pay-as-you-go business keys for the selected project.',
+    safety:'Keep keys private and rotate them regularly. The full key appears only once, when you create it.',
+    columns:['Key name','Key ID','API key','Description','Status','Created'], create:'Create API key'
+  }
 }
-const projectKeyGuide = computed(() => projectKeyGuideCopy[locale.value] || projectKeyGuideCopy['zh-CN'])
+const guide = computed(() => guides[locale.value] || guides['zh-CN'])
+const keysExpanded = ref(true)
+const refreshing = ref(false)
+const refreshFailed = ref(false)
+const projectQuery = computed(() => isEnterprise.value && currentWorkspace.value
+  ? {scope:'project',workspaceId:currentWorkspace.value.id} : {})
+const keyLocation = create => workspaceLocation('keys', currentWorkspace.value.id, {
+  ...projectQuery.value, ...(create && {createKey:'1'})
+})
+const latestKeys = computed(() => recentBusinessKeys(workspaceState.value.keys, currentWorkspace.value?.id))
+async function refreshKeys() {
+  refreshing.value = true
+  refreshFailed.value = false
+  try { await reloadWorkspace() }
+  catch { refreshFailed.value = true }
+  finally { refreshing.value = false }
+}
 const exampleExpanded = ref(true)
 const streamMode = ref('streaming')
 const props = defineProps({
@@ -271,7 +347,7 @@ const quotaText = computed(() => {
   }
   return text
 })
-const emit = defineEmits(['goPageAgent', 'goModelToken', 'updateExpstatus'])
+const emit = defineEmits(['goPageAgent', 'updateExpstatus'])
 const isAgentSupported = computed(() => {
   return props.sessionObj?.agentSupported
 })
@@ -326,12 +402,24 @@ const getLabelList = (expData) => {
 }
 
 const legacyLabels = computed(() => getLabelList(props.sessionObj))
-const { snippets: sharedSnippets, tipKey: exampleTipKey } = useChatExample(
+const { snippets: sharedSnippets, tipKey: exampleTipKey, scenarios, scenarioKey } = useChatExample(
   useSharedExample,
   computed(() => exampleService.value?.inferenceId),
-  { cardId: linkedCardId }
+  { cardId: linkedCardId, projectId: computed(() => currentWorkspace.value?.id) }
 )
-const labelList = computed(() => useSharedExample.value ? sharedSnippets.value.map(item => item.language) : legacyLabels.value)
+const chatModes = computed(() => {
+  const rows = scenarios.value
+  if (rows.length !== 2 || rows[0].protocol !== rows[1].protocol || rows.some(row => row.custom)) return []
+  const stream = rows.find(row => row.mode === '流式对话')
+  const chat = rows.find(row => row.mode === '普通对话')
+  return stream && chat ? [stream, chat] : []
+})
+const labelList = computed(() => {
+  if (!useSharedExample.value) return legacyLabels.value
+  const labels = sharedSnippets.value.map(item => item.language)
+  const preferred = ['Python', 'Java', 'Golang', 'cURL']
+  return [...preferred.filter(label => labels.includes(label)), ...labels.filter(label => !preferred.includes(label))]
+})
 const currentType = ref('Python')
 watch(useSharedExample, () => {
   currentType.value = 'Python'
@@ -448,12 +536,31 @@ const clickDownloadSDK = () => {
   })
 }
 
-const onModelToken = () => {
-  emit('goModelToken')
-}
 </script>
 <style scoped lang="scss">
-.project-key-guide { margin-bottom: 16px; }
+.project-key-guide {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #eaf2ff;
+  border-radius: 2px;
+  line-height: 20px;
+  font-size: 12px;
+  color:#515764;
+  strong { margin-inline:8px; color:#303746; }
+}
+a, .key-actions button { color:#1a6aff; text-decoration:none; cursor:pointer; }
+.step { display:grid; place-items:center; width:20px; height:20px; background:#e3e6ee; font-size:12px; border-radius:50%; }
+.key-step { font-size:12px; color:#555963; }
+.key-step p { margin:0 0 12px; }
+.key-list { overflow:auto; }
+table { width:100%; border-collapse:collapse; white-space:nowrap; }
+th,td { text-align:left; padding:10px 14px; border-bottom:1px solid #edf0f5; }
+th { background:#f6f7fb; color:#363941; font-weight:500; }
+td[colspan] { text-align:center; color:#7d7e87; padding:18px; }
+.key-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; margin-top:14px; }
+.create-key { border:1px solid #1a6aff; border-radius:4px; padding:6px 12px; }
+.key-actions button { border:0; background:none; padding:0; }
+.key-actions button:disabled { opacity:.5; }
 .code-mirror {
   :deep(.cm-editor) {
     height: 352px;
@@ -615,6 +722,15 @@ button.model-provider-name {
   border: 0;
   padding: 0 12px;
 }
+.example-scenario {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 8px;
+  font-size: 14px;
+  span { flex-shrink: 0; }
+  .haloe-select { width: 360px; min-width: 0; }
+}
 .shared-example-tip {
   margin: 10px 0;
   color: #66748e;
@@ -682,6 +798,8 @@ button.model-provider-name {
   z-index: 1;
 }
 .stream-btn {
+  border:0;
+  background:none;
   padding: 4px 12px;
   font-size: 12px;
   color: #7d7e87;
@@ -691,6 +809,9 @@ button.model-provider-name {
     color: #1a6aff;
     background: rgba(26, 106, 255, 0.1);
   }
+}
+@media (max-width: 1080px) {
+  .code-tabs-wrapper:has(.stream-toggle) { padding-top:36px; }
 }
 .apiCall-inline {
   .text-info {

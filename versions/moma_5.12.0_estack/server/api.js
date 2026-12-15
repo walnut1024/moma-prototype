@@ -10,7 +10,7 @@ import { serviceCallsEnabled, serviceReferences, offerKey, providerOffer } from 
 import { resourceId } from '../src/resource-id.mjs';
 import {modelBootstrap,modelCommand,packageBootstrap,packageCommand,packageFactorHistory,readTrafficLimits,simulationRequest,updateTrafficLimits, channelIndexCheck, channelCredentialAccess} from './model-commands.js';
 import { initializePrototypeCatalogue } from './prototype-presets.js';
-import { experienceOptions, marketCallExampleTemplateId, marketCatalogue, marketRanking, marketCompletion, marketOrder, textConversations } from './market.js';
+import { experienceOptions, marketCallExampleSelection, marketCatalogue, marketRanking, marketCompletion, marketOrder, textConversations } from './market.js';
 import { changeCustomerPassword, createMarketSession, customerIdentity, dualDemoAdminLogin, dualDemoUserId, issueCustomerChallenge, marketCookie, marketSession,
   resetCustomerPassword, verifiedCustomerCredential } from './customer-identity.js';
 import { acceptCustomerInvitation, applicationBootstrap, applicationCommand, customerInvocation, dualDemoIdentity, initializeApplication, inspectCustomerInvitation,
@@ -23,8 +23,8 @@ import { adminAnnouncements, changeAnnouncement, tenantAnnouncements } from './a
 import { EMPTY_SITE_BRAND, normalizeSiteBrand, PRIVATE_SITE, SITE_BRAND_ENDPOINT } from '../src/site-config.mjs';
 import { isTenantRouteCall, validRouteOptions } from '../src/tenant-routing.mjs';
 import { readPublishedSiteSetting } from './site-settings.js';
-import { createCallExampleTemplate, readCallExampleTemplate, readCallExampleTemplates,
-  readPublicCallExampleSnippets, saveCallExampleSnippet } from './call-example-templates.js';
+import { createCallExampleTemplate, deleteCallExampleTemplate, readCallExampleTemplate, readCallExampleTemplates,
+  readPublicCallExampleScenarios, saveCallExampleSnippet } from './call-example-templates.js';
 import { callExampleBaseUrl, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName,
   validateChatCompletionTemplate } from '../src/admin-v2/call-example-snippets.mjs';
 import { PORTAL_HOME_ENDPOINT, portalHomeUrl } from '../src/portal-home.mjs';
@@ -599,11 +599,11 @@ async function route(request, env, requestId, approved = false) {
     const cardId = url.searchParams.get('card');
     const projectId = url.searchParams.get('project');
     if (cardId !== null && (!identifier(cardId) || projectId !== null && !identifier(projectId))) fail(400, 'INVALID_INPUT', '模型卡片或项目标识无效');
-    const templateId = cardId && await marketCallExampleTemplateId(db, session, { cardId, projectId, license });
-    const template = templateId ? await readCallExampleTemplate(db, templateId) : undefined;
-    if (templateId && !template) fail(404, 'TEMPLATE_NOT_FOUND', '关联的调用示例不可用');
-    return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), templates: await readPublicCallExampleSnippets(db, template),
-      ...(template && { scenario: { protocol: template.protocol, mode: template.mode, custom: template.custom === true } }) });
+    const { templateIds, templateLanguages } = cardId
+      ? await marketCallExampleSelection(db, session, { cardId, projectId, license }) : { templateIds: [] };
+    const scenarios = await readPublicCallExampleScenarios(db, templateIds, templateLanguages);
+    if (!scenarios) fail(404, 'TEMPLATE_NOT_FOUND', '关联的调用示例不可用');
+    return json({ baseUrl: callExampleBaseUrl(env.MOMA_API_BASE_URL), scenarios });
   }
   if (marketPaths.includes(path)) {
     if(path==='/market/experience-options'){
@@ -701,9 +701,11 @@ async function route(request, env, requestId, approved = false) {
         Object.keys(body.messages[0]).some(key=>!['role','content'].includes(key))) fail(400,'INVALID_INPUT','请填写当前调用标识和 1–2000 字的消息');
     if(body.textTurn!==undefined){
       const turn=body.textTurn;
-      fields(turn,['conversationId','messageId','question','images','temperature','topP','deepThinking']);
+      fields(turn,['conversationId','messageId','question','images','temperature','topP','deepThinking','systemPrompt','maxTokens']);
       if(body.task!=='text' || !identifier(turn.conversationId) || !identifier(turn.messageId) ||
         typeof turn.question!=='string' || turn.question.length>6000 ||
+        (turn.systemPrompt!==undefined && (typeof turn.systemPrompt!=='string' || turn.systemPrompt.length>8000)) ||
+        (turn.maxTokens!==undefined && (!Number.isSafeInteger(turn.maxTokens) || turn.maxTokens<1)) ||
         !Array.isArray(turn.images) || turn.images.length>8 ||
         turn.images.some(name=>typeof name!=='string' || !name || name.length>255) ||
         typeof turn.deepThinking!=='boolean' || !Number.isFinite(turn.temperature) || turn.temperature<0 || turn.temperature>2 ||
@@ -721,6 +723,11 @@ async function route(request, env, requestId, approved = false) {
     if (method !== 'POST') fail(405, 'METHOD_NOT_ALLOWED', '请求方法不支持');
     if (!canEdit) fail(403, 'FORBIDDEN', '当前账号无调用示例编辑权限');
     const body = await bodyJson(request);
+    if (body?.action === 'delete') {
+      fields(body, ['action', 'templateId', 'confirmed', 'expectedRevisions']);
+      if (body.confirmed !== true || !identifier(body.templateId)) fail(400, 'INVALID_INPUT', '请选择并确认删除调用模板');
+      return json(await deleteCallExampleTemplate(db, body.templateId, body.expectedRevisions));
+    }
     const creating = body?.action === 'create';
     fields(body, creating ? ['action', 'protocol', 'mode'] : ['templateId', 'language', 'code', 'expectedRevision']);
     if (creating) {

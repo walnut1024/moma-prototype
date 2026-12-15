@@ -1,8 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { canShowPackageSamples, packageReportSource, packageSamples } from '../src/admin-v2/package-claim-demo.js';
 import { packageReport } from '../src/admin-v2/package-order-report.js';
 
 const now = Date.parse('2026-11-08T20:50:00+08:00');
+
+test('package sample details restrict claims, distribution and costs to the selected tier', () => {
+  const state = { tokenPackages: [], packageOrders: [] };
+  const range = { start: '2026-10-10', end: '2026-11-08' };
+  const all = packageReportSource(state, new URLSearchParams(), now);
+  assert.equal(canShowPackageSamples(state), true);
+  assert.equal(all.demo, true);
+  const grouped = packageReport(all.orders, [], range, now).distribution;
+  assert.equal(grouped.length, packageSamples.length);
+  for (const plan of packageSamples) {
+    const params = new URLSearchParams({ sample: plan.id, period: '30d' });
+    const source = packageReportSource(state, params, now);
+    assert.equal(source.sample.id, plan.id);
+    assert.ok(source.prices.length);
+    const report = packageReport(source.orders, [], range, now);
+    assert.deepEqual(report.distribution, grouped.filter(row => row.label === plan.name));
+    assert.ok(report.rows.length);
+    assert.equal(report.rows.length, report.distribution[0].value);
+    assert.equal(report.totals.tokens, plan.entitlement * report.rows.length);
+    assert.equal(report.totals[plan.accountType], report.rows.length);
+    assert.ok(report.rows.every(row => row.packageId === plan.id &&
+      Date.parse(row.expiresAt) - Date.parse(row.createdAt) === plan.validDays * 86400000));
+  }
+  assert.deepEqual(state, { tokenPackages: [], packageOrders: [] });
+});
+
+test('explicit package queries and existing orders never pick up sample claims or prices', () => {
+  const params = new URLSearchParams({ sample: packageSamples[0].id });
+  const first = { packageId: 'actual', id: 'entitlement-a' };
+  const actual = { packageOrders: [first, { packageId: 'another', id: 'entitlement-b' }] };
+  assert.equal(canShowPackageSamples(actual), false);
+  assert.deepEqual(packageReportSource(actual, params, now).orders, actual.packageOrders);
+  params.set('package', first.packageId);
+  const filtered = packageReportSource(actual, params, now);
+  assert.deepEqual(filtered.orders, [first]);
+  assert.deepEqual(filtered.prices, []);
+  assert.deepEqual(packageReportSource({}, params, now).orders, []);
+  assert.deepEqual(packageReportSource({}, new URLSearchParams({ sample: 'unknown' }), now).orders, []);
+});
+
+test('all-package claims can be illustrated without orders, but single-tier samples require an empty loaded workspace', () => {
+  const params = new URLSearchParams({ sample: packageSamples[0].id });
+  const configured = { tokenPackages: [{ id: 'actual' }], packageOrders: [] };
+  assert.equal(packageReportSource(configured, new URLSearchParams(), now).demo, true);
+  assert.equal(canShowPackageSamples(configured), false);
+  assert.equal(packageReportSource(configured, params, now).demo, false);
+  for (const state of [{ storageError: 'failed' }, { loading: true }, { loadError: 'failed' }, { error: 'failed' }]) {
+    assert.equal(canShowPackageSamples(state), false);
+    assert.equal(packageReportSource(state, params, now).demo, false);
+    assert.equal(packageReportSource(state, new URLSearchParams(), now).demo, false);
+  }
+});
 
 test('package report uses Beijing acquisition dates, excludes future facts and counts distinct account types', () => {
   const range = { start: '2026-11-07', end: '2026-11-08' };

@@ -4,6 +4,7 @@ import { Button, Empty, Progress, Select, Table, Tag, Typography } from './xa24/
 import { DataZoomComponent } from 'echarts/components';
 import { use as useChartComponents } from 'echarts/core';
 import { Chart } from '../components/AnalyticsCharts';
+import { lineSeries } from '../line-series.mjs';
 import { indicators, idb, flash, glm, demoCallUser } from './customer-analysis-demo';
 
 useChartComponents([DataZoomComponent]);
@@ -135,7 +136,7 @@ function Trend({ rows, metric, grain, showSampleTrend, matchesModel, modelLimits
     const configured = modelLimits ? Number(String(modelLimits.find(row => row.model === model)?.tpm).replaceAll(',', '')) : limits[index];
     const color = colors[index % colors.length];
     return [{
-      name: model, type: 'line', data, showSymbol: points.length < 12,
+      ...lineSeries, name: model, data,
       lineStyle: { width: 1.5 }, itemStyle: { color },
       ...(metric === 'TPM' && Number.isFinite(configured) && { markLine: {
         symbol: 'none', label: { show: false }, silent: true,

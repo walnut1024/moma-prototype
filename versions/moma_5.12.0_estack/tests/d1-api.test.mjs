@@ -784,27 +784,90 @@ test('under model approval, connectivity drafts and tests run directly while a v
   assert.deepEqual(supplierChannelAssociations(state, owner(), endpointId)[0].pricing, mapping.pricing);
 });
 
-test('linking an example preserves the presentation and service settings of a derived market card', async () => {
+test('deleting a template invalidates in-flight card updates and a pending approval even if the name is reused', async t => {
+  const { marketCardIndex, marketCardExampleIds } = await import('../src/market-cards.mjs');
+  const { orderedMarketModels } = await import('../src/admin-v2/model-market-order.js');
+  const { modelCommand } = await import('../server/model-commands.js');
+  const reviewerId = 'example-reviewer';
+  await local.db.prepare('INSERT INTO admin_accounts(id,name,role,login_name,access_hash) VALUES(?,?,?,?,?)')
+    .bind(reviewerId, '调用示例审批人', '运营人员', reviewerId, sha(opsCode)).run();
+  const reviewer = await login(reviewerId, opsCode);
+  const approval = (body, session = token) => request('/approvals', { method: 'POST', body, session });
+  const rule = enabled => approval({ action: 'saveRule', ruleId: 'model-operations', enabled, approverIds: enabled ? [reviewerId] : [] });
+  assert.equal((await rule(true)).status, 200);
+  t.after(async () => assert.equal((await rule(false)).status, 200));
+  const read = async () => (await request('/model-operations')).data;
+  const state = await read();
+  const { cardId } = marketCardIndex(state, orderedMarketModels(state)).find(row => row.legacy);
+  const write = body => request('/call-example-templates', { method: 'POST', body });
+  const create = async () => {
+    const result = await write({ action: 'create', protocol: 'OpenAI Chat', mode: '审批示例' });
+    assert.equal(result.status, 201);
+    const templateId = result.data.template.id;
+    assert.equal((await write({ templateId, language: 'cURL', code: '# {{BASE_URL}} {{MODEL_ID}} MOMA_API_KEY YOUR_API_KEY',
+      expectedRevision: 0 })).status, 200);
+    return templateId;
+  };
+  const templateId = await create();
+  const action = { type: 'modelOperations', operation: 'marketCardLinkExample',
+    data: { card_id: cardId, templateIds: ['openai-chat', templateId], templateLanguages: { 'openai-chat': ['Python'] }, expectedRevision: state.revision } };
+  const key = crypto.randomUUID();
+  const queued = await request('/model-operations/commands', { method: 'POST', key, body: {
+    operationId: key, expectedRevision: state.revision, action, approvalReason: '关联新场景',
+  } });
+  assert.equal(queued.status, 202, JSON.stringify(queued.data));
+  assert.deepEqual(queued.data.approval.after['API 调用示例'][0].语言, ['Python']);
+  const { id } = queued.data.approval;
+  const actor = await local.db.prepare(`SELECT a.id, a.role, s.id AS session_id FROM admin_accounts a JOIN admin_sessions s
+    ON s.actor_id=a.id WHERE a.id=? AND s.revoked_at IS NULL AND s.expires_at>?`).bind(state.adminSession.accountId, Date.now()).first();
+  const raceId = crypto.randomUUID();
+  await assert.rejects(modelCommand(local.db, actor, { operationId: raceId, expectedRevision: state.revision, action }, raceId, null, {
+    beforeCommit: async () => {
+      assert.equal((await write({ templateId, language: 'cURL', code: '', expectedRevision: 1 })).status, 200);
+    },
+  }), { code: 'REVISION_CONFLICT' });
+  assert.equal((await write({ templateId, language: 'cURL', code: '# {{BASE_URL}} {{MODEL_ID}} MOMA_API_KEY YOUR_API_KEY',
+    expectedRevision: 2 })).status, 200);
+  const current = (await request('/call-example-templates')).data.templates.find(row => row.id === templateId);
+  assert.equal(current.referenceCount, 0);
+  const operationId = crypto.randomUUID();
+  await assert.rejects(modelCommand(local.db, actor, { operationId, expectedRevision: state.revision, action }, operationId, null, {
+    beforeCommit: async () => {
+      const result = await write({ action: 'delete', templateId, confirmed: true,
+        expectedRevisions: Object.fromEntries(current.snippets.map(({ language, revision }) => [language, revision])) });
+      assert.equal(result.status, 200);
+    },
+  }), { code: 'REVISION_CONFLICT' });
+  assert.notEqual(await create(), templateId);
+  assert.equal((await approval({ action: 'approve', id }, reviewer)).status, 200);
+  const applied = await approval({ action: 'apply', id });
+  assert.equal(applied.data.approval.executionStatus, 'failed');
+  const after = await read();
+  assert.equal(after.revision, state.revision);
+  assert.deepEqual(marketCardExampleIds(after.modelData, cardId), marketCardExampleIds(state.modelData, cardId));
+});
+
+test('linking ordered examples preserves the presentation and service settings of a derived market card', async () => {
   const state = (await request('/model-operations')).data;
   const { marketCardIndex } = await import('../src/market-cards.mjs');
   const { orderedMarketModels } = await import('../src/admin-v2/model-market-order.js');
   const row = marketCardIndex(state, orderedMarketModels(state)).find(item => item.legacy);
   assert.ok(row);
-  const templateId = 'openai-chat-stream';
+  const templateIds = ['openai-chat-stream', 'openai-chat'];
   const operationId = crypto.randomUUID();
   const result = await request('/model-operations/commands', { method: 'POST', key: operationId, body: {
     operationId, expectedRevision: state.revision, action: { type: 'modelOperations', operation: 'marketCardLinkExample',
-      data: { card_id: row.cardId, templateId, expectedRevision: state.revision } },
+      data: { card_id: row.cardId, templateIds, expectedRevision: state.revision } },
   } });
   assert.equal(result.status, 200, JSON.stringify(result.data));
   const after = (await request('/model-operations')).data;
   assert.deepEqual(after.modelData.marketCards, state.modelData.marketCards);
-  assert.equal(after.modelData.marketCallExampleTemplateIds[row.cardId], templateId);
+  assert.equal(after.modelData.marketCallExampleTemplateIds[row.cardId], templateIds[0]);
   const linked = marketCardIndex(after, orderedMarketModels(after)).find(item => item.cardId === row.cardId);
-  const { callExampleTemplateId, ...linkedRow } = linked;
-  assert.equal(callExampleTemplateId, templateId);
+  const { callExampleTemplateIds, ...linkedRow } = linked;
+  assert.deepEqual(callExampleTemplateIds, templateIds);
   assert.deepEqual(linkedRow, row);
-  assert.deepEqual(after.audits[0].changes, [{ object: row.name, field: 'API 调用示例', before: null, after: templateId }]);
+  assert.deepEqual(after.audits[0].changes, [{ object: row.name, field: 'API 调用示例', before: [], after: templateIds }]);
 });
 
 test('market card icons, call examples and service associations persist independently', async () => {
@@ -894,31 +957,71 @@ test('market card icons, call examples and service associations persist independ
   assert.equal(card().content.profile.logo, logo);
   assert.equal(card().content.profile.author, content.author);
   const beforeExample = card();
-  const example = () => state.modelData.marketCallExampleTemplateIds?.[cardId];
-  const linkExample = (templateId, session) => submit('marketCardLinkExample', { card_id: cardId, templateId }, session);
-  assert.equal((await linkExample('openai-chat-stream', readonlyToken)).status, 403);
-  assert.equal((await linkExample('unknown-template')).status, 422);
-  assert.equal((await linkExample(undefined)).status, 422);
-  assert.equal((await submit('marketCardLinkExample', { card_id: cardId, templateId: 'openai-chat-stream',
+  const { marketCardExampleIds } = await import('../src/market-cards.mjs');
+  const examples = () => marketCardExampleIds(state.modelData, cardId);
+  const linkExample = (templateIds, session) => submit('marketCardLinkExample', { card_id: cardId, templateIds }, session);
+  const builtIns = ['openai-chat-stream', 'openai-chat'];
+  assert.equal((await linkExample(builtIns, readonlyToken)).status, 403);
+  for (const invalid of [undefined, null, 'openai-chat', ['openai-chat', 'unknown-template'], ['openai-chat', 'openai-chat'], [null]]) {
+    assert.equal((await linkExample(invalid)).status, 422);
+  }
+  assert.equal((await submit('marketCardLinkExample', { card_id: cardId, templateId: 'openai-chat' })).status, 422);
+  assert.equal((await submit('marketCardLinkExample', { card_id: cardId, templateIds: builtIns,
     expectedRevision: state.revision - 1 })).status, 422);
   await refresh();
   assert.deepEqual(card(), beforeExample);
-  assert.equal(example(), undefined);
-  assert.equal((await linkExample('openai-chat-stream')).status, 200);
+  assert.deepEqual(examples(), []);
+  assert.equal((await linkExample(builtIns)).status, 200);
   await refresh();
   assert.deepEqual(card(), beforeExample);
-  assert.equal(example(), 'openai-chat-stream');
+  assert.deepEqual(examples(), builtIns);
   assert.equal(state.audits[0].objectId, cardId);
-  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: null, after: 'openai-chat-stream' }]);
+  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: [], after: builtIns }]);
+  const reordered = [...builtIns].reverse();
+  assert.equal((await linkExample(reordered)).status, 200);
+  await refresh();
+  assert.deepEqual(examples(), reordered);
+  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: builtIns, after: reordered }]);
   const createdExample = await request('/call-example-templates', { method: 'POST', body: {
     action: 'create', protocol: 'Test Market Card', mode: 'Custom example',
   } });
   assert.equal(createdExample.status, 201);
   const customExampleId = createdExample.data.template.id;
-  assert.equal((await linkExample(customExampleId)).status, 200);
+  const selected = [customExampleId, 'openai-chat-stream'];
+  const chooseLanguages = (templateIds, templateLanguages) => submit('marketCardLinkExample', { card_id: cardId, templateIds, templateLanguages });
+  const beforeRejected = state.revision;
+  assert.equal((await linkExample(selected)).status, 422);
+  await refresh();
+  assert.equal(state.revision, beforeRejected);
+  assert.deepEqual(examples(), reordered);
+  const filled = await request('/call-example-templates', { method: 'POST', body: {
+    templateId: customExampleId, language: 'Python', code: '# {{BASE_URL}} {{MODEL_ID}} MOMA_API_KEY YOUR_API_KEY', expectedRevision: 0,
+  } });
+  assert.equal(filled.status, 200);
+  for (const invalid of [null, [], 'Python', { missing: ['Python'] }, { [customExampleId]: [] },
+    { [customExampleId]: ['cURL'] }, { [customExampleId]: ['Python','Python'] }, { [customExampleId]: ['unknown'] }]) {
+    assert.equal((await chooseLanguages(selected, invalid)).status, 422);
+  }
+  assert.equal((await chooseLanguages(selected, { [customExampleId]: ['Python'] })).status, 200);
   await refresh();
   assert.deepEqual(card(), beforeExample);
-  assert.equal(example(), customExampleId);
+  assert.deepEqual(examples(), selected);
+  assert.equal(state.modelData.marketCallExampleLanguages?.[cardId], undefined);
+  const partial = { 'openai-chat-stream': ['cURL'] };
+  assert.equal((await chooseLanguages(selected, partial)).status, 200);
+  await refresh();
+  const { marketCardIndex } = await import('../src/market-cards.mjs');
+  const { orderedMarketModels } = await import('../src/admin-v2/model-market-order.js');
+  assert.deepEqual(marketCardIndex(state, orderedMarketModels(state)).find(row => row.cardId === cardId).callExampleLanguages, partial);
+  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: '示例语言', before: {}, after: partial }]);
+  const activeTemplate = (await request('/call-example-templates')).data.templates.find(row => row.id === customExampleId);
+  assert.equal(activeTemplate.referenceCount, 1);
+  const blockedDelete = await request('/call-example-templates', { method: 'POST', body: {
+    action: 'delete', templateId: customExampleId, confirmed: true,
+    expectedRevisions: Object.fromEntries(activeTemplate.snippets.map(({ language, revision }) => [language, revision])),
+  } });
+  assert.equal(blockedDelete.status, 409);
+  assert.equal(blockedDelete.data.error.code, 'TEMPLATE_IN_USE');
   const edit = { ...content, card_id: cardId, source_model_id: material.id, context_length: 1572864,
     author: '导入后修改的作者', description_en: 'Updated after importing reference data' };
   assert.equal((await submit('marketCardEdit', { ...edit, source_model_id: 'missing-material' })).status, 422);
@@ -931,7 +1034,7 @@ test('market card icons, call examples and service associations persist independ
   assert.equal(card().content.description_en, edit.description_en);
   assert.equal(card().content.capabilities.context, 1572864);
   assert.equal(card().content.profile.logo, logo);
-  assert.equal(example(), customExampleId);
+  assert.deepEqual(examples(), selected);
   const { source_model_id: _sourceModelId, ...editWithoutImport } = edit;
   assert.equal((await submit('marketCardEdit', { ...editWithoutImport, logo: '', author: '', type: 'other' })).status, 200);
   await refresh();
@@ -947,15 +1050,20 @@ test('market card icons, call examples and service associations persist independ
   assert.equal((await link([second])).status, 200);
   await refresh();
   assert.deepEqual(card().linked, [second]);
-  assert.equal(example(), customExampleId);
+  assert.deepEqual(examples(), selected);
   assert.equal((await inspect(first)).marketLinked, false);
   assert.equal((await inspect(second)).marketLinked, true);
   const beforeClear = card();
-  assert.equal((await linkExample(null)).status, 200);
+  assert.equal((await linkExample([])).status, 200);
   await refresh();
   assert.deepEqual(card(), beforeClear);
-  assert.equal(example(), undefined);
-  assert.deepEqual(state.audits[0].changes, [{ object: content.name, field: 'API 调用示例', before: customExampleId, after: null }]);
+  assert.deepEqual(examples(), []);
+  assert.equal(state.modelData.marketAdditionalCallExampleTemplateIds[cardId], undefined);
+  assert.equal(state.modelData.marketCallExampleLanguages[cardId], undefined);
+  assert.deepEqual(state.audits[0].changes, [
+    { object: content.name, field: 'API 调用示例', before: selected, after: [] },
+    { object: content.name, field: '示例语言', before: partial, after: {} },
+  ]);
 
   const deletion = { card_id: cardId, confirmed: true };
   assert.equal((await submit('marketCardDelete', deletion, readonlyToken)).status, 403);
@@ -966,13 +1074,15 @@ test('market card icons, call examples and service associations persist independ
   assert.equal((await submit('marketCardDelete', deletion)).status, 422);
   assert.equal((await submit('marketCardSetStatus', { card_id: cardId, listing_stage: 'withdrawn' })).status, 200);
   await refresh();
-  assert.equal((await linkExample('openai-chat-stream')).status, 200);
+  assert.equal((await chooseLanguages(builtIns, partial)).status, 200);
   await refresh();
   const deleted = await submit('marketCardDelete', deletion);
   assert.equal(deleted.status, 200, JSON.stringify(deleted.data));
   await refresh();
   assert.equal(card(), undefined);
-  assert.equal(example(), undefined);
+  assert.deepEqual(examples(), []);
+  assert.equal(state.modelData.marketAdditionalCallExampleTemplateIds[cardId], undefined);
+  assert.equal(state.modelData.marketCallExampleLanguages[cardId], undefined);
   assert.equal(state.audits[0].objectId, cardId);
   assert.equal(state.audits[0].action, '删除模型卡片');
   assert.equal((await inspect(second)).marketLinked, false);

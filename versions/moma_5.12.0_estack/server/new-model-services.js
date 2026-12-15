@@ -10,9 +10,9 @@ import { modelCategory } from '../src/model-types.mjs';
 import { commitAdminState } from '../src/admin-v2/state-transaction.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { offerKey, salesPaused } from '../src/service-access.mjs';
-import { loadModelWorkspace, modelChanges } from './model-repository.js';
+import { legacyModelServiceOfferId, loadModelWorkspace, modelChanges } from './model-repository.js';
 import { receipt } from './model-commands.js';
-import { legacyModelServiceOfferId } from './model-service-sales.js';
+import { modelServiceSaleStage } from '../src/admin-v2/model-service-sale.mjs';
 import { findModelVersionAlias, validModelVersionAlias, versionAliasKind } from './model-version-aliases.js';
 import { marketCardsByModel, marketCardsForService } from '../src/market-cards.mjs';
 
@@ -32,13 +32,22 @@ const exposedRow = row => {
   return { ...service, revision: row.revision };
 };
 
-function serviceAudit(before, next, actor, label) {
+function serviceAudit(before, next, actor, label, archiveSale) {
   const service = next || before;
   const ref = (type, id, name, roles) => ({ type, id, name, roles });
   const value = input => ({ state: 'known', value: input });
   const changes = [];
   const resources = [ref('model_service', service.id, service.name, ['target'])];
   let action_code;
+  if (label === '删除模型服务') {
+    action_code = 'model_service.delete';
+    resources[0].roles.push('changed');
+    changes.push({ resource_ref: 'model_service:' + service.id, field: 'service_status', before: value('已停服'), after: value('已删除') });
+    if (archiveSale) {
+      resources.push(ref('model_sale', archiveSale.id, service.name, ['related','changed']));
+      changes.push({ resource_ref: 'model_sale:' + archiveSale.id, field: 'sale_status', before: value(archiveSale.status), after: value('已归档') });
+    }
+  }
   if (label === '启动服务' || label === '停止服务') {
     action_code = next.listed ? 'model_service.start' : 'model_service.stop';
     resources[0].roles.push('changed');
@@ -82,42 +91,39 @@ export async function newModelServices(db) {
 }
 
 async function lifecycleCheck(db, row) {
-  const [workspace, sales, offers, references] = await db.batch([
+  const [workspace, sales, references] = await db.batch([
     db.prepare("SELECT json_extract(meta_json,'$.modelData.marketCards') AS cards FROM model_workspace WHERE id=1"),
     db.prepare('SELECT revision,record_json FROM model_service_sales WHERE service_id=?').bind(row.id),
-    db.prepare(`SELECT o.record_id, o.listing_stage, o.material_id, s.record_json,
-      (o.listing_stage IN ('gray','formal') AND o.market_visible=1 AND s.market_visible=1) AS listed
-      FROM offers o JOIN services s ON s.id=o.service_id
-      WHERE o.record_id=? AND o.retired_at IS NULL AND s.deleted_at IS NULL`).bind(row.controlledOfferId || ''),
-    db.prepare(`SELECT EXISTS (SELECT 1 FROM model_service_orders WHERE service_id=? AND cancelled_at IS NULL)
-        OR EXISTS (SELECT 1 FROM market_orders WHERE offer_id=? AND cancelled_at IS NULL) AS ordered,
+    db.prepare(`WITH target AS (SELECT s.id, ${legacyModelServiceOfferId} AS offer_id FROM new_model_services s WHERE s.id=?)
+      SELECT x.offer_id, o.record_id, o.listing_stage, o.material_id, o.revision, o.active_sale_price_id, owner.record_json,
+      (o.listing_stage IN ('gray','formal') AND o.market_visible=1 AND owner.market_visible=1) AS listed,
+      EXISTS (SELECT 1 FROM model_service_orders WHERE service_id=x.id AND cancelled_at IS NULL)
+        OR EXISTS (SELECT 1 FROM market_orders WHERE offer_id=x.offer_id AND cancelled_at IS NULL) AS ordered,
       EXISTS (SELECT 1 FROM token_package_records p, json_each(p.record_json,'$.modelIds') model
-        WHERE p.collection='tokenPackages' AND model.value IN (?,?)) AS packaged,
-      EXISTS (SELECT 1 FROM new_model_services s
-        JOIN offers o ON o.record_id=${legacyModelServiceOfferId}
-        JOIN services owner ON owner.id=o.service_id
-        WHERE s.id=? AND o.retired_at IS NULL AND owner.deleted_at IS NULL
-          AND (o.active_sale_price_id IS NOT NULL OR o.listing_stage <> 'unlisted')) AS legacySale,
+        WHERE p.collection='tokenPackages' AND model.value IN (x.id,x.offer_id)) AS packaged,
       EXISTS (SELECT 1 FROM model_workspace w, json_each(w.reference_json,'$.tenants') tenant,
         json_each(tenant.value,'$.modelRules') rule
-        WHERE w.id=1 AND json_extract(rule.value,'$.modelId')=?)
+        WHERE w.id=1 AND json_extract(rule.value,'$.modelId') IN (x.id,x.offer_id))
       OR EXISTS (SELECT 1 FROM model_workspace w, json_each(w.reference_json,'$.tenants') tenant,
         json_each(w.reference_json,'$.grants') grant, json_each(grant.value,'$.modelIds') model
         WHERE w.id=1 AND COALESCE(json_type(tenant.value,'$.modelRules'),'null')<>'array'
           AND json_extract(grant.value,'$.subjectType')='tenant' AND json_extract(grant.value,'$.status')='生效中'
-          AND json_extract(grant.value,'$.subjectId')=json_extract(tenant.value,'$.id') AND model.value=?) AS authorized,
-      EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.targetServiceId')=?) AS aliasReferenced,
+          AND json_extract(grant.value,'$.subjectId')=json_extract(tenant.value,'$.id') AND model.value IN (x.id,x.offer_id)) AS authorized,
+      EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND json_extract(payload_json,'$.targetServiceId')=x.id) AS aliasReferenced,
       EXISTS (SELECT 1 FROM model_workspace w, json_each(w.reference_json,'$.complexityRouting.tiers') tier,
-        json_each(tier.value) service WHERE w.id=1 AND service.value=?)
-      OR EXISTS (SELECT 1 FROM model_workspace WHERE id=1 AND ? IN (
+        json_each(tier.value) service WHERE w.id=1 AND service.value=x.id)
+      OR EXISTS (SELECT 1 FROM model_workspace WHERE id=1 AND x.id IN (
         json_extract(reference_json,'$.complexityRouting.classifier.modelServiceId'),
-        json_extract(reference_json,'$.complexityRouting.classifier.defaultServiceId'))) AS complexityReferenced`)
-      .bind(row.id,row.controlledOfferId || '',row.id,row.controlledOfferId || '',row.id,row.id,row.id,versionAliasKind,row.id,row.id,row.id),
+        json_extract(reference_json,'$.complexityRouting.classifier.defaultServiceId'))) AS complexityReferenced
+      FROM target x LEFT JOIN offers o ON o.record_id=x.offer_id AND o.retired_at IS NULL
+        LEFT JOIN services owner ON owner.id=o.service_id AND owner.deleted_at IS NULL`)
+      .bind(row.id,versionAliasKind),
   ]);
   const cards = JSON.parse(workspace.results[0]?.cards || '{}');
-  const offer = offers.results[0];
+  const refs = references.results[0];
+  const offer = refs.record_json ? refs : null;
   const cardRefs = marketCardsForService(cards,row.id).map(({card}) => ({card,id:row.id}));
-  if (offer) cardRefs.push(...marketCardsForService(cards,offer.record_id).map(({card}) => ({card,id:offer.record_id})));
+  if (refs.offer_id && refs.offer_id !== row.id) cardRefs.push(...marketCardsForService(cards,refs.offer_id).map(({card}) => ({card,id:refs.offer_id})));
   const legacyDefault = Boolean(offer?.listed && !marketCardsByModel(cards).has(offer.material_id));
   const marketLinked = cardRefs.length > 0 || legacyDefault;
   const marketListed = cardRefs.some(({card,id}) => card.status === 'listed' && card.shown?.includes(id))
@@ -127,18 +133,22 @@ async function lifecycleCheck(db, row) {
     ? offerKey(model.serviceProviders?.find(entry => entry.callId === row.callId && entry.status !== '已移除')) : '';
   const saleRow = sales.results[0];
   const modernStage = saleRow && JSON.parse(saleRow.record_json).stage;
-  const legacyStage = offer && !salesPaused(model,key) ? offer.listing_stage : null;
+  const legacyStage = offer && (salesPaused(model,key) || offer.listing_stage === 'withdrawn' ? 'paused' : offer.listing_stage);
   const stage = saleRow ? modernStage : legacyStage;
   const sale = ['gray','formal'].includes(stage)
     ? { id: saleRow ? row.id : offer.record_id, name: row.name, callId: row.callId,
       status: stage === 'gray' ? '灰度在售' : '在售', ...(saleRow && { revision:saleRow.revision }) }
     : null;
-  const { ordered, packaged, legacySale, authorized, aliasReferenced, complexityReferenced } = references.results[0];
-  return { marketLinked, marketListed, saleRow, sale, offer, model, key, aliasReferenced, complexityReferenced,
+  const hasSale = saleRow || (offer && (offer.active_sale_price_id || legacyStage !== 'unlisted'));
+  const archiveSale = hasSale && ['unlisted','paused'].includes(stage)
+    ? { id: saleRow ? row.id : offer.record_id, status: modelServiceSaleStage[stage], revision: (saleRow || offer).revision }
+    : null;
+  const { ordered, packaged, authorized, aliasReferenced, complexityReferenced } = refs;
+  return { marketLinked, marketListed, saleRow, sale, archiveSale, offer, model, key, aliasReferenced, complexityReferenced,
     stopIssue: marketListed ? '请先在模型广场取消展示该服务' : '',
     deleteIssue: aliasReferenced ? '请先切换或删除引用该服务的模型别名'
       : complexityReferenced ? '请先在复杂度路由中解除对该模型服务的引用' : row.listed ? '请先停止模型服务'
-      : saleRow || legacySale ? '该模型服务已配置模型售卖，不能删除'
+      : sale ? '请先在模型售卖中停售该服务' : hasSale && !archiveSale ? '请先核对模型售卖状态'
         : marketLinked ? '请先解除模型广场关联' : authorized || row.grants?.length ? '请先移除组织授权'
         : ordered ? '该模型服务仍有有效订单' : packaged ? '该模型服务仍被套餐引用' : '' };
 }
@@ -147,8 +157,12 @@ export async function inspectNewModelService(db, id) {
   if (!isResourceId(id, 'model-service')) invalid('模型服务 ID 无效');
   const row = await db.prepare('SELECT record_json,revision FROM new_model_services WHERE id=? AND deleted_at IS NULL').bind(id).first();
   if (!row) fail(404, 'NOT_FOUND', '未找到模型服务');
-  const { marketLinked, marketListed, stopIssue, deleteIssue, sale } = await lifecycleCheck(db, exposedRow(row));
-  return { revision: row.revision, marketLinked, marketListed, stopIssue, deleteIssue, sale };
+  const { marketLinked, marketListed, stopIssue, deleteIssue, sale, archiveSale } = await lifecycleCheck(db, exposedRow(row));
+  return { revision: row.revision, marketLinked, marketListed, stopIssue, deleteIssue, sale, archiveSale };
+}
+
+function saleChanged(sale, expected) {
+  return sale?.id !== expected?.id || sale?.status !== expected?.status || sale?.revision !== expected?.revision;
 }
 
 export async function changeNewModelService(db, actor, command, key, { beforeCommit } = {}) {
@@ -181,13 +195,16 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
   if (prior?.deleted_at != null || (prior?.revision ?? 0) !== revision) conflict();
   const before = prior ? JSON.parse(prior.record_json) : null;
   const at = Date.now();
-  let next, write, label;
+  let next, write, label, archiveSale;
   const cascade = [];
   if (action === 'delete') {
     const check = await lifecycleCheck(db, before);
     if (check.aliasReferenced) fail(409, 'MODEL_ALIAS_REFERENCED', check.deleteIssue);
     if (check.complexityReferenced) fail(409, 'COMPLEXITY_ROUTING_REFERENCED', check.deleteIssue);
     if (check.deleteIssue) invalid(check.deleteIssue);
+    archiveSale = check.archiveSale;
+    if (Object.hasOwn(command, 'expectedSale') && saleChanged(archiveSale, expectedSale)) conflict();
+    // 售卖列表和写入均以服务未删除为前提。保留原售卖记录及版本，供历史订单和调用追溯。
     write = db.prepare('UPDATE new_model_services SET deleted_at=?,revision=revision+1 WHERE id=?').bind(at, id);
     label = '删除模型服务';
   } else {
@@ -207,15 +224,15 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
       || (config.type && config.type !== 'other' && !Object.hasOwn(types, config.type)) || !Array.isArray(row.channels)
       || typeof row.listed !== 'boolean' || (row.contextPaused !== undefined && typeof row.contextPaused !== 'boolean')) invalid('模型服务基本信息无效');
     if (before && config.callId !== before.callId) invalid(MODEL_ID_LOCKED);
-    const protocols = before ? before.protocols : imported ? undefined : row.protocols;
-    if (before && row.protocols !== undefined && !sameProtocols(row.protocols, protocols)) {
-      invalid('服务协议创建后不可修改');
-    }
-    const protocolService = { protocols, type: config.type ?? before?.type };
-    if (!imported && (!before || protocols !== undefined)) {
-      const issue = modelServiceProtocolIssue(protocols, protocolService.type);
+    const requestedProtocols = row.protocols === undefined ? before?.protocols : row.protocols;
+    const type = config.type ?? before?.type;
+    if (!imported && (!before || requestedProtocols !== undefined)) {
+      const issue = modelServiceProtocolIssue(requestedProtocols, type);
       if (issue) invalid(issue);
     }
+    const protocolsChanged = before && requestedProtocols !== undefined && !sameProtocols(before.protocols, requestedProtocols);
+    const protocols = imported ? undefined : before && !protocolsChanged ? before.protocols : requestedProtocols;
+    const protocolService = { protocols, type };
     if (!before) {
       const collision = await db.prepare(`SELECT 1 FROM new_model_services WHERE call_id=?
         UNION ALL SELECT 1 FROM offers WHERE id=? LIMIT 1`).bind(config.callId,config.callId).first();
@@ -229,8 +246,7 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
       if (!row.listed && check.stopIssue) invalid(check.stopIssue);
       if (!row.listed) {
         const sale = check.sale;
-        if ((sale?.id ?? null) !== (expectedSale?.id ?? null) || sale?.status !== expectedSale?.status
-          || sale?.revision !== expectedSale?.revision) conflict();
+        if (saleChanged(sale, expectedSale)) conflict();
         if (sale && check.saleRow) {
           const event = { id:resourceId('audit-event'), action:'因停服自动停售', objectId:sale.id, objectLabel:sale.name,
             actorId:actor.id, actorName:actor.name, actor:actor.role, result:'成功', sourceModelServiceId:id };
@@ -291,12 +307,13 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
     }
     const previousChannels = new Map(before?.channels.map(channel => [channel.id, channel]));
     const protocolTypeChanged = protocols && before && modelCategory(protocolService.type) !== modelCategory(before.type);
+    const protocolConfigurationChanged = protocolsChanged || protocolTypeChanged;
     const verify = channels.filter(channel => {
       const saved = previousChannels.get(channel.id);
       return !saved || saved.channelId !== channel.channelId || saved.fingerprint !== channel.fingerprint
-        || saved.simulated !== channel.simulated || channel.enabled && (!saved.enabled || protocolTypeChanged);
+        || saved.simulated !== channel.simulated || channel.enabled && (!saved.enabled || protocolConfigurationChanged);
     });
-    const releaseChanged = row.listed && (!before?.listed || protocolTypeChanged || JSON.stringify(channels) !== JSON.stringify(before.channels));
+    const releaseChanged = row.listed && (!before?.listed || protocolConfigurationChanged || JSON.stringify(channels) !== JSON.stringify(before.channels));
     if (releaseChanged || (!imported && verify.length)) {
       const workspace = await loadModelWorkspace(db, actor, { simulation: false });
       const candidates = new Map(registeredServiceUpstreams(workspace).map(candidate => [candidate.id, candidate]));
@@ -345,8 +362,9 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
   }
 
   const response = { id, row: next ? exposedRow({ record_json:JSON.stringify(next), revision:revision+1 }) : null };
-  const queued = await beforeCommit?.({ before, next, label, autoPauseSale: cascade.length > 0 });
+  const queued = await beforeCommit?.({ before, next, label, archiveSale, autoPauseSale: cascade.length > 0 });
   if (queued) return queued;
+  const changedProtocols = next?.protocols && !sameProtocols(before?.protocols, next.protocols);
   try {
     await db.batch([
       db.prepare('INSERT INTO operations(id,actor_id,session_id,idempotency_key,command,request_hash,expected_commit_seq,http_status,response_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
@@ -356,7 +374,8 @@ export async function changeNewModelService(db, actor, command, key, { beforeCom
       db.prepare('INSERT INTO audit_events(id,operation_id,entity_type,entity_id,action,diff_json,created_at,record_json) VALUES(?,?,?,?,?,?,?,?)')
         .bind(resourceId('audit-event'), operationId, 'new-model-service', id, label,
           JSON.stringify({ before: revision || null, after: next ? revision + 1 : null,
-            ...(!before && next?.protocols && { protocols: next.protocols }) }), at, JSON.stringify(serviceAudit(before, next, actor, label))),
+            ...(changedProtocols && { protocols: next.protocols, ...(before && { previousProtocols: before.protocols ?? null }) }) }),
+          at, JSON.stringify(serviceAudit(before, next, actor, label, archiveSale))),
     ]);
   } catch (error) {
     if (String(error).includes('session_invalid')) fail(401, 'SESSION_EXPIRED', '会话已失效');

@@ -11,7 +11,7 @@ export function workspaceSnapshot(data, previousProject = '') {
   const actorMembership = Object.values(projectMembers).flat().find(row => row.self)
   const actorId = actorMembership?.id || identity.userId
   const defaultProject = activeProjects.find(row => row.isDefault || row.id === identity.defaultProjectId) || activeProjects[0]
-  const modelsById = new Map(data.models.map(row => [row.id, row]))
+  const modelsById = new Map([...(report?.models || []), ...data.models].map(row => [row.id, row]))
   const serviceModels = new Map()
   for (const row of projectServices) {
     const id = row.serviceModelId || row.modelKey
@@ -19,6 +19,10 @@ export function workspaceSnapshot(data, previousProject = '') {
     serviceModels.set(id, { ...modelsById.get(id), ...row, id, domain: row.type, name: row.name })
   }
   const assigned = {}, enabled = {}
+  const planSummary = plan => ({
+    id:plan.id, name:plan.product?.name || plan.name || plan.id, total:plan.entitlement,
+    remain:Number.isFinite(plan.used) && plan.entitlement > 0 ? Math.max(0, plan.entitlement - plan.used) : null, expiryTime:plan.expiresAt
+  })
   const projects = activeProjects.map(row => {
     const budget = activeProjectSpendBudget(row)
     const members = (projectMembers[row.id] || []).map(item => ({ ...item, role: memberRole(item.role) }))
@@ -36,17 +40,14 @@ export function workspaceSnapshot(data, previousProject = '') {
       limits: Object.fromEntries((row.modelPermissions || []).map(rule => [rule.modelId, { rpm: rule.rpm ?? null, tpm: rule.tpm ?? null }])),
       budget: { enabled: Boolean(budget?.amountMicros), amount: budget ? budget.amountMicros / MILLION : 0,
         stopAt: budget?.warnAt ?? 80, hardStop: budget?.stop === true },
-      tokenPlans: data.plans.filter(plan => plan.projectId === row.id).map(plan => ({
-        id: plan.id, name: plan.product?.name || plan.name || plan.id, total: plan.entitlement,
-        remain: Number.isFinite(plan.used) && plan.entitlement > 0 ? Math.max(0, plan.entitlement - plan.used) : null, expiryTime: plan.expiresAt
-      }))
+      tokenPlans: data.plans.filter(plan => plan.projectId === row.id).map(planSummary)
     }
   })
   const keys = data.keys.map(row => ({ ...row, at: Date.parse(row.createdAt), createdBy: row.ownerId,
     masked: row.secretPreview, active: row.status === '有效', tpm: row.tpmLimit, rpm: row.qpmLimit,
     expiresAt: row.expiresAt ? Date.parse(row.expiresAt) : null,
     budgetYuan: row.budgetMicros == null ? null : row.budgetMicros / MILLION }))
-  const keysById = new Map(data.logKeys.map(row => [row.id, row]))
+  const keysById = new Map((data.sampleActivity ? report.keys : data.logKeys).map(row => [row.id, row]))
   const requests = new Map(data.requests.map(row => [row.requestId, row]))
   const records = (report?.records || []).map(row => {
     const request = requests.get(row.requestId)
@@ -66,7 +67,7 @@ export function workspaceSnapshot(data, previousProject = '') {
     canCreateProject, lastProject: activeSelection?.id || projects.find(row => row.isDefault && row.status === '正常')?.id ||
       projects.find(row => row.status === '正常')?.id || '',
     projectModels: [...serviceModels.values()], projectModelNames: new Map([...modelsById, ...serviceModels].map(([id, row]) => [id, row.name])),
-    projects, keys, records, enabled, assigned,
+    projects, keys, records, enabled, assigned, tenantPlans:data.plans.filter(plan => !plan.projectId).map(planSummary),
     audit: (data.projectAudits || []).map(row => ({ ...row, at: Date.parse(row.createdAt), detail: row.objectId })) }
 }
 
@@ -74,6 +75,13 @@ export function projectDetailsInput(project, details) {
   return { name: project.name, description: project.description, retainContent: project.retainContent === true,
     amount: project.spendBudget?.amountMicros == null ? '' : String(project.spendBudget.amountMicros / MILLION),
     warnAt: project.spendBudget?.warnAt ?? 80, stop: project.spendBudget?.stop === true, ...details }
+}
+
+export function recentBusinessKeys(keys, projectId) {
+  if (!projectId) return []
+  return keys.filter(key => key.projectId === projectId && !key.deletedAt &&
+    key.kind !== 'experience' && !key.subscriptionId && key.billingType !== 'Token Plan')
+    .sort((a,b) => b.at - a.at).slice(0,3)
 }
 
 export function projectKeyInput(row) {

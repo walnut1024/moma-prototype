@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modelTrend, projectDetailsInput, projectKeyInput, workspaceSnapshot } from './live-data.mjs'
+import { modelTrend, projectDetailsInput, projectKeyInput, recentBusinessKeys, workspaceSnapshot } from './live-data.mjs'
 
 const input = {
   identity: { userId: 'user', tenantId: 'tenant', spaceId: 'tenant', key: 'user:tenant' },
@@ -61,4 +61,14 @@ test('trend buckets use only actual successful records and preserve missing days
   assert.deepEqual(modelTrend(view.records, buckets, 'token', nameFor), [{ name: '真实模型', data: [128, null] }])
   assert.deepEqual(modelTrend(view.records, buckets, 'cost', nameFor), [{ name: '真实模型', data: [0.18703, null] }])
   assert.deepEqual(modelTrend([{ ...view.records[0], cost: null }], buckets, 'cost', nameFor), [])
+})
+
+test('model details show at most the latest three business keys for the active project', () => {
+  const keys = [2,4,3,1].map(at => ({ projectId:'p', at }))
+  keys.push({projectId:'other',at:5}, {projectId:'p',at:6,kind:'experience'}, {projectId:'p',at:7,subscriptionId:'plan'},
+    {projectId:'p',at:8,billingType:'Token Plan'}, {projectId:'p',at:9,deletedAt:10})
+  assert.deepEqual(recentBusinessKeys(keys, 'p').map(key => key.at), [4,3,2])
+  assert.deepEqual(recentBusinessKeys(keys, 'other').map(key => key.at), [5])
+  assert.deepEqual(recentBusinessKeys(keys, undefined), [])
+  assert.equal(keys[0].at, 2)
 })

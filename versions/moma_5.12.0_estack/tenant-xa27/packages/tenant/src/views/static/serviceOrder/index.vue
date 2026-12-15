@@ -452,7 +452,7 @@
                 <span>服务协议</span>
               </template>
               <div class="agreement-wrapper">
-                <e-checkbox v-model="orderInfo.hasReadProto">我已阅读并同意</e-checkbox>
+                <e-checkbox v-model="orderInfo.hasReadProto" :disabled="readOnlyOrder">我已阅读并同意</e-checkbox>
                 <a class="agreement" :href="appBase + '#/agreements/terms'" target="_blank" rel="noopener">《用户协议》</a>
                 <a class="agreement" :href="appBase + '#/agreements/privacy'" target="_blank" rel="noopener">《隐私政策》</a>
               </div>
@@ -508,7 +508,7 @@ import { useI18n } from 'vue-i18n'
 import aiComputedBg from '@/assets/img/order/ai-computed-bg.svg'
 import baseModelActiveIcon from '@/assets/img/order/base-model-icon-active.svg'
 import CheckEllipsis from '@/views/console/components/CheckEllipsis.vue'
-import { loadTenant, marketCommand, placeModelOrder } from '@preview/live.js'
+import { loadTenant, marketCommand, placeModelOrder, tenantSamples } from '@preview/live.js'
 import { appBase } from '@prototype/prototype-ui.mjs'
 import { customerPriceRows } from '@prototype/service-directory.mjs'
 import { domainFor } from '@preview/market.js'
@@ -539,7 +539,8 @@ const monthSpecList = computed(() => (catalogue.value?.packages || [])
   .map(row => ({ ...row, chaGroupId: row.id, chaGroupName: row.name })))
 const supportModelList = computed(() => {
   const modelKeys = new Set(selectedPackage.value?.modelIds || [])
-  return [...new Set((catalogue.value?.services || []).filter(row => modelKeys.has(row.modelKey)).map(row => row.name))]
+  const services = selectedPackage.value?.sample ? tenantSamples().catalogue.services : catalogue.value?.services
+  return [...new Set((services || []).filter(row => modelKeys.has(row.modelKey)).map(row => row.name))]
 })
 const supportModelPreview = computed(() => supportModelList.value.slice(0, 5).join('、'))
 const codingPlanOrderData = computed(() => ({ chaGroupId: selectedPackage.value?.id }))
@@ -642,7 +643,7 @@ onMounted(async () => {
     const data = await loadTenant()
     catalogue.value = data.catalogue
     workspace.value = data.workspace
-    if (catalogue.value.tenant?.internal || !workspace.value.canManage) {
+    if (catalogue.value.tenant?.internal || !workspace.value.canManage && workspace.value.identity.spaceId !== 'personal') {
       error.value = '当前账号没有模型订购权限'
       return
     }
@@ -655,7 +656,9 @@ onMounted(async () => {
   }
 })
 
-const canConfirmProjectOrder = computed(() => workspace.value?.canManage && !catalogue.value?.tenant?.internal &&
+const readOnlyOrder = computed(() => orderInfo.value.periodType === 'hour'
+  ? catalogue.value?.sample : selectedPackage.value?.sample)
+const canConfirmProjectOrder = computed(() => workspace.value?.canManage && !readOnlyOrder.value && !catalogue.value?.tenant?.internal &&
   !receiptPeriod.value && !submitting.value && Boolean(project.value) && orderInfo.value.hasReadProto &&
   (orderInfo.value.periodType === 'hour' ? selectedOfferIds.value.length > 0 && selectedOfferIds.value.length <= 20 : Boolean(selectedPackage.value)))
 

@@ -56,14 +56,14 @@
       <section v-else-if="page === 'keys'" class="xa-list xa-tab-surface">
         <div class="xa-page-tabset xa-page-tabset--nav-only">
           <e-tabs v-model="keyTab" type="line" :animated="false">
-            <e-tab-pane name="business" label="业务 API Key" icon="xa-tab-key"><span /></e-tab-pane>
-            <e-tab-pane name="managed" label="体验托管 API Key" icon="xa-tab-shield"><span /></e-tab-pane>
+            <e-tab-pane name="business" label="业务密钥" icon="xa-tab-key"><span /></e-tab-pane>
+            <e-tab-pane name="managed" label="体验托管密钥" icon="xa-tab-shield"><span /></e-tab-pane>
           </e-tabs>
         </div>
         <section v-if="keyTab === 'business'">
           <div class="list-toolbar">
-            <e-button v-if="keysCreatable" type="primary" icon="add" @click="openKeyForm()">新建 API Key</e-button>
-            <span v-else class="list-note">请在项目空间内创建 API Key</span>
+            <e-button v-if="keysCreatable" type="primary" icon="add" @click="openKeyForm()">新建 API 密钥</e-button>
+            <span v-else-if="!state.sampleKeys" class="list-note">请在项目空间内创建 API Key</span>
             <e-input v-model="keySearch" class="list-search" clearable suffix="search" placeholder="搜索 API Key名称" />
           </div>
           <e-table class="workspace-keys-table" :columns="keyColumns" :data="visibleKeys" size="default">
@@ -77,7 +77,7 @@
                 </e-tooltip>
               </span>
             </template>
-            <template #secret>仅创建时可见</template>
+            <template #secret="{ row }">{{ row.sample ? row.masked : '仅创建时可见' }}</template>
             <template #project="{ row }"><span :title="projectName(row.projectId)">{{ projectName(row.projectId) }}</span></template>
             <template #status="{ row }">
               <e-tag v-if="keyStatus(row, keyClock) === '生效中'" color="success" dark>生效中</e-tag>
@@ -105,7 +105,7 @@
             <template #empty>
               <div class="table-empty">
                 <p>{{ keySearch ? '未找到匹配的 API Key' : (keysGlobalScope ? '暂无业务 API Key，请在项目空间内创建 API Key' : '暂无业务 API Key') }}</p>
-                <e-button v-if="keysCreatable && !keySearch" type="text" @click="openKeyForm()">新建 API Key</e-button>
+                <e-button v-if="keysCreatable && !keySearch" type="text" @click="openKeyForm()">新建 API 密钥</e-button>
               </div>
             </template>
           </e-table>
@@ -255,7 +255,7 @@ const keyColumns = computed(() => [
   slotColumn('RPM', 'rpm', 64),
   slotColumn('TPM', 'tpm', 66),
   slotColumn('有效期（北京时间）', 'expiry', 146),
-  { ...slotColumn('操作', 'actions', 132), fixed: 'right' }
+  ...(state.value.sampleKeys ? [] : [{ ...slotColumn('操作', 'actions', 132), fixed: 'right' }])
 ])
 const managedKeyColumns = computed(() => keysGlobalScope.value
   ? [
@@ -281,10 +281,10 @@ const project = computed(() => {
   const id = props.panel?.projectId ?? route.params.workspaceId
   return available.find(item => item.id === id) || available[0] || state.value.projects[0] || null
 })
-const administrable = computed(() => canManage(state.value, project.value))
+const administrable = computed(() => !state.value.sampleModels && canManage(state.value, project.value))
 const tenantAdmin = computed(() => state.value.isTenantAdmin === true)
 // 日志设置：租户管理员与项目管理员可改，普通成员只读。
-const canEditLogs = computed(() => tenantAdmin.value || administrable.value)
+const canEditLogs = computed(() => !project.value?.sample && (tenantAdmin.value || canManage(state.value, project.value)))
 const page = computed(() => props.panel?.view ?? route.params.view)
 const managementTabs = [
   { id: 'general', icon: 'xa-tab-overview', label: '基本信息' },
@@ -435,6 +435,14 @@ watch(() => [page.value, project.value?.id, query.value.editKey, state.value.act
   }
 }, { immediate: true })
 
+watch(() => query.value.createKey, create => {
+  if (props.panel || page.value !== 'keys' || create !== '1') return
+  const { createKey, ...rest } = route.query
+  router.replace({ path: route.path, query: rest }).then(failure => {
+    if (!failure && page.value === 'keys' && keysCreatable.value) openKeyForm()
+  })
+}, { immediate: true })
+
 function openManagementTab(id) {
   if (!props.panel && managementInline.value) {
     return router.replace({ path: route.path, query: { ...route.query, tab: id } })
@@ -451,7 +459,7 @@ function projectName(projectId) {
 }
 
 function canEditKey(key) {
-  return !key.deletedAt && ownsBusinessKey(state.value, key) &&
+  return !key.sample && !key.deletedAt && ownsBusinessKey(state.value, key) &&
     scopedProjectIds.value.has(key.projectId) && projectOf(key.projectId)?.canEdit === true
 }
 
@@ -496,7 +504,7 @@ function modelPermissions(project) {
 async function persistKey(projectId, row, version, remove = false) {
   const billing = row.billingType || '按量付费'
   const subscriptionId = row.subscriptionId
-  const scoped = state.value.keys.filter(item => item.projectId === projectId &&
+  const scoped = state.value.keys.filter(item => !item.sample && item.projectId === projectId &&
     (item.billingType || '按量付费') === billing && (item.subscriptionId || '') === (subscriptionId || '') && item.id !== row.id)
   const rows = remove ? scoped : [...scoped, row]
   return workspaceCommand('keys', { projectId, billing, ...(subscriptionId && { subscriptionId }),
@@ -665,7 +673,7 @@ async function submitKey() {
   if (!selected) { keyError.value = '请先选择归属项目。'; return }
   if (!existing && !keysCreatable.value) { keyError.value = '请在项目空间内创建 API Key。'; return }
   const projectId = selected.id
-  if (keys.value.some(item => item.id !== id && item.projectId === projectId && item.name.toLowerCase() === name.toLowerCase())) {
+  if (keys.value.some(item => !item.sample && item.id !== id && item.projectId === projectId && item.name.toLowerCase() === name.toLowerCase())) {
     keyError.value = '你在当前项目已有同名 API Key。'
     return
   }
@@ -702,7 +710,7 @@ async function submitKey() {
       }
       const { secret, id: newId, masked, credentialDigest } = newKeyDraft
       const row = { id: newId, name, projectId, masked, credentialDigest, active: true,
-        modelIds: state.value.enabled[projectId] || [], ...quota }
+        modelIds: state.value.sampleModels ? [] : state.value.enabled[projectId] || [], ...quota }
       await persistKey(projectId, row, keyVersion)
       if (panel && workspacePanel.value !== panel) return
       if (state.value.actorId !== actorId || !keyModal.value || page.value !== 'keys' ||

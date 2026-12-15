@@ -1,8 +1,6 @@
 <template>
   <TextExperience v-if="!isEnterprise || enabledModels.length" :key="experienceKey" ref="experience"
-    :project-experience="online" @busy="busy = $event">
-    <template v-if="isEnterprise" #toolbar><ProjectActivityScope /></template>
-  </TextExperience>
+    :project-experience="online" @busy="busy = $event" />
   <div v-else class="right-container workspace-ui workspace-content">
     <section class="xa-list">
       <ProjectActivityScope />
@@ -24,6 +22,7 @@ import { useI18n } from 'vue-i18n'
 import TextExperience from '@/views/console/explore/newExperienceCenter/index.vue'
 import emptyIllustration from '@/assets/img/experience/model-empty.svg'
 import { experienceModelOptions, streamExperience } from '@preview/projectExperience.js'
+import { isReadOnlyHistory } from '@preview/sample-events.mjs'
 import { canManage } from './demo'
 import { activityScopeKey, currentWorkspace as project, isEnterprise, openWorkspaceManagement, workspaceState } from './workspaceNavigation'
 import ProjectActivityScope from './ProjectActivityScope.vue'
@@ -34,7 +33,7 @@ const { proxy } = getCurrentInstance()
 const experience = ref(null)
 const busy = ref(false)
 const manager = computed(() => canManage(workspaceState.value, project.value))
-const experienceKey = computed(() => activityScopeKey.value + '/' + (route.query.inferenceId || ''))
+const experienceKey = computed(() => [activityScopeKey.value, route.query.inferenceId, workspaceState.value.sampleExperience].join('/'))
 const enabledModels = computed(() => {
   activityScopeKey.value
   workspaceState.value
@@ -57,6 +56,7 @@ const online = computed(() => ({
     || route.query.inferenceId,
   modelNames: enabledModels.value.map(model => model.modelName),
   modelIcons: {},
+  isReadOnlyHistory,
   models: experienceModelOptions,
   stream: streamExperience
 }))

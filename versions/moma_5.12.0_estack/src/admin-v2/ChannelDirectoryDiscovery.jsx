@@ -13,6 +13,7 @@ import OnboardingScenarioControl from './OnboardingScenarioControl';
 import { Field } from './ServiceUI';
 
 import { modelListRequestUrl } from './channel-interface';
+import { retrievalDiscoveryModels } from './mock-onboarding-core';
 
 const sampleModels = ['deepseek-v4-pro', 'glm-5.3', 'qwen3-embedding-8b'].map(upstreamModelId => ({ upstreamModelId }));
 
@@ -20,14 +21,13 @@ function modelListRequest(endpoint) {
   const baseUrl = endpoint?.baseUrl;
   const custom = endpoint?.interfaceType === 'custom';
   const adapter = custom ? endpoint.customAdapter?.models : null;
-  const configured = Boolean(endpoint?.interfaceType && (!custom || adapter?.path));
-  const protocol = adapter ? '自定义 API' : configured ? 'OpenAI 兼容' : '未配置';
   let url;
-  if (baseUrl && configured) {
+  if (baseUrl && endpoint.interfaceType) {
     try {
       url = modelListRequestUrl(endpoint);
     } catch { /* A missing or invalid address has no request preview. */ }
   }
+  const protocol = adapter ? '自定义 API' : url ? 'OpenAI 兼容' : '未配置';
   return { baseUrl, protocol, url, method: adapter?.method || 'GET' };
 }
 
@@ -35,8 +35,9 @@ function discoveryConfigurationIssue({ provider, endpoint }) {
   if (provider.status !== '已启用') return 'provider_unavailable';
   if (endpoint.frozen) return 'connection_frozen';
   if (endpoint.adapterDraft || !endpoint.interfaceType) return 'interface_not_configured';
-  if (endpoint.interfaceType === 'custom' && !endpoint.customAdapter?.models) return 'discovery_unsupported';
-  if (!modelListRequest(endpoint).url) return 'invalid_address';
+  const { url } = modelListRequest(endpoint);
+  if (url === null) return 'discovery_unsupported';
+  if (!url) return 'invalid_address';
   if (!connectionCredentialsReady(endpoint, provider)) return 'credential_missing';
   return '';
 }
@@ -49,10 +50,12 @@ function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onR
   const { baseUrl, protocol, url, method } = modelListRequest(active?.endpoint);
   const result = active?.result;
   const showSamples = Boolean(active && !active.receipt && !active.outdated && !checking && !error);
-  const models = showSamples ? sampleModels : result?.rows ?? [];
+  const models = showSamples
+    ? retrievalDiscoveryModels(active.endpoint.modelProtocol)?.map(({ id }) => ({ upstreamModelId: id })) ?? sampleModels
+    : result?.rows ?? [];
   const visible = models.filter(row => row.upstreamModelId.toLowerCase().includes(search.trim().toLowerCase()));
   const displayedSelection = showSamples ? sampleSelection : selected;
-  const candidateIds = new Set((showSamples ? sampleModels : active?.additions ?? []).map(row => row.upstreamModelId));
+  const candidateIds = new Set((showSamples ? models : active?.additions ?? []).map(row => row.upstreamModelId));
   const visibleIds = visible.filter(row => candidateIds.has(row.upstreamModelId)).map(row => row.upstreamModelId);
   const visibleSelectedCount = visibleIds.filter(id => displayedSelection.includes(id)).length;
   const allSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;

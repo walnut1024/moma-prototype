@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Select, Table, Tag } from '@douyinfe/semi-ui';
 import { Chart, TimeSeriesChart } from './AnalyticsCharts';
+import { lineSeries } from '../line-series.mjs';
 import { Activity, CircleCheck, Coins, Database, KeyRound } from 'lucide-react';
 import { shanghaiDate } from '../call-log-data.mjs';
 import { bucketLabel } from '../usage-data.mjs';
@@ -80,7 +81,7 @@ function ClassicProjectOverview({ tenant, project, department, openTab, onNaviga
         <h2>{title}</h2>
         {current.summary.requests > 0 && values.some(value => value !== null)
           ? <TimeSeriesChart height={205} compact overview={days > 1} labels={labels}
-            series={[{ label:title, color, values, showPoints:unit === currency }]} valueFormatter={unit === currency ? feeNumber : undefined} unit={unit} label={title} />
+            series={[{ label:title, color, values }]} valueFormatter={unit === currency ? feeNumber : undefined} unit={unit} label={title} />
           : <p className="project-empty">当前范围暂无数据</p>}
       </section>)}
     </div>
@@ -167,7 +168,7 @@ function Xa26ProjectTrend({ title, report, field, color, currency }) {
       axisLabel:{ color:'#7d7e87', fontSize:12 }, axisTick:{ show:false }, axisLine:{ lineStyle:{ color:'#dae2ef' } } },
     yAxis:{ type:'value', min:0, max:values.some(value => value > 0) ? undefined : 1,
       axisLabel:{ show:false }, splitLine:{ lineStyle:{ color:'#dae2ef', type:'dashed' } } },
-    series:[{ name:title, type:'line', color, smooth:.26, symbol:'circle', symbolSize:5,
+    series:[{ ...lineSeries, name:title, color,
       lineStyle:{ width:2 }, areaStyle:{ opacity:.08 },
       data:values }],
   };

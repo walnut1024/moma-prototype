@@ -29,7 +29,8 @@ export default {
     systemPrompt: 'System prompt',
     callResponse: 'Response',
     noCallContent: 'Full call content is unavailable',
-    sharedHistory: 'You are viewing a project member’s conversation. Start a new conversation to try the model.',
+    localExperience: 'Replies are simulated locally. This chat is not saved or billed.',
+    sharedHistory: 'This conversation is read-only.',
     clearOwnHistory: 'Your own conversation history will be permanently deleted.'
   },
   common: {
@@ -5549,7 +5550,7 @@ export default {
       exitRecognition: 'Exit Recognition'
     },
     newExperienceCenter: {
-      modelCostNotice: 'Only models billed by token usage are available to try. Model calls consume tokens and may incur charges. Actual charges follow the model pricing rules.',
+      modelCostNotice: 'Model calls consume tokens and may incur charges. Actual charges follow the model pricing rules.',
       historyDialog: 'History',
       searchHistoryDialog: 'Search history',
       clearHistoryDialog: 'Clear history',
@@ -5591,6 +5592,7 @@ export default {
       quickAccess: 'Quick access',
       exampleCode: 'Example code',
       chatExampleMode: 'OpenAI Chat (non-streaming)',
+      callExampleScenario: 'API scenario',
       callExampleModes: { 普通对话: 'Chat', 流式对话: 'Streaming chat', 向量化: 'Embeddings', 视频生成: 'Video generation' },
       copyExampleCode: 'Copy code',
       chatExampleSetKey: 'Set the MOMA_API_KEY environment variable in your local terminal, replacing YOUR_API_KEY with your API key.',
@@ -6573,6 +6575,16 @@ export default {
     },
     modelSquare: {
       title: 'Model Square',
+      projectUnavailable: 'Switch to a project with access to this model.',
+      usageTab: 'Model usage',
+      stabilityTab: 'Model stability',
+      stabilityTitle: 'Most stable models',
+      stabilityDescription: 'Ranked by request success rate',
+      stabilityTrend: 'Success rate trend',
+      stabilityEmpty: 'Select models to view success rate trends',
+      stabilityHourly: 'Hourly',
+      stabilityToday: 'Today’s cumulative success rate',
+      stabilitySparse: 'No success rates for consecutive intervals',
       hideFilter: 'Hide Filter',
       expandFilter: 'Show Filter',
       updated: 'Updated',
@@ -6843,7 +6855,6 @@ export default {
       toolCallErrorRate: 'Tool Call Error Rate',
       modality: 'Modality',
       releaseDate: 'Release Date',
-      sampleModel: 'Sample model',
       discovery: {
         search: 'Search models, creators, tasks or API names',
         document: 'Documents',
@@ -7726,7 +7737,9 @@ export default {
     colModelName: 'Model Name',
     colDomainType: 'Model Type',
     colCallSource: 'Source',
-    colApiKeyName: 'API Key Name',
+    colApiKeyName: 'API key name',
+    colApiKeyId: 'API Key ID',
+    colCost: 'Cost (CNY)',
     colTotalTokens: 'Total Tokens',
     colPromptTokens: 'Prompt Tokens',
     colCompletionTokens: 'Completion Tokens',

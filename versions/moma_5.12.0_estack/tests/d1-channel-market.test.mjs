@@ -197,13 +197,14 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     const cardId = services[0].model_id;
     const derivedCard = marketCardIndex(state, orderedMarketModels(state)).find(card => card.cardId === cardId);
     assert.equal(derivedCard?.legacy, true);
-    await command('marketCardLinkExample', { card_id: cardId, templateId: 'anthropic-messages', expectedRevision: state.revision });
+    await command('marketCardLinkExample', { card_id: cardId, templateIds: ['anthropic-messages', 'openai-chat-stream'], expectedRevision: state.revision });
     assert.deepEqual(await catalogue(customer), services);
     const planningCatalogue = await request('/market/catalogue?includeCallExamples=1', { cookie: customer });
     assert.deepEqual(planningCatalogue.data.callExampleCardIds, [cardId]);
     const linkedExample = await request('/market/call-example-templates?card=' + encodeURIComponent(cardId), { cookie: customer });
     assert.equal(linkedExample.status, 200);
-    assert.equal(linkedExample.data.scenario.protocol, 'Anthropic Messages');
+    assert.deepEqual(linkedExample.data.scenarios.map(({ protocol, mode }) => [protocol, mode]),
+      [['Anthropic Messages', '普通对话'], ['OpenAI Chat', '流式对话']]);
     const blockedExample = await request('/market/call-example-templates?card=' + encodeURIComponent(cardId), { cookie: other });
     assert.equal(blockedExample.status, 404);
     assert.ok(services.every(row => row.classification.authorId === author.id && row.classification.author === savedAuthor.name && row.classification.seriesId === series?.id));
@@ -302,13 +303,17 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
       assert.equal(repeated.status,200,JSON.stringify(repeated.data));
       assert.deepEqual(repeated.data,ordersByOffer.get(offer.id));
       const textTurn={conversationId,messageId:crypto.randomUUID(),question:'原型验收问题 '+source.source,images:[],
-        temperature:0.7,topP:0.8,deepThinking:false};
+        temperature:0.7,topP:0.8,deepThinking:false,systemPrompt:'简洁回答，保留结论',maxTokens:2048};
       const input={...body(offer.callId),tenantId:a,task:'text',textTurn}, invoked=await call(input);
       assert.equal(invoked.status,200,JSON.stringify(invoked.data));
       assert.equal(invoked.data.source,'mock');
       assert.equal(invoked.data.experience.answer,invoked.data.choices[0].message.content);
       assert.equal(invoked.data.experience.answer,'D1 模拟结果');
       assert.ok(invoked.data.experience.points.length);
+      assert.equal((await call({...input,textTurn:{...textTurn,systemPrompt:'另一条指令'}})).data.error.code,'REQUEST_ID_CONFLICT');
+      for (const invalid of [{maxTokens:0},{maxTokens:0.5},{systemPrompt:'长'.repeat(8001)}]) {
+        assert.equal((await call({...input,textTurn:{...textTurn,...invalid}})).status,400);
+      }
       assert.equal((await call({...input,imageCount:2})).status,400);
       assert(!JSON.stringify(invoked.data).includes('procurement'));
       assert.deepEqual((await call(input)).data,invoked.data);
@@ -317,6 +322,7 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     const history=await request('/market/conversations',{cookie:customer});
     assert.equal(history.status,200);
     assert.equal(history.data.conversations.length,1);
+    assert(!JSON.stringify(history.data).includes('简洁回答，保留结论'));
     assert.equal(history.data.conversations[0].id,conversationId);
     assert.deepEqual(history.data.conversations[0].messages.map(row=>row.question),successful.map(row=>row.input.textTurn.question));
     assert(history.data.conversations[0].messages.every(row=>row.answer==='D1 模拟结果'));
@@ -564,17 +570,20 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     assert.equal(lockedRoute.data.model,backupService.callId);
     assert.equal((await bearer(routingSecret,'moma/cost',{routing:{cost_tier:'high'}})).status,400);
     const routeConversation={...body(presetCallId),tenantId:a,task:'text',textTurn:{
-      conversationId:crypto.randomUUID(),messageId:crypto.randomUUID(),question:'试用路由',images:[],
+      conversationId:crypto.randomUUID(),messageId:crypto.randomUUID(),question:'试用路由',images:[],maxTokens:1,
       temperature:0.7,topP:0.8,deepThinking:false,
     }};
     const tried=await call(routeConversation);
     assert.equal(tried.status,200,JSON.stringify(tried.data));
     assert.equal(tried.data.model,backupService.callId);
+    assert.equal(tried.data.experience.answer, tried.data.choices[0].message.content);
+    assert.ok(tried.data.experience.answer && Buffer.byteLength(tried.data.experience.answer) <= 4);
     assert.deepEqual(tried.data.routing,{id:presetCallId,version:1,modelName:'GLM-5.3',provider:backupService.provider});
     assert.deepEqual((await call(routeConversation)).data,tried.data);
     const replayedHistory=(await request('/market/conversations',{cookie:customer})).data.conversations
       .find(row=>row.id===routeConversation.textTurn.conversationId);
     assert.equal(replayedHistory.serviceId,presetCallId);
+    assert.equal(replayedHistory.messages[0].answer,tried.data.experience.answer);
     assert.deepEqual(replayedHistory.messages[0].routing,tried.data.routing);
     assert.equal((await call({...body(presetCallId),task:'text',images:true})).status,400);
     const foreignProject=(await workspace(other)).projects.find(row=>row.status==='正常');
@@ -996,7 +1005,7 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     const sale = inspection.sale;
     assert.equal(sale.id, third.id);
     assert.deepEqual(inspection,{revision:1,marketLinked:true,marketListed:true,
-      stopIssue:'请先在模型广场取消展示该服务',deleteIssue:'请先停止模型服务',sale});
+      stopIssue:'请先在模型广场取消展示该服务',deleteIssue:'请先停止模型服务',sale,archiveSale:null});
     assert.match((await updateLifecycle('save',1,{...lifecycleRow,listed:false})).data.error.message,/取消展示该服务/);
     await setTestCard({...testCard,status:'withdrawn'});
     assert.deepEqual((await inspectLifecycle()).sale,sale);
@@ -1016,13 +1025,12 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     }
     const stopped = await updateLifecycle('save',1,{...lifecycleRow,listed:false},sale);
     assert.equal(stopped.status,200,JSON.stringify(stopped.data));
-    const saleDeleteIssue='该模型服务已配置模型售卖，不能删除';
     const stoppedInspection=await inspectLifecycle();
     assert.equal(stoppedInspection.marketLinked,true);
-    assert.equal(stoppedInspection.deleteIssue,saleDeleteIssue);
+    assert.equal(stoppedInspection.deleteIssue,'请先解除模型广场关联');
     const blockedDelete=await updateLifecycle('delete',2);
     assert.equal(blockedDelete.status,400);
-    assert.equal(blockedDelete.data.error.message,saleDeleteIssue);
+    assert.equal(blockedDelete.data.error.message,stoppedInspection.deleteIssue);
     await reload();
     assert.deepEqual(state.stoppedModelOfferIds,[third.id]);
     assert.equal(salesStatus(model(),keys[2]),'已停售');
@@ -1051,24 +1059,23 @@ test('GLM-5.3 channel onboarding, pricing, gray sale and supplier withdrawal are
     assert((await workspace(customer)).projectServices.some(row=>row.id===third.id));
     assert.equal((await updateLifecycle('save',3,{...reenabled.data.row,listed:false})).status,200);
     await setTestCard({...testCard,status:'withdrawn',linked:[],shown:[]});
-    assert.equal((await inspectLifecycle()).deleteIssue,saleDeleteIssue);
-    assert.equal((await updateLifecycle('delete',4)).status,400);
+    assert.equal((await inspectLifecycle()).deleteIssue,'该模型服务仍有有效订单');
+    // 仅按模型 ID 关联的历史服务也要核对原订单。
+    await local.db.prepare("UPDATE new_model_services SET record_json=json_remove(record_json,'$.controlledOfferId') WHERE id=?").bind(lifecycleId).run();
+    assert.equal((await updateLifecycle('delete',4)).data.error.message,'该模型服务仍有有效订单');
     const retainedOrders=(await application()).orders.filter(row=>row.serviceId===third.id && row.status==='生效中');
     assert(retainedOrders.length);
     for (const order of retainedOrders) assert.equal((await apply({type:'cancelMarketOrder',id:order.id})).status,200);
-    assert.equal((await inspectLifecycle()).deleteIssue,saleDeleteIssue);
-    assert.equal((await updateLifecycle('delete',4)).data.error.message,saleDeleteIssue);
-    const retire=await local.db.prepare('SELECT retired_at,active_sale_price_id FROM offers WHERE record_id=?').bind(third.id).first();
-    assert.ok(retire.active_sale_price_id);
-    assert.equal(retire.retired_at,null);
-    await local.db.prepare('UPDATE offers SET retired_at=? WHERE record_id=?').bind(Date.now(),third.id).run();
-    try {
-      assert.equal((await inspectLifecycle()).deleteIssue,'');
-      assert.equal((await updateLifecycle('delete',4)).status,200);
-      assert.equal(await local.db.prepare('SELECT active_sale_price_id FROM offers WHERE record_id=?').bind(third.id).first('active_sale_price_id'),retire.active_sale_price_id);
-    } finally {
-      await local.db.prepare('UPDATE offers SET retired_at=? WHERE record_id=?').bind(retire.retired_at,third.id).run();
-    }
+    const ready=await inspectLifecycle();
+    assert.equal(ready.deleteIssue,'');
+    assert.equal(ready.archiveSale.id,third.id);
+    assert.equal(ready.archiveSale.status,'已停售');
+    const price=()=>local.db.prepare('SELECT active_sale_price_id FROM offers WHERE record_id=?').bind(third.id).first('active_sale_price_id');
+    const retainedPrice=await price();
+    assert.ok(retainedPrice);
+    assert.equal((await updateLifecycle('delete',4,undefined,ready.archiveSale)).status,200);
+    assert.equal(await price(),retainedPrice);
+    assert(!(await catalogue(customer)).some(row=>row.id===third.id));
     await reload();
     assert.deepEqual(state.stoppedModelOfferIds,[third.id]);
     await local.db.batch([

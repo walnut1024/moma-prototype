@@ -84,14 +84,9 @@ test('model sales enforce one stable sale, immutable quotes and real technical p
   assert.equal(retail.items[1].amount, 0);
   assert.ok(retail.items[0].billing_item_id);
   const inspect = async id => (await request('/model-services-new?inspect=' + id, { cookie: admin })).data;
-  const remove = async (row, status = 200) => request('/model-services-new', { cookie: admin, status, body: {
-    action: 'delete', id: row.id, revision: row.revision, operationId: resourceId('operation'),
+  const remove = async (row, expectedSale, status = 200) => request('/model-services-new', { cookie: admin, status, body: {
+    action: 'delete', id: row.id, revision: row.revision, operationId: resourceId('operation'), expectedSale,
   } });
-  const saleDeleteIssue = '该模型服务已配置模型售卖，不能删除';
-  assert.equal((await inspect(service.id)).deleteIssue, saleDeleteIssue);
-  const pricedSnapshot = await state();
-  assert.equal((await remove(technical, 400)).data.error.message, saleDeleteIssue);
-  assert.deepEqual(await state(), pricedSnapshot);
 
   const workspace = async () => domainModelWorkspace((await request('/model-operations', { cookie: admin })).data);
   const source = await workspace();
@@ -158,9 +153,56 @@ test('model sales enforce one stable sale, immutable quotes and real technical p
   assert.equal(visible.length, 3);
   assert.equal(visible.find(row => row.id === legacy.id).legacyOfferId, legacyOffer);
   assert.equal((await command('price', 0, { serviceId: legacy.id, items: prices('amount') }, 409)).error.code, 'SALE_EXISTS');
-  assert.equal((await inspect(discarded.id)).deleteIssue, '');
-  await remove(discarded);
+  const beforePricing = await inspect(discarded.id);
+  assert.equal(beforePricing.archiveSale, null);
+  await command('price', 0, { serviceId: discarded.id, items: prices('amount') });
+  assert.equal((await remove(discarded, beforePricing.archiveSale, 409)).data.error.code, 'REVISION_CONFLICT');
+  const unlisted = (await list()).rows.find(row => row.id === discarded.id);
+  assert.equal(unlisted.stage, 'unlisted');
+  assert.equal(unlisted.prices[0].version, 1);
+  // A stopped service may still have an active sale in historical data.
+  const readSale = () => db.prepare('SELECT record_json FROM model_service_sales WHERE service_id=?').bind(discarded.id).first('record_json');
+  const saved = await readSale();
+  const setSale = json => db.prepare('UPDATE model_service_sales SET record_json=? WHERE service_id=?').bind(json, discarded.id).run();
+  try {
+    for (const stage of ['gray', 'formal']) {
+      await setSale(JSON.stringify({ ...JSON.parse(saved), stage }));
+      const active = await inspect(discarded.id);
+      assert.equal(active.deleteIssue, '请先在模型售卖中停售该服务');
+      const snapshot = await state();
+      assert.equal((await remove(discarded, active.archiveSale, 400)).data.error.message, active.deleteIssue);
+      assert.deepEqual(await state(), snapshot);
+    }
+  } finally {
+    await setSale(saved);
+  }
+  const inspection = await inspect(discarded.id);
+  assert.equal(inspection.deleteIssue, '');
+  assert.deepEqual(inspection.archiveSale, { id: discarded.id, status: '未开售', revision: unlisted.revision });
+  // A package added after the dialog opened must still prevent the confirmed deletion.
+  const packageId = crypto.randomUUID();
+  await db.prepare(`INSERT INTO token_package_records(collection,id,workspace_revision,record_json)
+    SELECT 'tokenPackages',?,COALESCE(MAX(workspace_revision),0)+1,? FROM token_package_records`)
+    .bind(packageId, JSON.stringify({ id: packageId, modelIds: [discarded.id] })).run();
+  try {
+    const blocked = await inspect(discarded.id);
+    assert.equal(blocked.deleteIssue, '该模型服务仍被套餐引用');
+    assert.equal((await remove(discarded, inspection.archiveSale, 400)).data.error.message, blocked.deleteIssue);
+  } finally {
+    await db.prepare("DELETE FROM token_package_records WHERE collection='tokenPackages' AND id=?").bind(packageId).run();
+  }
+  await remove(discarded, inspection.archiveSale);
+  const services = (await request('/model-services-new', { cookie: admin })).data;
+  assert(!services.rows.some(row => row.id === discarded.id));
+  assert(services.deletedIds.includes(discarded.id));
   assert(!(await list()).rows.some(row => row.id === discarded.id));
-  assert.equal((await command('price', 0, { serviceId: discarded.id, items: prices('amount') }, 404)).error.code, 'NOT_FOUND');
-  assert.equal((await state()).sales, 1);
+  assert.deepEqual(JSON.parse(await readSale()).prices, unlisted.prices);
+  const log = (await request('/audit-logs?action=model_service.delete', { cookie: admin })).data;
+  const deletion = log.items.find(row => row.target?.type === 'model_service' && row.target.id === discarded.id);
+  assert.ok(deletion);
+  const { event } = (await request('/audit-logs/' + deletion.event_id, { cookie: admin })).data;
+  assert(event.resources.some(row => row.type === 'model_sale' && row.id === unlisted.id));
+  assert(event.changes.some(change => change.resource_ref === 'model_sale:' + unlisted.id &&
+    change.before.value === '未开售' && change.after.value === '已归档'));
+  assert.equal((await command('price', unlisted.revision, { serviceId: discarded.id, items: prices('amount') }, 404)).error.code, 'NOT_FOUND');
 });

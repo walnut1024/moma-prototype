@@ -25,13 +25,14 @@ const auditModules = {
   'supplier_key.replace': '模型运营 / 模型接入',
   'model_supply.disable': '模型运营 / 模型接入',
   'model_sale.stop_with_service': '商业运营 / 模型销售',
+  'model_service.delete': '模型运营 / 模型服务',
   'announcement.publish': '平台管理 / 公告管理',
   'announcement.withdraw': '平台管理 / 公告管理',
 };
 const fieldLabels = { active_version: '生效路由版本', strategy: '路由策略', channel_weights: '上游模型权重', status: '关联上游模型状态',
   configuration_version: '配置版本', active_key_id: '首位密钥 ID', enabled: '上游模型状态', validation_id: '验证记录 ID', personal_space_enabled: '开放个人空间',
   mapping_pending: '关联上游模型变更', service_running: '模型服务状态', sale_status: '售卖状态', marketVisible: '可见性', salesScope: '销售对象',
-  announcement_status: '公告状态' };
+  service_status: '模型服务状态', announcement_status: '公告状态' };
 const itemLabels = { succeeded: '已停用', unchanged: '无变化', unknown: '原状态未记录' };
 const roleLabels = { target: '操作目标', changed: '实际变更', related: '关联对象' };
 const actorName = actor => actor.name || actor.id || '未记录';

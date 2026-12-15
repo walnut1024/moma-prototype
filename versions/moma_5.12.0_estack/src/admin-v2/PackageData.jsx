@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Button, Card, DatePicker, Input, RadioGroup, Typography } from './xa24/HaloUI.jsx';
+import { Button, Card, DatePicker, Input, RadioGroup, Space, Tag, Typography } from './xa24/HaloUI.jsx';
 import { format } from 'date-fns';
 import { Chart } from '../components/AnalyticsCharts';
 import { AdminModal } from './AdminOverlay';
@@ -7,14 +7,14 @@ import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import { dayOf } from './analytics';
 import { useChannelText } from './channel-language';
-import { packageClaimDemo } from './package-claim-demo.js';
+import { packageReportSource, packageSamples } from './package-claim-demo.js';
 import { packageReport } from './package-order-report.js';
 import { usageWindow } from './usage-analysis';
 import './package-data.css';
 
 const periods = [['today', '今日'], ['yesterday', '昨日'], ['7d', '近7天'], ['30d', '近30天'], ['custom', '自定义']];
 const people = [['individual', '个人'], ['enterprise', '企业']];
-const claimGroups = ['个人版-Free', '团队版-Free'];
+const claimGroups = packageSamples.map(row => row.name);
 const seriesColors = ['#2b6de5', '#00a870', '#8c6ce0', '#ea9b3d'];
 const dateTime = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium' });
 const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
@@ -50,9 +50,9 @@ function ReportCharts({ trend, distribution, demo }) {
   const t = useChannelText();
   const trendTitle = t(demo ? '每日领取趋势' : '每日订购趋势');
   const distributionTitle = t(demo ? '套餐领取分布' : '套餐订购分布');
-  const series = people.map(([type, title], index) => ({ type: 'bar', name: t(demo ? claimGroups[index] : title),
+  const series = people.map(([type, title]) => ({ type: 'bar', name: t(title),
     data: trend.map(row => row[type]), barMaxWidth: 14, barMinHeight: 1 }));
-  const tierColor = (label, index) => seriesColors[claimGroups.includes(label) ? claimGroups.indexOf(label) : (demo ? index + 2 : index) % seriesColors.length];
+  const tierColor = (label, index) => seriesColors[demo ? claimGroups.indexOf(label) : index % seriesColors.length];
   const tiers = distribution.map(({ label, value }, index) => ({ name: t(label), value, itemStyle: { color: tierColor(label, index) } }));
   const legend = { bottom: 0, icon: 'roundRect', textStyle: { color: '#333', fontSize: 12 } };
   const bars = {
@@ -186,18 +186,16 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
 export default function PackageData({ state, params, refreshRead }) {
   const t = useChannelText();
   const dateLabel = useId();
-  const actual = state.packageOrders ?? emptyRecords;
-  const demo = actual.length === 0 && !params.has('package');
   const [now, setNow] = useState(Date.now);
   const [custom, setCustom] = useState(false);
   const [dateError, setDateError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
-  const sample = useMemo(() => demo ? packageClaimDemo(now) : null, [demo, now]);
+  const { demo, sample, orders, prices } = useMemo(() =>
+    packageReportSource(loadError ? { ...state, loadError } : state, params, now), [state, params, now, loadError]);
   const { period, range } = reportPeriod(params, now);
   const selectingCustom = custom || period === 'custom';
-  const packageId = params.get('package');
-  const source = demo ? sample.orders : actual;
-  const orders = packageId ? source.filter(row => row.packageId === packageId) : source;
+  const packageId = sample?.id ?? params.get('package');
   const { rows, trend, distribution, totals } = packageReport(orders, state.tokenPackages ?? emptyRecords, range, now);
   const [quotaValue, quotaUnit] = tokenParts(totals.tokens);
   const updateQuery = patch => {
@@ -229,9 +227,10 @@ export default function PackageData({ state, params, refreshRead }) {
     setBusy(true);
     try {
       await refreshRead();
+      setLoadError('');
       setNow(Date.now());
     } catch {
-      setDateError('套餐数据加载失败，请重试。');
+      setLoadError('套餐数据加载失败，请重试。');
     } finally {
       setBusy(false);
     }
@@ -240,7 +239,10 @@ export default function PackageData({ state, params, refreshRead }) {
   return <div className="package-report">
     <div className="package-report-hero">
       <div>
-        <h1>{t('套餐数据')}</h1>
+        <Space wrap spacing={8}>
+          <h1>{t('套餐数据')}{sample && ' · ' + t(sample.name)}</h1>
+          {demo && <Tag color="blue">{t('样例数据')}</Tag>}
+        </Space>
         <p>{t(demo ? '查看套餐申领记录及汇总数据。' : '查看套餐订购权益及汇总数据。')}</p>
       </div>
       <div className="package-report-hero-end">
@@ -264,15 +266,15 @@ export default function PackageData({ state, params, refreshRead }) {
               disabled={selectingCustom && period !== 'custom'}>{t('查询')}</Button>
           </div>
         </div>
-        {dateError && <Typography.Paragraph role="alert" type="danger">{t(dateError)}</Typography.Paragraph>}
+        {(dateError || loadError) && <Typography.Paragraph role="alert" type="danger">{t(dateError || loadError)}</Typography.Paragraph>}
         <div className="package-report-metrics">
           <div className="package-report-metric">
             <span>{t(demo ? '累计领取' : '累计订购')}</span>
             <div className="package-report-metric-values">
               <div><strong>{numberText(demo ? totals.individualAccounts : totals.individual)}</strong>
-                <small>{t(demo ? '人 · 个人版-Free' : '份 · 个人')}</small></div>
+                <small>{t(demo ? '人 · 个人' : '份 · 个人')}</small></div>
               <div><strong>{numberText(demo ? totals.enterpriseAccounts : totals.enterprise)}</strong>
-                <small>{t(demo ? '家 · 团队版-Free' : '份 · 企业')}</small></div>
+                <small>{t(demo ? '家 · 企业' : '份 · 企业')}</small></div>
             </div>
           </div>
           <div className="package-report-metric">
@@ -285,8 +287,9 @@ export default function PackageData({ state, params, refreshRead }) {
           </div>
         </div>
         <ReportCharts trend={trend} distribution={distribution} demo={demo}/>
-        <ReportDetails key={`${demo}/${range.start}/${range.end}/${packageId}`} rows={rows} prices={demo ? sample.prices : emptyRecords}
-          demo={demo} narrowToPackage={packageId} showAllPackages={() => updateQuery({ package: null })}/>
+        <ReportDetails key={`${demo}/${range.start}/${range.end}/${packageId}`} rows={rows} prices={prices}
+          demo={demo} narrowToPackage={params.has('package') || params.has('sample')}
+          showAllPackages={() => updateQuery({ package: null, sample: null })}/>
       </div>
     </Card>
   </div>;

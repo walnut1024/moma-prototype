@@ -37,6 +37,15 @@ function scrollOwner(element) {
   return content && content.scrollHeight > content.clientHeight ? content : window;
 }
 
+function ChannelAddress({ channel, showBaseUrl = false }) {
+  const t = useChannelText();
+  return <span className="channel-management-endpoint">
+    <Typography.Text>{workbenchProtocolLabel(channelListType(channel))}</Typography.Text>
+    <Typography.Text code>{channelListPaths(channel).join('、') || '—'}</Typography.Text>
+    {showBaseUrl && <CopyId copyAtStart={false} value={channel.endpoint.baseUrl} label={t('服务地址')}/>}
+  </span>;
+}
+
 function ChannelModels({ channel, ops, open, readOnly }) {
   const t = useChannelText();
   const query = ops.params.get('modelQ') || '';
@@ -59,7 +68,7 @@ function ChannelModels({ channel, ops, open, readOnly }) {
     {!readOnly && showDiscovery && <Typography.Paragraph type="tertiary">自动获取模型列表需要连接提供 OpenAI 兼容的模型列表接口（GET /models）。</Typography.Paragraph>}
     <AdminTable aria-label={t('上游模型列表')} rowKey="key" pagination={false} dataSource={models}
       empty={keyword ? '没有匹配的模型' : '该连接尚未接入模型'}
-      scroll={{ x: 'max(100%, 932px)' }} columns={[
+      scroll={{ x: 'max(100%, 1122px)' }} columns={[
         { title: t('上游模型 ID'), width: 240, render: (_, { association }) =>
           <Typography.Text ellipsis={{ showTooltip: true }}>{association.upstreamModelId}</Typography.Text> },
         { title: t('模型展示名称'), dataIndex: 'modelName', width: 160 },
@@ -67,6 +76,7 @@ function ChannelModels({ channel, ops, open, readOnly }) {
           const label = modelTypeLabel(master?.type);
           return label ? <Tag color="blue" size="small">{label}</Tag> : '—';
         } },
+        { title: [t('接口格式'), t('接口端点')].join(' / '), width: 190, render: () => <ChannelAddress channel={channel}/> },
         { title: t('容量'), width: 170, render: (_, model) =>
           <ChannelCapacityCell provider={channel.provider} channel={model.association} modelName={model.modelName}/> },
         ...(!readOnly ? [{ title: t('操作'), width: 250, render: (_, model) => <Space spacing={2}>
@@ -327,12 +337,7 @@ export default function ChannelManagementView({ state, connections, ops, open, i
           { title: header('连接类型', '区分第三方模型服务和自有模型推理服务。'), width: 161,
             render: (_, { provider, endpoint }) => t(channelSourceTypeLabel(endpoint.channelSourceType ?? provider.sourceType)) },
           { title: header([t('接口格式'), t('接口端点'), t('服务地址')].join(' / '), '接口格式为上游协议，接口端点为请求路径，服务地址为请求所用的基础地址。'),
-            width: 221, render: (_, row) =>
-            <span className="channel-management-endpoint">
-              <Typography.Text>{workbenchProtocolLabel(channelListType(row))}</Typography.Text>
-              <Typography.Text code>{channelListPaths(row).join('、') || '—'}</Typography.Text>
-              <CopyId copyAtStart={false} value={row.endpoint.baseUrl} label={t('服务地址')}/>
-            </span> },
+            width: 221, render: (_, row) => <ChannelAddress channel={row} showBaseUrl/> },
           { title: t('服务商'), width: 142, render: (_, { provider }) =>
             <Typography.Text ellipsis={{ showTooltip: true }}>{provider.name}</Typography.Text> },
           { title: t('连接状态'), width: 129, render: (_, row) => <AdminStatus value={row.status}/> },

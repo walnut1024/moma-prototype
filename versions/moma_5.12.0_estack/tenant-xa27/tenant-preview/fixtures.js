@@ -1,19 +1,21 @@
 import { maskApiKey } from '../../src/api-key-utils.mjs'
-import { customerPriceRows } from '../../src/service-directory.mjs'
+import { orderPriceRows } from '../../src/service-directory.mjs'
 import { isTenantMarketplaceRoute } from '../../src/tenant-xa27-navigation.mjs'
 import { router } from '@/router'
 import { activity } from './activity.js'
 import { marketData, selectedProject, domainFor } from './market.js'
-import { currentWorkspace, marketCommand, tenantSnapshot } from './live.js'
+import { currentWorkspace, marketCommand, tenantSamples, tenantSnapshot } from './live.js'
+import { requireWritableWorkspace } from './sample-events.mjs'
 import { projectSessionResponse } from './projectExperience.js'
 import { routeResponse } from './routes.js'
 
 const localOrigin = 'https://moma.invalid'
 const tokenSlices = value => (value || '').match(/[A-Za-z]+|[0-9]+|[^\s]|\s+/gu) || []
 const keyRow = row => ({
+  ...(row.sample && {sample:true}),
   id: row.id, name: row.name, description: row.description, secretPreview: maskApiKey(row.secretPreview),
-  apiKey: '', createdTime: row.createdAt, createBy: row.ownerId, status: row.status === '有效' ? 'active' : 'disabled',
-  type: 'business', projectId: row.projectId
+  apiKey: '', createdTime: row.createdAt, createBy: row.ownerId, status: row.kind === 'experience' || row.status === '有效' ? 'active' : 'disabled',
+  type: row.kind === 'experience' ? 'experience' : 'business', projectId: row.projectId
 })
 const savedKey = row => ({
   id: row.id, name: row.name, desc: row.description, enabled: row.status === '有效', models: row.modelIds,
@@ -41,6 +43,11 @@ async function keys(method, path, params) {
   const subscriptionId=params.instanceId || (isPlan ? snapshot.keys?.find(row=>row.id===requestedKey)?.subscriptionId : undefined)
   const scope = (snapshot.keys || []).filter(row=>row.projectId===project?.id &&
     (row.billingType || '按量付费')===billing && (!isPlan || row.subscriptionId===subscriptionId))
+  if (method !== 'get' && !path.endsWith('/list') && !path.endsWith('/export')) {
+    requireWritableWorkspace(project)
+    if (isPlan) requireWritableWorkspace(snapshot.plans.find(row => row.id === subscriptionId))
+    if (!path.endsWith('/apikey-manager/apikey')) requireWritableWorkspace(scope.find(row => row.sample))
+  }
   if (path.endsWith('/quota/policies')) return {items:scope.filter(row=>row.tpmLimit || row.qpmLimit)
     .map(row=>({id:row.id,apiKeyName:row.name,createdTime:row.createdAt,quota:{tokensPerMinute:row.tpmLimit,queriesPerMinute:row.qpmLimit}})),
     total:scope.filter(row=>row.tpmLimit || row.qpmLimit).length}
@@ -59,11 +66,21 @@ async function keys(method, path, params) {
     return {quota:{tokensPerMinute:key.tpmLimit,queriesPerMinute:key.qpmLimit}}
   }
   if (path.endsWith('/apikey-manager/apikey')) {
-    if (method==='get') return scope.map(keyRow)
+    if (method==='get') {
+      if (params.onlyMainUser !== 'true') return scope.map(keyRow)
+      const managed = snapshot.logKeys.filter(row => row.kind === 'experience' && row.projectId === project?.id)
+      const time = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium'})
+      return [...scope, ...managed].map(row => row.sample ? ({
+        ...keyRow(row),
+        createdTime: time.format(new Date(row.createdAt)),
+        createBy: snapshot.projectMembers[row.projectId]?.find(member => member.userId === row.ownerId)?.name || snapshot.identity.name || '—',
+      }) : keyRow(row))
+    }
     if (method==='post') {
+      requireWritableWorkspace(snapshot)
       if (params.type==='experience') throw Error('体验密钥由项目自动管理')
       const {row,secret}=await generatedKey(params.name, params.description)
-      await save([...scope.map(savedKey),row])
+      await save([...scope.filter(item => !item.sample).map(savedKey),row])
       return {result:true,id:row.id,secret}
     }
   }
@@ -95,6 +112,7 @@ async function keys(method, path, params) {
       return xlsx.write(book,{type:'array',bookType:'xlsx'})
     }
     if (path.endsWith('/batch')) {
+      requireWritableWorkspace(snapshot)
       const count=Number(params.count)
       if (!Number.isSafeInteger(count) || count<1 || count>20) throw Error('请选择 1–20 个密钥')
       const generated=await Promise.all(Array.from({length:count},(_,index)=>
@@ -119,27 +137,26 @@ async function keys(method, path, params) {
 }
 
 async function orders(path, params, state) {
-  const catalogue=tenantSnapshot().catalogue
+  const live = tenantSnapshot().catalogue
+  const catalogue = state.sampleOrders && !live.orders.length ? tenantSamples().catalogue : live
   if (path.endsWith('/studio/query')) {
     const plans = params.chaGroupType === '8'
-    const source = plans ? (await currentWorkspace()).plans : catalogue?.orders
+    const source = plans ? (await currentWorkspace()).planOrders : catalogue?.orders?.length ? catalogue.orders : state.modelOrders
     const rows=(source || []).map(row=>{
-      const service=catalogue?.services.find(item=>item.id===row.offerId || item.callId===row.callId)
-      const record = plans ? row : state.orders?.find(item => item.id === row.id || item.serviceId === row.offerId)
-      const ordered = plans ? ['已开通', '生效中'].includes(row.status) : ['formal','gray'].includes(row.stage)
-      const status = ordered ? (plans ? 'MONTH_USING' : 'BILL_USING') : row.stage === 'withdrawn' ? 'BILL_EXPIRED' : 'CANCELED'
+      const service=catalogue?.services.find(item=>item.id===(row.offerId || row.serviceId) || (row.callId && item.callId===row.callId))
+      const record = plans ? row : state.orders?.find(item => item.id === row.id)
+      const ordered = plans ? ['已开通', '生效中'].includes(row.status) : row.stage ? ['formal','gray'].includes(row.stage) : row.status === '生效中'
+      const expired = plans && (row.status === '已过期' || Date.parse(row.expiresAt) <= Date.now())
+      const status = expired ? 'MONTH_EXPIRED_FROZEN' : ordered ? (plans ? 'MONTH_USING' : 'BILL_USING')
+        : row.stage === 'withdrawn' ? 'BILL_EXPIRED' : 'CANCELED'
       const usageAvailable = Number.isSafeInteger(row.entitlement) && Number.isSafeInteger(row.used)
       const remainingResourcePoint = usageAvailable ? Math.max(0, row.entitlement - row.used) : null
-      const price = record?.priceSnapshot
-      const prices = Array.isArray(price) ? price : Array.isArray(price?.items)
-        ? price.items.map(item => ({ ...item, effectiveAt:item.effectiveAt || price.effectiveAt }))
-        : service?.salePrices || []
-      const scenes = customerPriceRows(prices, new Date(row.createdAt).getTime())
+      const scenes = orderPriceRows(record?.priceSnapshot ?? (row.sample ? service?.salePrices : null), new Date(row.createdAt).getTime())
         .map((price, index) => ({ sceneId:index, sceneName:price.name, fee:price.amount, currency:price.currency, unit:price.unit }))
       const effectTime = row.createdAt ? new Intl.DateTimeFormat('sv-SE', {
         timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'medium'
       }).format(new Date(row.createdAt)) : '—'
-      return { id:row.id,instanceId:row.id,chaGroupId:row.offerId || row.productId,chaGroupType:plans?'8':'2',
+      return { id:row.id,instanceId:row.id,chaGroupId:row.offerId || row.serviceId || row.productId,chaGroupType:plans?'8':'2',
         modelId:service?.modelKey, chaGroupName:service?.name || record?.serviceName || row.product?.name || row.callId,
         packageName:row.product?.name,vendorName:service?.providerName || record?.providerName,domainType:domainFor(service || {}),
         modelSeries:service?.classification?.series,createdAt:row.createdAt,effectTime,orderTime:row.createdAt,startTime:row.createdAt,
@@ -159,7 +176,10 @@ async function orders(path, params, state) {
   }
   if (path.endsWith('/studio/providers')) return [...new Set((catalogue?.services || []).map(row=>row.providerName).filter(Boolean))]
     .map(providerName=>({providerName,displayName:providerName}))
-  if (path.endsWith('/studio/user-balance-info')) return {result:{balance:null,accountBalance:null}}
+  if (path.endsWith('/studio/user-balance-info')) {
+    const balance = state.accountBalance ?? null
+    return {result:{balance,accountBalance:balance}}
+  }
 }
 
 async function respond(method, url, data = {}) {
@@ -171,6 +191,8 @@ async function respond(method, url, data = {}) {
   const { workspace, catalogue }=tenantSnapshot()
   const globalMarketplace = isTenantMarketplaceRoute(router.currentRoute.value.name)
   if (!workspace) {
+    if (router.currentRoute.value.name === 'modelRanking' && method === 'get' &&
+        /^\/maas\/model\/model-rankings\/tokens\/(trend|ranking)$/.test(path)) return activity(path, params)
     if (!globalMarketplace) throw Error('请先登录')
     if (leaf === 'apikey' || leaf === 'projects-common' || path.endsWith('/projects/list/available')) return []
     const result = await marketData(path, params, method, { globalMarketplace })

@@ -340,6 +340,10 @@ export function ChannelModelEditor({ model, connection, ops, close }) {
       onChange={upstream => update({ upstream })}/></Field>
     <Field label="模型展示名称 *"><Input aria-label={translateLabel("模型展示名称")} value={value.displayName} maxLength={120} disabled={disabled}
       onChange={displayName => update({ displayName })}/></Field>
+    <Field label={translateLabel('接口格式')}><Input aria-label={translateLabel('接口格式')} readonly
+      value={workbenchProtocolLabel(channelListType(connection))}/></Field>
+    <Field label={translateLabel('接口端点')}><Input aria-label={translateLabel('接口端点')} readonly
+      value={channelListPaths(connection).join('、') || '—'}/></Field>
     {upstreamChanged && <Notice>修改上游模型 ID后，需重新测试该模型。</Notice>}
     {ops.error && <Notice error>{ops.error}</Notice>}
   </SupplierCreationDialog>;

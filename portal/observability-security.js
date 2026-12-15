@@ -12,7 +12,7 @@
             <div class="mt-latency">
               <div><span>请求耗时</span><b>284 <small>ms</small></b></div>
               <svg viewBox="0 0 74 21" fill="none">
-                <path d="M1 16H12L19 11L25 16H30L37 3L43 18L51 9L56 13H65L73 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M1 16H10C14 16 15 11 19 11S23 16 28 16C33 16 33 3 37 3S39 18 43 18S47 9 51 9S54 13 58 13H63C68 13 69 6 73 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
           </div>

@@ -65,8 +65,13 @@ function configure(managed) {
 }
 
 function choose(rows) {
+  const current = router.currentRoute.value.query
+  if (current.scope === 'project') {
+    const project = rows.find(row => row.id === current.workspaceId)
+    if (project) return launch(project)
+  }
   projects.value = rows
-  if (projects.value.length <= 1) {
+  if (!rows.length || (rows.length === 1 && current.scope !== 'project')) {
     launch(projects.value[0])
     return
   }

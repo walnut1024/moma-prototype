@@ -247,7 +247,17 @@ test('independent services retain separate sale, order, price and call identitie
   assert.equal((await invokeWeb(a.callId)).data.error.code,'MODEL_UNAVAILABLE');
   assert.equal((await invokeAPI(a.callId)).data.error.code,'MODEL_UNAVAILABLE');
   ok(await invokeWeb(b.callId));
-  ok(await serviceCommand({...stopped,listed:true},stopped.revision));
+  await cardCommand('marketCardLink',{card_id:cardId,serviceIds:[b.id]});
+  const remove = ({revision,archiveSale}) => {
+    const operationId = resourceId('operation');
+    return request('/model-services-new',{cookie:admin,key:operationId,body:{action:'delete',id:a.id,revision,operationId,expectedSale:archiveSale}});
+  };
+  const blocked = await inspect();
+  assert.equal(blocked.deleteIssue,'该模型服务仍有有效订单');
+  const denied = await remove(blocked);
+  assert.equal(denied.status,400);
+  assert.equal(denied.data.error.message,blocked.deleteIssue);
+  const restarted = ok(await serviceCommand({...stopped,listed:true},stopped.revision)).row;
   assert.equal((await readSale()).stage,'paused');
   ok(await invokeAPI(a.callId));
   const app = ok(await request('/application',{cookie:admin}));
@@ -258,6 +268,23 @@ test('independent services retain separate sale, order, price and call identitie
   const cancelled = (await read('/market/workspace')).orders.find(row=>row.id===firstOrder.id);
   assert.equal(cancelled.status,'已退订');
   assert.equal(cancelled.priceSnapshot.id,shown.salePriceId);
+
+  ok(await serviceCommand({...restarted,listed:false},restarted.revision));
+  const inspection = await inspect();
+  assert.equal(inspection.deleteIssue,'');
+  const paused = await readSale();
+  assert.equal(paused.stage,'paused');
+  assert.deepEqual(inspection.archiveSale,{id:a.id,status:'已停售',revision:paused.revision});
+  ok(await remove(inspection));
+  assert.equal(await readSale(),undefined);
+  const archived = await db.prepare('SELECT record_json FROM model_service_sales WHERE service_id=?').bind(a.id).first('record_json');
+  assert.deepEqual(JSON.parse(archived).prices,paused.prices);
+  const history = await read('/market/workspace');
+  assert.deepEqual(history.orders.find(row=>row.id===firstOrder.id),cancelled);
+  for (const id of [webRequest,apiRequest]) {
+    assert.deepEqual(history.report.records.find(row=>row.requestId===id),facts.find(row=>row.requestId===id));
+  }
+  assert((await catalogue()).services.some(row=>row.id===b.id));
 });
 
 test('a new internal service needs tenant and project authorization but no sale or customer charge', {timeout:90_000}, async t => {

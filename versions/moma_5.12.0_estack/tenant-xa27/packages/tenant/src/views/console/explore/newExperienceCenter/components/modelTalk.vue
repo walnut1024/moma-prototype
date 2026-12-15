@@ -97,14 +97,15 @@
             </e-icon>
           </div>
           <button
-            v-if="!model.disabled && model.maxTokensUplimit && !isSmartRoute"
+            v-if="!model.disabled && !isSmartRoute && !sharedHistory"
             type="button"
             class="model-params-button"
+            :aria-label="$t('explore.newExperienceCenter.paramsConfig')"
+            :title="$t('explore.newExperienceCenter.paramsConfig')"
             :disabled="buttonLoading"
             @click="onShowParams(index)"
           >
             <img src="@/assets/img/experience/talkParams.svg" alt="" />
-            {{ $t('explore.newExperienceCenter.paramsConfig') }}
           </button>
           <!-- 暂时隐藏智能路由相关功能，后续放开注释 -->
           <div
@@ -208,6 +209,7 @@
           v-auto-scroll
         >
           <Message
+            :read-only="sharedHistory"
             :message-list="messageListMap[modelIndex] || []"
             :upload-list="uploadList"
             :alternative-models="model.alternativeModels || []"
@@ -293,7 +295,7 @@
       <div
         v-else
         class="session-input"
-        :class="expericenceDisabled || globalDisabled.value ? 'disabled-input' : ''"
+        :class="expericenceDisabled || globalDisabled ? 'disabled-input' : ''"
       >
         <div
           v-if="knowledgeTooltipRef?.knowledgeOpen && resultNamesList.length > 0"
@@ -316,12 +318,12 @@
           @on-keydown="handleKeyDown"
           @on-change="debouncedChangeText"
           style="width: 100%; margin-top: 10px"
-          :disabled="globalDisabled.value"
+          :disabled="expericenceDisabled || globalDisabled"
           id="maas-console-experienceCenter-input-value"
         />
         <div
           class="send"
-          :class="expericenceDisabled || globalDisabled.value ? 'disabled-send' : ''"
+          :class="expericenceDisabled || globalDisabled ? 'disabled-send' : ''"
         >
           <div
             style="display: flex"
@@ -388,7 +390,7 @@
               {{ $t('explore.newExperienceCenter.deepThink') }}
             </div>
             <e-tooltip
-              :disabled="knowledgeDisabled || globalDisabled.value"
+              :disabled="knowledgeDisabled || globalDisabled"
               placement="top"
               :max-width="333"
               theme="light"
@@ -403,7 +405,7 @@
                 class="knowledge_base"
                 :class="{
                   selected: knowledgeTooltipRef?.knowledgeOpen,
-                  disabled: knowledgeDisabled || globalDisabled.value
+                  disabled: knowledgeDisabled || globalDisabled
                 }"
                 @click="onClickKnowledgeIcon"
               >
@@ -440,7 +442,7 @@
                   class="knowledge_base"
                   :class="{
                     selected: knowledgeTooltipRef?.knowledgeOpen,
-                    disabled: knowledgeDisabled || globalDisabled.value
+                    disabled: knowledgeDisabled || globalDisabled
                   }"
                   @click="onClickKnowledgeIcon"
                 >
@@ -456,10 +458,10 @@
                 </div>
               </e-tooltip>
             </div>
-            <div :class="['empty-input', { disabled: globalDisabled.value }]">
+            <div :class="['empty-input', { disabled: globalDisabled }]">
               <e-tooltip
                 theme="light"
-                :disabled="!globalDisabled.value"
+                :disabled="!globalDisabled"
                 placement="top"
               >
                 <template #content>
@@ -484,7 +486,7 @@
           </div>
           <div class="right-panel">
             <!-- <div
-              v-if="(userInfo?.customerType === CUSTOMER_TYPE.ENTERPRISE || config.platform?.allowInternet) && !globalDisabled.value"
+              v-if="(userInfo?.customerType === CUSTOMER_TYPE.ENTERPRISE || config.platform?.allowInternet) && !globalDisabled"
               :class="['prompt-btn', { disabled: buttonLoading }]"
               @click="onClickPrompt"
             >
@@ -575,8 +577,9 @@
     </div>
     <!-- disclaimer 移出 bottom-container，始终固定在页面底部 -->
     <div class="disclaimer">
-      <ModelCostNotice />
-      <span>{{ $t('explore.newExperienceCenter.disclaimer') }}</span>
+      <span v-if="sample && !sharedHistory">{{ $t('xaActivity.localExperience') }}</span>
+      <ModelCostNotice v-else-if="!sample" />
+      <span v-if="!sample">{{ $t('explore.newExperienceCenter.disclaimer') }}</span>
     </div>
     <loading-circle :is-show-loading="store.loadingStore.status" />
     <ProjectModal
@@ -588,6 +591,7 @@
     />
     <HistoryDialog
       v-model="showHistoryDialog"
+      :read-only="sample && latestHistorySession?.readOnly"
       :current-session-id="currentSessionIds"
       :current-session="sessionObj"
       @select-session="handleSelectHistorySession"
@@ -609,7 +613,7 @@
       v-for="(item, index) in sessionObj"
       :key="`params-dialog-${index}-${item.inferenceId}`"
       :ref="(el) => (paramsDialogRef[index] = el)"
-      :max-tokens-uplimit="parseInt(item.maxTokensUplimit)"
+      :max-tokens-uplimit="parseInt(item.maxTokensUplimit) || undefined"
       :api-example="item.apiExample"
       :model-id="item.inferenceId"
       :is-api-call-enabled="true"
@@ -729,6 +733,7 @@ import internlmIcon from '@/assets/img/experience/internlm.svg'
 import jiutianIcon from '@/assets/img/experience/jiutian.svg'
 import MarketingInstruction from './marketingInstruction.vue'
 import { pageUrl } from '@moma/shared'
+import { workspaceState } from '@workspace/workspaceNavigation'
 
 const config = useAppConfig()
 
@@ -749,6 +754,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['updateSessionObj', 'updateHistoryList', 'updateDisabledStatus', 'updateMessageList'])
 const sharedHistory = computed(() => props.sessionObj?.some(item => props.projectExperience?.isReadOnlyHistory?.(item?.sessionId)))
+const sample = computed(() => workspaceState.value.sampleExperience === true)
 const defaultDomainType = 'TEXT'
 const defaultSubType = 'TEXT'
 // 是否是智能路由模式
@@ -866,10 +872,8 @@ const GlobalContextSize = computed(() => {
     return undefined
   }
   const validContextSizes = props.sessionObj.map((item) => item?.contextSize).filter((size) => size != null && typeof size === 'number')
-  if (validContextSizes.length === 0) {
-    return undefined
-  }
-  return Math.min(...validContextSizes)
+  if (props.projectExperience) validContextSizes.push(2000)
+  return validContextSizes.length ? Math.min(...validContextSizes) : undefined
 })
 const showDeepThinkBtn = computed(() => {
   // 适配多模型：sessionObj是数组，所有模型都必须支持thinkingModeSwitchSupported才展示
@@ -932,7 +936,7 @@ const smartRouteSendDisabled = computed(() => {
 const sendButtonDisabled = computed(() => {
   const disabledCondition =
     !buttonLoading.value &&
-    (promptText.value?.length === 0 || (GlobalContextSize.value && promptText.value?.length > GlobalContextSize.value) || !hasExtractSuccess.value)
+    (!promptText.value?.trim() || (GlobalContextSize.value && promptText.value?.length > GlobalContextSize.value) || !hasExtractSuccess.value)
   return disabledCondition
 })
 const dropdownRef = ref(null)
@@ -1988,7 +1992,7 @@ const sseConnect = async (sessionId, inferenceId, text, fileItem, modelIndex, re
     // 8. 建立SSE连接 - 记录开始时间（排除预处理时间）
     totalStartTimeMap.value[modelIndex] = dayjs()
     lastMessage.isFirstAnswer = true
-    if (model.poolId) {
+    if (!sample.value && model.poolId) {
       sessionStorage.setItem('pool_id', model.poolId)
     }
     const streamOptions = {
@@ -2001,7 +2005,7 @@ const sseConnect = async (sessionId, inferenceId, text, fileItem, modelIndex, re
           stopSse(modelIndex)
         } else {
           clearFileList()
-          if (sessionId && typeof emit === 'function') {
+          if (!sample.value && sessionId && typeof emit === 'function') {
             emit('updateHistoryList', sessionId)
           }
         }
@@ -2088,7 +2092,7 @@ const sseConnect = async (sessionId, inferenceId, text, fileItem, modelIndex, re
         }
         if (data.finishReason === 'STOP') {
           lastMessage.showBtnGroup = true
-          lastMessage.showToken = true
+          lastMessage.showToken = Boolean(data.usage)
 
           if (JSON.parse(params).retrieval) {
             lastMessage.showKnowledge = true
@@ -2167,7 +2171,7 @@ const fileExtractSuccess = computed(() => {
   return canSendMsg(inputActionsRef.value && inputActionsRef.value.uploadList)
 })
 const isBtnDisabled = computed(() => {
-  return !!uploadList.value.length && !fileExtractSuccess.value
+  return sharedHistory.value || expericenceDisabled.value || globalDisabled.value || (!!uploadList.value.length && !fileExtractSuccess.value)
 })
 
 const summaryText = computed(() => t('explore.newExperienceCenter.summaryText'))
@@ -2239,7 +2243,7 @@ const queryToken = async () => {
   }
 }
 const sendMessage = async (text, fileItem) => {
-  if (sharedHistory.value) return
+  if (sharedHistory.value || expericenceDisabled.value || globalDisabled.value) return
   const validModels = props.sessionObj?.filter((item) => item?.inferenceId) || []
   if (validModels.length === 0) {
     proxy.$Message.warning(t('explore.newExperienceCenter.selectModelFirst'))
@@ -2498,7 +2502,7 @@ const clickReAnswer = (modelIndex, item) => {
 
 // 为单个模型发送消息的函数（用于重新生成）
 const sendMessageForSingleModel = async (modelIndex, text, fileItem) => {
-  if (sharedHistory.value) return
+  if (sharedHistory.value || expericenceDisabled.value || globalDisabled.value) return
   const generation = new AbortController()
   try {
     globalCtrl.value = generation
@@ -2780,7 +2784,11 @@ const onNewSession = async () => {
       sessionId: null
     }))
     // 新建会话，默认第一个模型
-    emit('updateSessionObj', 0, newSessions[0])
+    if (sharedHistory.value && !findModelById(allPlatformModels.value, newSessions[0].inferenceId)) {
+      await switchToRecommendedModel()
+    } else {
+      emit('updateSessionObj', 0, newSessions[0])
+    }
     emit('updateMessageList', 0, [], 1)
     // // 批量更新会话信息
     // newSessions.forEach((newSession, index) => {
@@ -3024,7 +3032,7 @@ const fetchSessions = async (domainType) => {
       return null
     }
     // 按创建时间降序排序，获取最新的会话
-    return res.find(session => !session.readOnly) || null
+    return res.find(session => !session.readOnly) || (sample.value && res[0]) || null
   } catch (error) {
     console.error(`获取${domainType}类型历史会话失败:`, error)
     return null
@@ -3704,6 +3712,7 @@ const handleSmartRouteSessionObj = (index, session, matchedModel) => {
 // 处理单模型历史会话
 const handleSingleModelHistorySession = async (session) => {
   let matchedModel = null
+  const sessionId = session.sessionIds?.[0] || session.sessionId
   // 重置模型选择弹窗类型
   await resetSelectModalType()
   // 适配新的数据结构：优先使用数组结构，兼容旧的单个字段结构
@@ -3718,6 +3727,10 @@ const handleSingleModelHistorySession = async (session) => {
       findModelById(allPlatformModels.value, session.inferenceId) || findAvailableModelByName(allPlatformModels.value, session.inferenceName)
   }
 
+  if (!matchedModel && props.projectExperience?.isReadOnlyHistory?.(sessionId)) {
+    const name = session.inferenceNames?.[0] || session.inferenceName
+    matchedModel = { name, modelName: name, value: session.inferenceIds?.[0] || session.inferenceId, disabled: true }
+  }
   if (!matchedModel) {
     proxy.$Message.warning(t('explore.newExperienceCenter.modelTalkHistoryModelUnavailable'))
     compareId.value = null
@@ -3727,8 +3740,6 @@ const handleSingleModelHistorySession = async (session) => {
   }
 
   compareId.value = session.compareId || null
-  // 确定sessionId - 适配新的数据结构
-  const sessionId = session.sessionIds?.[0] || session.sessionId
   // 先拉取历史消息，成功后再一次性提交，避免加载期间清空当前会话
   const processedMessages = await fetchHistoryMessages({ sessionId })
   // 更新会话信息，包含完整的模型信息
@@ -4247,7 +4258,7 @@ const toggleSmartRouter = async () => {
   min-height: 500px;
   align-items: center;
   height: 100%;
-  padding-bottom: 26px; // 底部预留 disclaimer 空间
+  padding-bottom: 46px; // 底部预留费用提示和免责声明的空间
   box-sizing: border-box;
   background-color: #fff;
   .top-shadow {
@@ -4313,24 +4324,18 @@ const toggleSmartRouter = async () => {
         }
 
         .model-params-button {
-          display: inline-flex;
+          display: grid;
           flex: none;
-          align-items: center;
-          gap: 5px;
-          min-height: 30px;
-          margin-inline: 12px 8px;
-          padding: 4px 9px;
+          place-items: center;
+          margin-inline: auto -4px;
+          width: 32px;
+          height: 32px;
           border: 0;
           border-radius: 6px;
-          background: #f4f7fd;
-          color: #344766;
-          font: inherit;
-          font-size: 12px;
-          line-height: 20px;
-          white-space: nowrap;
+          background: transparent;
           cursor: pointer;
 
-          img { width: 13px; height: 13px; }
+          img { width: 16px; height: 16px; }
           &:hover:not(:disabled) { background: #eaf1ff; color: #1a6aff; }
           &:focus-visible { outline: 2px solid #1a6aff; outline-offset: 2px; }
           &:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -4543,8 +4548,7 @@ const toggleSmartRouter = async () => {
   .bottom-container {
     width: 100%;
     // max-width: 1440px;
-    padding: 10px 0 0 0;
-    //background: linear-gradient(to right, #337dff);
+    padding: 0;
     border-radius: 12px;
     z-index: 2;
     // 初始状态

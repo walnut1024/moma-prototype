@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketModels, customerPriceRows } from '../src/service-directory.mjs';
+import { marketModels, customerPriceRows, orderPriceRows } from '../src/service-directory.mjs';
 import { directorySnapshot } from '../src/demo-service-directory.mjs';
 import { modelUsageSummary } from '../src/model-usage.mjs';
 import { ADMIN_DATA_KEY } from '../src/service-access.mjs';
@@ -79,6 +79,18 @@ test('market groups stable identities, scopes examples without deleting historic
 test('customer prices preserve free and missing distinctions and exclude future or expired versions', () => {
   const base = { amount: 3000000, currency: 'CNY', unit: 'million_input_tokens', effectiveAt: '2026-01-01' }, at = Date.parse('2026-11-02');
   assert.deepEqual(customerPriceRows([base, { ...base, amount: 0, unit: 'million_output_tokens' }, { ...base, amount: null }, { ...base, expiresAt: '2026-10-01' }, { ...base, effectiveAt: '2027-01-01' }], at), [{ name: '输入 Token', amount: 3, currency: 'CNY', unit: '百万 Token' }, { name: '输出 Token', amount: 0, currency: 'CNY', unit: '百万 Token' }]);
+});
+
+test('order prices use the original billing units and the price active at purchase', () => {
+  const item = { name:'输入 Token', unit:'百万 Token', amount:2500000, currency:'CNY' };
+  const snapshot = { effectiveAt:'2026-01-01', expiresAt:'2026-02-01', items:[
+    item, { ...item, name:'输出 Token', amount:0 }, { ...item, amount:null },
+  ] };
+  const at = Date.parse('2026-01-10');
+  assert.deepEqual(orderPriceRows(snapshot, at), [{ ...item, amount:2.5 }, { ...item, name:'输出 Token', amount:0 }]);
+  assert.deepEqual(orderPriceRows(snapshot, Date.parse(snapshot.expiresAt)), []);
+  assert.deepEqual(orderPriceRows(null, at), []);
+  assert.deepEqual(orderPriceRows([{ ...item, unit:'million_input_tokens', effectiveAt:snapshot.effectiveAt }], at), [{ ...item, amount:2.5 }]);
 });
 
 test('hidden provider and unified models stay in the service directory but never appear in either gallery scope', t => {

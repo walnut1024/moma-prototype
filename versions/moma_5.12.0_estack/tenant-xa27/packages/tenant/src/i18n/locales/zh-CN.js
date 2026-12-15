@@ -29,7 +29,8 @@ export default {
     systemPrompt: '系统提示词',
     callResponse: '响应',
     noCallContent: '暂无可查看的调用全文',
-    sharedHistory: '正在查看项目成员的历史对话。点击「新建对话」开始自己的体验。',
+    localExperience: '回答由本地模拟，仅在当前页面显示，不保存、不扣费。',
+    sharedHistory: '此对话仅供查看。',
     clearOwnHistory: '清空后，你自己的历史对话将被永久删除。'
   },
   common: {
@@ -5447,7 +5448,7 @@ export default {
       exitRecognition: '退出识别'
     },
     newExperienceCenter: {
-      modelCostNotice: '仅可体验按Token用量计费模型，模型调用体验会消耗 Token，并可能产生费用。 实际费用按模型计费规则计算',
+      modelCostNotice: '模型调用体验会消耗 Token，并可能产生费用。实际费用按模型计费规则计算',
       // 通用UI
       historyDialog: '历史对话',
       searchHistoryDialog: '搜索历史对话',
@@ -5490,6 +5491,7 @@ export default {
       quickAccess: '快速接入',
       exampleCode: '示例代码',
       chatExampleMode: 'OpenAI Chat（普通对话）',
+      callExampleScenario: '调用场景',
       callExampleModes: { 普通对话: '普通对话', 流式对话: '流式对话', 向量化: '向量化', 视频生成: '视频生成' },
       copyExampleCode: '复制代码',
       chatExampleSetKey: '请在本地终端设置环境变量 MOMA_API_KEY，将占位符 YOUR_API_KEY 替换为你的 API Key。',
@@ -6462,6 +6464,16 @@ export default {
     },
     modelSquare: {
       title: '模型广场',
+      projectUnavailable: '当前项目未开通此模型，请切换至已开通的项目。',
+      usageTab: '模型调用量',
+      stabilityTab: '模型稳定性',
+      stabilityTitle: '稳定性最高模型',
+      stabilityDescription: '按请求成功率从高到低排序',
+      stabilityTrend: '成功率趋势',
+      stabilityEmpty: '勾选模型后显示成功率趋势',
+      stabilityHourly: '按小时统计',
+      stabilityToday: '今日累计成功率',
+      stabilitySparse: '暂无连续时段的成功率数据',
       hideFilter: '隐藏筛选器',
       expandFilter: '展开筛选器',
       updated: '更新',
@@ -6716,7 +6728,6 @@ export default {
       toolCallErrorRate: '工具调用错误率(Tool Call Error Rate)',
       modality: '模态',
       releaseDate: '上线发布日期',
-      sampleModel: '样例模型',
       discovery: {
         search: '搜索模型、原厂、场景或调用名',
         document: '文档理解',
@@ -7585,7 +7596,9 @@ export default {
     colModelName: '模型名称',
     colDomainType: '模型类型',
     colCallSource: '请求来源',
-    colApiKeyName: 'API Key名称',
+    colApiKeyName: 'API Key 名称',
+    colApiKeyId: 'API Key ID',
+    colCost: '费用（元）',
     colTotalTokens: '总Token',
     colPromptTokens: '输入Token',
     colCompletionTokens: '输出Token',

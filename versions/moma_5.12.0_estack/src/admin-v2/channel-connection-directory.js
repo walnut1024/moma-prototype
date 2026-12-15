@@ -22,6 +22,7 @@ export const CHANNEL_LIST_TYPES = [
   { id: 'openai-responses', label: 'OpenAI Responses', paths: ['/responses'] },
   { id: 'anthropic', label: 'Anthropic Messages', paths: ['/v1/messages'] },
   { id: 'openai-embeddings', label: 'OpenAI Embeddings', paths: ['/embeddings'], task: true },
+  { id: 'rerank', label: 'Rerank', paths: ['/rerank'], task: true },
   { id: 'ark-video', label: '火山方舟 Video Generation', paths: ['/contents/generations/tasks'], task: true, prefix: '/api/v3' },
   { id: 'dashscope-video', label: 'DashScope Video Generation', prefix: '/api/v1', paths: [
     '/services/aigc/video-generation/video-synthesis', '/services/aigc/image2video/video-synthesis',
@@ -42,7 +43,9 @@ export function prepareListedChannelInterface({ interfaceType, baseUrl, endpoint
   }
   const config = prepareChannelInterface({ interfaceType: type.task ? 'custom' : type.id, baseUrl, endpointPath, allowHttp });
   const addressType = channelTypeForUrl(config.baseUrl);
-  if (endpointPath == null && addressType && addressType !== type) throw Error(`服务地址与所选接口格式 ${workbenchProtocolLabel(type.label)} 不匹配`);
+  if (addressType && addressType !== type) throw Error(`服务地址与所选接口格式 ${workbenchProtocolLabel(type.label)} 不匹配`);
+  const pathType = channelTypeForUrl(config.endpointPath);
+  if (pathType && pathType !== type) throw Error('接口格式与接口端点配置不一致');
   return endpointPath == null ? config : { ...config, modelProtocol: type.id };
 }
 

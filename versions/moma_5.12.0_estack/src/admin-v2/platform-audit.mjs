@@ -32,6 +32,7 @@ export const AUDIT_ACTIONS = {
   'service_mapping.update': '保存关联上游模型',
   'model_service.start': '启动服务',
   'model_service.stop': '停止服务',
+  'model_service.delete': '删除模型服务',
   'model_sale.stop_with_service': '因停服自动停售',
   ...PROJECT_AUDIT_ACTIONS,
   'site.personal_space.configure': '变更个人空间开关',

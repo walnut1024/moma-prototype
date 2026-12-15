@@ -9,6 +9,7 @@ const listedTypes = {
   'openai-responses': language,
   anthropic: language,
   'openai-embeddings': ['embedding'],
+  rerank: ['rerank'],
   'ark-video': ['video'],
   'dashscope-video': ['video'],
   'minimax-video': ['video'],
@@ -21,8 +22,16 @@ export const MODEL_SERVICE_PROTOCOLS = [
   { id: 'images', label: '图像生成', path: '/v1/images/generations', paths: ['/images/generations'], types: ['image'] },
   { id: 'speech', label: '语音合成', path: '/v1/audio/speech', paths: ['/audio/speech'], types: ['audio'] },
   { id: 'transcription', label: '语音识别', path: '/v1/audio/transcriptions', paths: ['/audio/transcriptions'], types: ['audio'] },
-  { id: 'rerank', label: '重排序', path: '/v1/rerank', paths: ['/rerank'], types: ['rerank'] },
 ];
+
+export const retrievalProtocols = MODEL_SERVICE_PROTOCOLS.filter(({ id }) => id === 'openai-embeddings' || id === 'rerank');
+export const platformEndpoint = path => path.replace(/^\/v1(?=\/)/, '');
+
+export function serviceEndpointOption({ path, label }, kind, t) {
+  const endpoint = kind === 'create' ? platformEndpoint(path).replace(/^\//, '') : platformEndpoint(path);
+  if (retrievalProtocols.some(option => option.path === path)) return `${t(label)} · ${endpoint}`;
+  return kind === 'batchCreate' ? t(label) : endpoint;
+}
 
 export const serviceProtocolOptions = type => MODEL_SERVICE_PROTOCOLS.filter(({ types }) =>
   !type || types.some(task => type === task || type === modelCategory(task)));

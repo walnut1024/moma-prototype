@@ -49,7 +49,7 @@
         <div><dt>项目描述</dt><dd>{{ project.description || '—' }}</dd></div>
         <div><dt>项目负责人</dt><dd>{{ personName(project.ownerMemberId) }}</dd></div>
         <div><dt>当前角色</dt><dd>{{ roleLabels[projectRole(state, project)] }}</dd></div>
-        <div><dt>所属资源池</dt><dd>—</dd></div>
+        <div><dt>所属资源池</dt><dd>{{ project.sample ? '华北 · 雄安' : '—' }}</dd></div>
       </dl>
       <div v-if="accountAdmin" class="project-actions">
         <e-button v-if="!project.isDefault" type="error" ghost @click="askDelete(project.id)">删除项目</e-button>
@@ -172,7 +172,7 @@ const memberColumns = [
   slot('成员', 'person', 140), slot('角色', 'role', 115), slot('权限', 'description', 240), slot('操作', 'actions', 150)
 ]
 
-const accountAdmin = computed(() => props.state.isTenantAdmin === true)
+const accountAdmin = computed(() => !props.state.sampleProjects && props.state.isTenantAdmin === true)
 const manager = computed(() => !!props.project && canManage(props.state, props.project))
 const logsEditable = computed(() => (props.canEditLogs ?? true) && manager.value)
 const accountUsers = computed(() => (props.state.organization?.members || []).filter(person => person.status === '已加入'))
@@ -269,7 +269,7 @@ function openProjectForm(project) {
 async function saveProject() {
   const name = projectName.value.trim()
   if (!name) { projectError.value = '请输入项目名称。'; return }
-  if (props.state.projects.some(project => !project.deletedAt && project.id !== editingId.value &&
+  if (props.state.projects.some(project => !project.sample && !project.deletedAt && project.id !== editingId.value &&
     project.name.toLowerCase() === name.toLowerCase())) {
     projectError.value = '当前账户已有同名项目。'
     return
@@ -298,7 +298,7 @@ async function confirmAction() {
   if (await commit(confirmation.value.apply, confirmError)) confirmOpen.value = false
 }
 function blockingKeys(project) {
-  return props.state.keys.filter(key => key.projectId === project.id && keyStatus(key) === '生效中')
+  return props.state.keys.filter(key => !key.sample && key.projectId === project.id && keyStatus(key) === '生效中')
 }
 function canDeleteProject(project) {
   return accountAdmin.value && !!project && !project.isDefault && !project.deletedAt

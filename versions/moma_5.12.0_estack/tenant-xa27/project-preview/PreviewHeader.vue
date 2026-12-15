@@ -1,7 +1,7 @@
 <template>
   <header class="moma-header-frame xa-preview-header">
     <a class="moma-header-brand" href="/" :aria-label="brandName">
-      <img class="moma-header-logo" :src="brand?.logo || xionganLogo" alt="" @error="restoreLogo" />
+      <img class="moma-header-logo" :src="brand?.logo || PLATFORM_LOGO" alt="" @error="restoreLogo" />
       <span class="moma-header-name">
         <span>{{ brandName }}</span>
         <small v-if="brandName === PLATFORM_NAME" lang="en">{{ PLATFORM_EN_NAME }}</small>
@@ -30,11 +30,10 @@
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import xionganLogo from '../logos/xiongan-logo.png'
 import '../../../../portal/styles/platform-header.css'
 import { API_PREFIX } from '../../api-path.js'
 import { appBase } from '../../src/prototype-ui.mjs'
-import { PLATFORM_EN_NAME, PLATFORM_NAME, platformNavigation } from '../../src/platform-navigation.mjs'
+import { PLATFORM_EN_NAME, PLATFORM_LOGO, PLATFORM_NAME, platformNavigation } from '../../src/platform-navigation.mjs'
 import { isTenantMarketplaceRoute } from '../../src/tenant-xa27-navigation.mjs'
 import { workspaceSession, workspaceState } from './workspaceNavigation'
 import { loginLocation, marketRequest, tenantBase } from '../tenant-preview/live.js'
@@ -46,7 +45,7 @@ import { approvalRequest, approvalsChanged, approvalStatuses, closeApprovalPromp
 const props = defineProps({ brand: Object })
 function restoreLogo(event) {
   const image = event.currentTarget
-  if (image.getAttribute('src') !== xionganLogo) image.src = xionganLogo
+  if (image.getAttribute('src') !== PLATFORM_LOGO) image.src = PLATFORM_LOGO
 }
 
 const route = useRoute()

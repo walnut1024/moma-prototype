@@ -349,10 +349,13 @@ const supplyRelationsSql = `json_object('models',${arraySql(`SELECT json_object(
   FROM channel_models cm JOIN supplier_models sm ON sm.id=cm.supplier_model_id AND sm.material_id=cm.material_id AND sm.supplier_id=cm.supplier_id
   JOIN suppliers s ON s.id=cm.supplier_id JOIN materials m ON m.id=cm.material_id JOIN channels c ON c.id=cm.channel_id AND c.supplier_id=cm.supplier_id
   WHERE cm.removed_at IS NULL AND s.deleted_at IS NULL AND m.deleted_at IS NULL AND c.deleted_at IS NULL ORDER BY cm.id`)})`;
-export const stoppedOfferSql = `COALESCE((SELECT NOT json_extract(n.record_json,'$.listed')
-  FROM new_model_services n WHERE n.call_id=o.id
-    AND json_extract(n.record_json,'$.controlledOfferId')=o.record_id
-  ORDER BY (n.deleted_at IS NULL) DESC,n.deleted_at DESC LIMIT 1),0)`;
+export const legacyModelServiceOfferId = `COALESCE(NULLIF(json_extract(s.record_json,'$.controlledOfferId'),''),
+    (SELECT record_id FROM offers WHERE record_id=s.id),
+    (SELECT record_id FROM offers WHERE id=s.call_id ORDER BY retired_at IS NOT NULL,record_id LIMIT 1))`;
+export const stoppedOfferSql = `COALESCE((SELECT s.deleted_at IS NOT NULL OR NOT json_extract(s.record_json,'$.listed')
+  FROM new_model_services s WHERE (s.call_id=o.id OR s.id=o.record_id)
+    AND ${legacyModelServiceOfferId}=o.record_id
+  ORDER BY (s.deleted_at IS NULL) DESC,s.deleted_at DESC LIMIT 1),0)`;
 export const independentModelServiceSql = `COALESCE(json_extract(n.record_json,'$.controlledOfferId'),'')=''
   AND NOT EXISTS(SELECT 1 FROM offers o WHERE o.id=n.call_id OR o.record_id=n.id)`;
 

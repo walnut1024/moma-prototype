@@ -9,6 +9,7 @@ import { AdminModal as Modal } from './AdminOverlay';
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../components/FilterControls';
 import AdminPageHeading from './AdminPageHeading';
 import PackageModelFactors from './PackageModelFactors';
+import { canShowPackageSamples, packageSamples } from './package-claim-demo';
 import { Choice } from './ServiceUI';
 import { approvalSubmissionHandled } from './admin-client.mjs';
 import { EMPTY_PACKAGE, MAX_PACKAGE_DISPLAY_ORDER, MAX_PACKAGE_TYPE_LENGTH, MAX_PACKAGE_USAGE_LENGTH, PACKAGE_PERIODS, PACKAGE_STATUS, PACKAGE_USER_TYPES, canDeletePackage, canManagePackages, packageConfig, packageFactorRange, packageModelsWithRules, packageTypeOptions } from './token-packages';
@@ -27,18 +28,39 @@ const discardMessage = '套餐配置尚未保存，是否放弃修改？';
 const amount = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const displayNumber = value => value?.trim() && Number.isFinite(Number(value)) ? amount.format(value) : null;
 const requiredMark = <Typography.Text type="danger" aria-hidden="true"> *</Typography.Text>;
+const samplePlans = packageSamples.map(sample => ({
+  ...sample, kind: 'pack', packageType: sample.accountType === 'enterprise' ? 'team' : 'personal',
+  status: 'sample', price: '0', quota: String(sample.entitlement / 10_000),
+}));
 
-function summarize(plan) {
+function summarize(plan, t) {
   const subscription = plan.kind === 'subscription';
   const unit = subscription ? PACKAGE_PERIODS[plan.period] : '份';
   const quota = displayNumber(plan.quota);
   const price = displayNumber(plan.price);
   return {
-    quota: quota ? `${quota} 万 Token／${unit}` : '—',
-    price: price ? `¥${price}／${unit}` : '—',
-    term: subscription ? (plan.cycles ? `${plan.cycles} ${{ month: '个月', quarter: '个季度', year: '年' }[plan.period]}` : '—') : (plan.validDays ? `生效后 ${plan.validDays} 天` : '—'),
+    quota: quota ? t('{amount} 万 Token／{unit}').replace('{amount}', quota).replace('{unit}', t(unit)) : '—',
+    price: price ? `¥${price}／${t(unit)}` : '—',
+    term: subscription ? (plan.cycles ? `${plan.cycles} ${{ month: '个月', quarter: '个季度', year: '年' }[plan.period]}` : '—') : (plan.validDays ? t('生效后 {days} 天').replace('{days}', plan.validDays) : '—'),
     limit: plan.purchaseLimit ? `${plan.purchaseLimit} 份` : '不限购',
   };
+}
+
+function SampleDetails({ plan, close, showClaims }) {
+  const t = useChannelText();
+  const summary = summarize(plan, t);
+  return <Modal visible title={t(plan.name)} size="medium" cancelText={t('关闭')} okText={t('领取明细')}
+    onCancel={close} onOk={showClaims}>
+    <Descriptions data={[
+      { key: '状态', value: <Tag>{t('只读样例')}</Tag> },
+      { key: '套餐 ID', value: plan.id },
+      { key: '套餐形式', value: t(forms[plan.kind]) },
+      { key: '用户类型', value: t(plan.accountType === 'enterprise' ? '企业' : '个人') },
+      { key: 'Token 额度', value: summary.quota },
+      { key: '售价', value: summary.price },
+      { key: '有效期限', value: summary.term },
+    ]}/>
+  </Modal>;
 }
 
 function PackageTypeDialog({ target, save, close, canWrite, focusAfterDelete }) {
@@ -152,7 +174,7 @@ function PackageEditor({ record, mode, canWrite, canManageTypes, packageTypes, c
   const readOnly = mode === 'detail' || record?.status === 'listed';
   const mark = readOnly ? null : requiredMark;
   const locked = readOnly || busy;
-  const summary = summarize(values);
+  const summary = summarize(values, translateLabel);
   useEffect(() => { heading.current?.focus(); }, []);
   const change = (field, value) => {
     setValues(current => ({ ...current, [field]: value }));
@@ -278,6 +300,9 @@ function PackageEditor({ record, mode, canWrite, canManageTypes, packageTypes, c
 
 export default function PackageProduction({ state, transact, conflict, params, dirty }) {
   const translateLabel = useChannelText();
+  const [sample, setSample] = useState(null);
+  const showSamples = !conflict && canShowPackageSamples(state);
+  const showClaims = item => { location.hash = `#/admin-2/package-data?sample=${item.id}&period=30d`; };
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('all');
   const [status, setStatus] = useState('all');
@@ -353,7 +378,7 @@ export default function PackageProduction({ state, transact, conflict, params, d
   }
 
   const keyword = query.trim().toLowerCase();
-  const rows = state.tokenPackages.filter(item => (!keyword || `${item.name} ${item.id}`.toLowerCase().includes(keyword))
+  const rows = (showSamples ? samplePlans : state.tokenPackages).filter(item => (!keyword || `${showSamples ? translateLabel(item.name) : item.name} ${item.id}`.toLowerCase().includes(keyword))
     && (kind === 'all' || kind === item.kind) && (status === 'all' || status === item.status))
     .sort((left, right) => Number(left.displayOrder || Number.MAX_SAFE_INTEGER) - Number(right.displayOrder || Number.MAX_SAFE_INTEGER));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
@@ -377,17 +402,21 @@ export default function PackageProduction({ state, transact, conflict, params, d
   };
   const columns = [
     { title: '套餐名称', width: 200, render: (_, item) => <div className="admin-table-record">
-      <Typography.Text strong>{item.name || '未命名套餐'}</Typography.Text>
+      <Typography.Text strong>{showSamples ? translateLabel(item.name) : item.name || '未命名套餐'}</Typography.Text>
       <Typography.Text type="tertiary" size="small">{item.id}</Typography.Text>
     </div> },
-    { title: '套餐形式', width: 120, dataIndex: 'kind', render: value => forms[value] },
-    { title: '套餐类型', width: 116, dataIndex: 'packageType', render: value => packageTypeLabels.get(value) || '—' },
-    { title: 'Token 额度', width: 148, align: 'right', render: (_, item) => summarize(item).quota },
-    { title: '售价', width: 110, align: 'right', render: (_, item) => summarize(item).price },
-    { title: '订阅期／有效期', width: 130, render: (_, item) => summarize(item).term },
-    { title: '每人限购', width: 110, align: 'right', render: (_, item) => summarize(item).limit },
-    { title: '状态', width: 100, dataIndex: 'status', render: value => <AdminStatus value={PACKAGE_STATUS[value]}/> },
+    { title: '套餐形式', width: 120, dataIndex: 'kind', render: value => translateLabel(forms[value]) },
+    { title: '套餐类型', width: 116, dataIndex: 'packageType', render: value => showSamples ? translateLabel(packageTypeLabels.get(value)) : packageTypeLabels.get(value) || '—' },
+    { title: 'Token 额度', width: 158, align: 'right', render: (_, item) => summarize(item, translateLabel).quota },
+    { title: '售价', width: 110, align: 'right', render: (_, item) => summarize(item, translateLabel).price },
+    { title: '订阅期／有效期', width: 130, render: (_, item) => summarize(item, translateLabel).term },
+    { title: '每人限购', width: 110, align: 'right', render: (_, item) => showSamples ? '—' : summarize(item, translateLabel).limit },
+    { title: '状态', width: 100, dataIndex: 'status', render: value => showSamples ? <Tag>{translateLabel('只读样例')}</Tag> : <AdminStatus value={PACKAGE_STATUS[value]}/> },
     { title: '操作', width: 190, render: (_, item) => {
+      if (showSamples) return <div className="package-actions">
+        <Button size="small" theme="borderless" onClick={() => setSample(item)}>{translateLabel('查看')}</Button>
+        <Button size="small" theme="borderless" onClick={() => showClaims(item)}>{translateLabel('领取明细')}</Button>
+      </div>;
       const [label, operation] = stateActions[item.status];
       const readonly = item.status === 'listed' || !canWrite;
       const name = item.name || '未命名套餐';
@@ -408,16 +437,16 @@ export default function PackageProduction({ state, transact, conflict, params, d
   return <div className="admin-page-stack">
     <AdminPageHeading title={<span tabIndex={-1} ref={listTitle}>{translateLabel("套餐管理")}</span>}>
       {tab === 'packages' && <Button id="package-new" theme="solid" icon={<IconPlus aria-hidden="true"/>} disabled={!canWrite}
-        onClick={event => open('new', null, event.currentTarget)}>新建套餐</Button>}
+        onClick={event => open('new', null, event.currentTarget)}>{translateLabel('新建套餐')}</Button>}
     </AdminPageHeading>
     <Tabs type="line" activeKey={tab} keepDOM={false} aria-label={translateLabel("套餐管理")}
       onChange={key => { location.hash = key === 'factors' ? `${route}?tab=factors` : route; }}>
-      <Tabs.TabPane itemKey="packages" tab="套餐列表">
+      <Tabs.TabPane itemKey="packages" tab={translateLabel('套餐列表')}>
         <Card>
-          <div className="admin-list-toolbar">
-            <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} aria-label="搜索套餐" placeholder="搜索套餐名称或编号" value={query} onChange={filter(setQuery)}/>
-            <Choice label="套餐形式" value={kind} options={ [['all', '全部形式'], ...kinds] } onChange={filter(setKind)}/>
-            <Choice label="套餐状态" value={status} options={ [['all', '全部状态'], ...statuses] } onChange={filter(setStatus)}/>
+          <div className="admin-list-toolbar" key={translateLabel('套餐列表')}>
+            <Input className="admin-list-search" prefix={<IconSearch aria-hidden="true"/>} aria-label={translateLabel('搜索套餐')} placeholder={translateLabel('搜索套餐名称或编号')} value={query} onChange={filter(setQuery)}/>
+            <Choice translateOptions label="套餐形式" value={kind} options={ [['all', '全部形式'], ...kinds] } onChange={filter(setKind)}/>
+            <Choice translateOptions label="套餐状态" value={status} options={ [['all', '全部状态'], ...statuses] } onChange={filter(setStatus)}/>
           </div>
           <section aria-label="套餐列表">
             <Table size="small" rowKey="id" columns={columns} dataSource={rows.slice((currentPage - 1) * size, currentPage * size)}
@@ -428,10 +457,11 @@ export default function PackageProduction({ state, transact, conflict, params, d
           </section>
         </Card>
       </Tabs.TabPane>
-      <Tabs.TabPane itemKey="factors" tab="模型抵扣系数">
+      <Tabs.TabPane itemKey="factors" tab={translateLabel('模型抵扣系数')}>
         <PackageModelFactors state={state} transact={transact} conflict={conflict} dirty={dirty}/>
       </Tabs.TabPane>
     </Tabs>
+    {showSamples && sample && <SampleDetails plan={sample} close={() => setSample(null)} showClaims={() => showClaims(sample)}/>}
     {confirmation && <Modal visible title={`${confirmation.label}套餐`} width="min(520px, calc(100vw - 32px))" okText={`确认${confirmation.label}`} cancelText="取消"
       closable={!busy} maskClosable={!busy} closeOnEsc={!busy} cancelButtonProps={{ 'aria-label': '取消', disabled: busy, autoFocus: true }}
       okButtonProps={{ 'aria-label': `确认${confirmation.label}`, disabled: !canWrite, type: confirmation.operation === 'deletePackage' ? 'danger' : 'primary' }}

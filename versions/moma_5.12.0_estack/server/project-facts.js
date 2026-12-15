@@ -93,7 +93,7 @@ export function marketProjectFact({ project, user, usage, response, request, ser
     })) : [{dispatched:false,startedAt:timestamp,error:'Model.AccessDenied'}],
     ...(success ? { admittedAt:timestamp } : { error:'Model.AccessDenied' }),
     ...(project.retainContent === true ? {
-      contentRetained:true, requestBody:retainedProjectText(request.textTurn?.question || request.messages[0].content),
+      contentRetained:true, requestBody:retainedProjectText(request.textTurn?.question || request.messages.at(-1).content),
       responseBody:retainedProjectText(response.choices[0]?.message?.content),
     } : {}),
   };

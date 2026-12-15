@@ -1,4 +1,4 @@
-import { channelConversationRequest, channelConversationText, modelListRequestUrl, modelTaskUrl, prepareChannelInterface } from './channel-interface.js';
+import { channelConversationRequest, channelConversationText, modelListRequestUrl, modelTaskUrl, prepareChannelInterface, retrievalTask } from './channel-interface.js';
 import { customForwarding, normalizeCustomAdapter, parseCustomManagement } from './channel-custom-adapter.js';
 import { normalizeChannelRequestRules } from './channel-request-rules.js';
 import { modelIdentity, channelIdentity } from '../model-identities.mjs';
@@ -10,6 +10,11 @@ import { routingChannels, routingServices, normalizeRouteRetry } from './service
 import mockConfig from '../mock/catalogues.json' with { type: 'json' };
 import { assertPublishedAccess, readLinkedState as browserReadLinkedState } from '../service-access.mjs';
 export const SCENARIOS = mockConfig["admin-v2/mock-onboarding-service.js"]["SCENARIOS"];
+export function retrievalDiscoveryModels(protocolId) {
+  const task = retrievalTask(protocolId);
+  return task ? mockConfig["admin-v2/mock-onboarding-service.js"].retrievalModels.filter(model => model.type === task) : null;
+}
+
 export function createMockEngine({initialState,storage:getStorage,notify=()=>{},localState}={}) {
 const readLinkedState=()=>localState || browserReadLinkedState();
 // Mock state is isolated from other prototype versions and never sends network requests.
@@ -323,15 +328,17 @@ function handle(state, path, { method = 'GET', body = {}, token } = {}) {
   });
   if (method === 'POST' && route === '/discover') {
     const channel = channelById(state, body.channelId);
-    if (channel.interfaceType === 'custom' && !channel.customAdapter?.models) fail('discovery_unsupported', '此任务接口尚未配置模型列表');
+    const url = modelListRequestUrl(channel);
+    if (!url) fail('discovery_unsupported', '此任务接口尚未配置模型列表');
     const issue = resultFor(scenario, { type: 'text' }, 0);
     if (['auth', 'forbidden', 'ratelimit', 'timeout', 'protocol', 'balance'].includes(scenario)) fail(issue.code, issue.message);
-    const models = scenario === 'empty' ? [] : channel.mockModels.length ? channel.mockModels : mockConfig["admin-v2/mock-onboarding-service.js"]["discoveryModels"];
+    const models = scenario === 'empty' ? [] : channel.mockModels.length ? channel.mockModels
+      : retrievalDiscoveryModels(channel.modelProtocol) ?? mockConfig["admin-v2/mock-onboarding-service.js"].discoveryModels;
     const data = scenario === 'partial' ? models.slice(0, 1) : models;
     const parsed = channel.customAdapter?.models ? parseCustomManagement(channel.customAdapter, 'models', {
       data: data.map(model => typeof model === 'string' ? { id: model } : model), complete: scenario !== 'partial',
     }) : { models: data, complete: scenario !== 'partial' };
-    return { ...parsed, request: { method: channel.customAdapter?.models?.method || 'GET', url: modelListRequestUrl(channel) }, models: copy(parsed.models), source: 'mock', signature: channelSignature(state, channel), discoveredAt: now() };
+    return { ...parsed, request: { method: channel.customAdapter?.models?.method || 'GET', url }, models: copy(parsed.models), source: 'mock', signature: channelSignature(state, channel), discoveredAt: now() };
   }
   if (method === 'POST' && route === '/balance') {
     const channel = channelById(state, body.channelId);

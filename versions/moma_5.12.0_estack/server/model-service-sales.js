@@ -8,7 +8,7 @@ import { validContextLength } from '../src/admin-v2/model-services-new.js';
 import { activeSupplyPrice } from '../src/admin-v2/model-management.js';
 import { platformPriceVersions } from '../src/admin-v2/platform-service-client.js';
 import { retailItems, serviceScope } from '../src/admin-v2/service-commercial.js';
-import { loadModelWorkspace } from './model-repository.js';
+import { legacyModelServiceOfferId, loadModelWorkspace } from './model-repository.js';
 import { receipt, save } from './model-commands.js';
 
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
@@ -20,9 +20,6 @@ const canonical = value => value && typeof value === 'object' && !Array.isArray(
 const requestDigest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
   new TextEncoder().encode(JSON.stringify(canonical(value))))), byte => byte.toString(16).padStart(2, '0')).join('');
 
-export const legacyModelServiceOfferId = `COALESCE(NULLIF(json_extract(s.record_json,'$.controlledOfferId'),''),
-    (SELECT record_id FROM offers WHERE record_id=s.id),
-    (SELECT record_id FROM offers WHERE id=s.call_id ORDER BY retired_at IS NOT NULL,record_id LIMIT 1))`;
 const serviceSaleColumns = `s.record_json AS service_json, s.id AS service_id,
   p.record_json, p.revision, ${legacyModelServiceOfferId} AS legacy_offer_id`;
 const serviceProjection = ({ id, name, callId, type, listed }) => ({ id, name, callId, type, listed });

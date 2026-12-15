@@ -68,9 +68,10 @@
             <RouterLink v-if="isTenantAdmin || currentWorkspace" :to="usageRoute" @click="close">
               {{ english ? 'Usage and costs' : '用量与费用' }}
             </RouterLink>
-            <a v-if="workspaceState.canManageOrganization" :href="appBase + '?page=organization-members'">
-              {{ english ? 'Organization' : '企业中心' }}
-            </a>
+            <template v-if="workspaceState.canManageOrganization">
+              <button v-if="workspaceState.sampleOrganization" type="button" @click="preview('organization')">{{ english ? 'Organization' : '企业中心' }}</button>
+              <a v-else :href="appBase + '?page=organization-members'">{{ english ? 'Organization' : '企业中心' }}</a>
+            </template>
             <RouterLink v-if="approvalSettings" :to="{ name: 'tenantApprovalSettings', query: { scope: 'space' } }" @click="close">
               {{ english ? 'Approval settings' : '审批设置' }}
             </RouterLink>
@@ -85,6 +86,7 @@
       </div>
     </template>
   </e-dropdown>
+  <SampleOrganization v-if="workspaceState.sampleOrganization" :page="samplePage" @close="samplePage = ''" />
 </template>
 
 <script setup>
@@ -94,6 +96,7 @@ import { API_PREFIX } from '../../api-path.js'
 import { LOGIN_BASE, openLogin } from '../../src/login-navigation.mjs'
 import { appBase } from '../../src/prototype-ui.mjs'
 import { currentWorkspace, isEnterprise, isTenantAdmin, workspaceState } from './workspaceNavigation'
+import SampleOrganization from './SampleOrganization.vue'
 
 const props = defineProps({
   english: Boolean,
@@ -106,6 +109,7 @@ const props = defineProps({
 defineEmits(['switch-space'])
 
 const panelId = useId()
+const samplePage = ref('')
 const open = ref(false)
 const trigger = ref(null)
 const choosingSpace = ref(false)
@@ -162,6 +166,11 @@ async function showAccount() {
 function close() {
   open.value = false
   choosingSpace.value = false
+}
+
+function preview(page) {
+  close()
+  samplePage.value = page
 }
 
 function dismiss(event) {

@@ -3,7 +3,7 @@
     <section class="go-hero">
       <header class="go-head">
         <div class="go-head__main">
-          <h1 class="go-title">欢迎使用 <span class="go-title__accent">概览</span></h1>
+          <h1 class="go-title">你好 <span class="go-title__accent">{{ state.identity?.name }}</span></h1>
           <p class="go-sub">
             {{ scopeText }}
             <span v-if="updatedAt"> · 更新于 {{ updatedAt }}</span>
@@ -16,7 +16,7 @@
       </header>
 
       <section v-if="canSeeMoney" class="go-funds" aria-label="账户资金">
-        <div class="go-fund go-fund--lead">
+        <div v-if="balance !== null" class="go-fund go-fund--lead">
           <span class="go-fund__label">账户余额</span>
           <strong class="go-fund__value">{{ balanceText }}</strong>
           <span class="go-fund__note">{{ balanceNote }}</span>
@@ -50,7 +50,7 @@
                   <span class="space-chevron" aria-hidden="true"></span>
                 </button>
                 <span v-if="item.isDefault" class="go-tag">默认</span>
-                <span class="space-status" :data-tone="item.budgetTone">{{ item.budgetLabel }}</span>
+                <span v-if="item.budgetLabel !== '正常'" class="space-status" :data-tone="item.budgetTone">{{ item.budgetLabel }}</span>
               </div>
               <p class="go-project__desc" :title="item.description">{{ item.description || '暂无项目描述' }}</p>
             </div>
@@ -66,7 +66,7 @@
             <div class="space-foot-tools">
               <button class="space-action" type="button" @click="openWorkspaceManagement('settings', item.id)">详情</button>
               <button v-if="canPlaceOrder" class="space-action" type="button" @click="router.push({ name: 'workspaceOrder', params: { workspaceId: item.id } })">{{ $t('orderManage.orderNow') }}</button>
-              <button v-if="isTenantAdmin && !item.isDefault" class="space-action space-action--delete" type="button" @click="cardActions.askDelete(item.id)">删除项目</button>
+              <button v-if="!item.sample && isTenantAdmin && !item.isDefault" class="space-action space-action--delete" type="button" @click="cardActions.askDelete(item.id)">删除项目</button>
             </div>
           </footer>
         </article>
@@ -96,7 +96,7 @@
             <OverviewIcon kind="plan" class="go-plan__icon" />
             <div class="go-plan__head">
               <span class="go-plan__name" :title="plan.name">{{ plan.name }}</span>
-              <span class="go-plan__expiry">{{ plan.expiryTime }} 到期</span>
+              <span v-if="plan.expiryTime" class="go-plan__expiry">{{ time(Date.parse(plan.expiryTime)) }} 到期</span>
             </div>
             <div class="go-plan__track" role="img" :aria-label="'剩余 ' + plan.percent + '%'">
               <i :style="{ width: plan.percent + '%' }"></i>
@@ -257,6 +257,7 @@ import WorkspaceManagement from './WorkspaceManagement.vue'
 import ProjectActivityScope from './ProjectActivityScope.vue'
 import OverviewIcon from './OverviewIcon.vue'
 import Echart from '@/views/console/components/Echarts'
+import { lineSeries } from '@prototype/line-series.mjs'
 import ModelTrendPicker from '@/views/console/components/ModelTrendPicker.vue'
 import { rankModelTrendSeries, selectModelTrendSeries } from '@/utils/modelTrendSelection'
 import store from '@/store'
@@ -394,7 +395,6 @@ const compositionRows = computed(() => analysisSeriesRows.value.map(row => {
 
 const primaryBlue = '#1A6AFF'
 const palette = [primaryBlue, '#138782', '#8357c3', '#ba701e', '#bf577d', '#47839e']
-const smoothTrend = { type: 'line', smooth: 0.45, smoothMonotone: 'x', showSymbol: false, symbol: 'circle', lineStyle: { width: 2 } }
 const showModelTrendSample = computed(() => analysisGroups.value.length > 0)
 const selectedTrendModels = ref(null)
 const analysisValueMode = computed(() => canSeeMoney.value && analysisMode.value === 'cost' ? 'cost' : 'token')
@@ -412,7 +412,7 @@ const analysisOptions = computed(() => {
       trigger: 'axis', confine: true, enterable: true, extraCssText: 'max-height: 150px; overflow: auto;',
       valueFormatter: mode === 'cost' ? value => money(value) : value => number(value) + ' Token'
     },
-    legend: { top: 0, right: 0, type: 'scroll', icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { fontSize: 12, color: '#666c78' } },
+    legend: { top: 0, right: 0, type: 'scroll', icon: 'roundRect', itemWidth: 16, itemHeight: 3, textStyle: { fontSize: 12, color: '#666c78' } },
     xAxis: {
       type: 'category', boundaryGap: false,
       data: days.map(day => day.label),
@@ -432,7 +432,8 @@ const analysisOptions = computed(() => {
     },
     series: series.map(({ color, ...row }) => ({
       ...row,
-      ...smoothTrend,
+      ...lineSeries,
+      lineStyle: { width: 2 },
       itemStyle: color ? { color } : undefined,
       stack: 'total',
       areaStyle: { opacity: 0.14 }
@@ -516,7 +517,9 @@ function cardNavigate(view, query, id) {
   if (view === 'keys') enterWorkspace(router, id, view, { scope: 'project' })
 }
 
-const tokenPlanGroups = computed(() => filteredProjects.value
+const tokenPlanGroups = computed(() => [
+  { id:'tenant', name:'当前租户', tokenPlans:state.value.tenantPlans }, ...filteredProjects.value
+]
   .map(project => ({
     id: project.id,
     name: project.name,

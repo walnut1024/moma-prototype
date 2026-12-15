@@ -1,11 +1,19 @@
 .batch-service-form,
-.batch-service-form > section {
+.batch-service-form > section,
+.batch-service-fields {
   display: grid;
-  gap: 14px;
   min-width: 0;
 }
 
-.batch-service-form > section + section {
+.batch-service-form { gap: 20px; }
+.batch-service-form > section { gap: 12px; }
+.batch-service-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 12px 20px;
+}
+.batch-service-fields .haloe-select { width: 100%; }
+
+.batch-service-form > section {
   padding-top: 16px;
   border-top: 1px solid var(--xa24-divider);
 }
@@ -24,6 +32,8 @@
   justify-content: space-between;
   gap: 8px 12px;
 }
+
+.batch-service-footer-actions { margin-inline-start: auto; }
 
 .batch-service-search {
   width: min(255px, calc(100vw - 64px));

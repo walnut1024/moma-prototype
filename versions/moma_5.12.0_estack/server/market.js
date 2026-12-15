@@ -1,7 +1,7 @@
 import { modelPresentation } from '../src/model-identities.mjs';
 import { resourceId } from '../src/resource-id.mjs';
 import { salesCustomer, lifecycleAccess, serviceReferences, serviceCallsEnabled, offerKey, salesPaused } from '../src/service-access.mjs';
-import { marketAudience, marketCardCatalogueEntry, marketCardInScope, marketCardModelId, marketCardsByModel, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
+import { marketAudience, marketCardCatalogueEntry, marketCardExampleIds, marketCardInScope, marketCardModelId, marketCardsByModel, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
 import { servicePurpose } from '../src/admin-v2/service-purpose.js';
 import { domainModel } from '../src/mock/model-fields.js';
 import { createMockEngine } from '../src/admin-v2/mock-onboarding-core.js';
@@ -17,7 +17,7 @@ import { experienceTasks } from '../src/service-directory.mjs';
 import { billingPeriod } from '../src/admin-v2/mock-billing.js';
 import { tenantModelAllowed, tenantQuotaEnabled, tenantQuotaError } from '../src/tenant-service-policy.mjs';
 import { enterpriseGrant, enterpriseTokenUsage } from '../src/admin-v2/enterprise.js';
-import { mockTextUsage, projectAccessError, projectCallError, projectCallErrors } from '../src/project-call.mjs';
+import { limitTextOutput, mockTextUsage, projectAccessError, projectCallError, projectCallErrors } from '../src/project-call.mjs';
 import { marketProjectFact, projectCallContext, projectChargeWrites, projectFactWrite, readProjectFact } from './project-facts.js';
 import { trafficAdmission } from './traffic-calls.js';
 import { catalogueModelServices, invokeModelService, marketModelService, marketModelServiceOrders,
@@ -106,7 +106,7 @@ function catalogueAudience(workspace, session, projectId) {
   return marketAudience(reference, { tenantId, member, projectId });
 }
 
-export async function marketCallExampleTemplateId(db, session, { cardId, projectId, license }) {
+export async function marketCallExampleSelection(db, session, { cardId, projectId, license }) {
   const unavailable = () => fail(404, 'MODEL_UNAVAILABLE', '模型卡片不可用');
   if (license.commercial === false && !session.tenant.internal) unavailable();
   const workspace = await db.prepare('SELECT meta_json, reference_json FROM model_workspace WHERE id=1').first();
@@ -114,17 +114,17 @@ export async function marketCallExampleTemplateId(db, session, { cardId, project
   if (projectId && !audience.projectId) fail(403, 'PROJECT_FORBIDDEN', '当前成员无权查看此项目');
   const modelData = workspace && JSON.parse(workspace.meta_json).modelData;
   const cards = modelData?.marketCards || {};
-  const links = modelData?.marketCallExampleTemplateIds || {};
-  const templateId = Object.hasOwn(links, cardId) ? links[cardId] : undefined;
+  const templateIds = marketCardExampleIds(modelData, cardId);
+  const selection = { templateIds, templateLanguages: modelData?.marketCallExampleLanguages?.[cardId] };
   const card = Object.hasOwn(cards, cardId) ? cards[cardId] : undefined;
   if (!card) {
-    if (!templateId || !await derivedMarketCardVisible(db, session.tenant, cards, cardId)) unavailable();
-    return templateId;
+    if (!templateIds.length || !await derivedMarketCardVisible(db, session.tenant, cards, cardId)) unavailable();
+    return selection;
   }
   if (!marketCardInScope(card, audience)) unavailable();
   const modelId = marketCardModelId(cardId, card);
   if (modelId && !await db.prepare('SELECT id FROM materials WHERE id=? AND deleted_at IS NULL').bind(modelId).first()) unavailable();
-  return templateId;
+  return selection;
 }
 
 function explicitOfferCards(cards, row) {
@@ -337,12 +337,13 @@ export async function experienceOptions(db,task){
   return JSON.parse(settings);
 }
 
-async function experienceOutput(db,{task,imageCount=1,speechMode}) {
+async function experienceOutput(db,{task,imageCount=1,speechMode,textTurn}) {
   if(!task)return {answer:TEST_RESPONSE_TEXT};
   const record=await db.prepare('SELECT result_json FROM experience_settings WHERE task=?').bind(task).first('result_json');
   if(!record)fail(503,'EXPERIENCE_UNAVAILABLE','体验配置尚未初始化');
   const result=JSON.parse(record);
   if(task==='text' && result.answer==='模拟调用已完成。')result.answer=TEST_RESPONSE_TEXT;
+  if(textTurn?.maxTokens)result.answer=limitTextOutput(result.answer,textTurn.maxTokens);
   if(task==='image' || task==='video'){
     return {artifacts:Array.from({length:task==='image'?imageCount:1},()=>({url:result.asset}))};
   }
@@ -354,6 +355,12 @@ export async function marketCompletion(db, session, body) {
   const { tenant, hash }=session;
   const requestHash=await digest(JSON.stringify([session.user.id,body.projectId,body.model,body.task,body.images,body.imageCount,body.speechMode,
     body.simulateDenied,body.messages[0].content,...(body.textTurn?[body.textTurn]:[]),...(body.routing?[body.routing]:[])]));
+  // Include the system instruction in the model input, never in conversation history.
+  if (body.textTurn?.systemPrompt !== undefined) {
+    const {systemPrompt,...textTurn}=body.textTurn;
+    const messages=systemPrompt ? [{role:'system',content:systemPrompt},...body.messages] : body.messages;
+    body={...body,textTurn,messages};
+  }
   const direct = await marketModelService(db,tenant.id,body.model);
   if (direct) {
     const {project,state:projectState} = await projectCallContext(db,session,body.projectId,session.commitSeq);

@@ -1,4 +1,6 @@
 import { shallowRef } from 'vue'
+import { tenantSamples, tenantSnapshot } from './live.js'
+import { withApprovalRecords } from './sample-events.mjs'
 
 const BASE = '/api/v1/tenant/approvals'
 export const tenantApprovals = shallowRef(null)
@@ -6,6 +8,7 @@ export const approvalPrompt = shallowRef(null)
 export const approvalsChanged = 'moma5120-tenant-approvals-change'
 
 export async function approvalRequest(body, { signal } = {}) {
+  if (String(body?.id).startsWith('sample-approval-')) throw Error('此记录仅供查看')
   const response = await fetch(BASE, {
     credentials: 'same-origin',
     cache: 'no-store',
@@ -18,7 +21,8 @@ export async function approvalRequest(body, { signal } = {}) {
       status: response.status, code: data?.error?.code
     })
   }
-  return data
+  if (body || data.records?.length !== 0) return data
+  return withApprovalRecords(data, tenantSamples()?.workspace, tenantSnapshot().workspace?.sampleProjects)
 }
 
 export function tenantApprovalApplies(ruleId, projectId, keyId) {

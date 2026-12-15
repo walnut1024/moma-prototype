@@ -3,7 +3,8 @@ import { Button, Checkbox, Space, Toast, Tooltip, Typography } from './xa24/Halo
 import AdminTable from './AdminTable';
 import { Modal, Notice, SearchBox } from './ModelOperationsUI';
 import { channelModelCandidates, matchesChannelModel } from './channel-model-candidates';
-import { channelListType } from './channel-connection-directory';
+import { channelListPaths, channelListType } from './channel-connection-directory';
+import { workbenchProtocolLabel } from './workbench-protocol';
 import { connectionFingerprint } from './connection-state';
 import { SUPPLIER_MODEL_BATCH_LIMIT as batchLimit } from './supplier-resources';
 import { useChannelText } from './channel-language';
@@ -104,7 +105,8 @@ export default function ChannelModelBatchAdd({ state, channel, ops, close }) {
   const channelDetails = [
     [t('目标连接'), channel.name],
     [t('已绑定服务商'), provider.name],
-    [t('接口格式'), channelListType(channel)],
+    [[t('接口格式'), t('接口端点')].join(' / '),
+      <>{workbenchProtocolLabel(channelListType(channel))}<br/>{channelListPaths(channel).join('、') || '—'}</>],
     ['Base URL', endpoint.baseUrl],
   ];
   const maintenanceHref = '#/admin-2/provider-materials?' + new URLSearchParams({ provider: provider.id });

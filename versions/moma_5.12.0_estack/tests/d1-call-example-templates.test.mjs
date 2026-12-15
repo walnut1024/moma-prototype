@@ -5,6 +5,7 @@ import { startLocalBackend } from '../database/local-runtime.js';
 import { callExampleTemplateDefinitions, chatCompletionSnippets, optionalCallExampleLanguages } from '../src/admin-v2/call-example-snippets.mjs';
 import { resourceId } from '../src/resource-id.mjs';
 import { savePublishedSiteSetting } from '../server/site-settings.js';
+import { saveCallExampleSnippet } from '../server/call-example-templates.js';
 
 const origin = 'https://example.test';
 const baseUrl = 'https://model-gateway.example.test/api/v3';
@@ -14,6 +15,7 @@ const builtIn = 'openai-chat';
 const streaming = 'openai-chat-stream';
 const anthropic = 'anthropic-messages';
 const defaults = chatCompletionSnippets.map(snippet => ({ ...snippet, revision: 0 }));
+const chatExample = templates => ({ baseUrl, scenarios: [{ protocol: 'OpenAI Chat', mode: '普通对话', custom: false, templates }] });
 const optionalDefaults = optionalCallExampleLanguages.map(language => ({ language, code: '', revision: 0 }));
 const initialTemplates = callExampleTemplateDefinitions.map(({ id, protocol, mode, snippets }) => ({
   id, protocol, mode, snippets: [...snippets.map(snippet => ({ ...snippet, revision: 0 })), ...optionalDefaults],
@@ -65,7 +67,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
     builtIn, streaming, 'openai-embeddings', 'openai-responses', 'openai-responses-stream',
   ]);
   assert.deepEqual(await initial.json(), { baseUrl, canEdit: true, templates: initialTemplates });
-  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: defaults });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), chatExample(defaults));
   const builtInCreation = await request(adminPath, { cookie: operator,
     body: { action: 'create', protocol: ' ａｎｔｈｒｏｐｉｃ   MESSAGES ', mode: ' 普通对话 ' } });
   assert.equal(builtInCreation.status, 409);
@@ -126,7 +128,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const savedPython = { language: python.language, code: python.code, revision: 1 };
   assert.deepEqual(await (await request(adminPath, { cookie: operator, body: python })).json(), { template: savedPython });
   const shared = [savedCurl, savedPython, ...defaults.slice(2)];
-  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: shared });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), chatExample(shared));
 
   const [streamCurl, ...otherStreamDefaults] = initialTemplates.find(({ id }) => id === streaming).snippets;
   const legacyStreamCode = streamCurl.code + '\n# Previous operator example';
@@ -145,7 +147,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const updatedStream = await request(adminPath, { cookie: operator, body: { ...streamDraft, expectedRevision: 1 } });
   assert.equal(updatedStream.status, 200);
   assert.deepEqual(await updatedStream.json(), { template: { ...streamCurl, revision: 2 } });
-  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), { baseUrl, templates: shared });
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), chatExample(shared));
 
   const nodeDraft = draft(defaults.findIndex(({ language }) => language === 'Node.js'), 'Hello from Node.js!');
   const savedNode = { language: 'Node.js', code: nodeDraft.code, revision: 1 };
@@ -153,7 +155,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   assert.equal(updatedNode.status, 200);
   assert.deepEqual(await updatedNode.json(), { template: savedNode });
   const tenantTemplates = await (await request(tenantPath, { cookie: tenant })).json();
-  assert.deepEqual(tenantTemplates, { baseUrl, templates: [...shared.slice(0, -1), savedNode] });
+  assert.deepEqual(tenantTemplates, chatExample([...shared.slice(0, -1), savedNode]));
 
   const optionalLanguage = 'C#（.NET）';
   const optionalCode = [
@@ -171,7 +173,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   assert.deepEqual(await storedOptional.json(), { template: savedOptional });
   assert.deepEqual(
     await (await request(tenantPath, { cookie: tenant })).json(),
-    { baseUrl, templates: [...tenantTemplates.templates, savedOptional] },
+    chatExample([...tenantTemplates.scenarios[0].templates, savedOptional]),
   );
 
   const readOptional = async templateId => {
@@ -208,6 +210,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const { template: added } = await newTemplates.find(response => response.status === 201).json();
   assert.match(added.id, /^custom-[0-9a-f]{64}$/);
   assert.equal(added.custom, true);
+  assert.equal(added.referenceCount, 0);
   assert.equal(added.mode, '图片描述');
   const blankSnippets = [...defaults, ...optionalDefaults].map(({ language }) => ({ language, code: '', revision: 0 }));
   assert.deepEqual(added.snippets, blankSnippets);
@@ -217,6 +220,23 @@ test('call templates are role-gated, saved per language, and shared with the sig
     const { templates: current } = await (await request(adminPath, { cookie: administrator })).json();
     return current.find(template => template.id === id);
   };
+  const remove = ({ id, snippets }) => ({
+    action: 'delete', templateId: id, confirmed: true,
+    expectedRevisions: Object.fromEntries(snippets.map(({ language, revision }) => [language, revision])),
+  });
+  const rejectDelete = async (body, status, code) => {
+    const response = await request(adminPath, { cookie: operator, body });
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error.code, code);
+  };
+  const deletion = remove(added);
+  assert.equal((await request(adminPath, { cookie: tenant, body: deletion })).status, 401);
+  assert.equal((await request(adminPath, { cookie: ops, body: deletion })).status, 403);
+  assert.equal((await request(adminPath, { cookie: operator, requestOrigin: 'https://other.test', body: deletion })).status, 403);
+  await rejectDelete({ ...deletion, confirmed: false }, 400, 'INVALID_INPUT');
+  await rejectDelete({ ...deletion, expectedRevisions: { cURL: 0 } }, 400, 'INVALID_INPUT');
+  await rejectDelete({ ...deletion, templateId: builtIn }, 409, 'BUILTIN_TEMPLATE');
+  await rejectDelete({ ...deletion, templateId: 'openai-embeddings' }, 409, 'BUILTIN_TEMPLATE');
   assert.deepEqual(await readTemplate(added.id), added);
   const reusedProtocol = await request(adminPath, { cookie: administrator, body: create(' OPENAI CHAT ', '工具调用') });
   assert.equal(reusedProtocol.status, 201);
@@ -230,6 +250,7 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const savedCustomResult = await request(adminPath, { cookie: operator, body: addedCurl });
   assert.equal(savedCustomResult.status, 200);
   assert.deepEqual(await savedCustomResult.json(), { template: savedCustom });
+  await rejectDelete(deletion, 409, 'REVISION_CONFLICT');
   assert.deepEqual((await readTemplate(added.id)).snippets[0], savedCustom);
   assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
 
@@ -247,12 +268,27 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const tenantCatalogue = await (await request('/market/catalogue', { cookie: tenant })).text();
   storedMeta.modelData.marketCallExampleTemplateIds = { [linkedCardId]: added.id, [hiddenCardId]: added.id };
   await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  const linked = await readTemplate(added.id);
+  assert.equal(linked.referenceCount, 2);
+  await rejectDelete(remove(linked), 409, 'TEMPLATE_IN_USE');
   assert.equal(await (await request('/market/catalogue', { cookie: tenant })).text(), tenantCatalogue);
   const examplesFor = cardId => request(`${tenantPath}?card=${encodeURIComponent(cardId)}`, { cookie: tenant });
-  const linkedExamples = {
-    baseUrl, templates: [savedCustom], scenario: { protocol: added.protocol, mode: added.mode, custom: true },
-  };
-  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), linkedExamples);
+  const customScenario = { protocol: added.protocol, mode: added.mode, custom: true, templates: [savedCustom] };
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [customScenario] });
+  storedMeta.modelData.marketAdditionalCallExampleTemplateIds = { [linkedCardId]: [builtIn], [hiddenCardId]: [builtIn] };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [customScenario, ...tenantTemplates.scenarios] });
+  storedMeta.modelData.marketCallExampleLanguages = { [linkedCardId]: { [builtIn]: ['Python'] } };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), {
+    baseUrl, scenarios: [customScenario, ...chatExample([savedPython]).scenarios],
+  });
+  // A cleared language must not expose other languages or the default scenario.
+  storedMeta.modelData.marketCallExampleLanguages[linkedCardId] = { [builtIn]: [optionalLanguage] };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [customScenario] });
+  delete storedMeta.modelData.marketCallExampleLanguages[linkedCardId];
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
   assert.deepEqual(await (await examplesFor(defaultCardId)).json(), tenantTemplates);
   assert.equal((await examplesFor(hiddenCardId)).status, 404);
   assert.equal((await examplesFor(resourceId('model-card'))).status, 404);
@@ -267,6 +303,40 @@ test('call templates are role-gated, saved per language, and shared with the sig
   const clearedCustom = await request(adminPath, { cookie: operator, body: { ...addedCurl, code: '', expectedRevision: 1 } });
   assert.equal(clearedCustom.status, 200);
   assert.deepEqual((await readTemplate(added.id)).snippets[0], { language: 'cURL', code: '', revision: 2 });
-  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { ...linkedExamples, templates: [] });
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), tenantTemplates);
+  delete storedMeta.modelData.marketAdditionalCallExampleTemplateIds[linkedCardId];
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.deepEqual(await (await examplesFor(linkedCardId)).json(), { baseUrl, scenarios: [] });
   assert.equal((await request(adminPath, { cookie: operator, body: { ...curl, code: '', expectedRevision: 1 } })).status, 400);
+
+  // A hidden card with the custom scenario only as an additional selection still owns a reference.
+  storedMeta.modelData.marketCallExampleTemplateIds = { [hiddenCardId]: builtIn };
+  storedMeta.modelData.marketAdditionalCallExampleTemplateIds = { [hiddenCardId]: [added.id] };
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  const hiddenReference = await readTemplate(added.id);
+  assert.equal(hiddenReference.referenceCount, 1);
+  await rejectDelete(remove(hiddenReference), 409, 'TEMPLATE_IN_USE');
+  delete storedMeta.modelData.marketAdditionalCallExampleTemplateIds[hiddenCardId];
+  await local.db.prepare('UPDATE model_workspace SET meta_json=? WHERE id=1').bind(JSON.stringify(storedMeta)).run();
+  assert.equal((await readTemplate(added.id)).referenceCount, 0);
+
+  const extraLanguage = { ...optionalDraft, templateId: added.id };
+  assert.equal((await request(adminPath, { cookie: operator, body: extraLanguage })).status, 200);
+  await rejectDelete(remove(hiddenReference), 409, 'REVISION_CONFLICT');
+  const confirmed = remove(await readTemplate(added.id));
+  const removed = await request(adminPath, { cookie: operator, body: confirmed });
+  assert.equal(removed.status, 200);
+  assert.deepEqual(await removed.json(), { deleted: true });
+  assert.equal(await readTemplate(added.id), undefined);
+  assert.deepEqual(await (await request(tenantPath, { cookie: tenant })).json(), tenantTemplates);
+  const recreated = (await (await request(adminPath, { cookie: administrator, body: customDraft })).json()).template;
+  assert.notEqual(recreated.id, added.id);
+  assert.deepEqual(recreated.snippets, blankSnippets);
+  await rejectDelete(confirmed, 404, 'TEMPLATE_NOT_FOUND');
+  // An edit that already read the previous template must not write back an orphan snippet.
+  assert.equal(await saveCallExampleSnippet(local.db, added, 'Python', python.code, 0), null);
+  assert.equal(await local.db.prepare("SELECT COUNT(*) FROM simulation_records WHERE kind GLOB ? AND id='published'")
+    .bind('call-template:' + added.id + '*').first('COUNT(*)'), 0);
+  assert.deepEqual(await readTemplate(recreated.id), recreated);
+  assert.equal((await request(adminPath, { cookie: administrator, body: remove(recreated) })).status, 200);
 });

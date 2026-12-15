@@ -157,7 +157,7 @@ export default function RoleDemo({icons}) {
         <ul className="role-demo-guide-list">
           <li>用顶栏切换个人客户、企业客户和演示身份。</li>
           <li>在首页或项目管理选择当前可访问的项目。</li>
-          <li>用模型广场、API 密钥管理、用量统计和调用日志查看样例。</li>
+          <li>在模型广场选择模型，使用 API 密钥接入后，可在用量统计和调用日志中查看调用情况。</li>
           <li>模型体验提供文本生成、图片生成、视频生成和语音识别。</li>
         </ul>
         <a className="role-demo-exit" href="?page=home">返回用户控制台</a>

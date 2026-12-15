@@ -11,6 +11,16 @@ const publicTemplate = callExampleTemplateDefinitions.find(template => template.
 const optionalSnippets = optionalCallExampleLanguages.map(language => ({ language, code: '' }));
 const emptySnippets = [...chatCompletionSnippets.map(({ language }) => ({ language, code: '' })), ...optionalSnippets];
 const builtInTemplates = new Map(callExampleTemplateDefinitions.map(template => [template.id, template]));
+const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
+
+// Count each card once, including drafts, hidden cards and cards derived from services.
+const templateReferences = `
+  SELECT link.key AS cardId, link.value AS templateId
+    FROM model_workspace w, json_each(w.meta_json, '$.modelData.marketCallExampleTemplateIds') link WHERE w.id=1
+  UNION
+  SELECT link.key, extra.value
+    FROM model_workspace w, json_each(w.meta_json, '$.modelData.marketAdditionalCallExampleTemplateIds') link,
+      json_each(link.value) extra WHERE w.id=1`;
 
 async function readTemplateSettings(db, prefix) {
   const { results } = await db.prepare('SELECT kind,payload_json FROM simulation_records WHERE kind GLOB ? AND id=?')
@@ -33,14 +43,30 @@ function customTemplates(settings) {
   }).filter(Boolean);
 }
 
-function templateSummary(settings, template) {
+function templateSummary(settings, template, referenceCount = 0) {
   const { id, protocol, mode, custom } = template;
-  return { id, protocol, mode, ...(custom && { custom }), snippets: readSnippets(settings, template) };
+  return { id, protocol, mode, ...(custom && { custom, referenceCount }), snippets: readSnippets(settings, template) };
 }
 
-export async function readPublicCallExampleSnippets(db, template = publicTemplate) {
-  const settings = await readTemplateSettings(db, templateKey(template.id) + ':');
-  return readSnippets(settings, template).filter(({ code }) => code);
+export async function readPublicCallExampleScenarios(db, templateIds, templateLanguages = {}) {
+  const ids = templateIds.length ? templateIds : [publicTemplate.id];
+  if (ids.some(id => !builtInTemplates.has(id) && !customTemplatePattern.test(id))) return null;
+  // Read the selected scenarios and their language revisions in a single snapshot.
+  const keys = ids.flatMap(id => [templateKey(id), ...emptySnippets.map(({ language }) => snippetKey(id, language))]);
+  const { results } = await db.prepare('SELECT kind,payload_json FROM simulation_records WHERE kind IN (SELECT value FROM json_each(?)) AND id=?')
+    .bind(JSON.stringify(keys), 'published').all();
+  const settings = new Map(results.map(({ kind, payload_json }) => [kind, JSON.parse(payload_json)]));
+  const scenarios = [];
+  for (const id of ids) {
+    const builtIn = builtInTemplates.get(id);
+    const template = builtIn || settings.get(templateKey(id));
+    if (!template) return null;
+    const languages = templateLanguages[id];
+    const templates = readSnippets(settings, { ...template, id })
+      .filter(({ language, code }) => code.trim() && (!languages || languages.includes(language)));
+    if (templates.length) scenarios.push({ protocol: template.protocol, mode: template.mode, custom: !builtIn, templates });
+  }
+  return scenarios;
 }
 
 export async function readCallExampleTemplate(db, id) {
@@ -52,12 +78,16 @@ export async function readCallExampleTemplate(db, id) {
 }
 
 export async function readCallExampleTemplates(db) {
-  const settings = await readTemplateSettings(db, templateNamespace);
+  const [settings, references] = await Promise.all([
+    readTemplateSettings(db, templateNamespace),
+    db.prepare(`SELECT templateId, COUNT(*) AS count FROM (${templateReferences}) GROUP BY templateId`).all(),
+  ]);
+  const counts = new Map(references.results.map(row => [row.templateId, row.count]));
   const protocolLabels = new Map();
   return [...callExampleTemplateDefinitions, ...customTemplates(settings)].map(template => {
     const key = normalizeCallExampleTemplateName(template.protocol);
     if (!protocolLabels.has(key)) protocolLabels.set(key, template.protocol);
-    return templateSummary(settings, { ...template, protocol: protocolLabels.get(key) });
+    return templateSummary(settings, { ...template, protocol: protocolLabels.get(key) }, counts.get(template.id));
   });
 }
 
@@ -65,23 +95,64 @@ export async function createCallExampleTemplate(db, protocol, mode) {
   const protocolKey = normalizeCallExampleTemplateName(protocol);
   const modeKey = normalizeCallExampleTemplateName(mode);
   const isMatchingProtocol = template => normalizeCallExampleTemplateName(template.protocol) === protocolKey;
-  if (callExampleTemplateDefinitions.some(template =>
+  const settings = await readTemplateSettings(db, templateKey(customTemplatePrefix));
+  const templates = [...callExampleTemplateDefinitions, ...customTemplates(settings)];
+  if (templates.some(template =>
     isMatchingProtocol(template) && normalizeCallExampleTemplateName(template.mode) === modeKey)) return null;
 
-  const names = new TextEncoder().encode(JSON.stringify([protocolKey, modeKey]));
-  const id = customTemplatePrefix + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', names)),
+  // A new template must not accept stale edits or deletion requests for a previous template of the same name.
+  const nameKey = JSON.stringify([protocolKey, modeKey]);
+  const id = customTemplatePrefix + Array.from(crypto.getRandomValues(new Uint8Array(32)),
     byte => byte.toString(16).padStart(2, '0')).join('');
-  const settings = await readTemplateSettings(db, templateKey(customTemplatePrefix));
-  const existing = callExampleTemplateDefinitions.find(isMatchingProtocol) || customTemplates(settings).find(isMatchingProtocol);
+  const existing = templates.find(isMatchingProtocol);
   const label = existing?.protocol ?? protocol;
-  const saved = await savePublishedSiteSetting(db, templateKey(id), { protocol: label, mode, revision: 1 });
+  const saved = await db.prepare(`
+    INSERT INTO simulation_records(kind,id,payload_json)
+    SELECT ?, 'published', ? WHERE NOT EXISTS (
+      SELECT 1 FROM simulation_records WHERE kind GLOB ? AND id='published' AND json_extract(payload_json,'$.nameKey')=?
+    ) RETURNING kind
+  `).bind(templateKey(id), JSON.stringify({ protocol: label, mode, revision: 1, nameKey }),
+    templateKey(customTemplatePrefix) + '*', nameKey).first();
   return saved && templateSummary(settings, { id, protocol: label, mode, custom: true });
+}
+
+export async function deleteCallExampleTemplate(db, id, expectedRevisions) {
+  if (builtInTemplates.has(id)) fail(409, 'BUILTIN_TEMPLATE', '内置模板不能删除');
+  if (!customTemplatePattern.test(id)) fail(404, 'TEMPLATE_NOT_FOUND', '调用模板不存在');
+  if (!expectedRevisions || typeof expectedRevisions !== 'object' || Array.isArray(expectedRevisions) ||
+    Object.keys(expectedRevisions).length !== emptySnippets.length || emptySnippets.some(({ language }) =>
+      !Number.isSafeInteger(expectedRevisions[language]) || expectedRevisions[language] < 0)) {
+    fail(400, 'INVALID_INPUT', '请核对所有语言的模板版本');
+  }
+  const key = templateKey(id);
+  const [deleted] = await db.batch([
+    db.prepare(`
+      DELETE FROM simulation_records
+      WHERE id='published' AND (kind=? OR kind GLOB ?)
+        AND EXISTS (SELECT 1 FROM simulation_records WHERE kind=? AND id='published')
+        AND NOT EXISTS (SELECT 1 FROM (${templateReferences}) WHERE templateId=?)
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(?) expected LEFT JOIN simulation_records saved
+            ON saved.kind=? || ':' || expected.key AND saved.id='published'
+          WHERE COALESCE(json_extract(saved.payload_json,'$.revision'), 0) <> expected.value
+        )
+      RETURNING kind
+    `).bind(key, key + ':*', key, id, JSON.stringify(expectedRevisions), key),
+    // Invalidate a card transaction that checked this template before deletion.
+    db.prepare('UPDATE db_state SET commit_seq=commit_seq+1 WHERE id=1 AND changes()>0'),
+  ]);
+  if (deleted.results.length) return { deleted: true };
+  const current = await db.prepare(`SELECT (SELECT COUNT(*) FROM (${templateReferences}) WHERE templateId=?) AS count
+    FROM simulation_records WHERE kind=? AND id='published'`).bind(id, key).first();
+  if (!current) fail(404, 'TEMPLATE_NOT_FOUND', '调用模板不存在');
+  if (current.count) fail(409, 'TEMPLATE_IN_USE', '该模板已关联模型卡片，请先解除关联');
+  fail(409, 'REVISION_CONFLICT', '调用模板已更新，请核对后再删除');
 }
 
 export async function saveCallExampleSnippet(db, template, language, code, expectedRevision) {
   const key = snippetKey(template.id, language);
   const revision = expectedRevision + 1;
-  const saved = await savePublishedSiteSetting(db, key, { code, revision });
+  const saved = await savePublishedSiteSetting(db, key, { code, revision }, template.custom ? templateKey(template.id) : null);
   if (saved) return { language, ...saved };
   // A retry after losing a successful response must not increment the revision again.
   const current = await readPublishedSiteSetting(db, key);

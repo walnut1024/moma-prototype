@@ -179,6 +179,7 @@
             <div
               @click="onClickReAnswer(item)"
               class="message-operation"
+              :inert="readOnly"
               v-if="index === messageList.length - 1"
             >
               <SvgIcon
@@ -307,6 +308,7 @@ const proxy = useProxy()
 const route = useRoute()
 const webSearchDrawerRef = ref()
 const props = defineProps({
+  readOnly: Boolean,
   messageList: Array,
   uploadList: Array,
   alternativeModels: Array
@@ -353,6 +355,7 @@ const getModelName = (val) => {
 </script>
 
 <style scoped lang="scss">
+.message-operation[inert] { opacity: .45; pointer-events: none; }
 .message {
   display: flex;
   flex-direction: column;

@@ -1,24 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AdminSideSheet } from './AdminOverlay';
+import { tierLabels, weightLabels } from './ComplexityTrial';
 import { useChannelText } from './channel-language';
 import { COMPLEXITY_TIERS, HEURISTIC_DIMENSION_WEIGHTS, HEURISTIC_TIER_BOUNDARIES, HEURISTIC_TOKEN_THRESHOLDS,
   complexityRoutingIssue, parseHeuristicKeywords, rebalanceHeuristicWeights } from './complexity-routing-config.mjs';
 import { IconDelete, IconPlus } from './xa24/HaloIcons.jsx';
 import { Button, Input, InputNumber, Select, Slider, Switch, TagInput } from './xa24/HaloUI.jsx';
 
-const weightLabels = [
-  ['codePresence', '代码特征', 'Code signals'],
-  ['reasoningMarkers', '推理特征', 'Reasoning signals'],
-  ['technicalTerms', '技术术语', 'Technical terms'],
-  ['tokenCount', 'Token 数量', 'Token count'],
-  ['simpleIndicators', '简单任务特征', 'Simple task signals'],
-  ['multiStepPatterns', '多步骤特征', 'Multistep signals'],
-  ['questionComplexity', '问题复杂度', 'Question complexity'],
-];
-const tierLabels = {
-  SIMPLE: ['简单任务', 'Simple Tasks'], MEDIUM: ['普通任务', 'Medium Tasks'],
-  COMPLEX: ['复杂任务', 'Complex Tasks'], REASONING: ['深度推理', 'Deep Reasoning'],
-};
 const thresholdGroups = [
   {
     key: 'tierBoundaries', title: ['复杂度分级阈值', 'Complexity tier boundaries'],
@@ -89,7 +77,7 @@ function WeightField({ id, label, name, weights, entry, disabled, onEdit, onChan
   </div>;
 }
 
-export default function ComplexityParameters({ title, value, initialValue = value, tiers, revision, disabled, saving, onDirtyChange, onSave, onCancel }) {
+export default function ComplexityParameters({ title, value, initialValue = value, tiers, onTrial, previewing, revision, disabled, saving, onDirtyChange, onSave, onCancel }) {
   const t = useChannelText();
   const id = useId();
   const [openingRevision] = useState(revision);
@@ -205,15 +193,15 @@ export default function ComplexityParameters({ title, value, initialValue = valu
     if (!saving && !savePending.current) onCancel();
   }
 
-  async function save() {
-    if (!editable || !dirty || weightIssue || missingTierNames || savePending.current) return;
+  function validate() {
     const problem = complexityRoutingIssue({ classifier, tiers });
-    if (problem) {
-      setError(t(problem));
-      return;
-    }
+    setError(problem ? t(problem) : '');
+    return !problem;
+  }
+
+  async function save() {
+    if (!editable || !dirty || weightIssue || missingTierNames || savePending.current || !validate()) return;
     savePending.current = true;
-    setError('');
     try {
       if (await onSave(classifier)) onCancel();
     } finally {
@@ -221,8 +209,12 @@ export default function ComplexityParameters({ title, value, initialValue = valu
     }
   }
 
+  if (previewing) return null;
+
   return <AdminSideSheet title={title} width={592} visible closable={!saving} closeOnEsc={!saving} onCancel={cancel} footer={<>
     {error && <p className="complexity-parameters-error complexity-parameters-apply-error" role="alert">{error}</p>}
+    {onTrial && <Button disabled={!editable || weightIssue || Boolean(missingTierNames)}
+      onClick={() => { if (validate()) onTrial({ classifier, dirty, revision }); }}>{t('路由试算', 'Test routing')}</Button>}
     <Button disabled={saving} onClick={cancel}>{t('取消', 'Cancel')}</Button>
     {(canEdit || saving) && <Button theme="solid" loading={saving} disabled={!editable || !dirty || weightIssue || Boolean(missingTierNames)}
       aria-describedby={missingTierNames ? missingTierHintId : undefined} onClick={save}>{t('保存配置', 'Save Configuration')}</Button>}
@@ -300,7 +292,7 @@ export default function ComplexityParameters({ title, value, initialValue = valu
       <fieldset ref={rulesSection}>
         <legend>{t('关键词直达规则', 'Keyword routing rules')}</legend>
         <p className="complexity-parameters-hint" id={`${id}-rule-hint`}>{t(
-          '命中任一关键词即按该条规则进入目标档位，多条命中时取最高档。仅支持字面匹配，忽略大小写。',
+          '命中任一关键词即按该条规则进入目标档位，多条命中时取最高档。忽略大小写。中文和含空格的短语按子串匹配，英文单词需完整匹配。',
           'A literal, case-insensitive match to any keyword selects the rule’s target tier. If multiple rules match, the highest tier wins.')}</p>
         <div className="complexity-keyword-rules">
           {rows.map((row, index) => <div key={row.id} className="complexity-keyword-rule">

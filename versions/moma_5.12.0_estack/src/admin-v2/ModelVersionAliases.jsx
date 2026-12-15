@@ -1,20 +1,21 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { resourceId } from '../resource-id.mjs';
+import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { displayTime } from './model-management';
 import { createVersionAliasSimulation, simulatedVersionAliasRow } from './model-version-alias-simulation.mjs';
 import { CopyId, Field, Modal } from './ServiceUI';
-import { Button, Input, Select, Space, Tag, Toast, Typography } from './xa24/HaloUI.jsx';
-import { IconPlus } from './xa24/HaloIcons.jsx';
+import { Banner, Button, Input, Select, Space, Toast, Typography } from './xa24/HaloUI.jsx';
+import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 
 const endpoint = '/model-version-aliases';
 const pagination = { pageSize: 20, showSizeChanger: true, pageSizeOpts: [10, 20, 50, 100] };
 const aliasPattern = /^(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*-latest$/;
 const { Text } = Typography;
 
-export default function ModelVersionAliases({ dirtyRef, writable }) {
+export default function ModelVersionAliases({ dirtyRef, writable, fixedActions }) {
   const t = useChannelText();
   const [data, setData] = useState({ rows: [], targets: [], loading: true, error: '' });
   const [samples, setSamples] = useState(createVersionAliasSimulation);
@@ -160,35 +161,40 @@ export default function ModelVersionAliases({ dirtyRef, writable }) {
     .join(' ').toLowerCase().includes(query.trim().toLowerCase()))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.alias.localeCompare(right.alias));
   const columns = [
-    { title: t('模型别名', 'Model Alias'), width: 240, render: (_, record) =>
+    { title: t('模型别名', 'Model Alias'), width: 288, render: (_, record) =>
       <CopyId label={t('模型别名', 'model alias')} value={record.alias} ellipsis/> },
     { title: t('模型系列', 'Model Family'), width: 156, render: (_, record) => record.familyName || '—' },
     { title: t('当前指向', 'Current Target'), width: 255, render: (_, record) => <div className="new-service-cell">
-      <Text>{record.targetServiceName}</Text><CopyId value={record.targetCallId}/>
+      <Text ellipsis title={record.targetServiceName}>{record.targetServiceName}</Text>
+      <span className="new-service-cell-meta"><CopyId value={record.targetCallId} ellipsis/></span>
     </div> },
-    { title: t('状态', 'Status'), width: 112, render: (_, record) => record.targetAvailable === false
-      ? <Tag color="orange">{t('目标不可用', 'Target unavailable')}</Tag>
-      : <Tag color="green">{t('已配置', 'Configured')}</Tag> },
-    { title: t('更新时间', 'Updated'), width: 166, render: (_, record) => displayTime(record.updatedAt) },
-    { title: t('操作', 'Actions'), width: 156, fixed: 'right', className: 'new-service-list-actions', render: (_, record) => <Space spacing={12} wrap>
+    { title: t('状态', 'Status'), width: 112, render: (_, record) => <span className="new-service-status-chip">
+      {record.targetAvailable === false ? <AdminStatus value="目标不可用" label={t('目标不可用', 'Target unavailable')} color="orange"/>
+        : <AdminStatus value="已配置" label={t('已配置', 'Configured')}/>}
+    </span> },
+    { title: t('更新时间', 'Updated'), width: 166, render: (_, record) => <span className="new-service-time">{displayTime(record.updatedAt)}</span> },
+    { title: t('操作', 'Actions'), width: 176, align: 'center', fixed: fixedActions ? 'right' : undefined, className: 'admin-table-actions', render: (_, record) => <Space className="new-service-list-row-actions" spacing={[12, 4]} wrap>
       <Button theme="borderless" disabled={!canEdit} onClick={event => open(event, record)}>{t('切换版本', 'Switch Version')}</Button>
-      <Button theme="borderless" type="danger" disabled={!canEdit} onClick={event => open(event, record, true)}>{t('删除', 'Delete')}</Button>
+      <Button theme="borderless" disabled={!canEdit} onClick={event => open(event, record, true)}>{t('删除', 'Delete')}</Button>
     </Space> },
   ];
   return <>
-    <div className="new-service-toolbar xa24-toolbar">
-      <Space wrap>
+    {data.error && <Banner className="new-service-list-error" type="danger" closeIcon={null}
+      description={<Space wrap>{data.error}<Button onClick={reload}>{t('重新加载', 'Reload')}</Button></Space>}/>}
+    <div className="new-service-list-toolbar xa24-toolbar">
+      <Space className="new-service-list-create">
         <Button ref={createButton} theme="solid" icon={<IconPlus size={12}/>}
           disabled={!canEdit || !availableTargets.length} onClick={event => open(event)}>{t('新建模型别名', 'Create Model Alias')}</Button>
       </Space>
-      <div className="new-service-filters">
-        <Input className="new-service-search" icon="search" showClear aria-label={t('搜索模型别名', 'Search Model Aliases')}
-          placeholder={t('搜索别名、系列或目标模型', 'Search alias, family or target model')} value={query} onChange={setQuery}/>
+      <div className="new-service-list-filters">
+        <div className="new-service-list-search">
+          <Input id={formId + '-search'} className="new-service-list-search-input" showClear aria-label={t('搜索模型别名', 'Search Model Aliases')}
+            placeholder={t('搜索别名、系列或目标模型', 'Search alias, family or target model')} value={query} onChange={setQuery}/>
+          <label htmlFor={formId + '-search'} className="new-service-list-search-icon" aria-hidden="true"><IconSearch size={16}/></label>
+        </div>
       </div>
     </div>
-    {data.error ? <div role="alert"><Space>{data.error}<Button onClick={reload}>{t('重新加载', 'Reload')}</Button></Space></div>
-      : data.loading ? <Text role="status">{t('正在读取模型别名…', 'Loading model aliases…')}</Text>
-        : <Table className="new-service-list" columns={columns} dataSource={ordered} rowKey="id"
+    {!data.error && <Table className="new-service-list" columns={columns} dataSource={ordered} rowKey="id" loading={data.loading}
           scroll={{ x: columns.reduce((width, column) => width + column.width, 0) }} pagination={pagination}
           empty={availableTargets.length || rows.length || query.trim()
             ? t('暂无模型别名', 'No model aliases')

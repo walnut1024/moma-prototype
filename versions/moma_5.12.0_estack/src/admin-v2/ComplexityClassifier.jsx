@@ -31,7 +31,7 @@ function focusComparison(node) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function ComplexityClassifier({ value, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback }) {
+export default function ComplexityClassifier({ value, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback, onTrial, previewing }) {
   const t = useChannelText();
   const id = useId();
   const [parameterSession, setParameterSession] = useState(null);
@@ -147,7 +147,10 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
               { value: 'heuristic_v2', label: successName },
             ]}
             onChange={next => {
-              if (next !== type) setParameterSession({ initialValue: { ...value, type: next }, trigger: algorithmSelect });
+              // Let HaloE finish closing the menu before replacing its trigger.
+              if (next !== type) requestAnimationFrame(() => {
+                setParameterSession({ initialValue: { ...value, type: next }, trigger: algorithmSelect });
+              });
             }}/>
           <Tooltip content={parametersLabel} position="bottom" transferClassName="xa24-table-tooltip">
             <Button ref={settingsButton} aria-label={parametersLabel} aria-haspopup="dialog" icon={<IconSetting aria-hidden="true"/>}
@@ -162,7 +165,7 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
       {algorithmHelp}
     </AdminModal>}
     {parameterSession && <ComplexityParameters title={parametersLabel} value={value} initialValue={parameterSession.initialValue}
-      tiers={tiers} revision={revision} disabled={disabled} saving={saving}
+      onTrial={onTrial} previewing={previewing} tiers={tiers} revision={revision} disabled={disabled} saving={saving}
       onDirtyChange={onParametersDirtyChange} onCancel={closeParameters} onSave={onSave}/>}
   </section>;
 }

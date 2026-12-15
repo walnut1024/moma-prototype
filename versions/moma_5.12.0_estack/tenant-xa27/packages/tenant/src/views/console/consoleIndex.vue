@@ -7,7 +7,7 @@
         v-else
         class="console-content-container"
       >
-        <div v-if="!isTenantGlobalBrowseRoute(route.name) && route.name !== 'tenantApprovals'" class="console-left">
+        <div v-if="showTenantSidebar(route.name, workspaceState.identity)" class="console-left">
           <leftMenu v-if="showLeftMenu"></leftMenu>
         </div>
 
@@ -48,7 +48,8 @@ import { isInIframe } from '@/utils/mode'
 import InternetDefault from '@/views/console/components/internetDefault.vue'
 import useUserStore from '@/store/modules/user'
 import useConfigStore from '@/store/modules/config'
-import { isTenantGlobalBrowseRoute } from '@prototype/tenant-xa27-navigation.mjs'
+import { workspaceState } from '@workspace/workspaceNavigation'
+import { showTenantSidebar } from '@prototype/tenant-xa27-navigation.mjs'
 
 const useUser = useUserStore()
 const config = useConfigStore()

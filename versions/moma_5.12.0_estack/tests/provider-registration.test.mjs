@@ -5,7 +5,9 @@ import { commitAdminState } from '../src/admin-v2/state-transaction.js';
 import { providerApiKeysDraft, providerApiKeyRows } from '../src/admin-v2/provider-management.js';
 import { supplierChannelResources } from '../src/admin-v2/supplier-resources.js';
 import { providerMaterialModels } from '../src/admin-v2/provider-materials.js';
-import { connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
+import { channelListPaths, channelListType, connectionDirectoryRows } from '../src/admin-v2/channel-connection-directory.js';
+import { channelModelCandidates } from '../src/admin-v2/channel-model-candidates.js';
+import { offerFields, supplierProtocolOptions } from '../src/admin-v2/supplier-offer-fields.js';
 import { referenceWorkspace } from '../src/mock/reference-workspace.js';
 
 const profile = { name: '多地址密钥服务商', code: 'multi-address-keys', sourceType: 'thirdParty',
@@ -88,6 +90,52 @@ test('saving supplier offers matches canonical codes and preserves distinct iden
   assert.equal(reused.providers[0].catalogModels.find(row => row.modelId === master.modelId).libraryId, master.id);
   assert.deepEqual(reused.modelTemplates, before.modelTemplates);
   assert.deepEqual(state, before);
+});
+
+test('embedding and rerank offers only match their own protocol and complete request URL when added to a connection', async () => {
+  const initial = referenceWorkspace(), providerId = initial.providers[0].id;
+  const save = (current, operation, data) => commitAdminState(current, {
+    type: 'modelOperations', operation, data: { providerId, ...data },
+  }, '平台管理员');
+  const baseUrl = 'https://supplier.example.invalid/v1';
+  const offers = [
+    { code: 'test-retrieval-embedding', type: 'embedding', name: '向量测试',
+      bindings: [{ upstream: 'vendor/embedding', protocol: 'OpenAI Embeddings', url: baseUrl + '/embeddings' }] },
+    { code: 'test-retrieval-rerank', type: 'rerank', name: '重排测试',
+      bindings: [{ upstream: 'vendor/rerank', protocol: 'Rerank', url: baseUrl + '/rerank' }] },
+  ];
+  const registered = save(initial, 'supplierOffersSave', { offers });
+  const groups = providerMaterialModels(registered, registered.providers[0]);
+  for (const offer of offers) {
+    const other = offers.find(row => row !== offer);
+    const [binding] = offer.bindings;
+    assert.deepEqual(supplierProtocolOptions(offer.type).map(row => row.label), [binding.protocol]);
+    assert.deepEqual(offerFields(groups.find(row => row.master.modelId === offer.code), registered.providers[0]), offer);
+    assert.throws(() => save(initial, 'supplierOffersSave', { offers: [{ ...offer, bindings: other.bindings }] }), /接口格式/);
+    assert.throws(() => save(initial, 'supplierOffersSave', { offers: [{ ...offer,
+      bindings: [{ ...binding, url: other.bindings[0].url }] }] }), /完整 URL/);
+
+    const creationId = crypto.randomUUID();
+    const { apiKeys } = await providerApiKeysDraft(['local-supplier-test-' + offer.type]);
+    const connected = save(registered, 'channelDirectoryCreate', {
+      baseUrl, modelProtocol: offer.type === 'embedding' ? 'openai-embeddings' : 'rerank',
+      channelSourceType: 'thirdParty', authMode: 'independent', keyStrategy: 'priority',
+      rows: [{ creationId, name: offer.name, keys: apiKeys }],
+    });
+    const connection = state => connectionDirectoryRows(state, [state.providers[0]])
+      .find(row => row.endpoint.directoryCreationId === creationId);
+    const channel = connection(connected);
+    const candidates = channelModelCandidates(connected, channel);
+    assert.deepEqual(candidates.map(row => row.upstreamModelId), [binding.upstream]);
+    assert.deepEqual(channelModelCandidates(connected, { ...channel, endpoint: { ...channel.endpoint, baseUrl: baseUrl + '/other' } }), []);
+    const saved = save(connected, 'channelQuickCreate', { values: { endpointId: channel.id,
+      models: candidates.map(row => ({ libraryId: row.id, upstreamModelId: row.upstreamModelId })) } });
+    const added = connection(saved);
+    assert.equal(channelListType(added), binding.protocol);
+    assert.deepEqual(channelListPaths(added), [binding.url.slice(baseUrl.length)]);
+    assert.deepEqual(added.models.map(row => row.master.type), [offer.type]);
+    assert.equal(channelModelCandidates(saved, added)[0].added, true);
+  }
 });
 
 test('archiving material hides it from registration choices without detaching configured upstreams', () => {

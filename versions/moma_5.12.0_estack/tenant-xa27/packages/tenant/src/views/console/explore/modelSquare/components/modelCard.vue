@@ -1,7 +1,6 @@
 <template>
   <div
     class="model-card xa-surface"
-    :class="{ 'sample-card': modelItem.sample }"
     @click="router.push(detailLocation(modelItem))"
   >
     <slot name="summary" :icon="iconUrl" :detail="detailLocation(modelItem)" :access="access">
@@ -51,24 +50,7 @@
       <span class="vendor-value">{{ vendorTags.map((t) => t.text).join('、') }}</span>
     </div>
     <div class="model-context-wrap">
-      <div class="model-context">
-        <img
-          v-for="item in modelItem.inputFormats"
-          :key="`in-${item}`"
-          :src="modelInputOutputMap[item]"
-          alt=""
-        />
-        <img
-          :src="modelArrowIcon"
-          alt=""
-        />
-        <img
-          v-for="item in modelItem.outputFormats"
-          :key="`out-${item}`"
-          :src="modelInputOutputMap[item]"
-          alt=""
-        />
-      </div>
+      <ModelModalities :model="modelItem" />
       <div v-if="modelItem.contextWindow">{{ $t('explore.modelSquare.contextWindow') }}：{{ modelItem.contextWindow }}K</div>
     </div>
     </slot>
@@ -160,11 +142,7 @@ import ProjectModal from './projectModal.vue'
 import ExperienceProjectPicker from './experienceProjectPicker.vue'
 import PoolPop from './poolPop.vue'
 import { getIcpPlatformStatus, queryAllProject, queryModelIds, queryDefaultPool, queryIcon } from '@/api/modelSquare'
-import modelArrowIcon from '@/assets/img/experience/modelArrow.svg'
-import modelTextIcon from '@/assets/img/experience/modelText.svg'
-import modelAudioIcon from '@/assets/img/experience/modelAudio.svg'
-import modelVideoIcon from '@/assets/img/experience/modelVideo.svg'
-import modelImageIcon from '@/assets/img/experience/modelImage.svg'
+import ModelModalities from './ModelModalities.vue'
 import { modelToOrder } from '@/views/console/explore/modelSquare/components/goToOrder.js'
 
 const { t } = useI18n()
@@ -218,13 +196,6 @@ const openProjectModal = () => {
     projectModalRef.value.projectModal = true
   })
 }
-const modelInputOutputMap = {
-  TEXT: modelTextIcon,
-  AUDIO: modelAudioIcon,
-  VIDEO: modelVideoIcon,
-  IMAGE: modelImageIcon
-}
-
 const isLiteEnv = computed(() => config.LITE_ENV)
 
 // 如果是互联网用户跳转营销订购页默认跳呼池，政企跳普通订购，营销期间都跳营销
@@ -413,7 +384,7 @@ const fetchIcon = (modelName) => {
     })
     .catch(() => {})
 }
-if (!props.modelItem?.sample) fetchIcon(props.modelItem?.name)
+if (!iconUrl.value) fetchIcon(props.modelItem?.name)
 const onIconError = () => {
   // 真实图标加载失败时回退占位块（缓存不清除，避免同一坏图标反复触发）
   iconUrl.value = null
@@ -586,11 +557,6 @@ function loginForModel() {
   display: flex;
   justify-content: space-between;
   padding-bottom: 10px;
-}
-.model-context {
-  display: flex;
-  align-items: center;
-  column-gap: 10px;
 }
 @keyframes model-icon-skeleton {
   0% {

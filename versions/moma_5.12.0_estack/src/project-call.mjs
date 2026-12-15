@@ -203,6 +203,16 @@ export function retainedProjectText(text) {
     : undefined;
 }
 
+// Match mockTextUsage's four-byte estimate without splitting a UTF-8 character.
+export function limitTextOutput(text, maxTokens) {
+  if (!maxTokens || !text || text.length <= maxTokens) return text;
+  const bytes = new TextEncoder().encode(text);
+  let end = maxTokens * 4;
+  if (end >= bytes.length) return text;
+  while ((bytes[end] & 0xc0) === 0x80) end--;
+  return new TextDecoder().decode(bytes.subarray(0, end));
+}
+
 export function mockTextUsage(input, output) {
   // shortcut: local text metering approximates tokens from UTF-8 bytes; use provider usage with a real gateway.
   const count = text => Math.ceil(new TextEncoder().encode(text).length / 4);

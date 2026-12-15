@@ -5,6 +5,8 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { contextLabel, facets, matchesFilters, scenarios } from '../tenant-xa27/packages/tenant/src/views/console/explore/modelSquare/discovery.js';
 import { marketAccess } from '../tenant-xa27/tenant-preview/market-access.mjs';
+import { marketSamples } from '../tenant-xa27/tenant-preview/market-samples.mjs';
+import { buildSampleTenant } from '../tenant-xa27/tenant-preview/sample-workspace.mjs';
 import { transform } from 'esbuild';
 
 const entry = new URL('../tenant-xa27/tenant-preview/market.js', import.meta.url);
@@ -12,7 +14,7 @@ const { code } = await transform(readFileSync(entry, 'utf8'), { format: 'cjs' })
 const requireMarket = createRequire(entry);
 const marketChange = 'moma5120-market-change';
 
-function setup(marketSamples = []) {
+function setup(marketSamples = [], experience) {
   const selectedProject = { value: { id: 'project-a' } };
   const workspace = {
     identity: { key: 'member-a:tenant-a' }, revision: 21,
@@ -32,13 +34,14 @@ function setup(marketSamples = []) {
     },
     './live.js': {
       MARKET_CHANGE: marketChange,
+      ...(experience && { tenantSamples: () => experience }),
       tenantSnapshot: () => ({ workspace, catalogue }),
       currentCatalogue(projectId) {
         const deferred = Promise.withResolvers();
         requests.push({ projectId, ...deferred });
         return deferred.promise;
       },
-      tenantBase: '/planning/tenant/',
+      tenantHref: hash => '/planning/tenant/#' + hash,
     },
   };
   const module = { exports: {} };
@@ -49,7 +52,7 @@ function setup(marketSamples = []) {
   return {
     query: module.exports.marketData,
     browse: (path, params, method) => module.exports.marketData(path, params, method, { globalMarketplace: true }),
-    selectedProject, requests, events,
+    selectedProject, requests, events, workspace, textModels: module.exports.textModels,
     modelExperienceHref: module.exports.modelExperienceHref,
     modelExperienceProjects: module.exports.modelExperienceProjects,
   };
@@ -163,19 +166,106 @@ test('an empty global catalogue can browse sample models without inventing servi
   await assert.rejects(outsideMarketplace, /模型不存在或当前账号无权查看/);
 });
 
-test('authorized catalogue rows take precedence over samples with the same identity or name', async () => {
-  const { browse, requests } = setup([
-    sample,
-    { ...sample, id: 'model-Beta', name: 'Another sample' },
-    { ...sample, id: 'market-sample-alpha', name: ' Ａｌｐｈａ ' },
-  ]);
+test('a real catalogue never mixes in unrelated models, including after a search or a filter', async () => {
+  const { browse, requests } = setup([sample]);
   const list = browse('/model-square/query', {}, 'post');
+  const search = browse('/model-square/query', { keyword: sample.name }, 'post');
+  const filtered = browse('/model-square/query', { outputFormats: ['IMAGE'] }, 'post');
+  const missing = assert.rejects(browse('/model-square/' + sample.id, {}, 'get'), /模型不存在或当前账号无权查看/);
   requests[0].resolve(catalogue);
   const rows = (await list).dataRows;
-  assert.equal(rows.map(row => row.modelId).join(), 'model-Alpha,model-Beta,market-sample-omega');
+  assert.equal(rows.map(row => row.modelId).join(), 'model-Alpha,model-Beta');
   assert.equal(rows[0].sample, undefined);
   assert.equal(rows[0].providers[0].inferenceId, 'moma/Alpha');
   assert.equal(rows[0].subscribed, true);
+  assert.equal((await search).totalSize, 0);
+  assert.equal((await filtered).totalSize, 0);
+  await missing;
+});
+
+test('a preview card or hidden service prevents a fallback even without public offers', async () => {
+  const { browse, requests } = setup([sample]);
+  const list = browse('/model-square/query', {}, 'post');
+  requests[0].resolve({ cards: [{ card_id: 'preview', name: 'Coming soon', type: 'text', preview: true }], services: [] });
+  const result = await list;
+  assert.equal(result.totalSize, 1);
+  assert.equal(result.dataRows[0].preview, true);
+  const hidden = browse('/model-square/query', {}, 'post');
+  requests[1].resolve({ cards: [], services: [{ ...catalogue.services[0], marketVisible: false }] });
+  assert.equal((await hidden).totalSize, 0);
+});
+
+test('isolated marketplace cards keep their linked services, prices and API examples without duplicates', async () => {
+  const service = { ...catalogue.services[0], ordered: true, sampleLogo: 'glm',
+    salePrices: [{ unit: 'million_input_tokens', amount: 2_000_000, currency: 'CNY', effectiveAt: '2020-01-01' }] };
+  const { browse, requests } = setup([{ ...sample, id: service.modelKey }, sample]);
+  const list = browse('/model-square/query', {}, 'post');
+  const detail = browse('/model-square/' + service.modelKey, {}, 'get');
+  const filtered = browse('/model-square/query', { keyword: 'no-such-model' }, 'post');
+  requests[0].resolve({ sample: true, services: [service], callExampleCardIds: [service.modelKey] });
+  assert.equal((await list).totalSize, 2);
+  assert.equal((await filtered).totalSize, 0);
+  const card = await detail;
+  assert.equal(card.callExampleCardId, service.modelKey);
+  assert.equal(card.providers[0].prices[0].amount, 2);
+  const access = marketAccess(card, { identity: { spaceId: 'personal' } });
+  assert.ok(access.api && access.experience);
+});
+
+test('sample offers replace the matching reference cards and keep local examples and routes isolated', async () => {
+  const samples = buildSampleTenant({
+    identity: { tenantId:'tenant-a', userId:'user-a', spaceId:'personal' },
+    projects: [{ id:'project-a', name:'研发', status:'正常', isDefault:true }],
+  });
+  const { browse, requests, textModels, workspace } = setup(marketSamples, samples);
+  const list = browse('/model-square/query', { pageSize:100 }, 'post');
+  requests[0].resolve(samples.catalogue);
+  const { dataRows } = await list;
+  assert.equal(dataRows.length, marketSamples.length);
+  for (const service of samples.catalogue.services) {
+    const matches = dataRows.filter(row => row.modelName === service.name);
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].callExampleCardId, service.card_id);
+    assert.equal(matches[0].providers[0].chaGroupId, service.id);
+  }
+
+  workspace.routes = samples.workspace.routes;
+  workspace.sampleRoutes = true;
+  assert.deepEqual(Object.keys(textModels(catalogue, workspace)), ['Alpha']);
+  workspace.sampleExperience = true;
+  assert.deepEqual(Object.keys(textModels(catalogue, workspace)), ['Alpha']);
+  assert.ok(textModels({ services:[] }, workspace)['智能路由']);
+  assert.ok(textModels(samples.catalogue, workspace)['智能路由']);
+  const choices = textModels(samples.catalogue, workspace, {}, samples.workspace.projects[0]);
+  assert.ok(choices['智能路由']);
+  const models = Object.values(choices).flatMap(family => Object.values(family).flat()).filter(row => row.chaGroupId);
+  assert.ok(models.length > 1 && models.every(row => row.customConfig.maxTokensToSample > 0));
+});
+
+test('a public-only catalogue can show isolated text experience choices without granting access to real models', async () => {
+  const demo = { ...catalogue.services[0], id: 'sample-service', name: 'Sample', callId: 'sample/text',
+    modelKey: 'sample-card', serviceModelId: 'sample-service', classification: { series: 'Demo' } };
+  const experience = { workspace: { projects: [{ id:'sample-project', isDefault:true, status:'正常' }] },
+    catalogue: { sample:true, services:[demo] } };
+  const { workspace, textModels, browse, requests } = setup([sample], experience);
+  const publicOnly = { services: [{ ...catalogue.services[0], callable:false, canOrder:true }] };
+  assert.deepEqual(Object.keys(textModels(publicOnly, workspace)), []);
+  workspace.sampleExperience = true;
+  assert.deepEqual(Object.keys(textModels(publicOnly, workspace)), ['Demo']);
+  assert.deepEqual(Object.keys(textModels(publicOnly, workspace, { keyword:'Alpha' })), []);
+  assert.deepEqual(Object.keys(textModels(publicOnly, workspace, {}, workspace.projects[2])), []);
+  assert.deepEqual(Object.keys(textModels({ services: [catalogue.services[1]] }, workspace)), []);
+  assert.deepEqual(Object.keys(textModels(catalogue, workspace)), ['Alpha']);
+  const options = browse('/inferences/model/by-family/pools', {}, 'post');
+  const list = browse('/model-square/query', {}, 'post');
+  requests[0].resolve(publicOnly);
+  requests[1].resolve(publicOnly);
+  assert.equal((await options).Demo.Sample[0].inferenceId, demo.callId);
+  const result = await list;
+  assert.equal(result.totalSize, 1);
+  assert.equal(result.dataRows[0].modelName, 'Alpha');
+  assert.equal(result.dataRows[0].subscribed, false);
+  assert.equal(result.dataRows[0].providers[0].orderable, true);
 });
 
 test('experience model lookup stays project-scoped and failed catalogue reads can be retried', async () => {

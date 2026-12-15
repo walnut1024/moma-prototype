@@ -1,11 +1,16 @@
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
-import { renderChatCompletionSnippets } from '@prototype/admin-v2/call-example-snippets.mjs'
+import { renderChatCompletionSnippets } from '../../src/admin-v2/call-example-snippets.mjs'
 import { marketRequest } from './live.js'
 
 const messages = 'explore.newExperienceCenter.'
 
 export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
   const library = shallowRef()
+  const scenarios = computed(() => (library.value?.scenarios || []).map(item => ({
+    ...item, key: JSON.stringify([item.protocol, item.mode])
+  })))
+  const scenarioKey = shallowRef('')
+  const scenario = computed(() => scenarios.value.find(item => item.key === scenarioKey.value))
   let request
 
   const path = computed(() => {
@@ -28,7 +33,8 @@ export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
         cache: 'no-store'
       })
       if (!controller.signal.aborted) {
-        library.value = Array.isArray(payload.templates) ? payload : null
+        library.value = Array.isArray(payload.scenarios) ? payload : null
+        if (!scenario.value) scenarioKey.value = scenarios.value[0]?.key || ''
       }
     } catch {
       if (!controller.signal.aborted) library.value = null
@@ -37,6 +43,7 @@ export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
 
   watch([enabled, path], ([active]) => {
     library.value = undefined
+    scenarioKey.value = ''
     if (active) {
       void refresh()
     } else {
@@ -50,17 +57,17 @@ export function useChatExample(enabled, modelId, { cardId, projectId } = {}) {
     window.removeEventListener('focus', refresh)
   })
 
-  const snippets = computed(() => enabled.value && library.value ? renderChatCompletionSnippets(
-    { baseUrl: library.value.baseUrl, modelId: modelId.value }, library.value.templates
+  const snippets = computed(() => enabled.value && scenario.value?.templates?.length ? renderChatCompletionSnippets(
+    { baseUrl: library.value.baseUrl, modelId: modelId.value }, scenario.value.templates
   ) : [])
   const tipKey = computed(() => {
     if (library.value === undefined) return 'common.loading'
     if (library.value === null) return messages + 'chatExampleLoadFailed'
-    if (!library.value.templates.length) return messages + 'chatExampleEmpty'
+    if (!scenario.value?.templates?.length) return messages + 'chatExampleEmpty'
     if (!library.value.baseUrl) return messages + 'chatExampleMissingBase'
     if (!snippets.value.length) return messages + 'chatExampleInvalidModel'
     return messages + 'chatExampleSetKey'
   })
 
-  return { snippets, tipKey, scenario: computed(() => library.value?.scenario) }
+  return { snippets, tipKey, scenarios, scenarioKey }
 }

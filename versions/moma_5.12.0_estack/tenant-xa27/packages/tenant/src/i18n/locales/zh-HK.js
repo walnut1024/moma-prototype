@@ -29,7 +29,8 @@ export default {
     systemPrompt: '系統提示詞',
     callResponse: '回應',
     noCallContent: '暫無可檢視的呼叫全文',
-    sharedHistory: '正在檢視項目成員的歷史對話。點選「新增對話」開始自己的體驗。',
+    localExperience: '回答由本機模擬，僅在目前頁面顯示，不儲存、不扣費。',
+    sharedHistory: '此對話僅供檢視。',
     clearOwnHistory: '清空後，你自己的歷史對話將被永久刪除。'
   },
   common: {
@@ -5447,7 +5448,7 @@ export default {
       exitRecognition: '退出識別'
     },
     newExperienceCenter: {
-      modelCostNotice: '僅可體驗按Token用量計費模型，模型調用體驗會消耗 Token，並可能產生費用。 實際費用按模型計費規則計算',
+      modelCostNotice: '模型調用體驗會消耗 Token，並可能產生費用。實際費用按模型計費規則計算',
       historyDialog: '歷史對話',
       searchHistoryDialog: '搜索歷史對話',
       clearHistoryDialog: '清空歷史對話',
@@ -5488,6 +5489,7 @@ export default {
       quickAccess: '快速接入',
       exampleCode: '示例代碼',
       chatExampleMode: 'OpenAI Chat（普通對話）',
+      callExampleScenario: '呼叫場景',
       callExampleModes: { 普通对话: '普通對話', 流式对话: '串流對話', 向量化: '向量化', 视频生成: '影片生成' },
       copyExampleCode: '複製代碼',
       chatExampleSetKey: '請在本機終端設定環境變數 MOMA_API_KEY，將預留位置 YOUR_API_KEY 替換為你的 API Key。',
@@ -6445,6 +6447,16 @@ export default {
     },
     modelSquare: {
       title: '模型廣場',
+      projectUnavailable: '當前項目未開通此模型，請切換至已開通的項目。',
+      usageTab: '模型調用量',
+      stabilityTab: '模型穩定性',
+      stabilityTitle: '穩定性最高模型',
+      stabilityDescription: '按請求成功率從高到低排序',
+      stabilityTrend: '成功率趨勢',
+      stabilityEmpty: '勾選模型後顯示成功率趨勢',
+      stabilityHourly: '按小時統計',
+      stabilityToday: '今日累計成功率',
+      stabilitySparse: '暫無連續時段的成功率數據',
       hideFilter: '隱藏篩選器',
       expandFilter: '展開篩選器',
       updated: '更新',
@@ -6699,7 +6711,6 @@ export default {
       toolCallErrorRate: '工具調用錯誤率(Tool Call Error Rate)',
       modality: '模態',
       releaseDate: '上線發佈日期',
-      sampleModel: '範例模型',
       discovery: {
         search: '搜尋模型、原廠、場景或調用名',
         document: '文件理解',
@@ -7567,7 +7578,9 @@ export default {
     colModelName: '模型名稱',
     colDomainType: '模型類型',
     colCallSource: '請求來源',
-    colApiKeyName: 'API Key名稱',
+    colApiKeyName: 'API Key 名稱',
+    colApiKeyId: 'API Key ID',
+    colCost: '費用（元）',
     colTotalTokens: '總Token',
     colPromptTokens: '輸入Token',
     colCompletionTokens: '輸出Token',

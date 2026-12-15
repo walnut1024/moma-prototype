@@ -6,6 +6,7 @@ import AdminTable from './AdminTable.jsx';
 import { AdminModal } from './AdminOverlay.jsx';
 import TableFieldHelp from '../components/TableFieldHelp.jsx';
 import { Chart, DonutChart } from '../components/AnalyticsCharts.jsx';
+import { lineSeries } from '../line-series.mjs';
 import { DataZoomComponent } from 'echarts/components';
 import { use as useChartComponents } from 'echarts/core';
 import { dayOf } from './analytics.js';
@@ -62,8 +63,8 @@ function ChartPanel({ title, unit, labels, series, description, icon: Icon = Cha
     yAxis: { type: 'value', max: unit === '%' ? 100 : undefined, splitLine: { lineStyle: { type: 'dashed', color: '#e7e9ef' } } },
     dataZoom: [{ type: 'slider', height: 20, bottom: 13, left: 42, right: 46, borderColor: '#d9e2f3',
       backgroundColor: '#e8edf8', fillerColor: 'rgb(26 106 255 / 8%)', showDetail: false, brushSelect: false }],
-    series: series.map(row => ({ name: row.label, type: 'line', data: row.values, showSymbol: row.values.length === 1,
-      smooth: .22, areaStyle: { opacity: .1 }, lineStyle: { width: 2 } })),
+    series: series.map(row => ({ ...lineSeries, name: row.label, data: row.values,
+      areaStyle: { opacity: .1 }, lineStyle: { width: 2 } })),
   };
   return <section className="xa29-analysis-chart">
     <h2><Icon size={16} aria-hidden="true"/>{description ? <TableFieldHelp name={title} description={description}/> : title}</h2>

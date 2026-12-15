@@ -3,12 +3,14 @@ import { ChevronRight, Copy, Plus } from 'lucide-react';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
 import { useChannelText } from './channel-language';
-import { Button, Toast } from './xa24/HaloUI.jsx';
+import { Modal, Notice } from './ServiceUI';
+import { Button, Toast, Typography } from './xa24/HaloUI.jsx';
 import './model-call-examples.css';
 
 const templatesPath = '/call-example-templates';
 const sampleBaseUrl = 'https://api.example.com/v1';
 const formatOrder = new Intl.Collator('en', { sensitivity: 'base' });
+const defaultTemplateId = 'openai-chat';
 const validationMessages = {
   'invalid-language': '不支持此模板语言',
   'invalid-length': '代码须为 1 至 24,000 个字符',
@@ -108,14 +110,16 @@ function ExampleCode({ language, code, canEdit, editingBlocked, draft, busy, onE
   </div>;
 }
 
-export default function ModelCallExamples({ dirtyRef }) {
+export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   const t = useChannelText();
   const [library, setLibrary] = useState(null);
   const [loadState, setLoadState] = useState('loading');
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [selectedId, setSelectedId] = useState('openai-chat');
+  const [selectedId, setSelectedId] = useState(defaultTemplateId);
   const [draft, setDraft] = useState(null);
   const [creation, setCreation] = useState(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const createSelect = useRef(null);
@@ -123,6 +127,12 @@ export default function ModelCallExamples({ dirtyRef }) {
   const wasCreating = useRef(false);
   const createFormId = useId();
   const selected = library?.templates.find(template => template.id === selectedId);
+  const templateLabel = selected && selected.protocol + ' · ' + (selected.custom ? selected.mode : t(selected.mode));
+  const referenceCount = selected?.custom
+    ? selected.referenceCount + sampleCards.filter(card => card.callExampleTemplateIds?.includes(selectedId)).length
+    : null;
+  const canDelete = library?.canEdit && referenceCount === 0 &&
+    loadState === 'ready' && !draft && !creation && !busy;
   const templateGroups = new Map();
   for (const template of library?.templates ?? []) {
     const groupKey = normalizeCallExampleTemplateName(template.protocol);
@@ -139,6 +149,7 @@ export default function ModelCallExamples({ dirtyRef }) {
     cloudAdminRequest(templatesPath, { signal: controller.signal }).then(next => {
       if (controller.signal.aborted) return;
       setLibrary(next);
+      setSelectedId(id => next.templates.some(template => template.id === id) ? id : defaultTemplateId);
       setLoadState('ready');
     }).catch(() => {
       if (!controller.signal.aborted) setLoadState('error');
@@ -189,7 +200,6 @@ export default function ModelCallExamples({ dirtyRef }) {
       setDraft(current => ({ ...current, conflict, error: t(conflict
         ? '模板已被更新。当前草稿已保留，请取消后重新编辑最新版本。'
         : error.message || '无法保存模板代码') }));
-      if (conflict) retryLoad();
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -225,6 +235,46 @@ export default function ModelCallExamples({ dirtyRef }) {
     }
   }
 
+  function cancelDelete() {
+    if (submitting.current) return;
+    setConfirmingDelete(false);
+    setDeleteError('');
+  }
+
+  async function deleteTemplate() {
+    if (!confirmingDelete || !canDelete || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setDeleteError('');
+    try {
+      const expectedRevisions = Object.fromEntries(selected.snippets.map(row => [row.language, row.revision]));
+      await cloudAdminRequest(templatesPath, {
+        method: 'POST', body: { action: 'delete', templateId: selectedId, confirmed: true, expectedRevisions },
+      });
+      const templates = library.templates.filter(template => template.id !== selectedId);
+      setLibrary({ ...library, templates });
+      setSelectedId(templates.find(template => template.protocol === selected.protocol)?.id ?? defaultTemplateId);
+      setConfirmingDelete(false);
+      Toast.success(t('模板已删除', 'Template deleted'));
+    } catch (error) {
+      const issue = {
+        TEMPLATE_IN_USE: t('已有模型卡片引用此模板，请先解除关联。', 'Unlink this template from all model cards first.'),
+        TEMPLATE_NOT_FOUND: t('此模板已被删除。', 'This template has already been deleted.'),
+        REVISION_CONFLICT: t('模板内容已更新，请核对后再删除。', 'Review the updated template before deleting it.'),
+      }[error.code];
+      if (issue) {
+        setConfirmingDelete(false);
+        Toast.error(issue);
+        retryLoad();
+      } else {
+        setDeleteError(t('无法删除模板，请稍后重试。', 'Could not delete the template. Try again later.'));
+      }
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
   return <div className="call-example-library">
     <SharedParameters t={t} baseUrl={library && (library.baseUrl || sampleBaseUrl)}/>
     <div className="call-example-body">
@@ -232,7 +282,7 @@ export default function ModelCallExamples({ dirtyRef }) {
         <div className="call-example-template-heading">
           <h2 id="call-example-template-list">{t('调用模板')}</h2>
           {library?.canEdit && <Button ref={addButton} size="small" theme="borderless" className="call-example-copy"
-            disabled={loadState !== 'ready' || creating || Boolean(draft)}
+            disabled={loadState !== 'ready' || creating || Boolean(draft) || confirmingDelete}
             icon={<Plus size={14} aria-hidden="true"/>} onClick={() => {
               const format = sortedGroups.find(group => group.some(({ id }) => id === selectedId))?.[0].protocol ?? '';
               setCreation({ format, initialFormat: format, protocol: '', mode: '', error: '' });
@@ -248,7 +298,7 @@ export default function ModelCallExamples({ dirtyRef }) {
             <ul className="call-example-template-scenarios" role="list" aria-labelledby={headingId}>
               {scenarios.map(({ id, mode, custom }) => <li key={id}>
                 <button className="call-example-template-row" type="button" aria-current={!creating && selectedId === id || undefined}
-                  disabled={Boolean(draft) || creating} onClick={() => setSelectedId(id)}>{custom ? mode : t(mode)}</button>
+                  disabled={Boolean(draft) || creating || confirmingDelete} onClick={() => setSelectedId(id)}>{custom ? mode : t(mode)}</button>
               </li>)}
             </ul>
           </li>;
@@ -259,6 +309,18 @@ export default function ModelCallExamples({ dirtyRef }) {
           {t('无法加载调用模板')} <Button size="small" theme="borderless" onClick={retryLoad}>{t('重新加载')}</Button>
         </div>}
         {loadState === 'loading' && !library && <p className="call-example-empty" role="status">{t('正在加载调用模板')}</p>}
+        {!creating && selected && <div className="call-example-current">
+          <h2>{templateLabel}</h2>
+          <span className="call-example-language-status">{t(selected.custom ? '自定义' : '内置')}</span>
+          {selected.custom && library.canEdit && <div className="call-example-delete">
+            {referenceCount > 0 && <span className="call-example-language-status" role="status">
+              {t('已有 {count} 张模型卡片引用，请先解除关联。', 'Unlink this template from all {count} model cards before deleting.')
+                .replace('{count}', referenceCount)}
+            </span>}
+            <Button size="small" theme="borderless" type="danger" disabled={!canDelete}
+              onClick={() => setConfirmingDelete(true)}>{t('删除模板', 'Delete Template')}</Button>
+          </div>}
+        </div>}
         {creating ? <form className="call-example-create" aria-labelledby={createFormId} method="post" onSubmit={event => {
           event.preventDefault();
           createTemplate();
@@ -289,10 +351,22 @@ export default function ModelCallExamples({ dirtyRef }) {
               disabled={busy || loadState !== 'ready'}>{t('保存')}</Button>
           </div>
         </form> : selected?.snippets.map(snippet => <ExampleCode key={selectedId + '-' + snippet.language} {...snippet}
-          t={t} canEdit={library.canEdit} editingBlocked={loadState !== 'ready'} busy={busy} draft={draft}
+          t={t} canEdit={library.canEdit} editingBlocked={loadState !== 'ready' || confirmingDelete} busy={busy} draft={draft}
           onEdit={() => setDraft({ ...snippet, originalCode: snippet.code, error: '', conflict: false })}
-          onChange={updateDraft} onSave={saveCode} onCancel={() => setDraft(null)}/>)}
+          onChange={updateDraft} onSave={saveCode} onCancel={() => {
+            if (draft.conflict) retryLoad();
+            setDraft(null);
+          }}/>)}
       </section>
     </div>
+    {confirmingDelete && <Modal title={t('删除模板', 'Delete Template')} description={templateLabel} centered
+      onClose={cancelDelete} footer={<>
+        <Button disabled={busy} onClick={cancelDelete}>{t('取消')}</Button>
+        <Button theme="solid" type="danger" loading={busy} disabled={!canDelete} onClick={deleteTemplate}>{t('确认删除')}</Button>
+      </>}>
+      <Typography.Paragraph>{t('当前没有模型卡片引用此模板。删除后，模板及所有语言的示例代码都无法恢复。',
+        'No model cards use this template. Deleting it permanently removes the template and all its code examples.')}</Typography.Paragraph>
+      {deleteError && <Notice error>{deleteError}</Notice>}
+    </Modal>}
   </div>;
 }

@@ -40,12 +40,11 @@
       display: flex;
       flex-direction: column;
       h1 {
-        font-size: 28px;
-        line-height: 38px;
+        font-size: 32px;
+        line-height: 48px;
         color: #1f1f21;
         font-weight: 600;
         margin-bottom: 30px;
-        padding-inline: 12px;
         text-align: center;
         text-wrap: balance;
 

@@ -4,9 +4,13 @@ import { adminBreadcrumbs } from '../src/admin-v2/breadcrumbs.mjs';
 import { adminSections, canAccessPage, pageFromHash } from '../src/admin-v2/navigation.mjs';
 import {
   channelSetupIssue, contextRoutingEnabled, preferredServiceChannels,
-  readNewServices, serviceChannelShares, serviceFormIssue, simulatedServiceChannels,
+  readNewServices, serviceChannelShares, serviceFormIssue, serviceFormIssues, simulatedServiceChannels,
 } from '../src/admin-v2/model-services-new.js';
-import { compatibleServiceProtocols, modelServiceProtocolIssue, serviceProtocolCoverage, sourceServiceProtocols } from '../src/admin-v2/model-service-protocols.js';
+import { prepareListedChannelInterface } from '../src/admin-v2/channel-connection-directory.js';
+import {
+  compatibleServiceProtocols, modelServiceProtocolIssue, platformEndpoint, serviceEndpointOption,
+  serviceProtocolCoverage, serviceProtocolOptions, sourceServiceProtocols,
+} from '../src/admin-v2/model-service-protocols.js';
 
 test('the new service catalogue and detail have independent routes', () => {
   const params = new URLSearchParams({ service: 'new-service', tab: 'channels' });
@@ -17,6 +21,9 @@ test('the new service catalogue and detail have independent routes', () => {
   assert.deepEqual(visibleServices.map(item => item.id), ['warehouse-new']);
   assert.deepEqual(adminBreadcrumbs('listing-new', params).slice(1), [
     { label: '模型服务', href: '#/admin-2/listing-new' }, { label: '服务详情' },
+  ]);
+  assert.deepEqual(adminBreadcrumbs('listing-new', params, { service: 'GLM 模型服务' }).slice(1), [
+    { label: '模型服务', href: '#/admin-2/listing-new' }, { label: 'GLM 模型服务' },
   ]);
 });
 
@@ -39,6 +46,38 @@ test('client API protocols constrain provider models by both endpoint and model 
   assert.deepEqual(compatibleServiceProtocols(service, chat), ['openai']);
   assert.equal(serviceProtocolCoverage(service, [chat, video]), false);
   assert.equal(serviceProtocolCoverage(service, [dual]), true);
+});
+
+test('embedding and rerank services keep distinct public protocols and match both listed and full-path upstreams', () => {
+  const tasks = [
+    ['embedding', 'openai-embeddings', 'OpenAI Embeddings', '/embeddings'],
+    ['rerank', 'rerank', 'Rerank', '/rerank'],
+  ];
+  const baseUrl = 'https://example.test/v1';
+  const sources = tasks.map(([type, interfaceType, , endpointPath]) => ({
+    type, managed: true, provider: {}, endpoint: prepareListedChannelInterface({ interfaceType, baseUrl, endpointPath }),
+  }));
+  for (const [type, id, label, endpoint] of tasks) {
+    const service = { type, protocols: [id] };
+    const options = serviceProtocolOptions(type);
+    assert.deepEqual(options.map(option => option.id), [id]);
+    assert.equal(serviceProtocolOptions().filter(option => option.id === id).length, 1);
+    assert.equal(options[0].label, label);
+    assert.equal(options[0].path, '/v1' + endpoint);
+    assert.equal(platformEndpoint(options[0].path), endpoint);
+    for (const kind of ['create', 'edit', 'batchCreate']) {
+      const text = serviceEndpointOption(options[0], kind, value => value);
+      assert.ok(text.includes(label) && text.endsWith(kind === 'create' ? endpoint.slice(1) : endpoint));
+    }
+    assert.equal(modelServiceProtocolIssue(service.protocols, type), '');
+    for (const source of sources) {
+      assert.equal(serviceProtocolCoverage(service, [source]), source.type === type);
+    }
+    const byPath = { type, provider: {}, endpoint: {}, apiAddresses: [{ baseUrl: baseUrl + endpoint }] };
+    assert.deepEqual(compatibleServiceProtocols(service, byPath), [id]);
+    assert.equal(serviceProtocolCoverage(service, [{ ...byPath, apiAddresses: [{ baseUrl: baseUrl + '/chat/completions' }] }]), false);
+  }
+  assert.ok(modelServiceProtocolIssue(['openai-embeddings', 'rerank'], ''));
 });
 
 test('simulated channel options use the service ID and retain saved choices when registered supply becomes usable', () => {
@@ -99,6 +138,9 @@ test('service creation permits an unlinked record and limits new or updated desc
   const draft = { name: '模型服务', callId: 'example/model', description: '字'.repeat(300) };
   const longer = { ...draft, description: draft.description + '字' };
   assert.equal(serviceFormIssue({ ...draft, callId: '' }, []), '请填写模型 ID');
+  assert.deepEqual(serviceFormIssues({ ...draft, name: ' ', callId: '' }, []), {
+    name: '请填写模型服务名称', callId: '请填写模型 ID',
+  });
   assert.equal(serviceFormIssue(draft, []), '');
   assert.match(serviceFormIssue(longer, []), /不能超过 300 字/);
   assert.equal(serviceFormIssue({ ...longer, name: '更名' }, [{ ...longer, id: 'old' }], 'old'), '');

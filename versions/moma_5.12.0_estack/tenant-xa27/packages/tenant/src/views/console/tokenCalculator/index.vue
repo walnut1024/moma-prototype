@@ -1,13 +1,12 @@
 <template>
   <div class="token-calculator-container">
-    <div class="token-calculator-header xa-surface">
+    <div class="token-calculator-header">
       <div class="header-title">
         {{ $t('tokenCalculator.welcome') }}
         <span class="title-token">{{ $t('tokenCalculator.title') }}</span>
       </div>
       <div class="header-sub-title">
-        {{ $t('tokenCalculator.welcome') }}
-        <span class="title-token">{{ $t('tokenCalculator.subtitle') }}</span>
+        {{ $t('tokenCalculator.welcome') }} {{ $t('tokenCalculator.subtitle') }}
       </div>
     </div>
     <div class="token-calculator-content">
@@ -182,14 +181,16 @@ const debouncedChangeText = debounce(onChangeText, 500)
   flex-direction: column;
   min-height: 500px;
   .token-calculator-header {
-    margin: 24px 24px var(--xa-card-gap);
+    min-height: 140px;
+    box-sizing: border-box;
+    padding: 44px 24px 24px;
     align-items: center;
     display: flex;
     flex-direction: column;
     .header-title {
       color: #1f1f21;
-      font-size: 18px;
-      line-height: 26px;
+      font-size: 28px;
+      line-height: 40px;
       font-weight: 600;
       margin-bottom: 8px;
       .title-token {

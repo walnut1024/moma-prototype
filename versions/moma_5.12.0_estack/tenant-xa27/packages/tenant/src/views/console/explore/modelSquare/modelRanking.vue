@@ -16,9 +16,14 @@
         </h1>
       </header>
 
+      <div class="metric-switch">
+        <button v-for="metric in ['usage','stability']" :key="metric" :aria-pressed="currentMetric===metric" @click="currentMetric=metric">
+          {{ $t('explore.modelSquare.'+metric+'Tab') }}
+        </button>
+      </div>
       <section
         class="chart-section"
-        :aria-label="$t('explore.modelSquare.rankingUsageChartTitle')"
+        :aria-label="chartTitle"
       >
         <div class="section-title rank-chart-heading">
           <img
@@ -26,10 +31,11 @@
             class="title-icon"
             alt=""
           />
-          <strong>{{ $t('explore.modelSquare.rankingUsageChartTitle') }}</strong>
-          <small>{{ $t(periodDescription) }}</small>
+          <strong>{{ chartTitle }}</strong>
+          <small v-if="!stability">{{ $t(periodDescription) }}</small>
+          <small v-else-if="!chartLoading && availableTrendModels.length">{{ stabilityPeriod }}</small>
           <div class="rank-chart-controls">
-            <ModelTrendPicker v-if="!chartLoading && availableTrendModels.length" v-model="selectedTrendModels" :models="availableTrendModels" />
+            <ModelTrendPicker v-if="!chartLoading && availableTrendModels.length" v-model="selectedTrendModels[currentMetric]" :models="availableTrendModels" />
             <e-select v-model="activePeriod" style="width: 90px">
               <e-option v-for="item in periodOptions" :key="item.value" :value="item.value">{{ item.label }}</e-option>
             </e-select>
@@ -41,6 +47,7 @@
             height="224px"
             :options="chartOptions"
           />
+          <span v-if="!chartLoading && noContinuousRates" class="sparse-trend">{{ $t('explore.modelSquare.stabilitySparse') }}</span>
           <div
             v-if="chartLoading"
             class="state-placeholder chart-loading"
@@ -52,19 +59,19 @@
             class="state-placeholder chart-empty"
           >
             <img
-              v-if="!chartData"
+              v-if="!availableTrendModels.length"
               :src="noDataSvg"
               class="no-data-img"
               alt=""
             />
-            <span>{{ $t(chartData ? 'modelTrend.empty' : 'common.noData') }}</span>
+            <span>{{ $t(!availableTrendModels.length ? 'common.noData' : stability ? 'explore.modelSquare.stabilityEmpty' : 'modelTrend.empty') }}</span>
           </div>
         </div>
       </section>
 
       <section
         class="rank-section"
-        :aria-label="$t('explore.modelSquare.rankingUsageRankTitle')"
+        :aria-label="rankTitle"
       >
         <div class="rank-header">
           <div class="section-title">
@@ -73,9 +80,9 @@
               class="title-icon"
               alt=""
             />
-            <strong>{{ $t('explore.modelSquare.rankingUsageRankTitle') }}</strong>
-            <small>{{ $t('explore.modelSquare.rankingUsageRankDesc') }}</small>
-            <e-tooltip
+            <strong>{{ rankTitle }}</strong>
+            <small>{{ $t(stability ? 'explore.modelSquare.stabilityDescription' : 'explore.modelSquare.rankingUsageRankDesc') }}</small>
+            <e-tooltip v-if="!stability"
               :content="$t('explore.modelSquare.rankingUsageCallout')"
               placement="top"
               class="hint-tooltip"
@@ -153,13 +160,13 @@
               <template v-else>{{ model.logo }}</template>
             </div>
             <div class="model-info">
-              <a href="javascript:void(0)">{{ model.name }}</a>
+              <strong>{{ model.name }}</strong>
               <span>by {{ model.vendor }}</span>
             </div>
             <div class="rank-value usage-value">
-              <strong>{{ formatTokenCount(model.usage) }}</strong>
+              <strong>{{ stability ? model.successRate.toFixed(2)+'%' : formatTokenCount(model.usage) }}</strong>
               <span
-                v-if="model.growthRate != null"
+                v-if="!stability && model.growthRate != null"
                 :class="model.usageTrend"
               >
                 <i></i>
@@ -190,6 +197,7 @@ import ModelTrendPicker from '@/views/console/components/ModelTrendPicker.vue'
 import { rankModelTrendSeries, selectModelTrendSeries } from '@/utils/modelTrendSelection'
 import { queryTokenRanking, queryTokenTrend } from '@/api/modelSquare'
 import { marketSampleLogos } from '@preview/market-sample-logos.js'
+import { lineSeries } from '@prototype/line-series.mjs'
 import rankBgSvg from '@/assets/img/smartRoute/rankbg.svg'
 import topOneSvg from '@/assets/img/smartRoute/topone.svg'
 import topTwoSvg from '@/assets/img/smartRoute/toptwo.svg'
@@ -217,7 +225,15 @@ const periodOptions = computed(() => [
 ])
 
 // 排行列表数据
-const rankings = ref([])
+const currentMetric = ref('usage')
+const stability = computed(() => currentMetric.value === 'stability')
+const chartTitle = computed(() => t(stability.value ? 'explore.modelSquare.stabilityTrend' : 'explore.modelSquare.rankingUsageChartTitle'))
+const rankTitle = computed(() => t(stability.value ? 'explore.modelSquare.stabilityTitle' : 'explore.modelSquare.rankingUsageRankTitle'))
+const usageRows = ref([])
+const rankings = computed(() => stability.value
+  ? usageRows.value.filter(row => Number.isFinite(row.successRate))
+      .sort((a,b) => b.successRate - a.successRate).map((row,index) => ({...row,rank:index+1}))
+  : usageRows.value)
 const rankLoading = ref(false)
 const rankError = ref('')
 const showSecondPage = ref(false)
@@ -228,8 +244,17 @@ const togglePage = () => {
 
 // 图表数据
 const chartData = ref(null)
-const chartLoading = ref(false)
-const selectedTrendModels = ref(null)
+const usageLoading = ref(false)
+const chartLoading = computed(() => stability.value ? rankLoading.value : usageLoading.value)
+const selectedTrendModels = ref({ usage: null, stability: null })
+const stabilityDates = computed(() => rankings.value[0]?.successTrend?.dates || [])
+const stabilityPeriod = computed(() => {
+  const dates = stabilityDates.value
+  if (activePeriod.value === 'today') {
+    return t(dates[0]?.includes(':') ? 'explore.modelSquare.stabilityHourly' : 'explore.modelSquare.stabilityToday')
+  }
+  return dates.length > 1 ? dates[0] + ' – ' + dates.at(-1) : dates[0]
+})
 
 const visibleRankings = computed(() => {
   if (showSecondPage.value) return rankings.value.slice(10, 20)
@@ -294,6 +319,8 @@ const normalizeRankingList = (payload) => {
       name,
       vendor: item.vendor || item.providerName || item.provider || '',
       usage: item.usage ?? item.tokenUsage ?? item.totalTokens ?? item.totalToken ?? item.value,
+      successRate: item.successRate,
+      successTrend: item.successTrend,
       growthRate,
       usageTrend:
         item.performanceTrend ||
@@ -356,9 +383,9 @@ const fetchRankingList = async () => {
   try {
     const payload = getPayload(await queryTokenRanking(activePeriod.value))
     if (request !== rankRequest) return
-    rankings.value = normalizeRankingList(payload)
+    usageRows.value = normalizeRankingList(payload)
   } catch {
-    if (request === rankRequest) rankings.value = []
+    if (request === rankRequest) usageRows.value = []
   } finally {
     if (request === rankRequest) rankLoading.value = false
   }
@@ -367,7 +394,7 @@ const fetchRankingList = async () => {
 let chartRequest = 0
 const fetchChartData = async () => {
   const request = ++chartRequest
-  chartLoading.value = true
+  usageLoading.value = true
   try {
     const payload = getPayload(await queryTokenTrend(activePeriod.value))
     if (request !== chartRequest) return
@@ -375,10 +402,11 @@ const fetchChartData = async () => {
   } catch {
     if (request === chartRequest) chartData.value = null
   } finally {
-    if (request === chartRequest) chartLoading.value = false
+    if (request === chartRequest) usageLoading.value = false
   }
 }
 
+watch(currentMetric, () => { showSecondPage.value = false })
 watch(activePeriod, () => {
   showSecondPage.value = false
   fetchRankingList()
@@ -396,29 +424,63 @@ const formatTokenCount = (value) => {
 }
 
 const seriesColors = ['#4f8bff', '#ffb347', '#ff7fa5', '#66dac1', '#8d9dff', '#f6a4e9', '#8add6d']
+const stabilityColors = ['#306aff', '#079d89', '#ef9325', '#8c61db', '#e25b88', '#2090c7', '#88a52c', '#c76539', '#516397']
 const availableTrendModels = computed(() => {
+  if (stability.value) {
+    // Keep the ranking's request-weighted order. Summing bucket percentages would favour longer histories.
+    return rankings.value.filter(row => row.successTrend?.data.some(Number.isFinite)).map((row, index) => ({
+      name: row.name, data: row.successTrend.data, color: stabilityColors[index % stabilityColors.length]
+    }))
+  }
   const colors = chartData.value?.colors?.length ? chartData.value.colors : seriesColors
   const series = (chartData.value?.series || []).map((row, index) => ({ ...row, color: colors[index % colors.length] }))
   return rankModelTrendSeries(series)
 })
-const selectedTrendSeries = computed(() => selectModelTrendSeries(availableTrendModels.value, selectedTrendModels.value))
+const selectedTrendSeries = computed(() => selectModelTrendSeries(availableTrendModels.value, selectedTrendModels.value[currentMetric.value]))
+const noContinuousRates = computed(() => stability.value && selectedTrendSeries.value.length > 0 &&
+  !selectedTrendSeries.value.some(({ data }) => data.some((value, i) => Number.isFinite(value) && Number.isFinite(data[i - 1]))))
 
 const chartOptions = computed(() => {
-  if (!chartData.value) return {}
-
-  const { dates = [], unit, yName } = chartData.value
   const series = selectedTrendSeries.value
-
+  const legend = {
+    type: 'scroll',
+    top: 0,
+    left: 50,
+    right: 26,
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 24,
+    textStyle: { color: '#5e5e65', fontSize: 12 }
+  }
+  if (stability.value) {
+    const dates = stabilityDates.value
+    return {
+      legend: { ...legend, icon: 'roundRect', itemWidth: 16, itemHeight: 3 },
+      grid: { top: 42, right: 24, bottom: 26, left: 48 },
+      tooltip: {
+        trigger: 'axis', confine: true, order: 'valueDesc',
+        valueFormatter: value => Number.isFinite(value) ? value.toFixed(2) + '%' : '—'
+      },
+      xAxis: {
+        type: 'category', data: dates, boundaryGap: dates.length === 1,
+        axisTick: { show: false }, axisLine: { lineStyle: { color: '#8fb2ff' } },
+        axisLabel: { color: '#7d879b', fontSize: 11, hideOverlap: true,
+          formatter: value => value.length === 10 ? value.slice(5) : value }
+      },
+      yAxis: {
+        type: 'value', max: 100, min: ({ min }) => Math.max(0, Math.floor(min - 0.3)),
+        minInterval: 1, axisLabel: { color: '#7d879b', fontSize: 11, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: '#d8e3f7', type: 'dashed' } }
+      },
+      series: series.map(({ name, data, color }) => ({
+        ...lineSeries, name, data, connectNulls: false, itemStyle: { color }, emphasis: { focus: 'series' }
+      }))
+    }
+  }
+  if (!chartData.value) return {}
+  const { dates = [], unit, yName } = chartData.value
   return {
-    legend: {
-      type: 'scroll',
-      top: 0,
-      left: 50,
-      right: 26,
-      itemWidth: 8,
-      itemHeight: 8,
-      textStyle: { color: '#5e5e65', fontSize: 12 }
-    },
+    legend,
     grid: {
       top: 50,
       right: 26,
@@ -491,6 +553,7 @@ const chartOptions = computed(() => {
       axisLabel: {
         color: '#8a95aa',
         fontSize: 11,
+        hideOverlap: true,
         formatter: (value) => {
           // today 维度整点桶标签（如 2026-10-15 09:00）仅显示小时，避免 X 轴拥挤
           return /^\d{4}-\d{2}-\d{2} \d{2}:00$/.test(value) ? `${value.slice(11, 13)}时` : value
@@ -528,7 +591,7 @@ const chartOptions = computed(() => {
       name: item.name,
       type: 'bar',
       stack: 'total',
-      barWidth: 24,
+      barMaxWidth: 24,
       emphasis: {
         focus: 'series'
       },
@@ -543,8 +606,15 @@ const chartOptions = computed(() => {
 </script>
 
 <style scoped lang="scss">
+.metric-switch { display:flex; justify-content:center; gap:46px; margin-bottom:36px; }
+.metric-switch button { position:relative; padding:0 0 6px; border:0; background:none; color:#303442; font-size:14px; line-height:21px; cursor:pointer; }
+.metric-switch button[aria-pressed=true] { color:#1f1f21; font-weight:600; }
+.metric-switch button[aria-pressed=true]::after {
+  content:''; position:absolute; width:46px; height:3px; left:50%; bottom:0;
+  transform:translateX(-50%); border-radius:3px; background:linear-gradient(90deg,#9a32fd,#2366ff);
+}
 .ranking-page {
-  min-height: 100%;
+  height: 100%;
   overflow: auto;
   padding: var(--xa-card-padding);
   background: var(--xa-page-background);
@@ -552,7 +622,7 @@ const chartOptions = computed(() => {
 
 .ranking-board {
   position: relative;
-  min-height: calc(100vh - 66px);
+  min-height: 100%;
   padding: 0 108px 34px;
   overflow: hidden;
   background-color: #fff;
@@ -580,13 +650,13 @@ const chartOptions = computed(() => {
 
 .hero {
   position: relative;
-  height: 142px;
+  height: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   border-radius: 8px 8px 0 0;
-  margin: 0 -108px 12px;
+  margin: 0 -108px;
 }
 
 .hero h1 {
@@ -597,7 +667,7 @@ const chartOptions = computed(() => {
   gap: 4px;
   margin: 0;
   color: #061226;
-  font-size: clamp(24px, 2.1vw, 34px);
+  font-size: 26px;
   line-height: 1.2;
   font-weight: 600;
 }
@@ -665,6 +735,16 @@ const chartOptions = computed(() => {
   position: relative;
   height: 224px;
   margin-top: 14px;
+}
+
+.sparse-trend {
+  position: absolute;
+  inset: 42px 24px 26px 48px;
+  display: grid;
+  place-items: center;
+  color: #666c78;
+  font-size: 13px;
+  pointer-events: none;
 }
 
 .rank-section {
@@ -749,7 +829,7 @@ const chartOptions = computed(() => {
   min-width: 0;
 }
 
-.model-info a {
+.model-info strong {
   display: block;
   overflow: hidden;
   color: #07172f;
@@ -758,10 +838,6 @@ const chartOptions = computed(() => {
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
-}
-
-.model-info a:hover {
-  color: #2456ff;
 }
 
 .model-info span {
@@ -930,20 +1006,13 @@ const chartOptions = computed(() => {
 }
 
 @media (max-width: 980px) {
-  .ranking-page {
-  }
-
   .ranking-board {
     padding: 0 20px 32px;
   }
 
   .hero {
-    height: auto;
-    min-height: 170px;
     margin-right: -20px;
     margin-left: -20px;
-    padding: 28px 16px 24px;
-    background-size: cover;
   }
 
   .rank-header .section-title {

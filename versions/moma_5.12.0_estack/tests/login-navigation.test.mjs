@@ -3,7 +3,22 @@ import assert from 'node:assert/strict';
 import { LOGIN_BASE, loginLocation, loginReturn, loginDestination } from '../src/login-navigation.mjs';
 import { cloudAdminRequest } from '../src/admin-v2/admin-client.mjs';
 import { WORKBENCH_REQUIREMENTS_PATH } from '../src/workbench-requirements.mjs';
-import { tenantXa27Location, tenantXa27MediaHref } from '../src/tenant-xa27-navigation.mjs';
+import { isTenantGlobalBrowseRoute, showTenantSidebar, tenantXa27Location, tenantXa27MediaHref } from '../src/tenant-xa27-navigation.mjs';
+
+test('the public catalogue and rankings stay full width after sign-in while project pages keep their navigation', () => {
+  const tenant = { key: 'enterprise' };
+  for (const name of ['modelSquareList', 'modelRanking']) {
+    assert.equal(isTenantGlobalBrowseRoute(name), true, name);
+    assert.equal(showTenantSidebar(name, null), false, name);
+    assert.equal(showTenantSidebar(name, tenant), false, name);
+  }
+  assert.equal(isTenantGlobalBrowseRoute('welcome'), false);
+  assert.equal(showTenantSidebar('tenantApprovals', tenant), false);
+  for (const name of ['modelDetail', 'modelSquareDetails', 'welcome', 'workspace', 'tenantApprovalSettings']) {
+    assert.equal(showTenantSidebar(name, null), false, name);
+    assert.equal(showTenantSidebar(name, tenant), true, name);
+  }
+});
 
 test('only authorized workbench roles can return to the exact document URL', () => {
   for (const path of [WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_PATH + '/2026-12-06']) {
@@ -21,7 +36,9 @@ test('only authorized workbench roles can return to the exact document URL', () 
 
 test('XA tenant routing preserves supported project and media destinations', () => {
   const catalogue = tenantXa27Location('?page=model-ranking&project=p&period=week&scope=project');
-  assert.equal(catalogue, LOGIN_BASE + 'tenant/#/console/explore/modelSquare/modelRanking?period=week&scope=space');
+  assert.equal(catalogue, LOGIN_BASE + 'tenant/#/console/explore/modelSquare/modelRanking?period=week&scope=project&workspaceId=p');
+  assert.match(tenantXa27Location('?page=model-market'), /modelSquareList\?scope=space$/);
+  assert.match(tenantXa27Location('?page=model-detail&model=abc&project=p'), /modelSquareDetails\?modelName=abc&scope=project&workspaceId=p$/);
   assert.equal(loginDestination(catalogue), catalogue);
   assert.equal(loginDestination(LOGIN_BASE + '#/admin-2/admins'), LOGIN_BASE + '?page=home');
   assert.equal(tenantXa27Location('?page=project-models&project=project-b'),

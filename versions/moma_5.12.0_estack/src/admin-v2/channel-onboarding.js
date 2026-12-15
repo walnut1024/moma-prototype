@@ -10,6 +10,7 @@ import { supplierChannelAssociations } from './supplier-resources.js';
 import { channelEvidenceSignature } from './channel-change-management.js';
 import { resolveChannelAssociationModel, materializeChannelAssociation } from './channel-association-model.js';
 import { channelTestDiagnostics } from './channel-test-diagnostics.js';
+import { channelProtocolSupportsTask } from './channel-interface.js';
 
 const text = (value, label, max, required = true) => {
   if (typeof value !== 'string' || (required && !value.trim()) || value.length > max || /\p{Cc}/u.test(value)) throw new Error(`${label}${required ? '必填，' : ''}最多 ${max} 字，不能含控制字符`);
@@ -362,8 +363,11 @@ export function validateChannelRows(state, rows, endpoint) {
     if (['upstream', 'reference'].includes(row.source) && !row.confirmed) errors.push({ rowId: row.id, field: 'confirmed', message: '请确认模型身份匹配' });
     if (row.scenarios.some(item => !item.name?.trim() || !item.unit?.trim() || String(item.listPrice).trim() === '' || !Number.isFinite(Number(item.listPrice)) || Number(item.listPrice) < 0)) errors.push({ rowId: row.id, field: 'scenarios', message: '补齐已填写的服务商成本价，或清除后稍后配置' });
     if (master && endpoint?.interfaceType) {
-      const task = ['anthropic','openai-responses'].includes(endpoint.interfaceType) ? ['text', 'multimodal'] : endpoint.interfaceType === 'openai' ? ['text', 'multimodal', 'embedding', 'image', 'audio'] : Object.keys(MODEL_TYPES);
-      if (!task.includes(master.type)) errors.push({ rowId: row.id, field: 'libraryId', message: '当前接口格式不支持此模型任务' });
+      const supported = endpoint.modelProtocol && endpoint.modelProtocol !== 'custom'
+        ? channelProtocolSupportsTask(endpoint.modelProtocol, master.type)
+        : endpoint.interfaceType === 'custom' || channelProtocolSupportsTask(endpoint.interfaceType, master.type)
+          || (endpoint.interfaceType === 'openai' && ['embedding', 'image', 'audio'].includes(master.type));
+      if (!supported) errors.push({ rowId: row.id, field: 'libraryId', message: '当前接口格式不支持此模型任务' });
     }
   }
   return errors;

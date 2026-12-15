@@ -37,6 +37,10 @@ export function isTenantGlobalBrowseRoute(name) {
   return isTenantMarketplaceRoute(name) || name === 'modelRanking';
 }
 
+export function showTenantSidebar(name, identity) {
+  return Boolean(identity) && !['modelSquareList', 'modelRanking', 'tenantApprovals'].includes(name);
+}
+
 export function tenantXa27MediaHref(task, projectId) {
   if (!mediaTasks.has(task)) return null;
   const params = new URLSearchParams({ page: 'experience', task });
@@ -73,11 +77,7 @@ export function tenantXa27Location(search) {
   }
   if (page === 'project-models') params.set('tab', 'models');
   if (page === 'project-logs') params.set('tab', 'logs');
-  if (page === 'model-market' || page === 'model-detail' || page === 'model-ranking') {
-    params.delete('workspaceId');
-    params.delete('projectId');
-    params.set('scope', 'space');
-  } else if (project) {
+  if (project) {
     params.set('scope', 'project');
     params.set('workspaceId', project);
   } else if (path.startsWith('/console/') && path !== tenantRoutes.home) {

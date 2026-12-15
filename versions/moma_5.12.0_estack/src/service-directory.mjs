@@ -59,3 +59,13 @@ export function customerPriceRows(prices, at = Date.now()) {
   const labels = { million_input_tokens: ['输入 Token', '百万 Token'], million_output_tokens: ['输出 Token', '百万 Token'], million_tokens: ['总 Token', '百万 Token'], request: ['请求数', '次'], second: ['时长', '秒'], character: ['字符数', '字符'] };
   return prices.filter(row => Number.isSafeInteger(row.amount) && row.amount >= 0 && labels[row.unit] && Date.parse(row.effectiveAt) <= at && (!row.expiresAt || Date.parse(row.expiresAt) > at)).map(row => ({ name: labels[row.unit][0], unit: labels[row.unit][1], amount: row.amount / 1000000, currency: row.currency }));
 }
+
+// Order snapshots keep the original billing labels and units, unlike catalogue rates.
+export function orderPriceRows(snapshot, at) {
+  if (Array.isArray(snapshot)) return customerPriceRows(snapshot, at);
+  if (!Array.isArray(snapshot?.items) || !(Date.parse(snapshot.effectiveAt) <= at) ||
+      (snapshot.expiresAt && !(Date.parse(snapshot.expiresAt) > at))) return [];
+  return snapshot.items.filter(item => item?.name && item.unit && item.currency &&
+    Number.isSafeInteger(item.amount) && item.amount >= 0).map(({name, unit, currency, amount}) =>
+    ({ name, unit: unit.replace(/^元\//, ''), currency, amount: amount / 1_000_000 }));
+}

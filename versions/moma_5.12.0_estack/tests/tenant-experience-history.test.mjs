@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { transform } from 'esbuild';
+import * as sampleExperience from '../tenant-xa27/tenant-preview/sample-experience.mjs';
 import { appBase } from '../src/prototype-ui.mjs';
+import { isReadOnlyHistory } from '../tenant-xa27/tenant-preview/sample-events.mjs';
 
 const script = new URL('../tenant-xa27/tenant-preview/projectExperience.js', import.meta.url);
 const { code } = await transform(readFileSync(script, 'utf8'), { format: 'cjs' });
@@ -17,7 +19,7 @@ function setup() {
   };
   const scope = { value: 'project-a/account-a' };
   const workspace = () => ({
-    identity: { ...state.identity },
+    identity: { ...state.identity }, sampleExperience: state.sampleExperience,
     projects: [{ ...state.project }],
     requests: [...state.projectsByRequest].map(([requestId, projectId]) => ({ requestId, projectId }))
   });
@@ -26,11 +28,16 @@ function setup() {
   const calls = [];
   const changed = [];
   const dependencies = {
+    './sample-events.mjs': { isReadOnlyHistory },
+    './sample-experience.mjs': sampleExperience,
     '@workspace/workspaceNavigation': { activityScopeKey: scope },
     '../../src/prototype-ui.mjs': { appBase },
-    './market.js': { selectedProject: snapshot => snapshot?.projects[0] },
+    './market.js': {
+      selectedProject: snapshot => snapshot?.projects[0],
+      textModels: () => ({ Demo: { Text: [{inferenceId:'one'},{inferenceId:'two'}] } }),
+    },
     './live.js': {
-      tenantSnapshot: () => ({ workspace: workspace() }),
+      tenantSnapshot: () => ({ workspace: workspace(), catalogue: {} }),
       announceMarketChange: name => changed.push(name),
       marketRequest(path, body, options) {
         calls.push({ path, body });
@@ -117,7 +124,7 @@ test('stopping a generation aborts the actual scoped request before delivery', a
     onopen: () => assert.fail('Cannot open a stopped stream'),
     onmessage: () => assert.fail('Cannot deliver a stopped stream')
   };
-  const request = { prompt: '你好', sessionId: 'session-a' };
+  const request = { prompt: '你好', sessionId: 'session-a', systemPrompt:'请简短回答', maxTokens:128, temperature:0.4, topP:0.25 };
   const reply = stream('test/chat', request, callbacks);
   assert.equal(await pending.promise, controller.signal);
   controller.abort();
@@ -125,5 +132,48 @@ test('stopping a generation aborts the actual scoped request before delivery', a
   await stream('test/chat', request, callbacks);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].body.projectId, 'project-a');
+  for (const field of ['systemPrompt','maxTokens','temperature','topP']) {
+    assert.equal(calls[0].body.textTurn[field], request[field]);
+  }
   assert.equal(changed.length, 0);
+});
+
+test('an empty project allows transient comparisons and regeneration without market calls or saved history', async () => {
+  const { response, state, storage, calls, stream, changed } = setup();
+  state.sampleExperience = true;
+  const a = (await response('post', '', {sessionLabel:'新会话'})).result;
+  const b = (await response('post', '', {compareId:a.compareId})).result;
+  assert.equal(a.compareId,b.compareId);
+  assert.notEqual(a.sessionId,b.sessionId);
+  const answer = async (model,sessionId,params={}) => {
+    const updates = [];
+    await stream(model, {sessionId, prompt:'你好', maxTokens:2, ...params}, {
+      signal: new AbortController().signal,
+      onopen: res => assert.ok(res.ok),
+      onmessage: ev => updates.push(JSON.parse(ev.data))
+    });
+    assert.equal(updates.at(-1).finishReason,'STOP');
+    return updates.at(-1);
+  };
+  const [first,second] = await Promise.all([answer('one',a.sessionId,{maxTokens:60}),answer('two',b.sessionId,{maxTokens:60})]);
+  assert.notEqual(first.content,second.content);
+  const again = await answer('one',a.sessionId,{systemPrompt:'只回复：收到指令',messageId:first.messageId});
+  assert.equal(again.content,'收到');
+  assert.equal(again.messageId,first.messageId);
+  await response('delete','/delete-messages',{sessionId:a.sessionId});
+  await assert.rejects(answer('one','sample-session-1'), /仅供查看/);
+  await assert.rejects(response('post','',{compareId:'sample-session-1'}), /仅供查看/);
+  await assert.rejects(answer('unknown',b.sessionId), /重新选择/);
+  const controller = new AbortController();
+  let chunks = 0;
+  await stream('one', {sessionId:a.sessionId,prompt:'起草一封邮件'}, {
+    signal:controller.signal, onopen:() => {},
+    onmessage:() => { chunks++; controller.abort(); }
+  });
+  assert.equal(chunks,1);
+  state.sampleExperience = false;
+  await assert.rejects(answer('one',b.sessionId), /重新选择/);
+  assert.equal(storage.size,0);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(changed,[]);
 });

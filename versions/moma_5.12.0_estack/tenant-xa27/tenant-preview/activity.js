@@ -19,11 +19,11 @@ const date = value => /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T0
 
 function records(workspace) {
   if (!workspace) return []
-  const modelById = new Map((workspace.models || []).map(row => [row.id, row]))
-  const keyById = new Map((workspace.logKeys || []).map(row => [row.id, row]))
+  const modelById = new Map((workspace.sampleActivity ? workspace.report.models : workspace.models || []).map(row => [row.id, row]))
+  const keyById = new Map((workspace.sampleActivity ? workspace.report.keys : workspace.logKeys || []).map(row => [row.id, row]))
   const projectIds = isEnterprise.value ? new Set(activityProjects.value.map(row=>row.id)) : null
   const report = new Map((workspace.report?.records || []).map(row => [row.requestId, row]))
-  const serviceById = new Map((workspace.services || []).map(row => [row.id, row]))
+  const serviceById = new Map((workspace.activityServices || workspace.services || []).map(row => [row.id, row]))
   return (workspace.requests || []).filter(row => !projectIds || projectIds.has(row.projectId)).map(row => {
     const model = modelById.get(row.modelId)
     const service = serviceById.get(row.serviceId)
@@ -125,7 +125,7 @@ async function planKeyUsage(kind, keyId, params) {
   const requestIds = new Set((state.requests || []).filter(row => row.keyId === keyId &&
     row.projectId === projectId && row.subscriptionId === key.subscriptionId && row.billingType === scope.billing)
     .map(row => row.requestId || row.id))
-  const models = new Map((state.models || []).map(row => [row.id, row]))
+  const models = new Map((state.sampleActivity ? state.report.models : state.models || []).map(row => [row.id, row]))
   const now = Date.now()
   const today = beijingDate(now)
   let from = date(params.startDate || today)
@@ -173,6 +173,12 @@ function page(rows, params) {
   return rows.slice(start,start+size)
 }
 
+function requestSuccessRate(rows) {
+  if (!rows?.length || rows.some(row => row.successes == null || row.calls == null)) return null
+  const calls = rows.reduce((total, row) => total + row.calls, 0)
+  return calls > 0 ? rows.reduce((total, row) => total + row.successes, 0) * 100 / calls : null
+}
+
 async function publicRankings(path, params) {
   const { rows } = await marketRequest('ranking')
   const now = Date.now()
@@ -197,12 +203,19 @@ async function publicRankings(path, params) {
     return { weekDayTrend: trendRows, monthDayTrend: trendRows, hourlyTrend: [] }
   }
   if (path.includes('/prices/')) return []
+  // The public feed is daily. Only the hourly sample contains intraday observations.
+  const hourly = sample && period === 'today'
+  const dates = hourly ? [...new Set(scope.map(row => row.hour))] : dashboardDays(days, now)
+  const firstDay = scope.reduce((first, row) => row.day < first ? row.day : first, beijingDate(now))
+  const trendDates = !sample && period === 'month' ? dates.filter(date => date >= firstDay) : dates
   const values = [...groups(scope,row=>row.id).values()].map(items=>{
     const sum = field => items.reduce((total,row)=>total + Number(row[field] || 0),0)
     const calls=sum('calls')
+    const buckets = groups(items, row => hourly ? row.hour : row.day)
     return { modelName: items[0].name, providerName: items[0].maker, totalTokens: sum('tokens'),
       ...(sample && {sampleLogo:items[0].sampleLogo}),
-      performanceLatency: calls ? sum('duration')/calls : null, successRate: calls ? sum('successes')*100/calls : null }
+      performanceLatency: calls ? sum('duration')/calls : null, successRate: requestSuccessRate(items),
+      successTrend: { dates: trendDates, data: trendDates.map(date => requestSuccessRate(buckets.get(date))) } }
   })
   if (path.includes('/performance/')) return values.sort((a,b)=>a.performanceLatency-b.performanceLatency)
   if (path.includes('/stability/')) return values.sort((a,b)=>b.successRate-a.successRate)
@@ -214,7 +227,7 @@ export async function activity(path, params) {
   const planUsage = /\/token-plan\/usage\/(daily-trend|minute-trend|model-usage)\/([^/]+)$/.exec(path)
   if (planUsage) return planKeyUsage(planUsage[1], decodeURIComponent(planUsage[2]), params)
   if (path.includes('/model-rankings/')) return publicRankings(path,params)
-  if (path.includes('/finance/balance/')) return {result:{accountBalance:null,balanceUnit:'CNY'}}
+  if (path.includes('/finance/balance/')) return {result:{accountBalance:tenantSnapshot().workspace?.accountBalance ?? null,balanceUnit:'CNY'}}
   if (!/\/(?:inference-usages|api-call-records|smart-routing-usages|finance\/bill)\//.test(path) && !path.endsWith('/usage-trend')) return
   const leaf=path.split('/').pop()
   const state=await currentWorkspace()
@@ -222,7 +235,7 @@ export async function activity(path, params) {
   const rows=selectedRows(source,params)
   if (leaf==='ramUsers') return []
   if (leaf==='apiKeys') {
-    const list=(state.logKeys || []).filter(row=>row.name?.includes(params.name || ''))
+    const list=(state.sampleActivity ? state.report.keys : state.logKeys || []).filter(row=>row.name?.includes(params.name || ''))
       .map(row=>({id:row.id,name:row.name,apiKey:row.id}))
     return {list,total:list.length}
   }

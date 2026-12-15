@@ -27,6 +27,9 @@
       <TenantNavItem :label="$t('menu.welcome')" icon="menu-icon-welcome"
         :collapsed="collapsed" :active="isActive('overview')" @select="go('overview')" />
 
+      <TenantNavItem :label="$t('explore.modelSquare.title')" icon="menu-icon-model-square"
+        :collapsed="collapsed" :active="isActive('square')" @select="go('square')" />
+
       <div class="tenant-nav__section">{{ $t('menu.modelExperience') }}</div>
       <TenantNavItem :label="$t('menu.modelExperience')" icon="menu-icon-text-model"
         :collapsed="collapsed" :active="isActive('call')" @select="go('call')" />
@@ -43,12 +46,14 @@
       <TenantNavItem :label="$t('menu.callLog')" icon="menu-icon-call-log"
         :collapsed="collapsed" :active="isActive('logs')" @select="go('logs')" />
       <div class="tenant-nav__section">{{ $t('menu.tools') }}</div>
-      <TenantNavItem :label="$t('menu.smartRoute')" icon="menu-icon-smart-route"
-        :collapsed="collapsed" :active="isActive('route')" @select="go('route')" />
+      <TenantNavItem :label="$t('xaSidebar.ranking')" icon="menu-icon-rank"
+        :collapsed="collapsed" :active="isActive('ranking')" @select="go('ranking')" />
       <TenantNavItem :label="$t('xaSidebar.calculator')" icon="menu-icon-voice-model"
         :collapsed="collapsed" :active="isActive('calculator')" @select="go('calculator')" />
       <TenantNavItem :label="$t('menu.toolAccess')" icon="menu-icon-tool-access"
         :collapsed="collapsed" :active="isActive('tools')" @select="go('tools')" />
+      <TenantNavItem :label="$t('menu.smartRoute')" icon="menu-icon-smart-route"
+        :collapsed="collapsed" :active="isActive('route')" @select="go('route')" />
     </div>
   </nav>
 </template>
@@ -76,6 +81,8 @@ const canEnter = computed(() => canEnterConsole.value)
 
 function isActive(key) {
   const view = route.params.view
+  if (key === 'square') return ['modelSquareList', 'modelDetail', 'modelSquareDetails'].includes(route.name)
+  if (key === 'ranking') return route.name === 'modelRanking'
   if (key === 'overview') return route.name === 'welcome' ||
     (!personal.value && route.name === 'workspace' && view === 'overview')
   if (key === 'call') return route.name === 'experienceCenter'
@@ -90,6 +97,10 @@ function isActive(key) {
 }
 
 function go(view) {
+  if (view === 'square' || view === 'ranking') return router.push({
+    name: view === 'square' ? 'modelSquareList' : 'modelRanking',
+    query: personal.value ? {} : { scope: 'project', workspaceId: currentWorkspace.value?.id }
+  })
   if (view === 'overview') return router.push(personal.value ? { name: 'welcome' } : workspaceLocation('overview'))
   if (view === 'call') return router.push(personal.value
     ? { name: 'experienceCenter' }

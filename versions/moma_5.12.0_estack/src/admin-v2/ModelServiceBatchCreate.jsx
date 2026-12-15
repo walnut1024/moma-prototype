@@ -6,7 +6,7 @@ import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
 import { useChannelText } from './channel-language';
-import { MODEL_SERVICE_PROTOCOLS, compatibleServiceProtocols, modelServiceProtocolIssue } from './model-service-protocols.js';
+import { MODEL_SERVICE_PROTOCOLS, compatibleServiceProtocols, modelServiceProtocolIssue, serviceEndpointOption } from './model-service-protocols.js';
 import { MAX_BATCH_MODEL_SERVICES, MODEL_SERVICE_TYPES, SERVICE_DESCRIPTION_LIMIT, modelServiceType, serviceFormIssue } from './model-services-new';
 import { supplierDirectory } from './moma-provider';
 import { channelFingerprint } from './provider-channels';
@@ -16,9 +16,8 @@ import { Button, Checkbox, Input, Select, Space, TextArea, Tooltip, Typography }
 import './model-service-batch-create.css';
 
 const { Text } = Typography;
-const tableScroll = { x: 'max(100%, 760px)', y: 'min(500px, 50dvh)' };
+const tableScroll = { x: 'max(100%, 760px)', y: 'min(320px, 40dvh)' };
 const reviewScroll = { ...tableScroll, x: 'max(100%, 1110px)' };
-const selectorWidth = { width: 'min(100%, 420px)' };
 
 function batchConnections(state, sources) {
   const byId = new Map(sources.map(source => [source.id, source]));
@@ -207,7 +206,7 @@ export default function ModelServiceBatchCreate({
       <Text aria-live="polite">{created || !selected.length ? '' : t(
         '可创建 {ready} 个 · 待处理 {issues} 个', '{ready} ready · {issues} to review',
       ).replace('{ready}', selected.length - issues.size).replace('{issues}', issues.size)}</Text>
-      <Space>
+      <Space className="batch-service-footer-actions" wrap>
         {created ? <Button theme="solid" onClick={() => onView(created)}>{t('查看本批服务', 'View Created Services')}</Button> : <>
           <Button disabled={saving} onClick={onCancel}>{t('取消')}</Button>
           <Button theme="solid" form={formId} htmlType="submit" loading={saving} disabled={locked || !protocol || !selected.length}>
@@ -218,26 +217,26 @@ export default function ModelServiceBatchCreate({
       </Space>
     </div>}>
     <form id={formId} className="batch-service-form" noValidate onSubmit={submit}>
-      <Field label={protocolLabel} required>
-        <Select filter aria-label={protocolLabel} aria-required="true" value={protocol || undefined}
-          optionList={MODEL_SERVICE_PROTOCOLS.map(({ id, label }) => ({ value: id, label: t(label) }))}
-          placeholder={t('请选择本批共用的对外协议', 'Select a public protocol for this batch')}
-          style={selectorWidth} disabled={locked || Boolean(created)} onChange={changeProtocol}/>
-        {removedCount > 0 && <Text type="secondary" size="small" role="status">{t(
-          '有 {count} 个上游模型不支持当前协议，已移出。', '{count} selected upstream models were removed because they do not support this protocol.'
-        ).replace('{count}', removedCount)}</Text>}
-      </Field>
-      <section aria-labelledby={formId + '-connection'}>
-        <h3 id={formId + '-connection'}>{t('选择模型连接', 'Choose a Model Connection')}</h3>
-        <Select filter aria-label={t('选择模型连接', 'Choose a Model Connection')} value={connection?.value}
-          optionList={matchingConnections.map(({ value, label, format }) => ({ value, label: label + ' - ' + t(format) }))}
-          placeholder={!protocol ? t('请先选择对外协议', 'Select a public API protocol first')
-            : !matchingConnections.length ? t('暂无支持该协议的模型连接', 'No model connections support this protocol')
-              : t('请选择一个模型连接', 'Select a Model Connection')}
-          emptyContent={t('没有匹配的连接')} style={selectorWidth}
-          disabled={locked || Boolean(created) || !matchingConnections.length}
-          onChange={value => { setConnectionKey(value); setQuery(''); setError(''); }}/>
-      </section>
+      <div className="batch-service-fields">
+        <Field label={protocolLabel} required>
+          <Select filter aria-label={protocolLabel} value={protocol || undefined}
+            optionList={MODEL_SERVICE_PROTOCOLS.map(option => ({ value: option.id, label: serviceEndpointOption(option, 'batchCreate', t) }))}
+            placeholder={t('请选择本批共用的对外协议', 'Select a public protocol for this batch')}
+            disabled={locked || Boolean(created)} onChange={changeProtocol}/>
+          {removedCount > 0 && <Text type="secondary" size="small" role="status">{t(
+            '有 {count} 个上游模型不支持当前协议，已移出。', '{count} selected upstream models were removed because they do not support this protocol.'
+          ).replace('{count}', removedCount)}</Text>}
+        </Field>
+        <Field label={t('选择模型连接', 'Choose a Model Connection')} required>
+          <Select filter value={connection?.value}
+            optionList={matchingConnections.map(({ value, label, format }) => ({ value, label: label + ' - ' + t(format) }))}
+            placeholder={!protocol ? t('请先选择对外协议', 'Select a public API protocol first')
+              : !matchingConnections.length ? t('暂无支持该协议的模型连接', 'No model connections support this protocol')
+                : t('请选择一个模型连接', 'Select a Model Connection')}
+            emptyContent={t('没有匹配的连接')} disabled={locked || Boolean(created) || !matchingConnections.length}
+            onChange={value => { setConnectionKey(value); setQuery(''); setError(''); }}/>
+        </Field>
+      </div>
       {created ? <section aria-labelledby={formId + '-result'}>
         <h3 id={formId + '-result'}>{t('已创建 {count} 个模型服务', 'Created {count} Model Services').replace('{count}', created.length)}</h3>
         <Table aria-labelledby={formId + '-result'} rowKey="id" dataSource={created} pagination={false} scroll={tableScroll} columns={[
@@ -251,7 +250,7 @@ export default function ModelServiceBatchCreate({
           <div className="batch-service-toolbar">
             <h3 id={formId + '-sources'}>{t('选择上游模型')}</h3>
             {connection && <Space wrap>
-              <Input className="batch-service-search" showClear disabled={locked} value={query} onChange={setQuery}
+              <Input className="batch-service-search" icon="search" showClear disabled={locked} value={query} onChange={setQuery}
                 aria-label={t('搜索上游模型 ID、模型展示名称')} placeholder={t('搜索上游模型 ID、模型展示名称')}
                 onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}/>
               <Text type="secondary" aria-live="polite">{t('已选 {count} 个', '{count} selected').replace('{count}', selected.length)}</Text>

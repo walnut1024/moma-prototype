@@ -7,13 +7,23 @@ export const CHANNEL_INTERFACES = [
   { id: 'anthropic', label: 'Anthropic Messages API', protocol: 'Anthropic' },
 ];
 
-const listedTasks = { 'openai-embeddings': 'embedding', 'ark-video': 'video', 'dashscope-video': 'video', 'minimax-video': 'video' };
+const listedTasks = { 'openai-embeddings': 'embedding', rerank: 'rerank', 'ark-video': 'video', 'dashscope-video': 'video', 'minimax-video': 'video' };
 const modelTypes = ['text', 'multimodal', 'embedding', 'rerank', 'image', 'video', 'audio'];
 const completePaths = {
-  openai: ['/chat/completions', '/embeddings', '/responses', '/images/generations', '/audio/transcriptions', '/audio/speech'],
+  openai: ['/chat/completions', '/embeddings', '/rerank', '/responses', '/images/generations', '/audio/transcriptions', '/audio/speech'],
   'openai-responses': ['/responses', '/chat/completions'],
   anthropic: ['/messages'],
 };
+
+export function channelProtocolSupportsTask(protocolId, modelType) {
+  if (Object.hasOwn(listedTasks, protocolId)) return listedTasks[protocolId] === modelType;
+  return CHANNEL_INTERFACES.some(row => row.id === protocolId) && ['text', 'multimodal'].includes(modelType);
+}
+
+export function retrievalTask(protocolId) {
+  const task = listedTasks[protocolId];
+  return task === 'embedding' || task === 'rerank' ? task : null;
+}
 
 function checkedUrl(value, allowHttp) {
   // eslint-disable-next-line no-control-regex -- URL parsing discards controls before validation.
@@ -62,7 +72,7 @@ export function connectionRequestUrl(baseUrl, endpointPath) {
 
 export function modelListRequestUrl(endpoint) {
   const adapter = endpoint.customAdapter?.models;
-  if (endpoint.interfaceType === 'custom' && !adapter) return null;
+  if (endpoint.interfaceType === 'custom' && !adapter && !retrievalTask(endpoint.modelProtocol)) return null;
   const base = new URL(endpoint.baseUrl);
   return adapter ? new URL(adapter.path, base).href : connectionRequestUrl(base.href, '/models');
 }
@@ -115,17 +125,14 @@ export function prepareChannelInterface({ interfaceType, baseUrl, taskUrls = {},
 export function modelTaskUrl(endpoint, modelType, { probe, upstreamModelId } = {}) {
   if (!endpoint || !modelTypes.includes(modelType)) throw new Error('请选择已支持的模型任务');
   const { interfaceType, baseUrl, taskUrls, endpointPath } = prepareChannelInterface({ ...endpoint, allowHttp: endpoint.allowHttp === true });
+  if (endpoint.modelProtocol && endpoint.modelProtocol !== 'custom' && !channelProtocolSupportsTask(endpoint.modelProtocol, modelType)) {
+    throw Error('当前接口格式不适用于此模型任务');
+  }
   if (interfaceType === 'custom') {
-    if (endpointPath && Object.hasOwn(listedTasks, endpoint.modelProtocol) && listedTasks[endpoint.modelProtocol] !== modelType) {
-      throw Error('当前接口格式不适用于此模型任务');
-    }
     const route = customForwarding(endpoint.customAdapter, endpoint, modelType, upstreamModelId);
     if (route) return route.url;
     if (upstreamModelId && endpoint.customAdapter?.routes.some(row => row.task === modelType)) throw Error('没有匹配当前模型的自定义转发规则');
     return endpointPath ? connectionRequestUrl(baseUrl, endpointPath) : taskUrls[modelType] || baseUrl;
-  }
-  if (endpoint.modelProtocol && endpointPath && !['text', 'multimodal'].includes(modelType)) {
-    throw Error('当前接口格式不适用于此模型任务');
   }
   const task = ['anthropic', 'openai-responses'].includes(interfaceType)
     ? ['text', 'multimodal'].includes(modelType) ? interfaceType === 'anthropic' ? 'messages' : 'responses' : null

@@ -1,4 +1,5 @@
 import { channelProtocolPaths, prepareListedChannelInterface } from './channel-connection-directory.js';
+import { channelProtocolSupportsTask } from './channel-interface.js';
 import { connectionActive } from './connection-state.js';
 import { deployableModels, deploymentCanServe, deploymentInstances } from './deployments.js';
 import { modelMaterial } from './model-library.js';
@@ -6,7 +7,7 @@ import { modelMaterial } from './model-library.js';
 export const BUILTIN_INFERENCE_PROVIDER_ID = 'provider-builtin-inference';
 export const BUILTIN_INFERENCE_PROVIDER_NAME = '内置模型推理';
 
-const interfaceForModel = { text: 'openai', multimodal: 'openai', embedding: 'openai-embeddings' };
+const interfaceForModel = { text: 'openai', multimodal: 'openai', embedding: 'openai-embeddings', rerank: 'rerank' };
 
 export function inferenceProviderAvailable(provider) {
   return !provider || provider.status === '已启用' && !provider.deletedAt && !provider.profileRemovedAt && provider.sourceType === 'selfHosted';
@@ -22,8 +23,9 @@ export function inferenceConnectionTargets(state) {
     const model = models.find(row => row.id === deployment.modelId);
     const material = model && modelMaterial(state, model.id);
     if (!endpoint || !material || !model.modelId || /\s|\p{Cc}/u.test(model.modelId)) return [];
-    const interfaceType = endpoint.modelProtocol || endpoint.interfaceType ||
-      (endpoint.protocol === 'OpenAI' && interfaceForModel[model.type]);
+    const openAI = endpoint.interfaceType === 'openai' || !endpoint.interfaceType && endpoint.protocol === 'OpenAI';
+    const interfaceType = endpoint.modelProtocol || (openAI ? interfaceForModel[model.type] : endpoint.interfaceType);
+    if (!channelProtocolSupportsTask(interfaceType, model.type)) return [];
     const endpointPath = endpoint.endpointPath || channelProtocolPaths({ interfaceType })[0];
     if (!endpointPath) return [];
     let config;

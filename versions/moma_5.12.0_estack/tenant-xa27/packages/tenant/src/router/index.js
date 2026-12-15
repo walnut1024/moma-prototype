@@ -250,13 +250,8 @@ router.beforeEach((to, from, next) => {
   if (router.hasRoute('workspace') && to.redirectedFrom?.path === '/' && to.name !== 'welcome') {
     return next({ name: 'welcome' })
   }
-  if (import.meta.env.VITE_MOMA_XA27 && isTenantGlobalBrowseRoute(to.name)) {
-    const { scope, workspaceId, projectId, project, ...query } = to.query
-    if (scope !== 'space' || workspaceId !== undefined || projectId !== undefined || project !== undefined) {
-      return next({ path: to.path, query: { ...query, scope: 'space' }, hash: to.hash })
-    }
-    return next()
-  }
+  // The workspace guard validates and carries the active project through the catalogue.
+  if (import.meta.env.VITE_MOMA_XA27 && isTenantGlobalBrowseRoute(to.name)) return next()
   if (to.query.projectId) {
     next()
     return

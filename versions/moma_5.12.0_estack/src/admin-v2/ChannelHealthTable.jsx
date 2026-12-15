@@ -2,6 +2,7 @@ import TableFieldHelp from '../components/TableFieldHelp';
 import { useChannelText } from './channel-language';
 import { Popover, Button, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Chart } from '../components/AnalyticsCharts';
+import { lineSeries } from '../line-series.mjs';
 import { DEFAULT_PAGE_SIZE } from '../components/FilterControls';
 import Table from './AdminTable';
 import AdminStatus from './AdminStatus';
@@ -46,8 +47,7 @@ function MetricSparkline({ labels, values, label, format }) {
       grid: { top: 3, bottom: 3, left: 3, right: 3 }, tooltip: { trigger: 'axis', appendToBody: true, valueFormatter: format },
       xAxis: { type: 'category', show: false, data: labels.slice(first, end), boundaryGap: trendValues.length < 2 },
       yAxis: { type: 'value', show: false, scale: true },
-      series: [{ type: 'line', name: label, data: trendValues, smooth: true, smoothMonotone: 'x',
-        showSymbol: false, symbol: 'none', lineStyle: { width: 1.5 } }] }}/>;
+      series: [{ ...lineSeries, name: label, data: trendValues, lineStyle: { width: 1.5 } }] }}/>;
 }
 
 function MetricTrend({ row, field, label, format, labels, summaries, onTrend }) {

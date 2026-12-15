@@ -54,7 +54,7 @@ const onSelect = (item) => {
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  margin-top: 40px;
+  margin-top: 20px;
 
   .prompt-item {
     display: flex;

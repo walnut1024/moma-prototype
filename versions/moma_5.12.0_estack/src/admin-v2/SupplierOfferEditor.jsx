@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Button, Input, Select } from './xa24/HaloUI.jsx';
 import { AdminModal } from './AdminOverlay';
 import { Field, Notice } from './ServiceUI';
-import { protocolLabels, validateOffer } from './supplier-offer-fields';
+import { supplierProtocolOptions, validateOffer } from './supplier-offer-fields';
+import { modelApiExample } from './provider-channels';
 import { modelTypeLabel } from '../model-types.mjs';
 import { PROTOCOL_ENDPOINT_LABEL, protocolAndEndpoint, workbenchProtocolLabel } from './workbench-protocol';
-const blank = () => ({ upstream:'', protocol:protocolLabels[0], url:'' });
 
 export function SupplierOfferEditor({ offer, provider, ops, close }) {
+  const protocols = supplierProtocolOptions(offer.type);
+  const options = protocols.map(({ label }) => ({ value: label, label: workbenchProtocolLabel(label) }));
+  const blank = () => ({ upstream: '', protocol: protocols[0].label, url: '' });
   const [draft, setDraft] = useState(() => ({ ...offer, bindings:offer.bindings.length ? offer.bindings : [blank()] }));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,8 +28,10 @@ export function SupplierOfferEditor({ offer, provider, ops, close }) {
     <Field label="模型编码">{draft.code}</Field><Field label="模型类型">{modelTypeLabel(draft.type)}</Field>
     {draft.bindings.map((row,i) => <div key={i}>
       <Field label="上游模型 ID"><Input value={row.upstream} onChange={upstream => change(i,{ upstream })}/></Field>
-      <Field label="模型接口格式"><Select value={row.protocol} optionList={protocolLabels.map(value => ({ value,label:workbenchProtocolLabel(value) }))} onChange={protocol => change(i,{ protocol })}/></Field>
-      <Field label="完整请求地址"><Input value={row.url} onChange={url => change(i,{ url })}/></Field>
+      <Field label="模型接口格式"><Select value={row.protocol} optionList={options}
+        onChange={protocol => change(i,{ protocol })}/></Field>
+      <Field label="完整请求地址"><Input value={row.url} placeholder={protocols.length === 1 ? modelApiExample(offer.type) : undefined}
+        onChange={url => change(i,{ url })}/></Field>
       <Field label={PROTOCOL_ENDPOINT_LABEL}>{protocolAndEndpoint(row.protocol,row.url)}</Field>
       <Button disabled={draft.bindings.length === 1} onClick={() => bindings(draft.bindings.filter((_,j) => j !== i))}>移除此地址</Button>
     </div>)}

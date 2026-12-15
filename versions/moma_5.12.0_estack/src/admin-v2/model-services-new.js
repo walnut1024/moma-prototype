@@ -95,12 +95,18 @@ export function readNewServices(storage) {
   return rows;
 }
 
-export function serviceFormIssue(values, rows, id) {
-  if (!values.name.trim()) return '请填写模型服务名称';
-  if (!values.callId) return `请填写${MODEL_ID_LABEL}`;
-  if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(values.callId)) return `${MODEL_ID_LABEL} 需以字母或数字开头，最多 128 个字符，可使用 . _ : / -`;
-  if (rows.some(row => row.id !== id && row.callId === values.callId)) return `${MODEL_ID_LABEL} 已存在`;
+export function serviceFormIssues(values, rows, id) {
+  const issues = {};
+  if (!values.name.trim()) issues.name = '请填写模型服务名称';
+  if (!values.callId) issues.callId = `请填写${MODEL_ID_LABEL}`;
+  else if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(values.callId)) {
+    issues.callId = `${MODEL_ID_LABEL} 需以字母或数字开头，最多 128 个字符，可使用 . _ : / -`;
+  } else if (rows.some(row => row.id !== id && row.callId === values.callId)) issues.callId = `${MODEL_ID_LABEL} 已存在`;
   if (values.description?.length > SERVICE_DESCRIPTION_LIMIT
-    && !rows.some(row => row.id === id && row.description === values.description)) return '描述不能超过 300 字';
-  return '';
+    && !rows.some(row => row.id === id && row.description === values.description)) issues.description = '描述不能超过 300 字';
+  return issues;
+}
+
+export function serviceFormIssue(values, rows, id) {
+  return Object.values(serviceFormIssues(values, rows, id))[0] ?? '';
 }

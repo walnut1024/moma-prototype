@@ -3,9 +3,9 @@
     <div class="experience-key__head">
       <div class="experience-key__intro">
         <h2 class="experience-key__title">{{ $t('apiKeyManage.experienceTitle') }}</h2>
-        <p class="experience-key__desc">{{ $t('apiKeyManage.experienceDescription') }}</p>
+        <p v-if="!readOnly" class="experience-key__desc">{{ $t('apiKeyManage.experienceDescription') }}</p>
       </div>
-      <div class="experience-key__head-actions">
+      <div v-if="!readOnly" class="experience-key__head-actions">
         <e-button
           v-if="!apiKey"
           type="primary"
@@ -73,7 +73,7 @@
           <dd>{{ apiKey.createdTime || '--' }}</dd>
         </div>
       </dl>
-      <div class="experience-key__ops">
+      <div v-if="!readOnly" class="experience-key__ops">
         <e-button
           v-if="active"
           type="text"
@@ -92,6 +92,7 @@
     </p>
 
     <e-modal
+      v-if="!readOnly"
       v-model="revealVisible"
       :title="$t('apiKeyManage.experienceRevealTitle')"
       width="560"
@@ -121,6 +122,7 @@
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
+  readOnly: Boolean,
   apiKey: {
     type: Object,
     default: null
@@ -140,7 +142,7 @@ const emit = defineEmits(['create', 'regenerate', 'copy', 'copy-id', 'disable', 
 const active = computed(() => props.apiKey?.status !== 'disabled')
 
 // 页面与详情常驻掩码占位，不拼接待还原的 API Key 字符。
-const maskedKey = computed(() => (props.apiKey ? 'sk-exp-••••••••••••' : '--'))
+const maskedKey = computed(() => props.readOnly ? props.apiKey?.secretPreview : 'sk-exp-••••••••••••')
 
 const revealVisible = ref(false)
 

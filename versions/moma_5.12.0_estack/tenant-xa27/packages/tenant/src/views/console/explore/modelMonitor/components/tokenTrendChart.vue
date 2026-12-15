@@ -45,6 +45,7 @@
 <script setup>
 import { computed } from 'vue'
 import Echarts from '@/views/console/components/Echarts.vue'
+import { lineSeries } from '@prototype/line-series.mjs'
 import ChartTitleIcon from '@/views/console/components/ChartTitleIcon.vue'
 import { t } from '@/i18n/translate'
 import noChartImg from '@/assets/img/noChart.png'
@@ -164,11 +165,7 @@ const chartOptions = computed(() => ({
   },
   series: props.seriesList.map((item) => ({
     name: item.name,
-    type: 'line',
-    smooth: 0.2,
-    smoothMonotone: 'x',
-    // 仅单个数据点时画不出线段，需显示圆点兜底；多点时隐藏圆点保持趋势图干净
-    showSymbol: (item.data || []).length <= 1,
+    ...lineSeries,
     data: (item.data || []).map((value) => Number(((Number(value) || 0) / props.unitScale).toFixed(2)))
   }))
 }))

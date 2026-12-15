@@ -45,9 +45,6 @@
   color: var(--xa24-text);
 }
 .app-shell.xa24-admin > .xa24-topbar {
-  border-block-end: 1px solid var(--xa24-divider);
-  background: var(--xa24-surface);
-  color: var(--xa24-title);
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;

@@ -239,7 +239,6 @@
                   :tooltip-unit="chart.tooltipUnit"
                   :chart-id="chart.chartId"
                   :show-tooltip-time="chart.showTooltipTime"
-                  :show-symbol="chart.showSymbol"
                 />
               </div>
             </div>
@@ -308,7 +307,6 @@
                   :tooltip-unit="chart.tooltipUnit"
                   :chart-id="chart.chartId"
                   :show-tooltip-time="chart.showTooltipTime"
-                  :show-symbol="chart.showSymbol"
                 />
               </div>
             </div>
@@ -1028,8 +1026,7 @@ const rawPerformanceChartList = computed(() => [
     color: firstTokensColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.ms'),
     showTooltipTime: true,
-    chartId: 'firstTokenChart',
-    showSymbol: true
+    chartId: 'firstTokenChart'
   },
   {
     title: t('smartRoute.statistics.chartTitles.avgResponseTime'),
@@ -1047,8 +1044,7 @@ const rawPerformanceChartList = computed(() => [
     color: avgResTokensColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.ms'),
     showTooltipTime: true,
-    chartId: 'avgResChart',
-    showSymbol: true
+    chartId: 'avgResChart'
   },
   {
     title: t('smartRoute.statistics.chartTitles.otps'),
@@ -1065,8 +1061,7 @@ const rawPerformanceChartList = computed(() => [
     color: otpsColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.tokensPerSec'),
     showTooltipTime: true,
-    chartId: 'otpsChart',
-    showSymbol: true
+    chartId: 'otpsChart'
   },
   {
     title: t('smartRoute.statistics.chartTitles.rpm'),
@@ -1083,8 +1078,7 @@ const rawPerformanceChartList = computed(() => [
     color: rpmColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.timesPerMin'),
     showTooltipTime: true,
-    chartId: 'rpmChart',
-    showSymbol: true
+    chartId: 'rpmChart'
   },
   {
     title: t('smartRoute.statistics.chartTitles.tpm'),
@@ -1101,8 +1095,7 @@ const rawPerformanceChartList = computed(() => [
     color: tpmColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.tokensPerMin'),
     showTooltipTime: true,
-    chartId: 'tpmChart',
-    showSymbol: true
+    chartId: 'tpmChart'
   }
 ])
 
@@ -1122,8 +1115,7 @@ const rawErrorChartList = computed(() => [
     color: errorColor,
     tooltipUnit: t('smartRoute.statistics.tooltipUnits.percent'),
     showTooltipTime: true,
-    chartId: 'errorChart',
-    showSymbol: true
+    chartId: 'errorChart'
   }
 ])
 const modelChartList = computed(() => {

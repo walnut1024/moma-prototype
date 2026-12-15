@@ -185,6 +185,7 @@ import store from '@/store'
 import { useAppConfig } from '@/utils/appConfig'
 import { pageUrl, getDomainTypeLabel } from '@moma/shared'
 import Echart from '@/views/console/components/Echarts'
+import { lineSeries } from '@prototype/line-series.mjs'
 import ModelCard from '@/views/console/explore/modelSquare/components/modelCard.vue'
 import MarketingInstructionModal from '@/views/console/explore/newExperienceCenter/components/marketingInstruction.vue'
 import ForbiddenReasonModal from '@/views/console/explore/newExperienceCenter/components/ForbiddenModal.vue'
@@ -289,10 +290,7 @@ const usageOptions = computed(() => ({
   series: [
     {
       name: t('welcome.textTokenCost7Days'),
-      type: 'line',
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: 6,
+      ...lineSeries,
       data: usageYaxis.value,
       lineStyle: { width: 2, color: '#1a6aff' },
       itemStyle: { color: '#1a6aff' },

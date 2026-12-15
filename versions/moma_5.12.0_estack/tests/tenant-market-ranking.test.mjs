@@ -59,6 +59,11 @@ test('empty public usage has coherent sample trends and ranked totals for each B
     assert(ranking.list.length >= 8);
     assert(ranking.list.every(row => row.sampleLogo && row.successRate > 0 && row.successRate <= 100));
     for (const model of ranking.list) {
+      const { dates, data } = model.successTrend;
+      assert.deepEqual([...dates], Array.from(buckets, bucket => bucket.date));
+      assert.equal(data.length, dates.length);
+      assert(data.some(Number.isFinite));
+      assert(data.every(rate => rate === null || (rate >= 0 && rate <= 100)));
       const rankedTokens = buckets.flatMap(bucket => bucket.modelBreakdown).filter(row => row.modelName === model.modelName)
         .reduce((sum, row) => sum + row.totalTokens, 0);
       assert.equal(model.totalTokens, rankedTokens);
@@ -66,6 +71,26 @@ test('empty public usage has coherent sample trends and ranked totals for each B
     assert.deepEqual(ranking, await activity(rankingPath, { period }));
   }
   assert(totals.month > totals.week && totals.week > totals.today);
+});
+
+test('stability uses weighted totals, preserves failed calls and does not fill gaps or invent hourly observations', async () => {
+  const model = { id: 'a', name: 'A', maker: 'Provider', tokens: 0 };
+  const activity = setup(() => ({ rows: [
+    { ...model, day: '2026-12-06', calls: 1, successes: 1 },
+    { ...model, day: '2026-12-08', calls: 0, successes: 0 },
+    { ...model, day: '2026-12-09', calls: 99, successes: 0 },
+    { ...model, id: 'b', name: 'B', day: '2026-12-07', calls: 4, successes: 3 },
+  ] }));
+  const [a, b] = await activity(rankingPath, { period: 'week' });
+  assert.equal(a.successRate, 1);
+  assert.deepEqual([...a.successTrend.data], [null, null, null, 100, null, null, 0]);
+  assert.deepEqual([...b.successTrend.data], [null, null, null, null, 75, null, null]);
+  const [today] = await activity(rankingPath, { period: 'today' });
+  assert.deepEqual([...today.successTrend.dates], ['2026-12-09']);
+  assert.deepEqual([...today.successTrend.data], [0]);
+  const [month] = await activity(rankingPath, { period: 'month' });
+  assert.deepEqual([...month.successTrend.dates], ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']);
+  assert.deepEqual([...month.successTrend.data], [100, null, null, 0]);
 });
 
 test('existing public records and failed requests never substitute samples', async () => {

@@ -1,5 +1,5 @@
 import { CHANNEL_LIST_TYPES, channelListType } from './channel-connection-directory.js';
-import { modelTaskUrl } from './channel-interface.js';
+import { channelProtocolSupportsTask, modelTaskUrl } from './channel-interface.js';
 import { channelInterfaceIssue } from './provider-channels.js';
 import { providerMaterialModels } from './provider-materials.js';
 import { modelTypeLabel } from '../model-types.mjs';
@@ -15,7 +15,8 @@ function taskUrl(endpoint, model) {
 export function channelModelCandidates(state, channel) {
   const { provider, endpoint, models } = channel;
   const format = channelListType(channel);
-  if (!CHANNEL_LIST_TYPES.some(type => type.label === format)) return [];
+  const listed = CHANNEL_LIST_TYPES.find(type => type.label === format);
+  if (!listed) return [];
   const added = new Set(models.map(row => row.master?.id));
   const existingIds = new Set([
     ...models.map(row => row.association.upstreamModelId),
@@ -23,7 +24,7 @@ export function channelModelCandidates(state, channel) {
   ]);
   return providerMaterialModels(state, provider).flatMap(({ master: model, entry }) => {
     const offer = entry?.offerFields;
-    if (!offer?.bindings?.length) return [];
+    if (!offer?.bindings?.length || !channelProtocolSupportsTask(listed.id, model.type)) return [];
     const targetUrl = taskUrl(endpoint, model);
     if (!targetUrl) return [];
     const ids = new Set(offer.bindings.filter(({ protocol, url, upstream }) =>

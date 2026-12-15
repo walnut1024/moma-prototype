@@ -83,6 +83,79 @@ test('platform approval is optional, freezes the requested mutation, checks auth
   assert.deepEqual(changed,{revision:row.revision+1,market_visible:Number(!row.market_visible)});
 });
 
+test('model service endpoint edits show the before and after paths and keep routing approvals separate', async t => {
+  const { request, admin } = await setup(t);
+  const applicant = (await admin('admin-001')).cookie;
+  const approver = (await admin(reviewer)).cookie;
+  const endpoint = '/model-services-new';
+  const id = resourceId('model-service');
+  const save = (row, revision, approvalReason) => request(endpoint, applicant, {
+    action: 'save', id, row, revision, operationId: resourceId('operation'), approvalReason,
+  });
+  const stored = async () => (await request(endpoint, applicant)).data.rows.find(row => row.id === id);
+  const created = await save({ id, name: '端点审批模型', callId: 'approval-endpoint-model', type: 'text', listed: false,
+    channels: [], protocols: ['openai'] }, 0);
+  ok(created);
+  for (const ruleId of ['model-operations', 'platform-routing']) ok(await request('/approvals', applicant, rule(ruleId, [reviewer])));
+
+  const initial = created.data.row;
+  const queued = await save({ ...initial, protocols: ['openai', 'openai-responses'] }, initial.revision, '增加 Responses 端点');
+  assert.equal(queued.status, 202, JSON.stringify(queued.data));
+  const { approval } = queued.data;
+  assert.deepEqual(approval.nodes.map(node => node.ruleId), ['model-operations']);
+  assert.deepEqual(approval.before.接口端点, ['/chat/completions']);
+  assert.deepEqual(approval.after.接口端点, ['/chat/completions', '/responses']);
+  assert.deepEqual(await stored(), initial);
+  ok(await request('/approvals', approver, { action: 'approve', id: approval.id }));
+  const applied = await request('/approvals', applicant, { action: 'apply', id: approval.id });
+  ok(applied);
+  assert.equal(applied.data.approval.executionStatus, 'applied', JSON.stringify(applied.data));
+  const updated = await stored();
+  assert.deepEqual(updated.protocols, ['openai', 'openai-responses']);
+
+  const combined = await save({ ...updated, protocols: ['openai-responses'], routingCustom: true,
+    routingStrategy: 'latency-based-routing' }, updated.revision, '取消 Chat 端点并调整路由');
+  assert.equal(combined.status, 202, JSON.stringify(combined.data));
+  assert.deepEqual(combined.data.approval.nodes.map(node => node.ruleId).sort(), ['model-operations', 'platform-routing']);
+  assert.deepEqual(combined.data.approval.before.接口端点, ['/chat/completions', '/responses']);
+  assert.deepEqual(combined.data.approval.after.接口端点, ['/responses']);
+  assert.deepEqual(await stored(), updated);
+});
+
+test('service deletion approval identifies the sale and rejects price changes before execution', async t => {
+  const { request, admin } = await setup(t);
+  const applicant = (await admin('admin-001')).cookie;
+  const approver = (await admin(reviewer)).cookie;
+  const path = '/model-services-new';
+  const id = resourceId('model-service');
+  const row = { id, name:'归档审批验收', callId:'approval-archive', type:'text', listed:false, channels:[], protocols:['openai'] };
+  const created = await request(path, applicant, { action:'save', id, row, revision:0, operationId:resourceId('operation') });
+  ok(created);
+  const price = (revision, amount) => request('/model-service-sales', applicant, {
+    action:'price', serviceId:id, revision, operationId:resourceId('operation'),
+    items:['输入 Token','输出 Token'].map(name => ({ name, condition:'', unit:'百万 Token', currency:'CNY', amount })),
+  });
+  ok(await price(0, '1'));
+  ok(await request('/approvals', applicant, rule('model-operations', [reviewer])));
+  async function approveDeletion() {
+    const queued = await request(path, applicant, { action:'delete', id, revision:created.data.row.revision,
+      operationId:resourceId('operation'), approvalReason:'清理已停服的模型服务' });
+    assert.equal(queued.status, 202, JSON.stringify(queued.data));
+    const { approval } = queued.data;
+    assert.equal(approval.before.模型售卖, '未开售');
+    assert.equal(approval.after.模型售卖, '随服务归档');
+    ok(await request('/approvals', approver, { action:'approve', id:approval.id }));
+    return approval.id;
+  }
+  const execute = async id => (await request('/approvals', applicant, { action:'apply', id })).data.approval.executionStatus;
+  const first = await approveDeletion();
+  ok(await price(1, '2'));
+  assert.equal(await execute(first), 'conflict');
+  assert.equal((await request(path + '?inspect=' + id, applicant)).data.archiveSale.revision, 2);
+  assert.equal(await execute(await approveDeletion()), 'applied');
+  assert.equal((await request(path + '?inspect=' + id, applicant)).status, 404);
+});
+
 test('only assigned enterprise reviewers can approve, and project budget stays unchanged until apply', async t=>{
   const {request,user}=await setup(t);
   const applicant=(await user(tenant)).cookie;

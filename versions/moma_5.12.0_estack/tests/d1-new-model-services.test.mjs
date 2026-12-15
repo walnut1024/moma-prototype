@@ -79,6 +79,7 @@ test('new model services share D1, protect imported records, and inherit the per
   assert.deepEqual(edits.map(result => result.status).sort(), [200, 409]);
   const [saved] = (await request(endpoint, { cookie: chrome })).data.rows;
   assert.equal(saved.revision, 2);
+  assert.equal(Object.hasOwn(saved, 'protocols'), false);
   assert.deepEqual(saved.priorityGroups, [0, 2]);
   assert.ok(saved.channels.every(channel => channel.priority !== 2));
   assert.equal(saved.createdAt, model.createdAt);
@@ -154,9 +155,6 @@ test('new model services share D1, protect imported records, and inherit the per
   const update = { ...created.data.row, channels, priorityGroups: [0, 2] };
   assert.equal((await run(command('save', { ...update, channels: [channels[0], channels[0]] }, 1))).status, 400);
   assert.equal((await run(command('save', { ...update, channels: [{ ...channels[0], fingerprint: 'stale' }] }, 1))).status, 400);
-  const immutable = await run(command('save', { ...update, protocols: ['anthropic'] }, 1));
-  assert.equal(immutable.status, 400, JSON.stringify(immutable.data));
-  assert.match(immutable.data.error.message, /协议创建后不可修改/);
   const linked = await run(command('save', { ...update, protocols: undefined }, 1));
   assert.equal(linked.status, 200, JSON.stringify(linked.data));
   assert.deepEqual(linked.data.row.channels, channels);
@@ -208,6 +206,50 @@ test('new model services share D1, protect imported records, and inherit the per
     assert.equal(disabled.status, 400, JSON.stringify(disabled.data));
     assert.match(disabled.data.error.message, /每种服务协议/);
     assert.deepEqual((await request(endpoint, { cookie: chrome })).data.rows.find(row => row.id === multiple.data.row.id), activated.data.row);
+  });
+
+  await t.test('endpoint edits keep service identity and validate the existing upstreams before saving', async () => {
+    const chatOnly = channels.find(channel => channel.channelId === 'showcase-association-moma-resale-glm-5.3');
+    const chatAndMessages = channels.find(channel => channel.channelId === 'showcase-association-moma-self-glm-5.3');
+    assert.ok(chatOnly && chatAndMessages);
+    const upstreams = [chatOnly, { ...chatAndMessages, enabled: false }];
+    const legacy = { ...model, id: resourceId('model-service'), callId: 'legacy-service-endpoint-edit',
+      listed: true, channels: upstreams };
+    const importedService = await run(command('import', legacy));
+    assert.equal(importedService.status, 200, JSON.stringify(importedService.data));
+    const row = importedService.data.row;
+    assert.equal(Object.hasOwn(row, 'protocols'), false);
+    const configured = await run(command('save', { ...row, protocols: ['openai'] }, row.revision));
+    assert.equal(configured.status, 200, JSON.stringify(configured.data));
+    const savedService = configured.data.row;
+    assert.deepEqual(savedService, { ...row, protocols: ['openai'], revision: row.revision + 1 });
+
+    for (const [protocols, reason] of [
+      [[], /至少一种对外协议/],
+      [['openai', 'openai'], /匹配的对外协议/],
+      [['anthropic'], /上游模型与服务协议不匹配/],
+      [['openai', 'anthropic'], /每种服务协议/],
+    ]) {
+      const invalid = await run(command('save', { ...savedService, protocols }, savedService.revision));
+      assert.equal(invalid.status, 400, JSON.stringify(invalid.data));
+      assert.match(invalid.data.error.message, reason);
+    }
+    const read = async () => (await request(endpoint, { cookie: chrome })).data.rows.find(record => record.id === row.id);
+    assert.deepEqual(await read(), savedService);
+
+    const enabled = await run(command('save', { ...savedService, channels: [chatOnly, chatAndMessages] }, savedService.revision));
+    assert.equal(enabled.status, 200, JSON.stringify(enabled.data));
+    const enabledService = enabled.data.row;
+    const endpoints = ['openai', 'anthropic'];
+    const change = command('save', { ...enabledService, protocols: endpoints }, enabledService.revision);
+    const updated = await run(change);
+    assert.equal(updated.status, 200, JSON.stringify(updated.data));
+    assert.deepEqual(await read(), { ...enabledService, protocols: endpoints, revision: enabledService.revision + 1 });
+    assert.deepEqual((await run(change)).data, updated.data);
+    const audit = JSON.parse(await db.prepare('SELECT diff_json FROM audit_events WHERE operation_id=?')
+      .bind(change.operationId).first('diff_json'));
+    assert.deepEqual(audit.previousProtocols, ['openai']);
+    assert.deepEqual(audit.protocols, endpoints);
   });
 
   await initializeApplication(db);

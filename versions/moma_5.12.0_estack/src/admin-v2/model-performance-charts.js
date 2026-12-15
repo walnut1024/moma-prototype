@@ -1,3 +1,5 @@
+import { lineSeries } from '../line-series.mjs'
+
 const chartColor = {
   primary: '#4787FF',
   lightBlue: '#A3C3FF',
@@ -73,9 +75,7 @@ export function lineCard({ key, title, unit, points, measures, yAxisMax }) {
   const series = measures.map(({ label, read, color }, index) => ({
     name: label,
     data: points.map(read),
-    type: 'line',
-    smooth: 0.25,
-    symbol: points.filter(point => Number.isFinite(read(point))).length === 1 ? 'circle' : 'none',
+    ...lineSeries,
     itemStyle: { color },
     lineStyle: { color, width: 2 },
     ...(index === 0 && {

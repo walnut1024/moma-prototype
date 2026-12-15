@@ -22,11 +22,11 @@ const retryStatus = {
   DefaultRetries: '无固定状态码 · 未命中已配置的具体重试规则',
 };
 
-export default function FailoverFields({ values, change, disabled, showRetryInterval = false }) {
+export default function FailoverFields({ values, change, disabled, showRetryInterval = false, compactReadOnly = showRetryInterval }) {
   const t = useChannelText();
   const formId = useId();
   const policy = savedRetryPolicy(values);
-  const compact = showRetryInterval && disabled;
+  const compact = compactReadOnly && disabled;
   const fields = [...failoverFields];
   if (showRetryInterval) fields.splice(1, 0, ['retryAfter', '最短重试间隔', '秒']);
   function updateRetry(key, count) {

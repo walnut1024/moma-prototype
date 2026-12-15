@@ -5911,6 +5911,18 @@
         "name": "BGE M3",
         "type": "embedding"
       }
+    ],
+    "retrievalModels": [
+      {
+        "id": "qwen3-embedding-8b",
+        "name": "Qwen3 Embedding 8B",
+        "type": "embedding"
+      },
+      {
+        "id": "qwen3-reranker-8b",
+        "name": "Qwen3 Reranker 8B",
+        "type": "rerank"
+      }
     ]
   },
   "usage-data.mjs": {

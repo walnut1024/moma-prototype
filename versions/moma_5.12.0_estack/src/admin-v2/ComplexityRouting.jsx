@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AdminPageHeading from './AdminPageHeading';
 import ComplexityRouteTiers from './ComplexityRouteTiers';
 import ComplexityClassifier from './ComplexityClassifier';
+import ComplexityTrial from './ComplexityTrial';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting } from './complexity-routing-config.mjs';
@@ -18,7 +19,7 @@ function changeStatus(draft, savedValue) {
   return { dirty, stale: dirty && !sameValue(draft.baseline, savedValue) };
 }
 
-export default function ComplexityRouting({ saved = initialConfig, planningSettings, revision, transact, conflict, dirtyRef, readOnly }) {
+export default function ComplexityRouting({ workspace, saved = initialConfig, planningSettings, revision, transact, conflict, dirtyRef, readOnly }) {
   const t = useChannelText();
   const tabHelp = t(
     '根据用户请求的任务复杂程度，通过分类器自动识别任务所属的复杂度档位，并按照预设的档位与模型映射关系，将请求路由至相应的模型，在满足任务质量要求的同时，优化模型调用成本和响应效率。',
@@ -26,6 +27,8 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
   );
   const [drafts, setDrafts] = useState({});
   const [parametersDirty, setParametersDirty] = useState(false);
+  const [trial, setTrial] = useState(null);
+  const [prompt, setPrompt] = useState('');
   const [saving, setSaving] = useState(null);
   const savePending = useRef(false);
   const [services, setServices] = useState(null);
@@ -124,12 +127,21 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
     `Add model services to the keyword routing target tiers ${missingRuleTiers.join(', ')} and save those tiers first.`,
   )}/>;
 
+  const catalogueNotice = catalogueError ? <Banner type="danger" closeIcon={null} description={<>
+    {catalogueError} <Button onClick={() => {
+      setCatalogueError('');
+      setCatalogueAttempt(attempt => attempt + 1);
+    }}>{t('重新加载', 'Reload')}</Button>
+  </>}/> : services === null ? <p role="status">{t('正在加载模型服务', 'Loading model services')}</p> : null;
+  const trialStale = conflict || (trial?.classifier && trial.revision !== revision);
+
   return <div className="admin-page-stack complexity-routing">
     <AdminPageHeading className="xa24-entry-header" title={t('智能路由')} artwork={routingArtwork}
       description={t('为用户控制台的「智能路由」配置各任务复杂度档位的候选模型服务。',
         'Configure which model services Smart Routing in the user console can choose for each task complexity tier.')}/>
     <Card className="xa24-page-card complexity-routing-content" padding={20}>
-      <Tabs activeKey="complexity" aria-label={t('智能路由')}>
+      <Tabs keepDOM activeKey={trial ? 'trial' : 'complexity'} aria-label={t('智能路由')}
+        onChange={key => setTrial(key === 'trial' ? {} : null)}>
         <Tabs.TabPane itemKey="complexity" tab={
           <Tooltip content={tabHelp} position="bottomLeft" transferClassName="xa24-table-tooltip complexity-routing-tooltip">
             <span className="complexity-routing-tab-label" tabIndex={0}>
@@ -138,19 +150,23 @@ export default function ComplexityRouting({ saved = initialConfig, planningSetti
           </Tooltip>
         }>
           <ComplexityClassifier value={savedClassifier} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
+            onTrial={readOnly ? undefined : setTrial} previewing={Boolean(trial?.classifier)}
             disabled={!canEdit || Boolean(saving && saving !== 'classifier')} saving={saving === 'classifier'}
             onParametersDirtyChange={setParametersDirty}
             onSave={classifier => saveConfiguration('classifier', { ...saved, classifier })}/>
-          {catalogueError ? <Banner type="danger" closeIcon={null} description={<>
-            {catalogueError} <Button onClick={() => {
-              setCatalogueError('');
-              setCatalogueAttempt(attempt => attempt + 1);
-            }}>{t('重新加载', 'Reload')}</Button>
-          </>}/> : services === null ? <p role="status">{t('正在加载模型服务', 'Loading model services')}</p> :
+          {catalogueNotice ??
             <ComplexityRouteTiers tiers={tiers} services={services} canEdit={canEdit} readOnly={readOnly}
               tierChanges={tierChanges} saving={saving} onSave={saveTier} onDiscard={discard}
               onChange={(tier, ids) => update(tier, ids, saved.tiers[tier])}/>}
         </Tabs.TabPane>
+        {!readOnly && <Tabs.TabPane itemKey="trial" tab={t('路由试算', 'Test routing')}>
+          {trial && (catalogueNotice ?? (trialStale ? <Banner type="warning" closeIcon={null} description={<>
+            {t('配置已更新，请重新加载后再试算。', 'Reload the updated configuration before running a preview.')}
+            <Button onClick={() => setTrial(null)}>{t('返回配置', 'Back to configuration')}</Button>
+          </>}/> : <ComplexityTrial workspace={workspace} key={revision} classifier={trial.classifier ?? savedClassifier} draft={trial.dirty}
+            tiers={saved.tiers} services={services} prompt={prompt} setPrompt={setPrompt}
+            onBack={trial.classifier ? () => setTrial(null) : undefined}/>))}
+        </Tabs.TabPane>}
       </Tabs>
     </Card>
   </div>;

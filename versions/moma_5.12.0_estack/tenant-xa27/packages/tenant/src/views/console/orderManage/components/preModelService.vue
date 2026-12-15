@@ -72,7 +72,8 @@
           <span>{{ getVendorDisplayName(row.vendorName) }}</span>
         </template>
         <template #scene="{ row }">
-          <div v-if="row.scenes?.length <= 3">
+          <span v-if="!row.scenes?.length">—</span>
+          <div v-else-if="row.scenes.length <= 3">
             <div
               v-for="item in row.scenes"
               :key="item?.sceneId || item?.sceneName"
@@ -96,30 +97,20 @@
           </div>
         </template>
         <template #price="{ row }">
-          <div v-if="row.scenes?.length <= 3">
-            <div
-              v-if="row.scenes?.length <= 1"
-              class="price-col"
-            >
-              <span class="price">{{ row.scenes[0]?.fee + ' ' + getFeeUnit(row) }}</span>
-            </div>
-            <div v-else>
-              <div
-                v-for="item in row.scenes"
-                :key="item?.sceneId || item?.sceneName"
-              >
-                <div class="price-col">
-                  <span class="price">{{ item?.fee + ' ' + getFeeUnit(row) }}</span>
-                </div>
-              </div>
+          <span v-if="!row.scenes?.length">—</span>
+          <div v-else-if="row.scenes.length <= 3">
+            <div v-for="item in row.scenes" :key="item.sceneId" class="price-col">
+              <span class="price">{{ item.fee }} {{ getFeeUnit(item) }}</span>
             </div>
           </div>
+          <button v-else-if="row.scenes.some(item => getFeeUnit(item) !== getFeeUnit(row.scenes[0]))"
+            class="view-detail-btn" @click.stop="openFeeDetailModal(row)">{{ $t('orderManage.viewDetail') }}</button>
           <div
             v-else
             class="fee-range-cell"
           >
             <span class="fee-range-text">{{ getFeeRange(row.scenes).min }} ~ {{ getFeeRange(row.scenes).max }}</span>
-            <span class="fee-range-unit">{{ getFeeUnit(row) }}</span>
+            <span class="fee-range-unit">{{ getFeeUnit(row.scenes[0]) }}</span>
           </div>
         </template>
         <template #resourceStatus="{ row }">
@@ -265,7 +256,7 @@
       >
         <template #fee="{ row }">
           <span class="modal-fee-style">
-            {{ row.fee + ' ' + getFeeUnit(currentFeeRow) }}
+            {{ row.fee }} {{ getFeeUnit(row) }}
           </span>
         </template>
       </e-table>
@@ -323,10 +314,8 @@ const stopTimer = () => {
   }
 }
 
-const getFeeUnit = (row) => {
-  const unit = row?.scenes?.[0]?.unit
-  return unit ? t('orderManage.unit.yuanPerUnit', { unit }) : ''
-}
+const getFeeUnit = ({ currency, unit }) =>
+  currency === 'CNY' ? t('orderManage.unit.yuanPerUnit', { unit }) : `${currency}/${unit}`
 
 const getModelDescription = (domainType) => {
   return modelCategoryOptions.value.find((item) => item.value === domainType)?.label

@@ -1,10 +1,11 @@
 import { defaultComplexityRouting } from '../src/admin-v2/complexity-routing-config.mjs';
 import { enterpriseGrant } from '../src/admin-v2/enterprise.js';
 import { effectiveRoutingStrategy, routingParameters, retryTypes, savedRetryPolicy } from '../src/admin-v2/global-routing-parameters.mjs';
+import { MODEL_SERVICE_PROTOCOLS } from '../src/admin-v2/model-service-protocols.js';
 import { activeRouteVersion, serviceRoute } from '../src/admin-v2/service-routing.js';
 import { ROUTING_STRATEGIES } from '../src/admin-v2/service-routing-strategies.mjs';
 import { modelAuthorizationScopes } from '../src/admin-v2/tenant-service-settings.mjs';
-import { marketAudience, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
+import { marketAudience, marketCardExampleIds, marketCardsForService, marketCardVisible } from '../src/market-cards.mjs';
 import { activeCustomer } from '../src/service-access.mjs';
 import { PROJECT_BUDGET_PERIODS } from '../src/project-token-budget.mjs';
 import { activeTenantVersion } from '../src/tenant-routing.mjs';
@@ -125,21 +126,30 @@ function serviceConfiguration(row) {
   };
 }
 
-function standaloneService(body, { before, next, label, autoPauseSale }) {
+const serviceEndpointPaths = protocols => protocols && MODEL_SERVICE_PROTOCOLS
+  .filter(({ id }) => protocols.includes(id)).map(({ path }) => path.replace(/^\/v1(?=\/)/, ''));
+
+function standaloneService(body, { before, next, label, autoPauseSale, archiveSale }) {
   if (Array.isArray(next)) {
     return { ruleId: 'model-operations', title: label, target: '模型服务', before: null,
       after: labelled('新增服务', next.map(serviceConfiguration)), payload: body };
   }
   const routing = Boolean(before && next && ['channels', 'priorityGroups', 'routingCustom', 'routingStrategy', 'failoverCustom', 'failover'].some(field =>
     changed(before[field], next[field])));
-  const details = Boolean(before && next && ['name', 'listed', 'type', 'description', 'note', 'tokenizer', 'contextPaused'].some(field =>
+  const previousEndpoints = serviceEndpointPaths(before?.protocols), nextEndpoints = serviceEndpointPaths(next?.protocols);
+  const endpointsChanged = Boolean(before && next && changed(previousEndpoints, nextEndpoints));
+  const details = endpointsChanged || Boolean(before && next && ['name', 'listed', 'type', 'description', 'note', 'tokenizer', 'contextPaused'].some(field =>
     changed(before[field], next[field])));
+  const previous = serviceConfiguration(before);
   return {
     ruleIds: routing ? ['platform-routing', ...(details ? ['model-operations'] : [])] : ['model-operations'],
     title: routing && !details ? '修改模型服务路由' : label, target: next?.name || before?.name || body.id,
-    before: serviceConfiguration(before),
-    after: { ...serviceConfiguration(next), ...(next ? {} : { 服务状态: '删除' }), ...(autoPauseSale && { 模型售卖: '随停服自动停售' }) },
-    payload: body,
+    before: archiveSale ? { ...previous, 模型售卖: archiveSale.status }
+      : endpointsChanged ? { ...previous, 接口端点: previousEndpoints ?? '随上游模型配置' } : previous,
+    after: { ...serviceConfiguration(next), ...(endpointsChanged && { 接口端点: nextEndpoints }),
+      ...(next ? {} : { 服务状态: '删除' }), ...(autoPauseSale && { 模型售卖: '随停服自动停售' }),
+      ...(archiveSale && { 模型售卖: '随服务归档' }) },
+    payload: next ? body : { ...body, expectedSale: archiveSale },
   };
 }
 
@@ -217,6 +227,15 @@ function legacyModel(body, { before, next, label, evidence }) {
   }
   const ruleId = routeOperations.has(operation) ? 'platform-routing'
     : saleOperations.has(operation) || (operation === 'commercialPublish' && data.kind === 'price') ? 'model-sale' : 'model-operations';
+  if (operation === 'marketCardLinkExample') {
+    const cardId = data.card_id;
+    const examples = state => labelled('API 调用示例', marketCardExampleIds(state.modelData, cardId).map(id => ({
+      模板: id, 语言: state.modelData.marketCallExampleLanguages?.[cardId]?.[id] || '全部有代码的语言',
+    })));
+    const audit = next.audits[0];
+    return { ruleId, title: label, target: audit.changes?.[0]?.object || cardId,
+      before: examples(before), after: examples(next), changes: audit.changes, payload: body };
+  }
   const objectId = modelId || data.serviceId || data.objectId || data.endpointId || data.providerId;
   const locate = state => [state.models, state.endpoints, state.providers, state.modelTemplates].map(rows => find(rows, objectId)).find(Boolean);
   const snapshot = row => safeFields(row, ['name','modelId','status','state','visibility','listingStatus','releaseStage','published','routeStrategy','capacity','callsEnabled']);

@@ -178,13 +178,16 @@ export function commitAdminState(state, action, actor = state.currentRole) {
   }
   if (['users', 'tenants', 'memberships', 'grants'].some(key => JSON.stringify(state[key]) !== JSON.stringify(next[key]))) next.identityGeneration = (state.identityGeneration || 0) + 1;
   if (action.marketCard && action.type === 'batch' && action.marketCard.cardId === action.objectId && writingMarketCard) {
-    const { cardId, card, modelId, templateId } = action.marketCard;
-    const links = next.modelData?.marketCallExampleTemplateIds;
-    if (templateId !== undefined || card === null && links?.[cardId]) {
-      const marketCallExampleTemplateIds = { ...links };
-      if (templateId) marketCallExampleTemplateIds[cardId] = templateId;
-      else delete marketCallExampleTemplateIds[cardId];
-      next.modelData = { ...next.modelData, marketCallExampleTemplateIds };
+    const { cardId, card, modelId, templateIds, templateLanguages } = action.marketCard;
+    if (templateIds !== undefined || card === null) {
+      const [primary, ...additional] = templateIds || [];
+      const data = next.modelData ??= {};
+      if (primary) (data.marketCallExampleTemplateIds ??= {})[cardId] = primary;
+      else delete data.marketCallExampleTemplateIds?.[cardId];
+      if (additional.length) (data.marketAdditionalCallExampleTemplateIds ??= {})[cardId] = additional;
+      else delete data.marketAdditionalCallExampleTemplateIds?.[cardId];
+      if (templateLanguages && Object.keys(templateLanguages).length) (data.marketCallExampleLanguages ??= {})[cardId] = templateLanguages;
+      else delete data.marketCallExampleLanguages?.[cardId];
     }
     if (card !== undefined) {
       const marketCards = { ...next.modelData?.marketCards };

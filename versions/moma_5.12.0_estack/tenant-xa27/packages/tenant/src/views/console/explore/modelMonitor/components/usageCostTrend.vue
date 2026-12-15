@@ -30,6 +30,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Echart from '@/views/console/components/Echarts.vue'
+import { lineSeries } from '@prototype/line-series.mjs'
 import ChartTitleIcon from '@/views/console/components/ChartTitleIcon.vue'
 import { usageTrendColors } from './usageTrend.js'
 
@@ -73,11 +74,7 @@ const options = computed(() => ({
   series: series.value.map(({ name, data }) => ({
     name,
     data,
-    type: 'line',
-    smooth: 0.2,
-    smoothMonotone: 'x',
-    symbol: 'circle',
-    symbolSize: 5,
+    ...lineSeries,
     lineStyle: { width: 2 },
     areaStyle: splitByModel.value ? undefined : { opacity: 0.08 }
   }))

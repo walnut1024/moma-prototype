@@ -36,6 +36,7 @@
             >
               <div
                 class="delete-btn"
+                :inert="readOnly"
                 @click="confirmClearAll"
               >
                 <SvgIcon
@@ -263,6 +264,7 @@ import HistoryItem from './historyItem.vue'
 import TimeGroupHeader from './timeGroupHeader.vue'
 const { t } = useI18n()
 const props = defineProps({
+  readOnly: Boolean,
   modelValue: {
     type: Boolean,
     default: false
@@ -367,7 +369,8 @@ const filteredSessions = computed(() => {
     .filter(
       (session) =>
         (session.sessionLabel || t('explore.newExperienceCenter.newDialog')).toLowerCase().includes(keyword) ||
-        (session.inferenceName || '').toLowerCase().includes(keyword)
+        (session.inferenceName || '').toLowerCase().includes(keyword) ||
+        session.inferenceNames?.some(name => name.toLowerCase().includes(keyword))
     )
     .map((session) => ({
       ...session,
@@ -394,6 +397,7 @@ const fetchSessions = async (domainType) => {
       res = await querySessionList(searchText.value || '', domainType)
     }
     sessions.value = Array.isArray(res) ? res : []
+    if (props.readOnly) sessions.value = sessions.value.map(session => ({ ...session, readOnly: true }))
   } catch (error) {
     proxy.$Message.error(t('explore.newExperienceCenter.fetchHistoryFailed'))
   } finally {
@@ -594,6 +598,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
+.delete-btn[inert] { opacity: .45; pointer-events: none; }
 .history-dialog-container {
   position: fixed;
   top: 0;

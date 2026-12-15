@@ -269,9 +269,6 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 20;
-  background: var(--xa24-surface);
-  color: var(--xa24-title);
-  border-bottom: 1px solid var(--xa24-divider);
 }
 .app-shell > .admin-banner .top-actions { justify-self: end; gap: 8px; min-width: 0; }
 .app-shell > .admin-banner .top-actions > * { flex-shrink: 0; }
