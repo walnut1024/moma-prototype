@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import AdminStatus from './AdminStatus';
 import ChannelTestProgress from './ChannelTestProgress';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ import { connectionKeys } from './connection-state';
 import OnboardingScenarioControl from './OnboardingScenarioControl';
 
 export default function CandidateProbePanel({ state, context: inputContext, ops, beforeTest, initialRecords, startToken, onComplete, onBusyChange, onProgress, associationIds, pendingEdits = false, testLabel = '测试候选配置（产生用量）' }) {
+  const labelWithDetail = useDisplayLabel();
   const provider = state.providers.find(row => row.id === inputContext.providerId), endpoint = state.endpoints.find(row => row.id === inputContext.endpointId);
   const [selectedKeyId, setSelectedKeyId] = useState(inputContext.keyId || '');
   const projected = { ...endpoint, ...endpoint?.candidateConfiguration?.config }, poolKeys = projected.authMode === 'pool' ? connectionKeys(projected, provider) : [];
@@ -66,7 +68,7 @@ export default function CandidateProbePanel({ state, context: inputContext, ops,
     catch (failure) { if (mounted.current) setError(failure.message); }
     finally { pending.current = false; if (mounted.current) setBusy(false); }
   };
-  return <section className="supplier-change-section"><Typography.Title heading={5} component="h3">候选测试 · {endpoint?.name}</Typography.Title><OnboardingScenarioControl disabled={running}/>
+  return <section className="supplier-change-section"><Typography.Title heading={5} component="h3">{labelWithDetail('候选测试', endpoint?.name)}</Typography.Title><OnboardingScenarioControl disabled={running}/>
     {poolKeys.length > 0 && <Field label="测试密钥"><Choice label="候选测试密钥" value={keyId} options={poolKeys.map(key => [key.id, key.id])} disabled={running || unresolved} onChange={value => { setSelectedKeyId(value); setJob(null); setBatch(null); setConsent(false); }}/></Field>}
     {planError && <Notice error>{planError}</Notice>}
     <Field label="验证内容"><Choice label="候选验证内容" value={check || 'basic'} options={[[ 'basic', '基础调用' ], [ 'streaming', '流式响应' ], [ 'tools', '工具调用' ], [ 'structured', '结构化输出' ]]} disabled={running || unresolved || !ops.can} onChange={value => { setCheck(value === 'basic' ? '' : value); setConsent(false); }}/></Field>

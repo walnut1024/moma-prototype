@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { activeRouteVersion, routingChannels, routingServices, serviceRoute } from './service-routing.js';
 import { catalogueChannels } from './provider-channels.js';
 
@@ -14,6 +15,6 @@ export function channelSelectionServiceImpact(state, selections) {
     if (!affected.length) return [];
     const candidates = routingChannels(state, service);
     const remaining = allowed.filter(row => !selectedSupplyIds.has(row.supplyId)).map(row => candidates.find(candidate => candidate.id === row.supplyId)).filter(row => row?.available);
-    return [{ id: service.id, name: `${service.model.name} · ${service.name}`, callId: service.callId, routeVersion: current.version, affectedSupplyIds: affected.map(row => row.supplyId), remaining: remaining.map(row => ({ id: row.id, provider: row.provider.name, channel: row.channelName || row.endpoint.name, upstreamModelId: row.upstreamModelId })), unavailable: !remaining.length }];
+    return [{ id: service.id, name: displayLabel(service.model.name, service.name), callId: service.callId, routeVersion: current.version, affectedSupplyIds: affected.map(row => row.supplyId), remaining: remaining.map(row => ({ id: row.id, provider: row.provider.name, channel: row.channelName || row.endpoint.name, upstreamModelId: row.upstreamModelId })), unavailable: !remaining.length }];
   });
 }

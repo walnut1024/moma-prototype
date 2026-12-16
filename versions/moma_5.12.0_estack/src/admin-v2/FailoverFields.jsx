@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { channelEnglish, useChannelText } from './channel-language';
 import { useId } from 'react';
 import { RefreshCw, TriangleAlert } from 'lucide-react';
 import { InputNumber, Table, Tag } from './xa24/HaloUI.jsx';
@@ -46,7 +47,7 @@ export default function FailoverFields({ values, change, disabled, showRetryInte
         <XaHelp label={t(label)}>{parameterNames[key]}</XaHelp></span> : <>
         {disabled ? t(label) : <label htmlFor={inputId}>{t(label)}</label>}<code>{parameterNames[key]}</code>
       </>}</div>
-      {disabled ? <strong aria-label={t(label)}>{value ?? fallback} <small>{t(unit)}{value == null && ' · ' + sourceLabel}</small></strong> :
+      {disabled ? <strong aria-label={t(label)}>{value ?? fallback} <small>{displayLabel(t(unit), value == null ? sourceLabel : '', t === channelEnglish)}</small></strong> :
         <InputNumber id={inputId}
           min={0} value={value ?? ''} placeholder={sourceLabel + ' ' + fallback} suffix={t(unit)}
           onChange={number => change({ [key]: number === '' || number == null ? undefined : number })}/>}

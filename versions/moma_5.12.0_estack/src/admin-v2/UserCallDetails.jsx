@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { customerUsageFieldHelp } from './customer-usage-field-help';
 import Table from './AdminTable';
@@ -45,10 +46,11 @@ function DetailPick({ label, value, onChange, options }) {
 }
 
 export default function UserCallDetails({ state, rows, start, end, draft, onDraftChange, query, onQueryChange, conditionGroups }) {
+  const labelWithDetail = useDisplayLabel();
   const [sort,setSort]=useState({key:'total',direction:-1}), [page,setPage]=useState(0), [size,setSize]=useState(DEFAULT_PAGE_SIZE), [expanded,setExpanded]=useState(null);
   const details=customerModelDetails(state,rows,start,end);
   const modelOptions=[{value:'',label:'全部模型'},...[...new Set(state.models.map(model=>model.name))].sort((a,b)=>a.localeCompare(b,'zh-CN')).map(value=>({value,label:value}))];
-  const customerOptions=[{value:'',label:'全部组织'},...[...new Map(state.tenants.map(row=>[row.id,{value:row.id,label:`${row.name} · ${row.id}`}])).values()].sort((a,b)=>a.label.localeCompare(b.label,'zh-CN'))];
+  const customerOptions=[{value:'',label:'全部组织'},...[...new Map(state.tenants.map(row=>[row.id,{value:row.id,label:labelWithDetail(row.name, row.id)}])).values()].sort((a,b)=>a.label.localeCompare(b.label,'zh-CN'))];
   const data=details.filter(r=>(!query.model||r.model===query.model)&&(!query.customer||r.customerId===query.customer)).sort((a,b)=>{
     if(a[sort.key]==null)return b[sort.key]==null?0:1;
     if(b[sort.key]==null)return -1;

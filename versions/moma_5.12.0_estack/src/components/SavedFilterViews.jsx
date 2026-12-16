@@ -29,7 +29,7 @@ function groupText(group) {
   if (group.items === null) return `${group.label}：${group.all || '全部'}`;
   if (!group.items.length) return `${group.label}：未选择`;
   if (group.items.length === 1) return `${group.label}：${group.items[0]}`;
-  return `${group.label}：${group.items.length} 个 · ${group.items[0]} 等`;
+  return `${group.label}：${group.items.length} 个（${group.items[0]} 等）`;
 }
 
 function ViewsPopover({ children, position, visible, onVisibleChange, content }) {
@@ -110,7 +110,7 @@ export default function SavedFilterViews({ scope, value, onApply, summary = '', 
   };
   const currentConditions = (conditions ?? summary.split(' · ')).filter(Boolean);
   const activeGroups = currentGroups || currentConditions.map(text => ({ text }));
-  const viewLabel = applied ? `${applied.name}${signature(value) === applied.signature ? '' : ' · 已修改'}` : '当前筛选';
+  const viewLabel = applied ? `${applied.name}${signature(value) === applied.signature ? '' : '（已修改）'}` : '当前筛选';
   return <div className="admin-saved-views">
     {showCurrent && <SelectedConditions groups={activeGroups}/>}
     <Space wrap>

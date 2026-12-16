@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useEffect, useRef, useState } from 'react';
 import Descriptions from './AdminDescriptions';
 import { Banner, Button, Space, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -155,7 +156,7 @@ function RequestTrace({ trace, state, finalChannel, selected, onSelect, onSummar
   const complete = trace.attemptCount === trace.recordedCount;
   const lastAttempt = trace.nodes.reduce((last, item) =>
     item.attempt && (!last || item.attempt.index > last.attempt.index) ? item : last, null);
-  const caption = trace.attemptCount === 0 ? '未发起上游尝试' : [finalChannel && '最终连接 · ' + finalChannel,
+  const caption = trace.attemptCount === 0 ? '未发起上游尝试' : [finalChannel && displayLabel('最终连接', finalChannel),
     trace.incomplete && '仅展示已记录的节点'].filter(Boolean).join(' · ');
   return <section ref={root} aria-label="请求链路" className={trace.hasChart ? 'admin-request-trace has-chart' : 'admin-request-trace'}>
     <div className="admin-request-trace-heading">
@@ -229,7 +230,7 @@ export default function RequestLogDetail({ row, attemptId, evidence, canViewFull
   };
   const requestId = <Text code>{row.requestId ?? 'Request ID 未采集'}</Text>;
   const owner = (row.tenantName || row.projectName) && <Text type="secondary" title={row.project}>
-    {[row.tenantName, row.projectName].filter(Boolean).join(fromCallLogs ? ' / ' : ' · ')}
+    {[row.tenantName, row.projectName].filter(Boolean).join(' / ')}
   </Text>;
   const copyId = row.requestId && <Button size="small" theme="borderless" icon={fromCallLogs ? undefined : <IconCopy aria-hidden="true"/>}
     onClick={() => copyText(row.requestId, 'Request ID 已复制')}>复制 Request ID</Button>;

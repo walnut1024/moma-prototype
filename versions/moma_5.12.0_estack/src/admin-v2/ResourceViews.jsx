@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Banner, Button, Card, Input, Popover, Select, Space, Table, Tabs, Tag, Toast, Typography } from './xa24/HaloUI.jsx';
 import { Descriptions } from './xa24/HaloUI.jsx';
@@ -138,6 +139,7 @@ function resourceInstances(all, records, row, device = false) {
 }
 
 function ResourceInstances({ instances, records, navigate, scope, device = false, compact = false }) {
+  const labelWithDetail = useDisplayLabel();
   const statusId = useId();
   const [query, setQuery] = useState('');
   const [state, setState] = useState('');
@@ -165,7 +167,7 @@ function ResourceInstances({ instances, records, navigate, scope, device = false
           <Typography.Text type="secondary" size="small">{group.instances.length} 个实例</Typography.Text>
         </Space>;
       }
-      const backend = [instance.backend, instance.backendVersion].filter(Boolean).join(' · ');
+      const backend = labelWithDetail(instance.backend, instance.backendVersion);
       return <div className={compact ? 'admin-resource-instance-meta' : 'admin-resource-instance-name'}>
         <Typography.Text>{instance.name}</Typography.Text>
         {compact && <Typography.Text type="secondary" size="small">{modelName}</Typography.Text>}
@@ -182,7 +184,7 @@ function ResourceInstances({ instances, records, navigate, scope, device = false
     { title: '角色', key: 'role', width: 128, render: (_, { instance }) => instance && (instanceRoles[instance.role] || '推理') },
     ...(!device ? [{ title: 'GPU 设备', key: 'devices', width: 150, render: (_, { instance }) => instance &&
       (instance.devices.length ? <Space wrap>{instance.devices.map(gpu => <Button key={gpu.id} theme="borderless" size="small"
-        onClick={() => navigate(deviceRoute(gpu, undefined, scope))}>{gpu.name} · {gpu.index}</Button>)}</Space> : '—') }] : []),
+        onClick={() => navigate(deviceRoute(gpu, undefined, scope))}>{labelWithDetail(gpu.name, gpu.index)}</Button>)}</Space> : '—') }] : []),
     { title: '操作', key: 'actions', width: 96, fixed: 'right', render: (_, { instance }) => instance &&
       <Button theme="borderless" size="small" aria-label={`查看 ${instance.name} 的日志`} onClick={() => setLogId(instance.id)}>查看日志</Button> },
   ];
@@ -281,6 +283,7 @@ function ResourceMetricCards({ entries }) {
 }
 
 function ResourceOverviewTrends({ row, device, devices = [], scope, openMonitoring }) {
+  const labelWithDetail = useDisplayLabel();
   const { worker, gpus, latest } = scopedResourceMetrics(row, device, devices, scope);
   const entries = device ? gpuCharts.slice(0, 2).map(chart => [gpus, chart])
     : [[worker, hostCharts[0]], gpus.length ? [gpus, gpuCharts[0]] : [worker, hostCharts[1]]];
@@ -290,12 +293,13 @@ function ResourceOverviewTrends({ row, device, devices = [], scope, openMonitori
       <Button theme="borderless" onClick={openMonitoring}>查看监控</Button>
     </div>
     <MonitoringRangeSummary range={scope.range}/>
-    <Typography.Text type="secondary">{latest == null ? '所选时间范围内暂无采样数据' : `历史演示采样 · ${formatMonitoringTime(latest)}`}</Typography.Text>
+    <Typography.Text type="secondary">{latest == null ? '所选时间范围内暂无采样数据' : labelWithDetail('历史演示采样', formatMonitoringTime(latest))}</Typography.Text>
     <ResourceMetricCards entries={entries}/>
   </section>;
 }
 
 function DeviceMetrics({ row, device, devices = [], scope }) {
+  const labelWithDetail = useDisplayLabel();
   const controlId = useId();
   const { range, refreshState, reload } = scope;
   const [selectedDevice, setSelectedDevice] = useState('');
@@ -311,7 +315,7 @@ function DeviceMetrics({ row, device, devices = [], scope }) {
     <Space wrap>
       <MonitoringTimeRange scope={scope}/>
       {!device && devices.length > 0 && <Select insetLabel="GPU 设备" insetLabelId={`${controlId}-device`} aria-labelledby={`${controlId}-device`} value={showDevice} onChange={setSelectedDevice}
-        optionList={[{ value: '', label: '全部 GPU' }, ...devices.map(item => ({ value: item.id, label: `GPU ${item.index} · ${item.name}` }))]}/>}
+        optionList={[{ value: '', label: '全部 GPU' }, ...devices.map(item => ({ value: item.id, label: labelWithDetail('GPU ' + item.index, item.name) }))]}/>}
       <Button onClick={reload} loading={refreshState.loading}>刷新</Button>
     </Space>
     <MonitoringRangeSummary range={range}/>
@@ -406,6 +410,7 @@ function NodeDetails({ row, records, navigate, detail, panel, params, refresh, o
 }
 
 function GPUDetails({ row, records, navigate, panel, params, refresh }) {
+  const labelWithDetail = useDisplayLabel();
   const switchId = useId();
   const worker = records['ops-nodes'].find(item => item.id === row.nodeId && item.clusterId === row.clusterId);
   const cluster = records.clusters?.find(item => item.id === row.clusterId);
@@ -433,7 +438,7 @@ function GPUDetails({ row, records, navigate, panel, params, refresh }) {
   return <div className="admin-page-stack">
     <Space wrap>
       {siblings.length > 1 && <Select insetLabel="切换 GPU" insetLabelId={switchId} aria-labelledby={switchId} value={row.id} filter
-        optionList={siblings.map(gpu => ({ value: gpu.id, label: `GPU ${gpu.index} · ${gpu.name}` }))}
+        optionList={siblings.map(gpu => ({ value: gpu.id, label: labelWithDetail('GPU ' + gpu.index, gpu.name) }))}
         onChange={id => {
           const selected = siblings.find(gpu => gpu.id === id);
           if (selected && selected.id !== row.id) navigate(deviceRoute(selected, tab, scope));
@@ -466,13 +471,14 @@ function LabelFilterCell({ row, setFilter }) {
 }
 
 function WorkerDeviceCell({ row, records, openDetail }) {
+  const labelWithDetail = useDisplayLabel();
   const devices = records['ops-gpus'].filter(device => device.clusterId === row.clusterId && device.nodeId === row.id);
   if (!devices.length) return row.gpuCount == null ? '—' : `${row.gpuCount} 张`;
   const labels = [...new Set(devices.map(device => device.name))].join(' / ');
   return <Popover trigger="click" position="bottomLeft" content={<div style={{ padding: 12 }}>
-    <Descriptions data={devices.map(device => ({ key: `GPU ${device.index}`, value: `${device.name} · ${pct(device.utilization)}` }))}/>
+    <Descriptions data={devices.map(device => ({ key: `GPU ${device.index}`, value: labelWithDetail(device.name, pct(device.utilization)) }))}/>
     <Button theme="borderless" size="small" onClick={() => openDetail(row)}>节点详情</Button>
-  </div>}><Button theme="borderless" size="small">{devices.length} 张 · {labels}</Button></Popover>;
+  </div>}><Button theme="borderless" size="small">{labelWithDetail(devices.length + ' 张', labels)}</Button></Popover>;
 }
 
 function WorkerIPCell({ row }) {

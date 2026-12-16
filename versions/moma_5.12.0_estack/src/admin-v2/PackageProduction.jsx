@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useChannelText } from './channel-language';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
@@ -135,11 +136,11 @@ function PackageModelSelection({ models, selected, change, locked, readOnly }) {
             {model.rules.length
               ? <ul aria-label={`${model.name}抵扣规则`} className="package-rule-summary">
                 {model.rules.map((rule, index) => <li key={index}><Typography.Text type="secondary">
-                  {rule.billingItem} · {packageFactorRange(rule)} · {rule.factor} 倍
+                  {displayLabel(rule.billingItem, packageFactorRange(rule))} {rule.factor} 倍
                 </Typography.Text></li>)}
               </ul>
               : <Typography.Paragraph type="tertiary">{model.legacyFactor
-                ? `原模型系数 ${model.legacyFactor} 倍 · 待配置计费项` : '暂无可用抵扣规则'}</Typography.Paragraph>}
+                ? `原模型系数 ${model.legacyFactor} 倍（待配置计费项）` : '暂无可用抵扣规则'}</Typography.Paragraph>}
           </Card>
         ))}
       </div>}

@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AutoComplete, Banner, Button, Card, Checkbox, Empty, Input, InputNumber, RadioGroup, Select, Space, Switch, Tabs, Tag, TextArea, Toast, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Cascader } from './xa24/HaloUI.jsx';
@@ -726,7 +727,7 @@ function CacheRows({ row, records, commit, busy, writable }) {
       <Paragraph>{`重建 ${recreate.name} 的共享缓存实例？`}</Paragraph>
       {error && <Banner type="danger" description={error} closeIcon={null}/>}
     </AdminModal>}
-    {logs && <AdminSideSheet title={`实例日志 · ${logs.name}`} visible width="min(720px, 100vw)" onCancel={() => setLogs(null)} closeOnEsc>
+    {logs && <AdminSideSheet title={displayLabel('实例日志', logs.name)} visible width="min(720px, 100vw)" onCancel={() => setLogs(null)} closeOnEsc>
       <LogView name="缓存实例日志" entries={(row.cacheEvents || []).filter(event => event.message.includes(logs.name))} filename={`cache-${logs.id}.log`}/>
     </AdminSideSheet>}
   </>;
@@ -754,7 +755,7 @@ function CacheMonitor({ row, records, anchor }) {
   const times = [...new Set(samples.map(sample => Date.parse(sample.at)))].sort((left, right) => left - right);
   const workers = [...new Set(samples.map(sample => sample.worker))];
   const seriesFor = (metric, perInstance) => (perInstance ? workers : [null]).map(worker => ({
-    label: worker ? `${workerNames.get(worker) || worker}${metric.series ? ` · ${metric.series}` : ''}` : metric.series || metric.label,
+    label: worker ? displayLabel(workerNames.get(worker) || worker, metric.series) : metric.series || metric.label,
     values: times.map(at => {
       const entries = samples.filter(sample => Date.parse(sample.at) === at && (!worker || worker === sample.worker))
         .filter(sample => Number.isFinite(sample[metric.key]));
@@ -1013,7 +1014,7 @@ function ModelFileEditor({ editor, records, commit, onClose, dirtyRef, busy }) {
                 {files.length > 0 ? <>
                   <span className="sr-only" id={`${formId}-file`}>选择模型文件</span>
                   <Select aria-labelledby={`${formId}-file`} value={filename || undefined} placeholder="选择模型文件"
-                    optionList={files.map(file => ({ value: file.value, label: [file.label, sizeLabel(file.sizeBytes)].filter(Boolean).join(' · ') }))}
+                    optionList={files.map(file => ({ value: file.value, label: displayLabel(file.label, sizeLabel(file.sizeBytes)) }))}
                     filter onChange={value => change(() => setFilename(value ?? ''))}/>
                 </> : <Empty description="未找到 GGUF 文件"/>}
               </>}
@@ -1059,7 +1060,7 @@ function RemoveFiles({ rows, records, page, commit, busy, onClose, onRemoved, em
             const current = latest.find(item => item.id === id);
             if (!current || JSON.stringify(current) !== JSON.stringify(row)) throw Error('文件记录已变化，请重新选择。');
             const issue = page.canDelete?.(current, all);
-            if (issue) throw Error(`${current.name} · ${issue}`);
+            if (issue) throw Error(displayLabel(current.name, issue));
           }
           return latest.filter(item => !selections.has(item.id));
         }, deleteFromDisk ? '已删除登记记录并模拟磁盘清理' : '已删除登记记录');

@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { useId, useRef, useState } from "react";
 import { CheckCircle2, Download, Plus, Trash2, Upload } from "lucide-react";
 import { Button, Checkbox, Input, Select, Steps, Table, Tabs, TextArea } from '@douyinfe/semi-ui';
@@ -99,7 +100,7 @@ export default function OrganizationMemberBatch({ data, initialDepartment, scope
                 { title: mode === 'existing' ? '平台账号' : '邮箱（选填）', dataIndex: 'account', render: (account, row, i) => mode === 'existing'
                   ? <><span id={departmentLabelId + '-account-' + i} className="sr-only">{'第' + (i + 1) + '行平台账号'}</span>
                     <Select value={account || undefined} aria-labelledby={departmentLabelId + '-account-' + i} placeholder="选择平台账号"
-                      optionList={platformAccounts.map(a => ({ value: a.account, label: a.name + ' · ' + a.account }))}
+                      optionList={platformAccounts.map(a => ({ value: a.account, label: displayLabel(a.name, a.account) }))}
                       onChange={value => selectAccount(row.key, value)}/></>
                   : <Input aria-label={'第' + (i + 1) + '行邮箱'} value={account} onChange={value => update(row.key, 'account', value)} placeholder="选填"/> },
                 { title: '主部门', dataIndex: 'department', render: (department, row, i) => <Input

@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { List, KeyRound, Info, Plus, Coins, Pencil } from 'lucide-react';
@@ -133,6 +133,7 @@ function ChannelModelCosts({ state, channel, ops, open }) {
 const legacyConnectionCreatedAction = '创建渠道连接';
 
 export function ChannelDetails({ state, channel, creation, ops, open, modelList, keyPool, inlineEdit, allowInline, modelCosts = false, readOnly = false }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const { id, name, endpoint, credentials, interfaceLabel, status } = channel;
   const requestedTab = ops.params.get('tab');
@@ -165,7 +166,7 @@ export function ChannelDetails({ state, channel, creation, ops, open, modelList,
     [t('完整请求地址'), channelRequestUrls(channel).join('、')],
     [t('密钥配置'), t(channelKeyMode(endpoint))],
     [t('上游 API 密钥'), keyPool ? <Button size="small" theme="borderless" type="primary"
-      aria-label={keyCount + ' · ' + t('上游 API 密钥池')} onClick={() => selectTab('api-keys')}>{keyCount}</Button> : keyCount],
+      aria-label={labelWithDetail(t('上游 API 密钥池'), keyCount)} onClick={() => selectTab('api-keys')}>{keyCount}</Button> : keyCount],
     ...(endpoint.authMode === 'pool' ? [[t('密钥选择策略'), t(channelKeyStrategyLabel(endpoint.keyStrategy))]] : []),
     [t('简介'), endpoint.directoryNote],
     [t('状态'), <AdminStatus value={status} label={t(status)}/>],

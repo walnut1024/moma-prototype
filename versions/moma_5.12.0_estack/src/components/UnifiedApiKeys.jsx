@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { resourceId } from '../resource-id.mjs';
 import { useContext, useEffect, useState } from 'react';
 import { Check, Copy, KeyRound, Layers3, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
@@ -21,7 +22,7 @@ export default function UnifiedApiKeys({ project, internal, onProjects, onModels
     <Button onClick={onProjects}>前往项目管理</Button>
   </div>;
   return <div className="api-key-unified us-page">
-    <FrontPageHeader title={xa26 ? 'API Key 管理' : 'API 密钥'} description={xa26 ? `${project.name} · 查看和管理自己创建的业务 API Key。` : `所属项目 · ${project.name}`} icon={KeyRound} actions={project.canManage && <>
+    <FrontPageHeader title={xa26 ? 'API Key 管理' : 'API 密钥'} description={xa26 ? `在项目「${project.name}」中查看和管理自己创建的业务 API Key。` : `所属项目：${project.name}`} icon={KeyRound} actions={project.canManage && <>
       <Button theme="borderless" onClick={onModels}>配额管理</Button>
       <Button theme="borderless" onClick={onAudit}>查看操作记录</Button>
     </>} />
@@ -353,7 +354,7 @@ function ApiKeys({ billing, subscription, project, onModels }) {
         key={model} checked={selectedModels.includes(model)} onChange={event=>{
           const checked=event.target.checked;
           setSelectedModels(previous=>checked?[...previous,model]:previous.filter(value=>value!==model));
-        }}>{model} · {type}</Checkbox>)}</div>}
+        }}>{displayLabel(model, type)}</Checkbox>)}</div>}
       {!editModels.length && onModels && <div className="key-switch-row">当前项目尚未开通模型<Button theme="borderless" onClick={onModels}>查看模型权限</Button></div>}
     </fieldset>
   </>;
@@ -366,7 +367,7 @@ function ApiKeys({ billing, subscription, project, onModels }) {
       <AutoComplete className="key-search" aria-label="搜索 Key 名称或 Key ID" placeholder={xa26?'搜索 API Key名称':'搜索 Key 名称或 Key ID'}
         prefix={xa26 ? undefined : <Search size={16}/>} suffix={xa26 ? <Search size={15}/> : undefined} showClear value={query}
         data={[{value:'',label:'全部 Key'},...suggestions.map(key=>({value:key.id,label:key.name}))]}
-        renderItem={item=><span>{item.label}{item.value && <small> · {item.value}</small>}</span>}
+        renderItem={item=><span>{item.label}{item.value && <small>（{item.value}）</small>}</span>}
         renderSelectedItem={item=>item.value?item.label:''} onSelectWithObject
         onSearch={value=>{setQuery(value);setSelectedSearchId(null);setPage(1);}}
         onSelect={item=>{setQuery(item.value?item.label:'');setSelectedSearchId(item.value || null);setPage(1);}} />
@@ -390,7 +391,7 @@ function ApiKeys({ billing, subscription, project, onModels }) {
         ? `停用 ${action.key.name} 后，使用它发起的新请求将被拒绝。`
         : `启用 ${action.key.name} 后，可按其授权范围发起请求。`)
         : xa26 && action.kind==='delete' ? `删除 ${action.key.name} 后将无法继续使用该 API Key，历史调用记录可继续查询。`
-        : `${action.key.name} · ${actionDescriptions[action.kind]}`}</p>
+        : `「${action.key.name}」${actionDescriptions[action.kind]}`}</p>
       {xa26 && ['toggle','delete','reset'].includes(action.kind) &&
         <Banner type="info" closeIcon={null} description={`归属项目：${project.name}`}/>}
       {action.kind==='models' && <>
@@ -423,8 +424,8 @@ function ApiKeys({ billing, subscription, project, onModels }) {
         </Button>
       </>}>
       <form id={formId} className="tenant-key-form" onSubmit={event=>{event.preventDefault();void save();}}>
-        {xa26 ? <Banner type="info" closeIcon={null} description={`归属项目：${project.name}${subscription ? ' · '+subscription.name+' · '+subscription.id : ''}`}/>
-          : <p>所属项目 · {project.name}{subscription && ' · '+subscription.name+' · '+subscription.id}</p>}
+        {xa26 ? <Banner type="info" closeIcon={null} description={`归属项目：${project.name}${subscription ? '，套餐：' + displayLabel(subscription.name, subscription.id) : ''}`}/>
+          : <p>所属项目：{project.name}{subscription && '，套餐：' + displayLabel(subscription.name, subscription.id)}</p>}
         <label>{xa26 ? <span>API Key名称 <span className="xa26-key-required" aria-hidden="true">*</span></span> : 'Key 名称'}
           <Input value={name} aria-label={xa26?'API Key名称':'Key 名称'} aria-required={xa26 || undefined}
           placeholder={xa26?'例如 cs-prod-service':'请输入 Key 名称'} onChange={setName} /></label>

@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import AdminCollapsePanel from './AdminCollapsePanel';
@@ -144,11 +145,11 @@ function deploymentPrefill(state, selection, records) {
   }
 }
 
-function placementChoices(infrastructure, { clusterId, placement }) {
+function placementChoices(infrastructure, { clusterId, placement }, labelWithDetail = displayLabel) {
   const nodes = (infrastructure['ops-nodes'] || []).filter(row=>row.clusterId===clusterId && row.status==='就绪');
   if (placement === '指定节点') return nodes.map(row=>[row.id,row.name]);
   return (infrastructure['ops-gpus'] || []).filter(row=>row.clusterId===clusterId && row.status==='正常' && nodes.some(node=>node.id===row.nodeId))
-    .map(row=>[row.id,`${row.name} · ${row.nodeId} / GPU ${row.index}`]);
+    .map(row=>[row.id,labelWithDetail(row.name, `${row.nodeId} / GPU ${row.index}`)]);
 }
 
 function compatibleDevices(infrastructure, values) {
@@ -292,12 +293,13 @@ function assessDeploymentDraft(state, values, existing, infrastructure, catalogu
 }
 
 function DeploymentCacheFields({ value, onChange, rows, disabled, label='扩展 KV 缓存', rules }) {
+  const labelWithDetail = useDisplayLabel();
   const enabled = value?.enabled;
   const issue = deploymentCacheIssue('local',rules);
   const local = value?.mode!=='shared';
   const serviceOptions = rows.filter(row=>!deploymentCacheIssue('shared',{...rules,provider:row.provider}));
   const selectedService = value?.service;
-  const choices = [[ 'local','本地' ],...serviceOptions.map(row=>[row.id,row.name+' · '+row.provider])];
+  const choices = [[ 'local','本地' ],...serviceOptions.map(row=>[row.id,labelWithDetail(row.name, row.provider)])];
   if (selectedService && !choices.some(([id])=>selectedService.id===id)) choices.push([selectedService.id,selectedService.name]);
   return <div className="deployment-pd-role">
     <Space><Text>{label}</Text><Switch aria-label={'启用'+label} checked={Boolean(enabled)} disabled={disabled || Boolean(issue && !enabled)}
@@ -446,6 +448,7 @@ function PdRoleEnvironment({ config, values, recipe, label, disabled, onChange }
 }
 
 function PdRoleEditor({ role,label,count,config,values,infrastructure,disabled,onCount,onChange }) {
+  const labelWithDetail = useDisplayLabel();
   const router = role==='router';
   const target = { clusterId:values.clusterId,placement:config.placement || (router ? '自动调度' : values.placement),
     placementTargets:config.placement ? config.placementTargets : values.placementTargets };
@@ -454,7 +457,7 @@ function PdRoleEditor({ role,label,count,config,values,infrastructure,disabled,o
   const versions = definition?.compatibleVersions || [];
   const versionOptions = [{value:'',label:'自动'},...versions.map(row=>({value:row.version,label:row.version}))];
   if (config.backendVersion && !versions.some(row=>row.version===config.backendVersion)) {
-    versionOptions.push({value:config.backendVersion,label:config.backendVersion+' · 当前配置',disabled:true});
+    versionOptions.push({value:config.backendVersion,label:labelWithDetail(config.backendVersion, '当前配置'),disabled:true});
   }
   const launch = router ? pdRouterCommand(config,definition,values.pdMode) : null;
   const recipe = pdRoleRecipe(values.pdMode,role,router && ['role','version','backend'].includes(launch.source));
@@ -505,7 +508,7 @@ function PdRoleEditor({ role,label,count,config,values,infrastructure,disabled,o
         options={[...(router ? [] : [[ 'inherit','继承' ]]),...options(router ? placementModes.slice(0,2) : placementModes)]}
         onChange={placement=>onChange({placement:placement==='inherit' ? undefined : placement,placementTargets:[]})}/></Form.Slot>
       {config.placement && config.placement!=='自动调度' && <Form.Slot label="调度目标">
-        <Choice label={label+' 调度目标'} options={placementChoices(infrastructure,target)} multiple filter showClear value={config.placementTargets || []}
+        <Choice label={label+' 调度目标'} options={placementChoices(infrastructure,target,labelWithDetail)} multiple filter showClear value={config.placementTargets || []}
           disabled={disabled} onChange={placementTargets=>onChange({placementTargets})}/></Form.Slot>}
     </div>
     {role==='prefill' && <DeploymentCacheFields value={config.kvCache} onChange={kvCache=>onChange({kvCache})}
@@ -534,6 +537,7 @@ function PdRoleEditor({ role,label,count,config,values,infrastructure,disabled,o
 const fileDefinitionFields = ['source','repository','filename','weightId','weightPath','clusterId','placement','placementTargets'];
 
 function RemoteRepositoryPicker({ rows, value, filename, select, selectFile, disabled }) {
+  const labelWithDetail = useDisplayLabel();
   const [query,setQuery] = useState('');
   const [sort,setSort] = useState('trendingScore');
   const [quantization,setQuantization] = useState();
@@ -546,7 +550,7 @@ function RemoteRepositoryPicker({ rows, value, filename, select, selectFile, dis
   const selected = rows.find(row=>row.repository===value);
   const fileOptions = (selected?.fileOptions || []).filter(file=>isGgufPath(file.value));
   if (fileSort==='name') fileOptions.sort((left,right)=>left.label.localeCompare(right.label));
-  const fileLabel = file => [file.label,Number.isFinite(file.sizeBytes) ? `${(file.sizeBytes/(1024**3)).toFixed(2)} GiB` : ''].filter(Boolean).join(' · ');
+  const fileLabel = file => labelWithDetail(file.label, Number.isFinite(file.sizeBytes) ? `${(file.sizeBytes/(1024**3)).toFixed(2)} GiB` : '');
   return <Card title="查找模型">
     <div className="deployment-repository-panel">
       <Input aria-label="搜索模型仓库" prefix={<IconSearch aria-hidden="true"/>} placeholder="搜索模型名称或仓库" value={query} showClear
@@ -577,6 +581,7 @@ function RemoteRepositoryPicker({ rows, value, filename, select, selectFile, dis
 
 function DeploymentEditor({ state, existing, clone, source, can, run, onClose, onSaved, dirty, selection, busy,
   infrastructure, readRecords = readInfrastructure, confirmingClose }) {
+  const labelWithDetail = useDisplayLabel();
   const formId = useId();
   const original = existing || clone;
   const fileFlow = !original && selection.page==='ops-model-files';
@@ -666,7 +671,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
   const storedVersion = storedBackend && existing.backendVersion===values.backendVersion ? existing.backendVersion : undefined;
   const versionOptions = versions.map(entry=>({value:entry.version,label:entry.version}));
   if (storedVersion && !versions.some(entry=>entry.version===storedVersion)) {
-    versionOptions.unshift({value:storedVersion,label:storedVersion+' · 当前配置',disabled:true});
+    versionOptions.unshift({value:storedVersion,label:labelWithDetail(storedVersion, '当前配置'),disabled:true});
   }
   const suggestions = deploymentParameterSuggestions(backend?.commonParameters,values.parameters);
   const supportedPdModes = pdModes[values.runtimeMode==='自定义镜像' ? values.backend || 'Custom' : values.backend] || [];
@@ -674,11 +679,11 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
   const selectedPdVendor = values.pdSettings?.vendor || (pdVendors.length===1 ? pdVendors[0] : undefined);
   const pdModeOptions = supportedPdModes.map(value=>{
     const error = pdModeIssue(value,{vendor:selectedPdVendor,version:currentValues.backendVersion});
-    return {value,label:pdModeDetails[value][0]+(error ? ' · '+error : ''),disabled:Boolean(error)};
+    return {value,label:labelWithDetail(pdModeDetails[value][0], error || ''),disabled:Boolean(error)};
   });
   const preferredPdMode = pdModeOptions.find(option=>!option.disabled)?.value || '';
   const cacheServices = (infrastructure['ops-cache-acceleration'] || []).filter(row=>row.clusterId===values.clusterId && row.status==='运行中');
-  const placementOptions = placementChoices(infrastructure,values);
+  const placementOptions = placementChoices(infrastructure,values,labelWithDetail);
   const available = cluster ? cluster.totalGpu - cluster.allocatedGpu + (existing ? deploymentGpu(existing) : 0) : null;
   const scheduleTarget = evaluateDeploymentSchedule(values.scalingSchedule)?.replicas;
   const required = requestedDeploymentGpu({...values,replicas:Number(scheduleTarget ?? values.replicas)});
@@ -750,7 +755,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
       onChange={value=>change({[key]:value})} {...props}/>
   </Form.Slot>;
   const sameOptions = options=>options.map(value=>[value,value]);
-  const artifactOptions = items=>items.map(item=>[item.id,item.name + ' · ' + item.version]);
+  const artifactOptions = items=>items.map(item=>[item.id,labelWithDetail(item.name, item.version)]);
   const close = () => { if (!busy && !confirmingClose) onClose(); };
   const selectBackendParameters = selected => {
     const {parameters,inserted} = mergeDeploymentBackendDefaults(selected?.parameters,values.parameters,seedParameters.current);
@@ -937,7 +942,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
               onChange:replicas=>change({replicas,...(values.scalingSchedule?.enabled ? {scalingSchedule:{...values.scalingSchedule,
                 baseline_replicas:replicas==='' ? null : Number(replicas)}} : {})})})}
             {textArea('description','描述','')}
-            {fileChoice('modelId','关联模型',fileModels.map(row=>[row.id,row.name+' · '+row.modelId]),{
+            {fileChoice('modelId','关联模型',fileModels.map(row=>[row.id,labelWithDetail(row.name, row.modelId)]),{
               required:true,filter:true,onChange:modelId=>change({modelId,loraAdapters:[]}),
             })}
             {values.selectionError && <ErrorNote message={values.selectionError}/>}
@@ -947,7 +952,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
             <div className="admin-deployment-fields">
               <Choice label="部署模式" value={catalogueSpec ? catalogueSpec.mode ?? 'standard' : undefined}
                 placeholder="目标集群暂无匹配规格" options={catalogueModes.map(({mode,spec})=>
-                  [mode,[mode,spec.quantization,spec.backend].filter(Boolean).join(' · ')])}
+                  [mode,labelWithDetail(mode, [spec.quantization,spec.backend].filter(Boolean).join(' / '))])}
                 onChange={mode=>{ const preferred = catalogueModes.find(option=>option.mode===mode); if (preferred) chooseCatalogueSpec(preferred.index); }}
                 disabled={!can || busy}/>
               <Choice label="模型文件来源" value={catalogueSpec?.source}
@@ -969,7 +974,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
             {input('repository','模型仓库',{placeholder:'组织名/模型名'})}
             {input('filename','指定文件',{placeholder:'可选，如 model.gguf'})}
           </div>}
-          {choice('modelId','模型',models.map(row=>[row.id,row.name + ' · ' + row.modelId]),{
+          {choice('modelId','模型',models.map(row=>[row.id,labelWithDetail(row.name, row.modelId)]),{
             disabled:!can || Boolean(existing), onChange:modelId=>change({modelId,weightId:''}),
           })}
           {!catalogueWithoutSpec && (!remote || existing && (values.weightPath || values.weightId) || values.modelFileId) && <div className="admin-deployment-fields">
@@ -1092,7 +1097,7 @@ function DeploymentEditor({ state, existing, clone, source, can, run, onClose, o
                 {fileFlow && <Choice label={`适配器 ${index+1} 选择 LoRA`} placeholder="选择 LoRA"
                   value={entry.path || undefined} filter showClear disabled={fieldsDisabled}
                   options={fileAdapters.filter(row=>resolvedModelFile(row)===entry.path ||
-                    !values.loraAdapters.some(item=>item.path===resolvedModelFile(row))).map(row=>[resolvedModelFile(row),`${row.name} · ${row.source}`])}
+                    !values.loraAdapters.some(item=>item.path===resolvedModelFile(row))).map(row=>[resolvedModelFile(row),labelWithDetail(row.name, row.source)])}
                   onChange={path=>change({loraAdapters:values.loraAdapters.map((row,i)=>i===index ? {...row,path:path || ''} : row)})}/>}
                 {Object.entries(fileFlow ? {name:'名称'} : {name:'名称',path:'权重路径'}).map(([key,label])=><Input key={key}
                   aria-label={`适配器 ${index+1} ${label}`} disabled={fileFlow && fieldsDisabled}
@@ -1228,6 +1233,7 @@ function DeploymentActions({ item, can, go, ask, tools, inline = false }) {
 }
 
 function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructure }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [detailRole,setDetailRole] = useState(undefined);
   const [detailInstance,setDetailInstance] = useState(undefined);
@@ -1250,7 +1256,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
     ['服务端点', endpoint?.status === '运行中' ? '已启用' : '未启用', endpoint?.status === '运行中'],
   ];
   return <>
-    <AdminPageHeading title={item.name} description={`${item.deploymentId} · ${model?.name || '模型记录缺失'}`}>
+    <AdminPageHeading title={item.name} description={labelWithDetail(item.deploymentId, model?.name || '模型记录缺失')}>
       <Space wrap>
         <Button onClick={()=>tools.openYaml(item)}>查看部署 YAML</Button>
         <Button disabled={!tools.canBenchmark(item)} onClick={()=>tools.onBenchmark(item)}>基准测试</Button>
@@ -1263,8 +1269,8 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
       <Space wrap>
         <AdminStatus value={item.status}/>
         <Text type="secondary">集群：{cluster?.name || '—'}</Text>
-        {item.backend && <Text type="secondary">{item.backend}{item.backendVersion && ` · ${item.backendVersion}`}</Text>}
-        <Button theme="borderless" size="small" onClick={()=>go({tab:'gpu'})}>{deploymentGpu(item)} GPU · {new Set(instances.map(row=>row.workerId).filter(Boolean)).size || '—'} 节点</Button>
+        {item.backend && <Text type="secondary">{labelWithDetail(item.backend, item.backendVersion)}</Text>}
+        <Button theme="borderless" size="small" onClick={()=>go({tab:'gpu'})}>{deploymentGpu(item)} GPU / {new Set(instances.map(row=>row.workerId).filter(Boolean)).size || '—'} 节点</Button>
         <Text type="secondary">配置版本：{item.configRevision ? `v${item.configRevision}` : '未登记'}</Text>
         <Text type="secondary">更新：{time(item.updatedAt)}</Text>
       </Space>
@@ -1277,7 +1283,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
           <Facts values={[
             ['模型展示名称', model?.name], ['模型 ID', model ? serviceCallIdentifiers(model).join('、') : '—'], ['模型权重', item.weightId ? artifactName(item.weightId) : item.weightPath],
             ['模型来源',item.source],['模型仓库',item.repository], ['运行时镜像', artifactName(item.runtimeId) || item.containerImage],
-            ['推理后端',item.backend && `${item.backend} · ${item.backendVersion}`], ['命名空间', item.namespace],
+            ['推理后端',item.backend && labelWithDetail(item.backend, item.backendVersion)], ['命名空间', item.namespace],
             ['缓存加速',item.kvCache?.enabled ? item.kvCache.service?.name || '本地' : item.cacheAcceleration?.name],['调度方式',item.placement],
             ['放置策略',item.placement===placementModes[0] && !item.roles ? placementStrategies.find(([value])=>value===(item.placementStrategy || 'spread'))?.[1] : undefined],
             ['定时伸缩',summarizeDeploymentSchedule(item.scalingSchedule,item.scalingRules)],
@@ -1300,7 +1306,7 @@ function DeploymentDetail({ item, state, can, go, ask, tab, tools, infrastructur
                   <Facts values={[[ '副本数',item.roles[role] ],[ '推理后端',config?.backend || '继承' ],
                     [ '后端版本',config?.backendVersion ],[ '容器镜像',config?.containerImage ],[ '启动命令',config?.containerCommand ],
                     [ '调度方式',config?.placement || (role==='router' ? '自动调度' : '继承') ],
-                    [ '调度目标',config?.placementTargets?.flatMap(id=>placementChoices(infrastructure,{clusterId:item.clusterId,placement:config.placement})
+                    [ '调度目标',config?.placementTargets?.flatMap(id=>placementChoices(infrastructure,{clusterId:item.clusterId,placement:config.placement},labelWithDetail)
                       .filter(([target])=>id===target).map(([,title])=>title)).join('、') ],
                     [ '每副本 GPU',role==='router' ? undefined : config?.gpuPerReplica ?? item.gpuPerReplica ],
                     [ '扩展 KV 缓存',config?.kvCache?.enabled ? config.kvCache.service?.name || '本地' : undefined ],

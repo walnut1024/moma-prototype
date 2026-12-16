@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { modelCategory } from '../model-types.mjs';
 import { ALL_API_FORMATS, GATEWAY_FORMATS, formatForId, formatsForAddress, isGatewayFormat, versionedGatewayBase } from './api-formats.js';
 import { channelAddresses } from './provider-channels.js';
@@ -13,7 +14,7 @@ export function serviceGatewayBase(baseUrl, format) {
 }
 
 export const serviceEndpointPath = format => format.id === 'rerank' ? format.paths[0] : format.path;
-export const serviceEndpointOption = format => format.name + ' · ' + serviceEndpointPath(format);
+export const serviceEndpointOption = (format, english = false) => displayLabel(format.name, serviceEndpointPath(format), english);
 
 function supportsTask({ types }, type) {
   return !type || types.some(task => type === task || type === modelCategory(task));

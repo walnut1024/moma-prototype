@@ -105,7 +105,7 @@ function DemoPlans({ plans, onOrder, english }) {
       </li>;
     })}</ul> : <p className="role-demo-empty">暂无 Token Plan</p>}
     {detail && <Modal visible title={heading} footer={null} onCancel={() => setDetail(false)}>
-      <ul>{plans.map(plan => <li key={plan.id}>{plan.name} · 到期时间 {plan.expiresAt || '—'}</li>)}</ul>
+      <ul>{plans.map(plan => <li key={plan.id}>{plan.name}（到期时间 {plan.expiresAt || '—'}）</li>)}</ul>
     </Modal>}
   </Panel>;
 }

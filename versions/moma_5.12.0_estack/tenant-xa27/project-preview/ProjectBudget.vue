@@ -70,7 +70,7 @@
         <e-button type="primary" :disabled="saving" @click="saveBudget">保存预算</e-button>
       </div>
     </e-form>
-    <p v-else class="list-note">只读视图 · 租户管理员和本项目管理员可编辑预算。</p>
+    <p v-else class="list-note">只读视图（租户管理员和本项目管理员可编辑预算）</p>
   </section>
 </template>
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cloudAdminRequest } from './admin-client.mjs';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { Modal, Notice } from './ServiceUI';
 import Table from './AdminTable';
 import { Button, Checkbox, Input, Typography } from './xa24/HaloUI.jsx';
@@ -19,6 +19,7 @@ function ParentCheckbox({ items, name, label, disabled, onToggle, children }) {
 
 export default function MarketCardExampleDialog({ row, revision, ops, close }) {
   const t = useChannelText();
+  const labelWithDetail = useDisplayLabel();
   const [saved] = useState(() => savedExamples(row));
   const [selection, setSelection] = useState(saved);
   const [search, setSearch] = useState('');
@@ -91,16 +92,16 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
             </ParentCheckbox>,
           }) },
           { title: t('调用场景', 'Scenario'), width: 158, render: (_, item) =>
-            <ParentCheckbox name={item.mode} label={item.protocol + ' · ' + item.mode} items={[item]} disabled={disabled} onToggle={toggle}>
+            <ParentCheckbox name={item.mode} label={labelWithDetail(item.protocol, item.mode)} items={[item]} disabled={disabled} onToggle={toggle}>
               <span className="market-example-meta">
-                {item.custom ? t('自定义', 'Custom') : t('内置', 'Built-in')}
-                {item.languages.length > 0 && ' · ' + item.selected.length + '/' + item.languages.length}
+                {labelWithDetail(item.custom ? t('自定义', 'Custom') : t('内置', 'Built-in'),
+                  item.languages.length ? item.selected.length + '/' + item.languages.length : '')}
               </span>
             </ParentCheckbox> },
           { title: t('示例语言', 'Languages'), width: 418, render: (_, item) => item.visible.length
             ? <div className="market-example-languages">{item.visible.map(language => {
               const checked = item.selected.includes(language);
-              return <Checkbox key={language} aria-label={[item.protocol, item.mode, t(language)].join(' · ')}
+              return <Checkbox key={language} aria-label={labelWithDetail(item.protocol, item.mode) + ' / ' + t(language)}
                 checked={checked} disabled={disabled} onChange={() => toggle([{ ...item, visible: [language] }], !checked)}>
                 {t(language)}
               </Checkbox>;
@@ -110,7 +111,7 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
             if (!valid.has(id)) return null;
             if (id === defaultId) return <span className="market-example-default">{t('默认', 'Default')}</span>;
             return <Button theme="borderless" size="small" disabled={disabled}
-              aria-label={t('设为默认', 'Set default') + ' ' + protocol + ' · ' + mode}
+              aria-label={t('设为默认', 'Set default') + ' ' + labelWithDetail(protocol, mode)}
               onClick={() => setDefault(id)}>{t('设为默认', 'Set default')}</Button>;
           } },
         ]}/>

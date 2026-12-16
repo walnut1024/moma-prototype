@@ -66,13 +66,13 @@ const modelCatalog = {
   editable: false,
   deletable: false,
   seed: [
-    { id: 'catalog-glm52', name: 'GLM-5.2', modelCode: 'glm-5.2', category: '语言模型', maker: '智谱 AI', source: 'Hugging Face', repository: 'zai-org/GLM-5.2-FP8', spec: '高吞吐 · FP8', backend: 'SGLang', license: 'MIT', description: '长上下文推理、复杂代码工程与多步任务。' },
-    { id: 'catalog-glm53', name: 'GLM-5.3', modelCode: 'glm-5.3', category: '语言模型', maker: '智谱 AI', source: 'Hugging Face', repository: 'zai-org/GLM-5.3', spec: '标准 · FP8', backend: 'vLLM', license: 'GLM-5.3', description: '支持长上下文推理、编程和多步工具调用。' },
-    { id: 'catalog-bge-m3', name: 'BGE-M3', modelCode: 'bge-m3', category: '向量模型', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-m3', spec: '标准 · BF16', backend: 'vLLM', license: 'MIT', description: '面向多语言检索的文本向量模型。' },
-    { id: 'catalog-bge-large-zh', name: 'BGE Large ZH v1.5', modelCode: 'bge-large-zh-v1.5', category: '向量模型', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-large-zh-v1.5', spec: '标准 · BF16', backend: 'vLLM', license: 'MIT', description: '将中文句子和段落转换为语义向量，支持相似度检索。' },
-    { id: 'catalog-bge-rerank', name: 'BGE Reranker v2 M3', modelCode: 'bge-reranker-v2-m3', category: '重排序', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-reranker-v2-m3', spec: '标准 · BF16', backend: 'vLLM', license: 'Apache-2.0', description: '为查询和候选文档打分，提升检索结果相关性。' },
-    { id: 'catalog-qwen35-9b', name: 'Qwen3.5-9B', category: '多模态理解', maker: 'Qwen', source: 'Hugging Face', repository: 'Qwen/Qwen3.5-9B', spec: '低延迟 · BF16', backend: 'vLLM', license: 'Apache-2.0', description: '支持文本与图像输入，可用于视觉问答与文档理解。' },
-    { id: 'catalog-deepseek-r1', name: 'DeepSeek-R1-0528', category: '语言模型', maker: 'DeepSeek', source: 'Hugging Face', repository: 'deepseek-ai/DeepSeek-R1-0528', spec: '高吞吐 · FP8', backend: 'SGLang', license: 'MIT', description: '用于数学、逻辑推理与代码生成。' },
+    { id: 'catalog-glm52', name: 'GLM-5.2', modelCode: 'glm-5.2', category: '语言模型', maker: '智谱 AI', source: 'Hugging Face', repository: 'zai-org/GLM-5.2-FP8', spec: '高吞吐（FP8）', backend: 'SGLang', license: 'MIT', description: '长上下文推理、复杂代码工程与多步任务。' },
+    { id: 'catalog-glm53', name: 'GLM-5.3', modelCode: 'glm-5.3', category: '语言模型', maker: '智谱 AI', source: 'Hugging Face', repository: 'zai-org/GLM-5.3', spec: '标准（FP8）', backend: 'vLLM', license: 'GLM-5.3', description: '支持长上下文推理、编程和多步工具调用。' },
+    { id: 'catalog-bge-m3', name: 'BGE-M3', modelCode: 'bge-m3', category: '向量模型', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-m3', spec: '标准（BF16）', backend: 'vLLM', license: 'MIT', description: '面向多语言检索的文本向量模型。' },
+    { id: 'catalog-bge-large-zh', name: 'BGE Large ZH v1.5', modelCode: 'bge-large-zh-v1.5', category: '向量模型', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-large-zh-v1.5', spec: '标准（BF16）', backend: 'vLLM', license: 'MIT', description: '将中文句子和段落转换为语义向量，支持相似度检索。' },
+    { id: 'catalog-bge-rerank', name: 'BGE Reranker v2 M3', modelCode: 'bge-reranker-v2-m3', category: '重排序', maker: 'BAAI', source: 'Hugging Face', repository: 'BAAI/bge-reranker-v2-m3', spec: '标准（BF16）', backend: 'vLLM', license: 'Apache-2.0', description: '为查询和候选文档打分，提升检索结果相关性。' },
+    { id: 'catalog-qwen35-9b', name: 'Qwen3.5-9B', category: '多模态理解', maker: 'Qwen', source: 'Hugging Face', repository: 'Qwen/Qwen3.5-9B', spec: '低延迟（BF16）', backend: 'vLLM', license: 'Apache-2.0', description: '支持文本与图像输入，可用于视觉问答与文档理解。' },
+    { id: 'catalog-deepseek-r1', name: 'DeepSeek-R1-0528', category: '语言模型', maker: 'DeepSeek', source: 'Hugging Face', repository: 'deepseek-ai/DeepSeek-R1-0528', spec: '高吞吐（FP8）', backend: 'SGLang', license: 'MIT', description: '用于数学、逻辑推理与代码生成。' },
   ],
 };
 
@@ -188,8 +188,8 @@ const benchmarks = {
     { label: '批量删除', when: rows => rows.length > 0 && rows.every(row => !benchmarkActive(row)), confirm: '删除所选基准测试和模拟报告？', apply: () => [] },
   ],
   seed: [
-    { id: 'bench-glm-throughput', name: 'GLM-5.2 吞吐基线', profile: '吞吐量', clusterId: 'cluster-sz-a', targetMode: '模型实例', targetId: 'deployment-glm', replica: 1, targetName: 'GLM-5.2 生产服务 · 副本 1', dataset: 'ShareGPT', loadType: '并发数', load: 16, requests: 600, completed: 597, duration: 180, throughput: 1217, ttft: 342, tpot: 18.2, resultRate: 99.5, resultSource: '模拟结果', status: '已完成', createdAt: '2026-11-24 10:12:00' },
-    { id: 'bench-glm-regression', name: 'GLM-5.2 固定速率回归', profile: '自定义', clusterId: 'cluster-sz-a', targetMode: '模型实例', targetId: 'deployment-glm', replica: 2, targetName: 'GLM-5.2 生产服务 · 副本 2', dataset: 'Random', inputTokens: 1024, outputTokens: 128, loadType: '固定请求速率', load: 8, requests: 500, duration: 120, status: '已停止', createdAt: '2026-11-25 15:30:00' },
+    { id: 'bench-glm-throughput', name: 'GLM-5.2 吞吐基线', profile: '吞吐量', clusterId: 'cluster-sz-a', targetMode: '模型实例', targetId: 'deployment-glm', replica: 1, targetName: 'GLM-5.2 生产服务（副本 1）', dataset: 'ShareGPT', loadType: '并发数', load: 16, requests: 600, completed: 597, duration: 180, throughput: 1217, ttft: 342, tpot: 18.2, resultRate: 99.5, resultSource: '模拟结果', status: '已完成', createdAt: '2026-11-24 10:12:00' },
+    { id: 'bench-glm-regression', name: 'GLM-5.2 固定速率回归', profile: '自定义', clusterId: 'cluster-sz-a', targetMode: '模型实例', targetId: 'deployment-glm', replica: 2, targetName: 'GLM-5.2 生产服务（副本 2）', dataset: 'Random', inputTokens: 1024, outputTokens: 128, loadType: '固定请求速率', load: 8, requests: 500, duration: 120, status: '已停止', createdAt: '2026-11-25 15:30:00' },
     completedBenchmarkSeed({
       id: 'bench-ds-throughput-nj', name: 'DeepSeek-V4-Pro 南京吞吐摸底', profile: '最大吞吐量',
       clusterId: 'cluster-nj-a', targetMode: '模型实例', targetId: 'deployment-ds', targetSelection: 'deployment-ds:1',

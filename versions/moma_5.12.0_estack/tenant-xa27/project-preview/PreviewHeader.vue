@@ -29,6 +29,7 @@
 <script setup>
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { displayLabel } from '@prototype/display-label.mjs'
 import { useI18n } from 'vue-i18n'
 import '../../../../portal/styles/platform-header.css'
 import { API_PREFIX } from '../../api-path.js'
@@ -100,7 +101,7 @@ async function refreshApprovals(quiet = false) {
       const status = changed.canApprove && !last?.canApprove ? '待你审批' : changed.canApply && !last?.canApply ? '待你确认生效' :
         changed.executionStatus !== last?.executionStatus && changed.executionStatus !== 'none'
           ? executionStatuses[changed.executionStatus]?.[0] : approvalStatuses[changed.approvalStatus]?.[0]
-      if (status) proxy.$Message.info(changed.title + ' · ' + status)
+      if (status) proxy.$Message.info(displayLabel(changed.title, status, english.value))
     }
   } catch {
     // Unavailable approval data does not interfere with the existing console.

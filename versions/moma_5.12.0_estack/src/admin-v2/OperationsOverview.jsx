@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { lazy, Suspense, useCallback, useId, useMemo, useRef, useState } from 'react';
 import { IconActivity, IconArrowLeft, IconChevronRight, IconLayers, IconTick } from './xa24/HaloIcons.jsx';
 import Table from './xa24/HaloTable.jsx';
@@ -189,7 +190,7 @@ function OverviewTop({ kind, rows, total, onOpen }) {
         <Title heading={6} component="h2" className="xa24-card-title ov-chart-title">{title}</Title>
         <Text type="secondary" size="small">{isCustomer
           ? '前 ' + top.length + ' 名客户合计占平台用量 ' + percent(top.reduce((sum, row) => sum + (row.total ?? 0), 0), total)
-          : '按对外模型汇总 · 多个服务商合并统计'}</Text>
+          : '按对外模型汇总（多个服务商合并统计）'}</Text>
       </div>
       <Table aria-label={title} columns={columns} dataSource={top} scroll={{ x: isCustomer ? 500 : 450 }} empty="本期暂无排行数据"/>
       {rows.length > 0 && <Button className="ov-top-more" size="small" theme="borderless" onClick={() => onOpen(null)}>查看全部</Button>}
@@ -255,10 +256,10 @@ function OverviewDetails({ state, now, workbenchName, shortcuts, onNavigate }) {
             <div className="ov-kpi-value xa24-metric-value" title={value == null ? undefined : number(value) + ' Token'}>
               <strong>{value == null ? '—' : compactCount(value)}</strong><span>Token</span>
             </div>
-            <Text type="secondary" size="small">{start.slice(5)} 至 {end.slice(5)} · {days} 个工作日</Text>
+            <Text type="secondary" size="small">{start.slice(5)} 至 {end.slice(5)}（{days} 个工作日）</Text>
           </Card>)}
         </div>
-        <OverviewPlot title="月度工作日 Token 用量" note={'工作日按周一至周五 · 截至 ' + data.daily.at(-1).date}>
+        <OverviewPlot title="月度工作日 Token 用量" note={'工作日按周一至周五，截至 ' + data.daily.at(-1).date}>
           <OverviewChart component={TrendChart} label="月度工作日 Token 用量" labels={data.months.map(row => row.label)}
             compact legendAtTop showData={false} type="bar" stacked unit="Token" height={213}
             series={[
@@ -269,14 +270,14 @@ function OverviewDetails({ state, now, workbenchName, shortcuts, onNavigate }) {
             ]}/>
         </OverviewPlot>
       </div>
-      <OverviewPlot title="月度活跃组织数" note={'按自然月去重 · 最后统计日 ' + data.daily.at(-1).date}>
+      <OverviewPlot title="月度活跃组织数" note={'按自然月去重，最后统计日 ' + data.daily.at(-1).date}>
         <OverviewChart component={TrendChart} label="月度活跃组织数" labels={data.months.map(row => row.label)}
           compact legendAtTop showData={false} type="bar" stacked unit="个" height={224}
           series={data.customerTypes.flatMap(({ label, color }, index) =>
             index !== 2 || data.months.some(row => row.customers[index] > 0)
               ? [{ label, color, values: data.months.map(row => row.customers[index]) }] : [])}/>
       </OverviewPlot>
-      <OverviewPlot title="每日 Token 用量（TPD）" note="近 30 个完整自然日 · 已计量 Token">
+      <OverviewPlot title="每日 Token 用量（TPD）" note="近 30 个完整自然日（已计量 Token）">
         <OverviewChart component={TrendChart} label="每日 Token 用量" labels={data.daily.map(row => row.date.slice(5))}
           compact legendAtTop showData={false} type="area" unit="Token" height={262}
           series={[
@@ -410,7 +411,7 @@ function OverviewHistory({ state, activity, onClose, initialKind = 'customer', i
   }, []);
   const focusBack = useCallback(button => { button?.focus(); }, []);
   const renderToken = (value, row) => <span title={row.pending ? number(row.pending) + ' 次计量待确认' : undefined}>
-    {value == null ? '—' : compactCount(value)}{value != null && row.pending > 0 ? ' · 部分待确认' : ''}
+    {value == null ? '—' : compactCount(value)}{value != null && row.pending > 0 ? '（部分待确认）' : ''}
   </span>;
   const columns = [
     { title: '排名', key: 'rank', width: 62, render: (_, __, index) => index + 1 },
@@ -422,10 +423,10 @@ function OverviewHistory({ state, activity, onClose, initialKind = 'customer', i
     { title: '占比', key: 'share', align: 'right', render: (_, row) =>
       metric === 'total' ? row.total == null ? '—' : percent(row.total, activity.totals.total) : percent(row.calls, activity.rows.length) },
   ];
-  return <Modal visible title={selected ? selected.name + ' · 用量详情' : '历史数据'} footer={null} closeOnEsc
+  return <Modal visible title={selected ? displayLabel('用量详情', selected.name) : '历史数据'} footer={null} closeOnEsc
     width="min(860px, calc(100vw - 24px))" onCancel={selected ? () => setSelected(null) : onClose}>
     <div className="ov-history">
-      <Text type="secondary" size="small">{dayOf(activity.start)} 至 {dayOf(activity.end - 1)} · 北京时间</Text>
+      <Text type="secondary" size="small">{dayOf(activity.start)} 至 {dayOf(activity.end - 1)}（北京时间）</Text>
       {selected ? <>
         <div><Button size="small" theme="borderless" className="ov-detail-back" icon={<IconArrowLeft aria-hidden="true"/>}
           ref={focusBack} onClick={() => setSelected(null)}>返回{label}排行</Button></div>

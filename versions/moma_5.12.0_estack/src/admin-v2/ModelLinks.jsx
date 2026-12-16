@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useChannelText } from './channel-language';
 import { useId, useLayoutEffect, useEffect, useState } from 'react';
 import { Card, Select, Tag, Typography } from './xa24/HaloUI.jsx';
@@ -10,8 +11,8 @@ const gateway = 'gateway';
 const plans = examples.map(planDemoRequest);
 const options = examples.map((example, value) => ({
   value,
-  label: [protocols[example.protocol].name, services.find(service => service.id === example.service).name,
-    example.hit && '命中 ' + example.hit].filter(Boolean).join(' · '),
+  label: displayLabel(protocols[example.protocol].name,
+    [services.find(service => service.id === example.service).name, example.hit && '命中 ' + example.hit].filter(Boolean).join('，')),
 }));
 
 const edgeKey = (from, to) => from + '/' + to;
@@ -125,7 +126,7 @@ export default function ModelLinks() {
             return <div key={service.id} className="model-links-lane" style={{ '--lane': lane + 2 }}>
               {node(service.id, <><div className="model-links-node-heading"><strong>{service.name}</strong><Status enabled={service.enabled} service/></div>
                 {service.type && <Typography.Text type="secondary" size="small">{service.type}</Typography.Text>}
-                <code>{service.callId}</code><small>{service.protocols.map(id => protocols[id].name).join(' · ')}</small></>, ' model-links-service')}
+                <code>{service.callId}</code><small>{service.protocols.map(id => protocols[id].name).join('、')}</small></>, ' model-links-service')}
               {node(service.id + '-policy', <><strong>{service.policy}</strong><small>{service.detail}</small></>, ' model-links-policy')}
               <div className="model-links-branches">{service.routes.map(route => {
                 const id = branchId(service, route), channel = channels[route.channel];
@@ -143,7 +144,7 @@ export default function ModelLinks() {
                   {node(id, <><div className="model-links-node-heading"><code>{route.model}</code><Status enabled={route.enabled}/></div>
                     <div className="model-links-weights"><span>{translateLabel("优先级")}{route.priority}</span>
                       <Typography.Text size="small" type={service.weighted ? 'primary' : 'tertiary'}>
-                        权重 {route.weight}{!service.weighted && ' · 不生效'}
+                        权重 {route.weight}{!service.weighted && '（不生效）'}
                       </Typography.Text>
                     </div>
                     {(chosen === id || captions) && <small className="model-links-decision">

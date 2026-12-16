@@ -118,7 +118,7 @@ function ProjectOverviewLinks({ tenant, project, department, openTab, onNavigate
   const links = [
     ['预算', project.canManage && budget ? `${projectMoney(spend?.spent / 1_000_000)} / ${projectMoney(budget.amountMicros / 1_000_000)}` : project.canManage ? '不限' : '—', () => openTab('settings')],
     ['模型权限', `${enabled.size} 个可用模型`, () => openTab('models')],
-    ['API Key', `${keys.length} 个可见 Key${experience ? ' · 在线体验已托管' : ''}`, () => openTab('keys')],
+    ['API Key', `${keys.length} 个可见 Key${experience ? '（在线体验已托管）' : ''}`, () => openTab('keys')],
   ];
   const recentColumns = [
     { title:'时间',dataIndex:'createdAt',render:projectTime },
@@ -222,7 +222,7 @@ function Xa26ProjectMetrics({ canSeeCost, amount, currency, resources, summary, 
   ];
   return <section className="xa26-project-card xa26-project-metrics" aria-label="指标总览">
     <div className="xa26-project-card-head"><h2>指标总览</h2>
-      <div className="xa26-project-controls"><span className="xa26-project-caption">对比前 {days} 天 · 北京时间</span>
+      <div className="xa26-project-controls"><span className="xa26-project-caption">对比前 {days} 天（北京时间）</span>
         <Xa26Segment options={periods} value={days} onChange={onDays} label="指标总览统计周期" /></div>
     </div>
     <div className="xa26-project-metric-grid">

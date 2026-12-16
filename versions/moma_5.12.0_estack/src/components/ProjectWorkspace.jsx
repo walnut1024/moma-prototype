@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronRight, Folder, FolderKanban, Plus, Search, Settings } from 'lucide-react';
 import { Button, Input, Modal, Select, Table, Tabs } from '@douyinfe/semi-ui';
@@ -121,7 +122,7 @@ export default function ProjectWorkspace({ tenant, projectId, currentProjectId, 
 
   const detail = project ? <>
     {personal ? <FrontPageHeader title={view === 'overview' ? '概览' : '使用设置'}
-      description={[spaceName, project.description].filter(Boolean).join(' · ')} icon={FolderKanban} actions={online} />
+      description={displayLabel(spaceName, project.description)} icon={FolderKanban} actions={online} />
       : <div className="project-detail-header">
         <div className="project-detail-heading">
           <h2 id="project-detail-name"><Folder aria-hidden="true" />{project.name}</h2>

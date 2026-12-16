@@ -1,11 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AdminSideSheet } from './AdminOverlay';
+import { modelTypeLabel } from '../model-types.mjs';
 import { tierLabels, weightLabels } from './ComplexityTrial';
 import { useChannelText } from './channel-language';
 import { COMPLEXITY_TIERS, HEURISTIC_DIMENSION_WEIGHTS, HEURISTIC_TIER_BOUNDARIES, HEURISTIC_TOKEN_THRESHOLDS,
-  complexityRoutingIssue, parseHeuristicKeywords, rebalanceHeuristicWeights } from './complexity-routing-config.mjs';
+  acceptsRoutingService, CLASSIFIER_TIMEOUT_MS, classifierServiceIssue, complexityRoutingIssue, parseHeuristicKeywords,
+  rebalanceHeuristicWeights } from './complexity-routing-config.mjs';
 import { IconDelete, IconPlus } from './xa24/HaloIcons.jsx';
-import { Button, Input, InputNumber, Select, Slider, Switch, TagInput } from './xa24/HaloUI.jsx';
+import { Button, Input, InputNumber, RadioGroup, Select, Slider, Switch, TagInput } from './xa24/HaloUI.jsx';
 
 const thresholdGroups = [
   {
@@ -77,7 +79,67 @@ function WeightField({ id, label, name, weights, entry, disabled, onEdit, onChan
   </div>;
 }
 
-export default function ComplexityParameters({ title, value, initialValue = value, tiers, onTrial, previewing, revision, disabled, saving, onDirtyChange, onSave, onCancel }) {
+function ModelPicker({ label, services, value, onChange, disabled, forClassification = false }) {
+  const t = useChannelText();
+  const options = services.filter(row => acceptsRoutingService(row, forClassification));
+  const groups = ['text', 'multimodal'].map(type => ({
+    label: t(modelTypeLabel(type)),
+    children: options.filter(row => row.type === type).map(({ id, name, callId }) => ({
+      value: id, label: !callId || name === callId ? name : t(`${name}（${callId}）`, `${name} (${callId})`),
+    })),
+  })).filter(group => group.children.length);
+  const missing = value && !options.some(item => item.id === value);
+  const unavailable = missing && services.find(row => row.id === value);
+  return <div className="complexity-parameter-number">
+    <Select className="complexity-model-picker" aria-label={label} aria-required="true" filter value={missing ? '' : value}
+      placeholder={options.length ? t('搜索服务名称或模型 ID', 'Search by service name or model ID') : t('暂无符合条件的模型服务', 'No eligible services')}
+      disabled={disabled || !options.length} optionList={groups} onChange={onChange}/>
+    {missing && <p className="complexity-parameters-error" role="alert">
+      {unavailable?.name} {t('原服务已不可用，请重新选择。', 'The saved service is unavailable. Select another service.')}</p>}
+    {!options.length && <p className="complexity-parameters-hint">{forClassification
+      ? t('请先在「模型服务」中为对话模型配置 /v1/chat/completions 端点并启动服务。',
+        'Configure /v1/chat/completions for a conversation model and start the service in Model Services.')
+      : t('请先启动支持对话生成的模型服务。', 'Start a conversation service first.')}</p>}
+  </div>;
+}
+
+function LlmFields({ id, draft, services, editable, update }) {
+  const t = useChannelText();
+  const modelLabel = t('分类模型', 'Classifier model');
+  const defaultLabel = t('默认模型', 'Default model');
+  return <>
+    <fieldset>
+      <legend>{modelLabel}</legend>
+      <ModelPicker label={modelLabel} services={services} forClassification disabled={!editable}
+        value={draft.modelServiceId} onChange={modelServiceId => update({ modelServiceId })}/>
+      <p className="complexity-parameters-hint">{t(
+        '仅列出服务中且支持 OpenAI Chat Completions 的语言模型和多模态理解模型。请确认服务支持非流式调用和 JSON Schema 结构化输出。',
+        'Only active language and multimodal services with OpenAI Chat Completions are listed. Choose a service that supports non-streaming requests and JSON Schema output.')}</p>
+      <NumberField id={id + '-timeout'} label={t('分类超时时间', 'Classification timeout')} unit={t('毫秒', 'ms')}
+        min={1} step={1} precision={0} value={draft.timeoutMs ?? CLASSIFIER_TIMEOUT_MS} disabled={!editable}
+        onChange={next => update({ timeoutMs: next === '' ? '' : Number(next) })}/>
+      {draft.timeoutMs === '' && <p role="alert" className="complexity-parameters-error">
+        {t('请输入分类超时时间。', 'Enter a classification timeout.')}</p>}
+      <p className="complexity-parameters-hint">{t('调用分类模型会增加响应时间，并可能产生额外费用。',
+        'Calling the classifier adds latency and may incur charges.')}</p>
+    </fieldset>
+    <fieldset>
+      <legend>{t('分类失败处理', 'On classification failure')}</legend>
+      <RadioGroup value={draft.fallback ?? 'heuristic'} disabled={!editable}
+        options={[{ value: 'heuristic', label: t('回退至启发式规则', 'Use heuristic scoring') },
+          { value: 'default_model', label: t('使用默认模型', 'Use default model') }]}
+        onChange={event => update({ fallback: event.target.value, defaultServiceId: undefined })}/>
+      {draft.fallback === 'default_model' && <div className="complexity-llm-default">
+        <span>{defaultLabel}</span>
+        <ModelPicker label={defaultLabel} services={services} disabled={!editable} value={draft.defaultServiceId}
+          onChange={defaultServiceId => update({ defaultServiceId })}/>
+        <p className="complexity-parameters-hint">{t('分类失败时跳过档位选择，直接使用默认模型。', 'If classification fails, skip tier selection and use this model directly.')}</p>
+      </div>}
+    </fieldset>
+  </>;
+}
+
+export default function ComplexityParameters({ title, services, value, initialValue = value, tiers, onTrial, previewing, revision, disabled, saving, onDirtyChange, onSave, onCancel }) {
   const t = useChannelText();
   const id = useId();
   const [openingRevision] = useState(revision);
@@ -91,6 +153,7 @@ export default function ComplexityParameters({ title, value, initialValue = valu
   const savePending = useRef(false);
   const [error, setError] = useState('');
   const isWeighted = draft.type === 'heuristic';
+  const isLlm = draft.type === 'llm';
   const baseRows = (draft.keywordTierRules ?? []).map(({ keywords, tier }, index) => ({
     id: `saved-${index}`, keywords, tier,
   }));
@@ -114,6 +177,8 @@ export default function ComplexityParameters({ title, value, initialValue = valu
   const missingTierNames = COMPLEXITY_TIERS.filter(tier => !tiers[tier].length && rows.some(rule => rule.tier === tier))
     .map(tier => t(...tierLabels[tier])).join(t('、', ', '));
   const missingTierHintId = `${id}-missing-tiers`;
+  const serviceIssue = classifierServiceIssue(classifier, new Map(services.map(row => [row.id, row])));
+  const llmBlocked = isLlm && (Boolean(serviceIssue) || draft.timeoutMs === '');
   const tierOptions = COMPLEXITY_TIERS.map(tier => ({
     value: tier, label: `${t(...tierLabels[tier])} (${tier})`,
   }));
@@ -175,7 +240,11 @@ export default function ComplexityParameters({ title, value, initialValue = valu
 
   function reset() {
     const result = { ...draft, keywordTierRules: [] };
-    if (isWeighted) {
+    if (isLlm) {
+      result.timeoutMs = CLASSIFIER_TIMEOUT_MS;
+      result.fallback = 'heuristic';
+      delete result.defaultServiceId;
+    } else if (isWeighted) {
       delete result.dimensionWeights;
       delete result.tierBoundaries;
       delete result.tokenThresholds;
@@ -194,7 +263,7 @@ export default function ComplexityParameters({ title, value, initialValue = valu
   }
 
   function validate() {
-    const problem = complexityRoutingIssue({ classifier, tiers });
+    const problem = complexityRoutingIssue({ classifier, tiers }) || serviceIssue;
     setError(problem ? t(problem) : '');
     return !problem;
   }
@@ -213,10 +282,10 @@ export default function ComplexityParameters({ title, value, initialValue = valu
 
   return <AdminSideSheet title={title} width={592} visible closable={!saving} closeOnEsc={!saving} onCancel={cancel} footer={<>
     {error && <p className="complexity-parameters-error complexity-parameters-apply-error" role="alert">{error}</p>}
-    {onTrial && <Button disabled={!editable || weightIssue || Boolean(missingTierNames)}
+    {onTrial && <Button disabled={!editable || llmBlocked || weightIssue || Boolean(missingTierNames)}
       onClick={() => { if (validate()) onTrial({ classifier, dirty, revision }); }}>{t('路由试算', 'Test routing')}</Button>}
     <Button disabled={saving} onClick={cancel}>{t('取消', 'Cancel')}</Button>
-    {(canEdit || saving) && <Button theme="solid" loading={saving} disabled={!editable || !dirty || weightIssue || Boolean(missingTierNames)}
+    {(canEdit || saving) && <Button theme="solid" loading={saving} disabled={!editable || !dirty || llmBlocked || weightIssue || Boolean(missingTierNames)}
       aria-describedby={missingTierNames ? missingTierHintId : undefined} onClick={save}>{t('保存配置', 'Save Configuration')}</Button>}
   </>}>
     <div className="complexity-parameters">
@@ -225,7 +294,8 @@ export default function ComplexityParameters({ title, value, initialValue = valu
       {editable && <div className="complexity-parameters-reset">
         <Button onClick={reset}>{t('恢复默认', 'Restore defaults')}</Button>
       </div>}
-      {isWeighted ? <>
+      {isLlm ? <LlmFields id={id} draft={draft} services={services} editable={editable}
+        update={patch => { setError(''); setDraft(current => ({ ...current, ...patch })); }}/> : isWeighted ? <>
         <fieldset>
           <legend>{t('评分权重', 'Scoring weights')}</legend>
           {editable && <div className="complexity-weight-settings">

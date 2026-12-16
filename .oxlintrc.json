@@ -1,5 +1,12 @@
 {
   "jsPlugins": [
     "@shadcn/lint"
+  ],
+  "overrides": [
+    {
+      "files": ["versions/moma_5.12.0_estack/src/**/*.{js,jsx,mjs}"],
+      "env": { "browser": true },
+      "rules": { "no-undef": "error" }
+    }
   ]
 }

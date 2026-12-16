@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useMemo, useState } from 'react';
 import { Button, Card, Space, Typography } from './xa24/HaloUI.jsx';
 import { Cascader } from './xa24/HaloUI.jsx';
@@ -88,15 +88,16 @@ const supplyLabel = '服务商 / 连接';
 const anyProvider = 0;
 const providerValue = provider => provider ?? anyProvider;
 const keyLabel = (id, label, name) => id === uncollectedObservationKey ? '未采集' + label : name || id;
-function distinguishOptions(nodes) {
+function distinguishOptions(nodes, labelWithDetail) {
   const counts = new Map();
   for (const { label } of nodes) counts.set(label, (counts.get(label) || 0) + 1);
-  return nodes.map(node => counts.get(node.label) > 1 ? { ...node, label: node.label + ' · ' + node.value } : node)
+  return nodes.map(node => counts.get(node.label) > 1 ? { ...node, label: labelWithDetail(node.label, node.value) } : node)
     .sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
 }
 
 export function useObservationSupply(rows, selection) {
   const t = useChannelText();
+  const labelWithDetail = useDisplayLabel();
   return useMemo(() => {
     const providers = new Map(), channelNames = new Map();
     const add = (provider, channel, providerName, channelName) => {
@@ -119,9 +120,9 @@ export function useObservationSupply(rows, selection) {
     for (const [provider, channel] of selection || []) {
       add(provider, channel, null, provider == null ? channelNames.get(channel) : null);
     }
-    const treeData = distinguishOptions([...providers.values()]).map(({ channels, ...node }) => ({
+    const treeData = distinguishOptions([...providers.values()], labelWithDetail).map(({ channels, ...node }) => ({
       ...node, selectedLabel: node.label + t('（全部连接）'),
-      ...(channels.size > 0 && { children: distinguishOptions([...channels.values()])
+      ...(channels.size > 0 && { children: distinguishOptions([...channels.values()], labelWithDetail)
         .map(child => ({ ...child, selectedLabel: node.label + ' / ' + child.label })) }),
     }));
     const value = (selection || []).map(([provider, channel]) => channel == null
@@ -131,7 +132,7 @@ export function useObservationSupply(rows, selection) {
       return channel == null ? node.selectedLabel : node.children.find(item => item.value === channel).selectedLabel;
     });
     return { treeData, value, group: { label: t(supplyLabel), items } };
-  }, [rows, selection, t]);
+  }, [rows, selection, t, labelWithDetail]);
 }
 
 export function ObservationSupplyPick({ treeData, value, group, onChange }) {

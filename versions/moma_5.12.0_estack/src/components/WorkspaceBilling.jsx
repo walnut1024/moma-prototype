@@ -50,7 +50,7 @@ export default function WorkspaceBilling({ tenant, project, requestedProject, or
   ];
   return <div className="project-workspace">
     <FrontPageHeader title="订购与账单" icon={ReceiptText}
-      description={tenant.identity && [tenant.identity.tenantName,project?.name].filter(Boolean).join(' · ')}
+      description={tenant.identity && [tenant.identity.tenantName,project?.name].filter(Boolean).join(' / ')}
       actions={allowed && <Button type="tertiary" onClick={()=>onOrder('payg')}>开通模型服务</Button>}/>
     {!tenant.identity ? <p className="project-empty" role="status">{tenant.error || '正在加载账单…'}</p>
       : !allowed ? <p className="project-empty" role="status">{invalid ? '当前空间无权访问此项目' : '仅空间管理员可查看客户账单'}</p>

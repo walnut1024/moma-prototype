@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useEffect, useId, useRef, useState } from 'react';
 import Descriptions from './AdminDescriptions';
 import { Button, Checkbox, Empty, Input, InputNumber, Pagination, Space, Table, TextArea, Typography } from './xa24/HaloUI.jsx';
@@ -121,6 +121,7 @@ function ReferenceModelList({ active, canEdit, checking, selected, onSelect, onR
 }
 
 export default function ChannelDirectoryDiscovery({ state, connections, ops, close, append, initialConnectionId, initialSelection, reference = false }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [checking, setChecking] = useState(false);
   const [progress, setProgress] = useState(null);
@@ -277,8 +278,8 @@ export default function ChannelDirectoryDiscovery({ state, connections, ops, clo
     {active?.outdated && <Notice>连接配置或模型关联已变化，请重新检测获取差异。</Notice>}
     {active?.receipt?.reason && <Notice error>{active.receipt.reason}</Notice>}
     {active?.result && <section className="supplier-change-section">
-      <Typography.Title heading={5}>{active.name + ' · 模型差异'}</Typography.Title>
-      <Typography.Text>{active.result.complete ? '完整列表' : '部分列表 · 无法判断移除项'} · {new Date(active.receipt.discoveredAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</Typography.Text>
+      <Typography.Title heading={5}>{labelWithDetail('模型差异', active.name)}</Typography.Title>
+      <Typography.Text>{active.result.complete ? '完整列表' : '部分列表（无法判断移除项）'} · {new Date(active.receipt.discoveredAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</Typography.Text>
       <Table size="small" rowKey="upstreamModelId" dataSource={summary} empty={<Empty description="未发现模型差异"/>}
         pagination={{ pageSize: 10, hideOnSinglePage: true }} columns={[
           { title: '变化', dataIndex: 'kind' },
@@ -314,7 +315,7 @@ export default function ChannelDirectoryDiscovery({ state, connections, ops, clo
     <Button theme="solid" disabled={applying || !ops.can} onClick={apply}>确认所列模型属于采购范围并接入</Button>
   </>}>
     <Notice>以下只列出来源完整且已唯一匹配资料的所选模型。接入后待验证，疑似移除项留待人工处理。</Notice>
-    {review.map(row => <Typography.Paragraph key={row.endpointId}>{row.name} · {row.modelIds.join('、')}</Typography.Paragraph>)}
+    {review.map(row => <Typography.Paragraph key={row.endpointId}>{labelWithDetail(row.name, row.modelIds.join('、'))}</Typography.Paragraph>)}
     {ops.error && <Notice error>{ops.error}</Notice>}
   </Modal>}</>;
 }

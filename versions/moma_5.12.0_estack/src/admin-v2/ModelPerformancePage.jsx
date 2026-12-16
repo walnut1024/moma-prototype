@@ -49,9 +49,9 @@ function performanceCharts(tab, report, histogramMode, histogramVisibility) {
     label, color, read: point => point[key]?.[field] ?? null,
   })));
   if (tab === 'latency') return [
-    latencyTrend('ttft', '首 Token 等待 · TTFT'), latencyTrend('tpot', '每 Token 生成间隔 · TPOT'), latencyTrend('e2e', '端到端响应 · E2E'),
+    latencyTrend('ttft', '首 Token 等待'), latencyTrend('tpot', '每 Token 生成间隔'), latencyTrend('e2e', '端到端响应'),
     trend('cacheHit', '缓存命中率', '%', [measure('cacheHitRate', '缓存命中率')]),
-    trend('otps', '输出 Token 速率 · OTPS', 'Token/s', [measure('otps', 'OTPS', chartColor.teal)]),
+    trend('otps', '输出 Token 速率', 'Token/s', [measure('otps', 'OTPS', chartColor.teal)]),
     trend('timeout', '超时率', '%', [measure('timeoutRate', '超时率', chartColor.orange)],
       ({ max }) => Math.min(100, Math.max(5, Math.ceil(max / 5) * 5))),
   ];
@@ -70,8 +70,8 @@ function performanceCharts(tab, report, histogramMode, histogramVisibility) {
     trend('calls', '调用量', requestsUnit, [measure('totalCalls', '总次数'), measure('successfulCalls', '成功次数', chartColor.success), measure('failedCalls', '失败次数', chartColor.fail)]),
     trend('tokenVolume', '调用 Token 量', tokensUnit, [measure('totalTokens', '总 Token', chartColor.primary, inMillions),
       measure('totalPromptTokens', '输入 Token', chartColor.success, inMillions), measure('totalCompletionTokens', '输出 Token', chartColor.orange, inMillions)]),
-    trend('rpm', '每分钟请求数 · RPM', rpmUnit, [measure('rpm', 'RPM')]),
-    trend('tpm', '每分钟 Token · TPM', tpmUnit, [measure('tpm', 'TPM', chartColor.primary, inMillions)]),
+    trend('rpm', '每分钟请求数', rpmUnit, [measure('rpm', 'RPM')]),
+    trend('tpm', '每分钟 Token', tpmUnit, [measure('tpm', 'TPM', chartColor.primary, inMillions)]),
   ];
 }
 

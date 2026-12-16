@@ -13,7 +13,7 @@ import { serviceStatus } from './model-services-new';
 import { displayTime, moneyDisplay } from './model-management';
 import { retailItems, scopeTenants } from './service-commercial';
 import { salesAudienceLabel } from './SalesAudience';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { tariffOptions, tariffScenarioUnit, tariffScenarioUnits } from './tariff-dictionary';
 
 const modelPriceRows = price => (price?.items || []).map(({ name, condition, unit, currency, amount }) =>
@@ -147,7 +147,10 @@ function TenantPicker({ choices, tenantIds, change, disabled }) {
     disabled={disabled} style={{ width: '100%' }} onChange={change}/></Field>;
 }
 
-const tenantsForSale = state => scopeTenants(state).map(row => ({ value: row.id, label: row.name + ' · ' + row.id }));
+function useTenantsForSale(state) {
+  const labelWithDetail = useDisplayLabel();
+  return scopeTenants(state).map(row => ({ value: row.id, label: labelWithDetail(row.name, row.id) }));
+}
 const hasValidTenants = (ids, choices) => ids.length > 0 && ids.every(id => choices.some(row => row.value === id));
 
 function SaleQuote({ state, row, ops, change, busy, pricingOnly }) {
@@ -201,7 +204,7 @@ function SaleAudience({ state, row, ops, change, busy }) {
   const [tenantIds, setTenantIds] = useState(row.grayTenantIds);
   const [revision, setRevision] = useState(row.revision);
   const [preview, setPreview] = useState(false);
-  const choices = tenantsForSale(state), stale = revision !== row.revision;
+  const choices = useTenantsForSale(state), stale = revision !== row.revision;
   const canEditScope = row.stage === 'gray';
   const canSave = canEditScope && ops.can && !busy && !stale && hasValidTenants(tenantIds, choices);
   const changed = tenantIds.length !== row.grayTenantIds.length || tenantIds.some(id => !row.grayTenantIds.includes(id));
@@ -235,6 +238,7 @@ function SaleAudience({ state, row, ops, change, busy }) {
 }
 
 export function ModelServiceSaleDetail({ state, row, ops, change, busy, tab, pricingOnly, authorizationAction, authorizationTargets, authorizationStatus }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const tabLabel = (Icon, label) => <span className="channel-workspace-tab-label"><Icon size={16} aria-hidden="true"/>{t(label)}</span>;
   const priceLabel = pricingOnly ? '模型内部价' : '模型刊例价';
@@ -262,7 +266,7 @@ export function ModelServiceSaleDetail({ state, row, ops, change, busy, tab, pri
         <div className="ss-tab-content ss-body">
           {authorizationTargets ? (row.prices.length ? row.prices.slice().reverse().map(version => <section key={version.id} className="sp-price-history-version">
             <div className="ss-section-bar">
-              <Typography.Text strong>v{version.version} · {version.id}</Typography.Text>
+              <Typography.Text strong>{labelWithDetail('v' + version.version, version.id)}</Typography.Text>
               <Typography.Text type="secondary">{t('生效时间')} {displayTime(version.effectiveAt)}</Typography.Text>
             </div>
             <InternalPriceItems items={version.items}/>
@@ -286,7 +290,7 @@ export function ModelServiceSaleStatusDialog({ state, row, ops, stage, revision,
   const [tenantIds, setTenantIds] = useState(row.grayTenantIds);
   const pause = stage === 'pause', gray = stage === 'gray';
   const title = pause ? '停售' : gray ? '灰度开售' : '开售';
-  const choices = tenantsForSale(state), stale = revision !== row.revision;
+  const choices = useTenantsForSale(state), stale = revision !== row.revision;
   const checks = gray ? [...row.checks, { label: '销售对象有效', passed: hasValidTenants(tenantIds, choices) }] : row.checks;
   const targets = {
     service: () => ops.go({ service: row.id, returnTo: location.hash }, { base: 'listing-new', reset: true }),

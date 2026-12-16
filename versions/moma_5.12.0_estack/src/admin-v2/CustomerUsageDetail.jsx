@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { customerUsageFieldHelp } from './customer-usage-field-help';
 import Table from './AdminTable';
@@ -19,6 +20,7 @@ const amount = value => value == null ? '—' : formatUsageNumber(value);
 const allProjects = '__all__';
 
 export default function CustomerUsageDetail({ state }) {
+  const labelWithDetail = useDisplayLabel();
   const [clock, setClock] = useState(Date.now);
   useEffect(() => { const sync = () => setClock(Date.now()); addEventListener('hashchange', sync); return () => removeEventListener('hashchange', sync); }, []);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -75,7 +77,7 @@ export default function CustomerUsageDetail({ state }) {
     { title: '模型', dataIndex: 'model' },
     { title: '调用次数', dataIndex: 'calls', align: 'right', render: amount },
     { title: <TableFieldHelp name="计量用量" description={customerUsageFieldHelp.total}/>, dataIndex: 'total', align: 'right', render: (total, model) => total == null ? '待确认'
-      : `${amount(total)} ${model.unit}${model.pending > 0 ? ` · ${model.pending} 条待确认` : ''}` },
+      : `${amount(total)} ${model.unit}${model.pending > 0 ? `（${model.pending} 条待确认）` : ''}` },
     { title: <TableFieldHelp name="HTTP 请求成功率" description={customerUsageFieldHelp.success}/>, dataIndex: 'success', align: 'right', render: value => value == null ? '—' : `${value.toFixed(2)}%` },
     { title: <TableFieldHelp name="区间峰值 TPM" description={customerUsageFieldHelp.peakTpm}/>, dataIndex: 'peakTpm', align: 'right', render: amount },
     { title: <TableFieldHelp name="区间平均 TPM" description={customerUsageFieldHelp.avgTpm}/>, dataIndex: 'avgTpm', align: 'right', render: amount },
@@ -102,7 +104,7 @@ export default function CustomerUsageDetail({ state }) {
     { title: '状态码', dataIndex: 'httpStatus', align: 'right', render: value => value ?? '—' },
   ];
   return <div className="admin-page-stack xa24-page">
-    <AdminPageHeading className="xa24-detail-header" title={internal ? '内部成本归集'+(project ? ' · '+project.name : '') : project && project.id!==unassignedProject ? '项目用量 · '+project.name : '组织用量'}>
+    <AdminPageHeading className="xa24-detail-header" title={internal ? labelWithDetail('内部成本归集', project?.name) : project && project.id!==unassignedProject ? labelWithDetail('项目用量', project.name) : '组织用量'}>
       {tenant && <Typography.Text type="secondary">{tenant.name}</Typography.Text>}
       {canViewLogs && <a href={logHref(projectId)}>查看调用日志</a>}
     </AdminPageHeading>

@@ -1,7 +1,8 @@
+import { displayLabel } from '../display-label.mjs';
 import { modelServiceDisplayId } from '../model-identities.mjs';
 import { MODEL_TASK_LABELS, MODEL_TYPE_LABELS } from '../model-types.mjs';
 import { modelServiceExamples } from './model-service-samples.mjs';
-import { useChannelText } from './channel-language';
+import { channelEnglish, useChannelText } from './channel-language';
 import { API_FORMATS } from './api-formats.js';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import TableFieldHelp from '../components/TableFieldHelp';
@@ -88,8 +89,9 @@ function channelKey(row) {
 }
 
 function ServiceProtocolList({ options }) {
+  const t = useChannelText();
   return <div className="new-service-protocols">{options.map(option =>
-    <span key={option.id}>{serviceEndpointOption(option)}</span>)}</div>;
+    <span key={option.id}>{serviceEndpointOption(option, t === channelEnglish)}</span>)}</div>;
 }
 
 function BatchChannelFields({ state, service, candidates, linked, values, change, remainingSlots }) {
@@ -211,7 +213,7 @@ function ChannelWeightFields({ rows, values, change, disabled, total, valid, wei
           const invalid = !validWeight(values[row.id]);
           return <InputNumber size="small" step={1} hideButtons disabled={disabled}
             value={values[row.id] ?? ''} validateStatus={invalid ? 'error' : undefined} aria-invalid={invalid}
-            aria-label={[row.provider, row.name, ...(adding ? [row.upstreamId] : [])].join(' · ') + ' 新权重'}
+            aria-label={[row.provider, displayLabel(row.name, adding ? row.upstreamId : '', t === channelEnglish), t('新权重', 'New weight')].join(' / ')}
             aria-describedby={weighted ? summaryId : undefined} onChange={value => change({ [row.id]: numericValue(value) })}/>;
         } },
         { title: '组内分流（预览）', width: 140, align: 'right', render: (_, row) =>
@@ -236,11 +238,16 @@ function NumberField({ label, value, onChange, min = 0, disabled = false }) {
     onChange={next => onChange(numericValue(next))}/></Field>;
 }
 
-function ServiceEndpoint({ option, ellipsis = false, relative = false }) {
+function ServiceEndpoint({ option, ellipsis = false, relative = false, showName = false }) {
   const t = useChannelText();
   const path = relative ? option.paths[0] : serviceEndpointPath(option);
-  return option.supported ? <CopyId label={endpointLabel} value={path} ellipsis={ellipsis}/>
-    : <Text type="tertiary">{path} · {t('未配置')}</Text>;
+  const value = option.supported ? <CopyId label={endpointLabel} value={path} ellipsis={ellipsis}/> : path;
+  return <>
+    {showName && <>{option.name}{t('（', ' (')}</>}
+    {value}
+    {showName && t('）', ')')}
+    {!option.supported && <Text type="tertiary"> {t('未配置', 'Not configured')}</Text>}
+  </>;
 }
 
 function serviceIdentityFields(service, t) {
@@ -265,8 +272,7 @@ function BasicInformation({ service, sources, baseUrl }) {
   </div>;
   const endpointList = endpoints.length ? <div className="new-service-protocols">
     {endpoints.map(option => <div key={option.id}>
-      {endpoints.length > 1 && <span>{option.name} · </span>}
-      <span className="new-service-endpoint-chip"><ServiceEndpoint option={option} relative={!!baseUrl}/></span>
+      <span className="new-service-endpoint-chip"><ServiceEndpoint option={option} showName={endpoints.length > 1} relative={!!baseUrl}/></span>
     </div>)}
   </div> : '—';
   const details = [
@@ -464,7 +470,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const service = data.rows.find(row => row.id === serviceId);
   const examples = modelServiceExamples(data, importable);
   const example = serviceId && !service ? examples.find(row => row.id === serviceId) : null;
-  const detailName = service?.name || (example ? example.name + ' · ' + t('样例', 'Example') : '');
+  const detailName = service?.name || (example ? displayLabel(example.name, t('样例', 'Example'), t === channelEnglish) : '');
   useLayoutEffect(() => {
     if (!detailName) return;
     onServiceBreadcrumb({ id: serviceId, name: detailName });
@@ -746,7 +752,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
     const endpoints = serviceEndpoints(row, row.example ? [] : usableRegisteredSources(row));
     const previous = previousProviderFormats(row.protocols);
     return endpoints.length || previous.length ? <div className="new-service-cell">
-      {previous.map(option => <Text key={option.id} type="tertiary">{t('原接口格式', 'Previous API format')} · {option.name}</Text>)}
+      {previous.map(option => <Text key={option.id} type="tertiary">{displayLabel(t('原接口格式', 'Previous API format'), option.name, t === channelEnglish)}</Text>)}
       {endpoints.map(option =>
       <Fragment key={option.id}>
         <span className="new-service-cell-meta">{option.name}</span>
@@ -831,10 +837,10 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
   const titles = {
     import: '导入浏览器记录', create: '新建模型服务', edit: t('编辑模型服务', 'Edit Model Service'), list: '启动服务', unlist: '停止服务',
     channel: '核对连接配置', newGroup: '添加优先级组',
-    addChannels: t('关联上游模型 · 优先级 {priority}', 'Link Provider Models · Priority {priority}').replace('{priority}', values?.priority),
+    addChannels: t('关联上游模型（优先级 {priority}）', 'Link Provider Models (Priority {priority})').replace('{priority}', values?.priority),
     startChannel: '启用上游模型', stopChannel: '停用上游模型',
     removeChannel: '移除关联上游模型', removeGroup: t('移除优先级组', 'Remove Priority Group'),
-    weights: t('配置优先级与权重 · 优先级 {priority}', 'Configure Priority and Weights · Priority {priority}').replace('{priority}', values?.originalPriority),
+    weights: t('配置优先级与权重（优先级 {priority}）', 'Configure Priority and Weights (Priority {priority})').replace('{priority}', values?.originalPriority),
     remove: '删除模型服务', failover: '配置故障转移策略',
   };
   const useEditorSheet = kind === 'weights' || kind === 'addChannels';
@@ -1007,7 +1013,7 @@ export default function ModelServicesNew({ state, params, dirtyRef, sourceConfli
             {protocolOptions.length ? <CheckboxGroup className="new-service-endpoint-options" aria-label={t(supportedEndpointsLabel)} disabled={saving || !canEdit}
               aria-describedby={endpointError ? endpointErrorId : undefined} aria-invalid={Boolean(endpointError) || undefined}
               value={values.protocols} options={protocolOptions.map(option => ({
-                value: option.id, label: serviceEndpointOption(option),
+                value: option.id, label: serviceEndpointOption(option, t === channelEnglish),
                 disabled: !values.protocols.includes(option.id) && Boolean(modelServiceProtocolIssue(
                   [...values.protocols, option.id], values.type, values.initialProtocols)),
               }))}

@@ -1,9 +1,10 @@
+import { displayLabel } from '../display-label.mjs';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Copy, Plus } from 'lucide-react';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { exampleGatewayBase, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
 import { callExampleFormats, findExampleFormat, isUpstreamExample } from './call-example-formats.mjs';
-import { useChannelText } from './channel-language';
+import { channelEnglish, useChannelText } from './channel-language';
 import { Modal, Notice } from './ServiceUI';
 import { Button, Toast, Typography } from './xa24/HaloUI.jsx';
 import './model-call-examples.css';
@@ -131,7 +132,7 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   const formats = callExampleFormats(library?.templates ?? []);
   const availableFormats = formats.filter(format => !isUpstreamExample(format.protocol));
   const selectedFormat = formats.find(format => format.scenarios.includes(selected));
-  const templateLabel = selected && selectedFormat.name + ' · ' + (selected.custom ? selected.mode : t(selected.mode));
+  const templateLabel = selected && displayLabel(selectedFormat.name, selected.custom ? selected.mode : t(selected.mode), t === channelEnglish);
   const referenceCount = selected?.custom
     ? selected.referenceCount + sampleCards.filter(card => card.callExampleTemplateIds?.includes(selectedId)).length
     : null;

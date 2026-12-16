@@ -95,7 +95,7 @@ export function TimeSeriesChart({ labels, series, unit = '', label, axisUnit, ti
   const axis = chartAxis(visible, unit, axisUnit, tickScale);
   const formatter = valueFormatter || chartNumber;
   const matches = series.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const shown = `已展示 ${visible.length} / ${series.length} 条${!onChoose && choice?.signature !== signature && series.length > 8 ? ' · 默认按用量排序' : ''}`;
+  const shown = `已展示 ${visible.length} / ${series.length} 条${!onChoose && choice?.signature !== signature && series.length > 8 ? '（默认按用量排序）' : ''}`;
   const temporal = type !== 'bar' || labels.some(time => /^\d{2}-\d{2}|^\d{2}:\d{2}/.test(time));
   const showAllBarLabels = compact && type === 'bar' && (!onChoose || labels.length <= 8);
   const singleDay = labels.length > 0 && labels.every(time => /^\d{2}-\d{2} \d{2}:\d{2}$/.test(time) && time.slice(0, 5) === labels[0].slice(0, 5));
@@ -106,7 +106,7 @@ export function TimeSeriesChart({ labels, series, unit = '', label, axisUnit, ti
     const scale = compact ? axis.scale : 1;
     const suffix = scale === 1e8 ? ' 亿' : scale === 1e4 ? ' 万' : '';
     const zeros = compact && type !== 'bar' ? items.filter(item => item.value === 0).length : 0;
-    return `<div>${safe(interval)}${temporal ? ' · 北京时间' : ''}</div>${ordered.map(item => `<div>${item.marker} ${safe(item.seriesName)}：<b>${safe(formatter(Number.isFinite(item.value) ? item.value / scale : item.value))}${Number.isFinite(item.value) ? `${suffix} ${safe(unit)}` : ''}</b></div>`).join('')}${zeros ? `<div>${zeros === items.length ? '当前' : '另 '}${zeros} 项本时段无用量</div>` : ''}`;
+    return `<div>${safe(interval)}${temporal ? '（北京时间）' : ''}</div>${ordered.map(item => `<div>${item.marker} ${safe(item.seriesName)}：<b>${safe(formatter(Number.isFinite(item.value) ? item.value / scale : item.value))}${Number.isFinite(item.value) ? `${suffix} ${safe(unit)}` : ''}</b></div>`).join('')}${zeros ? `<div>${zeros === items.length ? '当前' : '另 '}${zeros} 项本时段无用量</div>` : ''}`;
   };
   const hasRightAxis = series.some(item => item.rightAxis);
   const yAxis = { type: 'value', min: domain?.[0] ?? 0, max: domain?.[1], minInterval: ['次','人','个','张','个客户'].includes(unit) ? 1 : undefined,
@@ -285,7 +285,7 @@ export function CoverageHeatmap({ labels, rows, label, onChoose }) {
     xAxis:{type:'category',data:labels,splitArea:{show:false},axisLine:{show:false},axisTick:{show:false},axisLabel:{color:theme.muted,fontSize:12,interval:'auto'}},
     yAxis:{type:'category',inverse:true,data:rows.map(row=>row.name),axisLine:{show:false},axisTick:{show:false},axisLabel:{color:theme.muted,fontSize:12,width:150,overflow:'truncate'}},
     visualMap:{type:'continuous',min:0,max,dimension:2,orient:'horizontal',left:'center',bottom:0,itemWidth:10,itemHeight:120,text:[`${chartNumber(max)} 个客户`,'0'],textStyle:{color:theme.muted,fontSize:12},inRange:{color:[theme.fill,theme.tint,theme.primary]},outOfRange:{color:theme.border}},
-    tooltip:{trigger:'item',confine:true,backgroundColor:theme.surface,borderColor:theme.border,textStyle:{color:theme.text,fontSize:12},formatter:item=>{const [x,y,value]=item.value;return `${safe(rows[y].name)} · ${safe(labels[x])} · 北京时间<br/>去重客户：<b>${value<0?'待确认':chartNumber(value)+' 个'}</b>`;}},
+    tooltip:{trigger:'item',confine:true,backgroundColor:theme.surface,borderColor:theme.border,textStyle:{color:theme.text,fontSize:12},formatter:item=>{const [x,y,value]=item.value;return `${safe(rows[y].name)} · ${safe(labels[x])}（北京时间）<br/>去重客户：<b>${value<0?'待确认':chartNumber(value)+' 个'}</b>`;}},
     series:[{type:'heatmap',data,itemStyle:{borderWidth:2,borderColor:theme.surface},label:{show:labels.length<=10,color:theme.text,fontSize:12,formatter:item=>item.value[2]<0?'—':chartNumber(item.value[2])},emphasis:{itemStyle:{borderColor:theme.text,borderWidth:2}}}],
   };
   return <Chart option={option} height={Math.max(220,rows.length*36+100)} label={`${label}（热力图）：${rows.map(row=>`${row.name}：${labels.map((day,index)=>`${day} ${row.values[index]==null?'待确认':row.values[index]+' 个客户'}`).join('，')}`).join('；')}`} onClick={event=>{const [x,y]=event.value || [];if(rows[y])onChoose?.(rows[y].id,x);}}/>;

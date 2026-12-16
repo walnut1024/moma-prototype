@@ -6,7 +6,7 @@ import AdminDescriptions from './AdminDescriptions';
 import { AdminSideSheet } from './AdminOverlay';
 import AdminTable from './AdminTable';
 import { BENCHMARK_SLO, BENCHMARK_STOP_REASONS, benchmarkComparablePoints, benchmarkComparisonPoint, benchmarkStageInspection } from './benchmark-alignment';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import './benchmark-alignment.css';
 
 const { Text, Title } = Typography;
@@ -26,6 +26,7 @@ const pointLoad = (point, row, t) => metric(point.load, row.loadType === '并发
 const searchPhases = { expand: '逐步加压', refine: '区间细搜' };
 
 function AdaptiveSummary({ row, points }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const search = row.benchmarkAdaptiveSearch;
   const reason = search && BENCHMARK_STOP_REASONS[search.stopReason] || row.benchmarkStopReason;
@@ -36,15 +37,15 @@ function AdaptiveSummary({ row, points }) {
   return <Space wrap>
     <Text>{t('搜索停止于')} <strong>{t(reason)}</strong></Text>
     {search?.bracketReason && search.bracketReason !== search.stopReason && BENCHMARK_STOP_REASONS[search.bracketReason] &&
-      <Text type="tertiary">{t('确定搜索区间')} · {t(BENCHMARK_STOP_REASONS[search.bracketReason])}</Text>}
+      <Text type="tertiary">{labelWithDetail(t('确定搜索区间'), t(BENCHMARK_STOP_REASONS[search.bracketReason]))}</Text>}
     {bracket && bracket.passing != null && bracket.failing != null && <Text type="tertiary">
-      {t('SLO 达标负载')} {load(bracket.passing)} · {t('未达标负载')} {load(bracket.failing)}
+      {t('SLO 达标负载')} {load(bracket.passing)} / {t('未达标负载')} {load(bracket.failing)}
     </Text>}
     {gain && <Tooltip trigger={['hover','focus']} content={<Space vertical align="start">
-      <Text>{t('细搜累计吞吐增益')} {metric(gain.gain,'%')} · {t('阈值')} {metric(gain.threshold,'%')}</Text>
+      <Text>{labelWithDetail(`${t('细搜累计吞吐增益')} ${metric(gain.gain,'%')}`, `${t('阈值')} ${metric(gain.threshold,'%')}`)}</Text>
       <Text>{t('峰值前后有效测点')} {load(gain.lower)} – {load(gain.upper)}</Text>
       <Text>{t('细搜窗口')} {gain.pointIds.map(id => points.find(point => point.id === id)).filter(Boolean).map(point =>
-        `#${point.sequence} ${pointLoad(point,row,t)} · ${metric(point.totalThroughput,'Token/s')}`).join(' / ')}</Text>
+        labelWithDetail(`#${point.sequence} ${pointLoad(point,row,t)}`, metric(point.totalThroughput,'Token/s'))).join(' / ')}</Text>
     </Space>}><Button size="small" theme="borderless">{t('查看收敛依据')}</Button></Tooltip>}
   </Space>;
 }
@@ -125,6 +126,7 @@ function PointStatistics({ row, point, inspection }) {
 }
 
 function PointComparison({ row, point, points, basis, setBasis, customId, setCustomId }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const baseline = benchmarkComparisonPoint(points, point, basis, customId);
   const candidates = benchmarkComparablePoints(points, point);
@@ -135,7 +137,7 @@ function PointComparison({ row, point, points, basis, setBasis, customId, setCus
       const delta = Number.isFinite(current) && Number.isFinite(previous) ? Number((current - previous).toFixed(2)) : null;
       return { key, label, unit, current, previous, delta };
     });
-  const pointOption = item => ({ value: item.id, label: `${pointName(item, t)} · ${pointLoad(item, row, t)}` });
+  const pointOption = item => ({ value: item.id, label: labelWithDetail(pointName(item, t), pointLoad(item, row, t)) });
   return <div className="benchmark-results-stack">
     <Space wrap>
       <Select aria-label={t('对比基准')} value={basis} onChange={setBasis} optionList={[
@@ -158,6 +160,7 @@ function PointComparison({ row, point, points, basis, setBasis, customId, setCus
 }
 
 export function BenchmarkStageInspector({ row }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const inspection = useMemo(() => benchmarkStageInspection(row), [row]);
   const [drawer, setDrawer] = useState('');
@@ -181,7 +184,7 @@ export function BenchmarkStageInspector({ row }) {
     setDrawer('point');
   };
   const openResults = () => { setListTab('results'); setDrawer('list'); };
-  const pointOption = point => ({ value: point.id, label: `${pointName(point, t)} · ${pointLoad(point, row, t)}` });
+  const pointOption = point => ({ value: point.id, label: labelWithDetail(pointName(point, t), pointLoad(point, row, t)) });
   const peak = inspection.peak || inspection.outputPeak;
   const peakTitle = !peak || inspection.peak ? '总吞吐峰值' : '输出吞吐峰值';
   const sloFloor = inspection.recommended && row.benchmarkAdaptiveSearch?.sloBracket?.failing === null;
@@ -189,7 +192,7 @@ export function BenchmarkStageInspector({ row }) {
     <div className="benchmark-results-stack">
       <Space wrap><Tag>{t('模拟采样')}</Tag>
         {row.loadPattern === '自动调优' ? <AdaptiveSummary row={row} points={inspection.points}/> :
-          row.benchmarkStopReason && <Text>{t('停止原因')} · {t(row.benchmarkStopReason)}</Text>}
+          row.benchmarkStopReason && <Text>{labelWithDetail(t('停止原因'), t(row.benchmarkStopReason))}</Text>}
       </Space>
       {row.targetMode === '路由' && <Text type="tertiary">
         {t('解读路由延迟时，请同时查看出错请求数和未完成请求数。网关丢弃的请求不计入延迟。')}
@@ -210,7 +213,7 @@ export function BenchmarkStageInspector({ row }) {
         ]} onChange={setView}/>
         <Select aria-label={t('阶段指标')} value={measure} optionList={seriesFields.map(([value, label]) => ({ value, label: t(label) }))} onChange={setMeasure}/>
       </Space>
-      <TimeSeriesChart labels={points.map(point => view === 'load' ? `${point.load} · #${point.sequence}` : pointName(point, t))}
+      <TimeSeriesChart labels={points.map(point => view === 'load' ? labelWithDetail(point.load, '#' + point.sequence) : pointName(point, t))}
         label={t(label)} unit={unit} height={220} type="bar" compact showData={false}
         series={[{ label: t(label), values: points.map(point => point[key] ?? null) }]}
         onChoose={index => navigate(points[index]?.id, 'statistics')}/>
@@ -254,6 +257,7 @@ export function BenchmarkStageInspector({ row }) {
 }
 
 export function BenchmarkExecutionEnvironment({ row, records }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [expanded, setExpanded] = useState([]);
   const snapshot = row.environment || {};
@@ -280,7 +284,7 @@ export function BenchmarkExecutionEnvironment({ row, records }) {
   return <div className="benchmark-results-stack">
     <AdminDescriptions align="left" data={[
       { key: t('集群'), value: snapshot.cluster || records.clusters?.find(cluster => cluster.id === row.clusterId)?.name || blank },
-      { key: t('测试目标'), value: row.targetName || blank }, { key: t('推理后端'), value: [snapshot.backend, snapshot.backendVersion].filter(Boolean).join(' · ') || blank },
+      { key: t('测试目标'), value: row.targetName || blank }, { key: t('推理后端'), value: labelWithDetail(snapshot.backend, snapshot.backendVersion) || blank },
       { key: t('快照时间'), value: snapshot.capturedAt ? formatTime(snapshot.capturedAt) : t('未采集') },
       ...(!snapshot.capturedAt ? [{ key: t('节点'), value: snapshot.node || t('未采集') }, { key: t('GPU'), value: snapshot.gpu || t('未采集') }] : []),
     ]}/>

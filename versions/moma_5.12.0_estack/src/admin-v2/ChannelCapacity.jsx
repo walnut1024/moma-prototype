@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useState } from 'react';
 import { Button, Checkbox, Input, Popover, Space, Table, Typography } from './xa24/HaloUI.jsx';
 import { IconChevronDown, IconDelete, IconPlus } from './xa24/HaloIcons.jsx';
@@ -13,6 +13,7 @@ import './channel-capacity.css';
 const number = value => value == null ? '未配置' : value.toLocaleString('zh-CN');
 
 export function ChannelCapacityCell({ provider, channel, modelName }) {
+  const labelWithDetail = useDisplayLabel();
   const entries = capacityEntries(channel.capacityLimits), remaining = entries.slice(2);
   const renderValue = metric => <>{metric.tokenRate ? trafficRateText(metric.value, 'tpm', true) : number(metric.value)} {metric.unit}</>;
   return <div className="channel-capacity-cell">
@@ -20,16 +21,17 @@ export function ChannelCapacityCell({ provider, channel, modelName }) {
     {entries.slice(0, 2).map(metric => <div key={metric.key}><span className="channel-capacity-label">{metric.label}</span><span>{renderValue(metric)}</span></div>)}
     {remaining.length > 0 && <Popover trigger="click" position="bottomLeft" showArrow className="channel-capacity-popover"
       content={<div className="channel-capacity-details"><Typography.Title heading={5} component="h3">更多容量指标</Typography.Title>
-        <Typography.Paragraph type="tertiary">{modelName} · {provider.name}<br/>{modelChannelName(provider, channel)}</Typography.Paragraph>
+        <Typography.Paragraph type="tertiary">{labelWithDetail(modelName, provider.name)}<br/>{modelChannelName(provider, channel)}</Typography.Paragraph>
         <dl>{remaining.map(metric => <div key={metric.key}><dt>{metric.label}</dt><dd>{renderValue(metric)}</dd></div>)}</dl>
       </div>}>
       <Button theme="borderless" size="small" icon={<IconChevronDown/>} iconPosition="right" data-capacity-channel={channel.id}
-        aria-label={'更多容量指标 ' + modelName + ' · ' + provider.name + ' · ' + modelChannelName(provider, channel)}>更多 {remaining.length} 项</Button>
+        aria-label={'更多容量指标 ' + labelWithDetail(modelName, provider.name + ' / ' + modelChannelName(provider, channel))}>更多 {remaining.length} 项</Button>
     </Popover>}
   </div>;
 }
 
 export default function ChannelCapacityEditor({ provider, association, modelName, ops, close }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const current = provider.catalogConnections?.find(row => row.id === association.id && !row.deletedAt) || association;
   const [limits, setLimits] = useState(() => ({ rpm: '', tpm: '', ...channelCapacityDraft(current.capacityLimits) }));
@@ -53,12 +55,12 @@ export default function ChannelCapacityEditor({ provider, association, modelName
     } catch (error) { ops.setError(error.message); }
     finally { setBusy(false); }
   };
-  return <AdminSideSheet visible className="semi-services channel-capacity-sheet" title={modelChannelName(provider, association) + ' · 容量设置'}
+  return <AdminSideSheet visible className="semi-services channel-capacity-sheet" title={labelWithDetail('容量设置', modelChannelName(provider, association))}
     width="min(960px, 100vw)" onCancel={cancel} closeOnEsc footer={<>
       <Button type="tertiary" disabled={busy} onClick={cancel}>{translateLabel("取消")}</Button>
       <Button theme="solid" form={formId} htmlType="submit" disabled={blocked} loading={busy}>{translateLabel("保存")}</Button>
     </>}>
-    <Typography.Paragraph type="tertiary">{provider.name} · {modelName || association.modelId}</Typography.Paragraph>
+    <Typography.Paragraph type="tertiary">{labelWithDetail(modelName || association.modelId, provider.name)}</Typography.Paragraph>
     {stale && <Notice error>该上游模型容量已有修订，当前输入保留，请关闭并重新打开。</Notice>}
     <form id={formId} className="channel-capacity-form" noValidate onSubmit={save}>
       <div className="channel-capacity-heading"><Typography.Title heading={5} component="h3">容量限额</Typography.Title></div>
@@ -86,7 +88,7 @@ export default function ChannelCapacityEditor({ provider, association, modelName
         const added = Object.hasOwn(limits, metric.key);
         return <Checkbox key={metric.key} aria-label={metric.label} checked={added || selected.includes(metric.key)} disabled={blocked || added}
           onChange={event => setSelected(keys => event.target.checked ? [...keys, metric.key] : keys.filter(key => key !== metric.key))}>
-          {metric.label} · {added ? '已添加' : metric.unit}
+          {labelWithDetail(metric.label, added ? '已添加' : metric.unit)}
         </Checkbox>;
       })}</Space>
     </Modal>}

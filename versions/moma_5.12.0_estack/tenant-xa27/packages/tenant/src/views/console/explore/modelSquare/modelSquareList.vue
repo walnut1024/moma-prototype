@@ -137,6 +137,7 @@ let lastVisit
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { displayLabel } from '@prototype/display-label.mjs'
 import { useI18n } from 'vue-i18n'
 import { workspaceState, canPlaceOrder } from '@workspace/workspaceNavigation'
 import { queryModelCardList } from '@/api/modelSquare'
@@ -146,7 +147,7 @@ import ModelCard from './components/modelCard.vue'
 import MarketStatus from './components/MarketStatus.vue'
 import { abilityLabel, contextLabel, facets, filters, matchesFilters, parameterLabel, scenarios, scenes } from './discovery'
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const router = useRouter()
 const title = computed(()=>t('explore.modelSquare.title'))
 const prefix = 'explore.modelSquare.discovery.'
@@ -228,7 +229,7 @@ onBeforeRouteLeave(to=>{
   if (to.name==='modelDetail' || to.name==='modelSquareDetails') lastVisit={identity,state,showAll,limit:limit.value,scroll:container.value.scrollTop}
 })
 const active = computed(() => filters.flatMap(key => state.selected[key].map(value =>
-  ({key,value,text:label(key)+' · '+format(key,value)}))))
+  ({key,value,text:displayLabel(label(key),format(key,value),locale.value==='en-US')}))))
 const rows = computed(()=>models.value.map(model=>{
   const fields = facets(model)
   const sceneKeys = scenarios(model)

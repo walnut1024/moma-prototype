@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { workbenchProtocolLabel } from './workbench-protocol';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -26,6 +26,7 @@ const adapters = [...CHANNEL_INTERFACES.map(row => ({ ...row, label: workbenchPr
 const emptyInterface = { interfaceType: '', baseUrl: '' };
 
 export default function ChannelDirectoryCreation({ state, providers, connections, source, ops, close, locate, reference = false }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [providerId, setProviderId] = useState(source?.provider.id || 'unselected');
   const [adapterTab, setAdapterTab] = useState('common');
@@ -302,7 +303,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
           <Field label={t('模型实例')} required>
             <Choice label={t('模型实例')} value={selectedInstance?.id} disabled={writing || !eligibleInstances.length}
               placeholder={t(eligibleInstances.length ? '请选择模型实例' : '暂无可接入的模型实例')} filter
-              options={eligibleInstances.map(row => [row.id, [row.name, row.deploymentName].filter(Boolean).join(' · ')])}
+              options={eligibleInstances.map(row => [row.id, labelWithDetail(row.name, row.deploymentName)])}
               onChange={id => { setInstanceId(id); change(); }}/>
           </Field>
           <ReadOnlyChannelProtocolFields {...selectedInstance}/>
@@ -347,7 +348,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
     return <SupplierCreationDialog wide className="xa24-modal-centered" title={reference ? t('预览批量创建') : '核对创建连接'}
       cancel={() => !busy && setPreview(null)} cancelLabel="返回修改" submit={create}
       action={reference ? `创建 ${createCount} 个连接` : '确认创建'} disabled={writing || !createCount}>
-      <Typography.Paragraph>{provider?.name} · {preview.baseUrl}</Typography.Paragraph>
+      <Typography.Paragraph>{labelWithDetail(provider?.name, preview.baseUrl)}</Typography.Paragraph>
       {reference && <Typography.Paragraph aria-live="polite">
         将创建 {createCount} 个连接 · 跳过 {duplicateCount} 条重复密钥
         {invalidCount > 0 && ` · ${invalidCount} 条待修正`}
@@ -356,7 +357,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
         ...(reference ? [{ title: '行号', dataIndex: 'line' }] : []),
         { title: reference ? '连接名称' : '连接名称', dataIndex: 'name' },
         { title: '上游 API 密钥摘要', render: (_, row) => row.keys.map(key => key.maskedKey).join('、') || (pendingType ? '待适配' : independent ? '—' : value.authMode === 'none' ? '无需认证' : maskProviderApiKey(provider.apiKeys?.find(key => key.id === value.apiKeyId)?.maskedKey)) },
-        { title: '预检结果', render: (_, row) => row.error || (preview.adapterDraft ? '待适配 · 未启用' : '待创建 · 未启用') },
+        { title: '预检结果', render: (_, row) => row.error || (preview.adapterDraft ? '待适配（未启用）' : '待创建（未启用）') },
       ]}/>
       <Typography.Paragraph type="tertiary">{preview.models.length ? '每条连接加入 ' + preview.models.length + ' 款待验证模型。' : '可在创建后添加上游模型，再进行验证和启用。'}</Typography.Paragraph>
       {preview.copyFrom && <Typography.Paragraph>请求规则：{preview.copyFrom.rules ? '复制' : '不复制'} · 容量和服务商成本价：{preview.copyFrom.commercial ? '复制容量和报价草稿' : '后续配置'}</Typography.Paragraph>}
@@ -412,7 +413,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
             .map(row => [row.id, row.id === 'custom' ? '高级自定义 / 任务接口' : row.label]),
           ...adapterDraftTypes.filter(row => !source && (adapterTab === 'all' || 'draft:' + row.id === value.interfaceType ||
             adapterTab === 'tasks' && [57, 61].includes(row.number) || adapterTab === 'gateway' && [59, 60].includes(row.number)))
-            .map(row => ['draft:' + row.id, row.name + ' · ' + row.number + ' · 待适配'])]}
+            .map(row => ['draft:' + row.id, labelWithDetail(row.name, row.number) + ' 待适配'])]}
           onChange={interfaceType => {
             const apply = () => {
               setPendingValues({});
@@ -447,7 +448,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
           set({ authMode, mode: 'single' });
         }}/></Field>}
         {independent && <Field label="添加模式"><Choice label="添加模式" value={value.mode} disabled={writing || Boolean(saved.length)}
-          options={[['single', '单密钥'], ['multi', '多密钥 · 一个连接'], ...(!source ? [['batch', '逐行批量 · 每行一个连接']] : [])]}
+          options={[['single', '单密钥'], ['multi', '多密钥（一个连接）'], ...(!source ? [['batch', '逐行批量（每行一个连接）']] : [])]}
           onChange={mode => {
             setInputs([keyInput()]);
             set({ mode });
@@ -481,7 +482,7 @@ export default function ChannelDirectoryCreation({ state, providers, connections
           disabled={writing} value={models.map(row => row.modelId)}
           optionList={(provider.catalogModels || []).filter(row => row.libraryId).map(row => ({ value: row.modelId, label: row.name || row.modelId }))}
           onChange={ids => { setModels(ids.map(modelId => models.find(row => row.modelId === modelId) || { modelId, upstreamModelId: modelId })); change(); }}/></Field>
-        {models.map(row => <Field key={row.modelId} label={row.modelId + ' · 上游模型 ID'}><Input aria-label={row.modelId + ' 上游模型 ID'}
+        {models.map(row => <Field key={row.modelId} label={labelWithDetail('上游模型 ID', row.modelId)}><Input aria-label={labelWithDetail('上游模型 ID', row.modelId)}
           value={row.upstreamModelId} maxLength={200} disabled={writing} onChange={upstreamModelId => {
             setModels(items => items.map(model => model.modelId === row.modelId ? { ...model, upstreamModelId } : model)); change();
           }}/></Field>)}

@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { useEffect, useState } from 'react';
 import { appBase } from './prototype-ui.mjs';
 import { Button, ConfigProvider, Modal, Select, Tabs } from '@douyinfe/semi-ui';
@@ -105,7 +106,7 @@ export default function RoleDemo({icons}) {
       <header className="tenant-banner role-demo-banner">
         <div className="brand-mark">
           <img src={appBase + 'assets/xa-demo-logo.jpg'} alt="" />
-          <span>雄安国际TOKEN服务平台 · 2.7</span>
+          <span>{displayLabel('雄安国际TOKEN服务平台', '2.7', english)}</span>
         </div>
         <div className="role-demo-mobile-language">{languageButton}</div>
         <div className="role-demo-controls">

@@ -46,7 +46,7 @@ test('upstream choices distinguish identical upstream IDs and use actual fallbac
   });
   const options = performanceOptions(attempts, 'customer-model');
   assert.deepEqual(options.models, [{ value: 'customer-model', label: '客户模型' }]);
-  assert.deepEqual(options.upstreams.map(option => option.label), ['shared · vendor · backup', 'shared · vendor · primary']);
+  assert.deepEqual(options.upstreams.map(option => option.label), ['shared（vendor / backup）', 'shared（vendor / primary）']);
   assert.equal(performanceOptions(attempts, 'another-model').upstreams.length, 0);
   const primary = modelPerformance(attempts, { ...filters, model: 'customer-model', upstream: options.upstreams[1].value });
   assert.equal(primary.summary.successRate, 0);

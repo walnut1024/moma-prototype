@@ -9,7 +9,7 @@ import InferenceBackendCommunity from './InferenceBackendCommunity';
 import InferenceBackendSource from './InferenceBackendSource';
 import InferenceBackendYamlInput from './InferenceBackendYamlInput';
 import { Choice, serviceOperationsUi } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { backendLogo } from './inference-backend-logos';
 import {
   backendAvailableVersions, backendCommandPresets, backendEditableVersionName, backendFormFrameworks, backendFrameworkIndex,
@@ -85,6 +85,7 @@ function BackendCard({ row, actions, openDetail }) {
 }
 
 function BackendVersionDetails({ row, openEditor, close, busy, writable }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [framework, setFramework] = useState('');
   const versions = backendAvailableVersions(row).sort((left, right) => right.version.localeCompare(left.version, 'en', { numeric: true }));
@@ -97,7 +98,7 @@ function BackendVersionDetails({ row, openEditor, close, busy, writable }) {
     <div className="inference-backend-inline-toolbar">
       <Choice label="按框架过滤" placeholder={t('按框架过滤')} showClear
         value={framework || undefined} onChange={value => setFramework(value || '')}
-        options={backendFormFrameworks.map(([value, vendor]) => [value, vendor ? `${value} · ${t(vendor)}` : value])}/>
+        options={backendFormFrameworks.map(([value, vendor]) => [value, labelWithDetail(value, t(vendor))])}/>
       <Button icon={<IconPlus aria-hidden="true"/>} theme="borderless" disabled={busy || !writable} onClick={edit}>{t('添加版本')}</Button>
     </div>
     {filtered.map(entry => {
@@ -120,13 +121,13 @@ function BackendVersionDetails({ row, openEditor, close, busy, writable }) {
             <Text copyable className="inference-backend-copy">{runtime.command}</Text>
             {runtime.commandInherited && <Tag size="small">{t('默认值')}</Tag>}
           </Space> } : null,
-          { key: t('支持框架'), value: <Space wrap>{entry.frameworks.map(item => <Tag key={item} size="small" color={frameworkColor[item]}>{item}</Tag>)}</Space> },
+          { key: t('支持框架'), value: <Space wrap>{entry.frameworks.map(item => <Tag key={item} size="small" className="inference-backend-framework-tag">{item}</Tag>)}</Space> },
         ].filter(Boolean)}/>
         {images.length > 0 && <Collapse className="inference-runner-options">
           <AdminCollapsePanel itemKey="images" header={t('查看可匹配镜像')}>
             <div className="inference-runner-image-list">
               {images.map(image => <div key={`${image.framework}:${image.toolkit}:${image.variant || ''}:${image.image}`} className="inference-runner-image">
-                <Text size="small" type="secondary">{[image.framework, image.toolkit, image.variant, ...image.platforms].filter(Boolean).join(' · ')}</Text>
+                <Text size="small" type="secondary">{[image.framework, image.toolkit, image.variant, ...image.platforms].filter(Boolean).join(' / ')}</Text>
                 <Text copyable className="inference-backend-copy">{image.image}</Text>
               </div>)}
             </div>
@@ -205,12 +206,13 @@ function BackendBasicFields({ draft, update, row, issue }) {
 }
 
 function BackendEditorVersions({ draft, update, row, versionsOpen, setVersionsOpen, onError, issue, busy }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const source = row?.source || '自定义';
   const inherited = source !== '自定义';
   const preset = row && backendCommandPresets[row.name];
   const issueAt = (index, field) => issue?.versionIndex === index && issue.versionField === field ? t(issue.message) : undefined;
-  const frameworks = backendFormFrameworks.map(([value, vendor]) => ({ value, label: vendor ? `${value} · ${t(vendor)}` : value }));
+  const frameworks = backendFormFrameworks.map(([value, vendor]) => ({ value, label: labelWithDetail(value, t(vendor)) }));
   const choices = [
     ...backendVersions(row).filter(entry => entry.sourceManaged).map(entry => entry.version),
     ...draft.versionEntries.map(entry => backendEditableVersionName(entry.version, source)).filter(Boolean),
@@ -453,8 +455,8 @@ function BackendEditor({ editor, commit, onClose, dirtyRef, busy }) {
           <div className="inference-backend-inline-toolbar">
             <div aria-live="polite" id={yamlErrorId}>
               {yamlIssue && <Text type="danger" size="small">
-                {yamlLocation && `${t('行')} ${yamlLocation.line} · ${t('列')} ${yamlLocation.column} · `}
-                {yamlIssue.yamlPath?.length > 0 && <><Text code>{yamlIssue.yamlPath.join(' › ')}</Text>{' · '}</>}
+                {yamlLocation && `${t('行')} ${yamlLocation.line}${t('，', ', ')}${t('列')} ${yamlLocation.column} `}
+                {yamlIssue.yamlPath?.length > 0 && <><Text code>{yamlIssue.yamlPath.join(' › ')}</Text>{' '}</>}
                 {t(yamlIssue.reason || yamlIssue.message)}
               </Text>}
               {yamlStatus?.valid && <Text type="success" size="small">{t('YAML 校验通过。')}</Text>}

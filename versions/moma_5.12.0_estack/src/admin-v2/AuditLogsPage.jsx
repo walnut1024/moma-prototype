@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useId, useState } from 'react';
 import Descriptions from './AdminDescriptions';
@@ -59,7 +60,7 @@ function fieldValue(field, value) {
   if (field === 'mapping_pending') return data ? '待应用' : '无待应用变更';
   if (field === 'strategy') return ROUTING_STRATEGIES[data] || data;
   if (field === 'active_version' || field === 'configuration_version') return 'v' + data;
-  if (field === 'channel_weights') return Object.entries(data).map(([id, weight]) => id + ' · ' + weight + '%').join('\n') || '无';
+  if (field === 'channel_weights') return Object.entries(data).map(([id, weight]) => displayLabel(id, weight + '%')).join('\n') || '无';
   return String(data);
 }
 
@@ -130,7 +131,7 @@ function AuditDetails({ row, accountId, close, onLogin, tenantName, projectName 
         <Descriptions row column={2} size="small" data={[
           { key: '事件 ID', value: <CopyId label="事件 ID" value={event.event_id}/> },
           { key: '时间', value: auditTime(event.occurred_at) + '（北京时间）' },
-          { key: '操作人', value: [actorName(event.actor), event.actor.name && event.actor.id, ADMIN_ROLE_LABELS[event.actor.role]].filter(Boolean).join(' · ') },
+          { key: '操作人', value: displayLabel(actorName(event.actor), [event.actor.name && event.actor.id, ADMIN_ROLE_LABELS[event.actor.role]].filter(Boolean).join(' / ')) },
           { key: '操作类型', value: AUDIT_ACTIONS[event.action_code] },
           { key: '模块', value: moduleName(event) },
           { key: '原始操作 Code', value: <CopyId label="原始操作 Code" value={event.action_code}/> },
@@ -225,7 +226,7 @@ export default function AuditLogsPage({ accountId, params, tenants = [], project
     { title: '操作对象', width: 172, render: (_, row) => <>
       {row.target_count > 1 ? row.target_count + ' 个上游模型'
         : row.target?.type === 'project' ? projectName(row.target.id) : resourceName(row.target)}
-      {row.matched?.roles.includes('related') && <><br/><Text size="small" type="tertiary">关联命中 · {resourceName(row.matched)}</Text></>}
+      {row.matched?.roles.includes('related') && <><br/><Text size="small" type="tertiary">关联命中（{resourceName(row.matched)}）</Text></>}
     </> },
   ];
   return <div className="admin-page-stack audit-logs-page">

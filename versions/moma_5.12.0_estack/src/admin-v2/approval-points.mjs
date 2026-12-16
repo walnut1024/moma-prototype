@@ -1,8 +1,8 @@
 export const adminApprovalPoints = [
   ['model-operations', '模型运营', '新增或变更连接、上游模型及成本价，维护模型服务、模型别名、广场卡片和基础资料', [
-    ['模型接入 · 连接列表', 'providers-reference'], ['模型服务', 'listing-new'],
-    ['模型别名', 'listing-new?tab=aliases'], ['模型广场 · 模型卡片', 'model-market'],
-    ['基础资料 · 模型', 'model-templates'], ['基础资料 · 服务商', 'provider-materials'], ['基础资料 · 计费项', 'tariff-dictionary'],
+    ['模型接入（连接列表）', 'providers-reference'], ['模型服务', 'listing-new'],
+    ['模型别名', 'listing-new?tab=aliases'], ['模型广场（模型卡片）', 'model-market'],
+    ['基础资料（模型）', 'model-templates'], ['基础资料（服务商）', 'provider-materials'], ['基础资料（计费项）', 'tariff-dictionary'],
   ]],
   ['platform-routing', '路由配置', '变更关联上游模型或故障转移策略、保存智能路由、变更模型路由和全局路由设置', [
     ['模型服务', 'listing-new'], ['智能路由', 'smart-routing'], ['模型路由', 'routes'], ['路由设置（全局）', 'global-routing'],
@@ -12,8 +12,8 @@ export const adminApprovalPoints = [
     ['套餐管理', 'package-production'], ['模型抵扣系数', 'package-production?tab=factors'],
   ]],
   ['site-agreements', '协议管理', '保存并发布用户协议、隐私政策', [['协议管理', 'site-agreements']]],
-  ['organization-permissions', '组织管理 · 组织及成员', '编辑单位资料、添加或移除单位管理员、变更部门与成员', [['组织管理', 'tenants']]],
-  ['organization-grant', '组织管理 · 模型授权', '添加模型授权服务、移除授权、批量移除', [['组织管理', 'tenants']]],
+  ['organization-permissions', '组织管理（组织及成员）', '编辑单位资料、添加或移除单位管理员、变更部门与成员', [['组织管理', 'tenants']]],
+  ['organization-grant', '组织管理（模型授权）', '添加模型授权服务、移除授权、批量移除', [['组织管理', 'tenants']]],
   ['enterprise-price', '模型价格', '发布模型价格', [['模型价格', 'enterprise-model-prices']]],
   ['cross-model', '受理租户模型授权申请', '受理从租户控制台提交的组织模型授权申请', []],
   ['traffic-limits', '限流配置', '保存用户限流或模型限流配置', [['限流配置', 'traffic-limits']]],
@@ -24,7 +24,7 @@ export const adminApprovalPoints = [
   ['announcements', '公告管理', '确认发布、撤回公告', [['公告管理', 'announcements']]],
   ['admin-accounts', '后台账号', '变更角色、停用或启用账号', [['后台账号', 'admins']]],
   ['software-license', '软件授权', '填写或替换 License', [['软件授权', 'license']]],
-  ['finance-adjustment', '订购与账单 · 财务处理', '确认出账、通过并执行调账、处理结算差异或确认结算', [
+  ['finance-adjustment', '订购与账单（财务处理）', '确认出账、通过并执行调账、处理结算差异或确认结算', [
     ['账单', 'bills'], ['退款与调账', 'adjustments'], ['服务商对账与结算', 'settlement'],
   ]],
 ];

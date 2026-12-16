@@ -272,6 +272,44 @@
   inline-size: 100%;
 }
 
+.xa24-admin .complexity-parameter-number .xa24-select-host {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.xa24-admin .complexity-model-picker .haloe-select-dropdown {
+  min-inline-size: 0 !important;
+  max-inline-size: 100%;
+}
+
+.xa24-admin .complexity-model-picker .haloe-select-item {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+  padding-block: 6px;
+}
+
+.xa24-admin .complexity-model-picker .haloe-select-input:not(:focus) {
+  text-overflow: ellipsis;
+}
+
+.xa24-admin .complexity-llm-default,
+.xa24-admin .complexity-parameters-hint + .complexity-parameter-number {
+  margin-block-start: 12px;
+}
+
+.xa24-admin .complexity-llm-default .complexity-parameter-number {
+  margin-block-start: 4px;
+}
+
+.xa24-admin .complexity-classifier-llm .complexity-classifier-algorithm-controls > span:first-child {
+  max-inline-size: min(320px, 60vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .xa24-admin .complexity-keyword-rules:not(:empty) {
   margin-block-end: 8px;
 }
@@ -442,6 +480,10 @@
 
 .xa24-admin .complexity-trial-summary > div:nth-child(2):last-child {
   grid-column: 2 / -1;
+}
+
+.xa24-admin .complexity-trial-summary > div:only-child {
+  grid-column: 1 / -1;
 }
 
 .xa24-admin .complexity-trial-summary dd {

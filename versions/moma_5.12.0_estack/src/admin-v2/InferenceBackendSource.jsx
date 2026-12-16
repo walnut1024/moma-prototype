@@ -4,7 +4,7 @@ import { Collapse } from './xa24/HaloUI.jsx';
 import { IconRefresh } from './xa24/HaloIcons.jsx';
 import { AdminSideSheet } from './AdminOverlay';
 import { serviceOperationsUi } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import {
   backendSourceChanged, backendSourceDraft, backendSourceHours, backendSourceSlots, backendSourceSnapshot, backendSourceStorageKey,
   backendSourceUrlError, replayBackendSource, saveBackendSourceConfiguration, usesOfficialBackendSource,
@@ -25,11 +25,12 @@ const sourceInputs = ({ url, remoteEnabled, officialHours, customHours }) => ({ 
 const formatTime = value => new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
 
 function SourceSnapshot({ slot, status }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const snapshot = backendSourceSnapshot(slot);
   return <>
     <div className="inference-runner-image-list">
-      <Typography.Text>{t('本地快照')} · {snapshot.release}{snapshot.date && ` · ${snapshot.date}`} · {snapshot.count} {t(slot.key === 'built-in-backend' ? '个后端版本' : '个社区后端')}</Typography.Text>
+      <Typography.Text>{labelWithDetail(t('本地快照'), [snapshot.release, snapshot.date].filter(Boolean).join(' / '))} {snapshot.count} {t(slot.key === 'built-in-backend' ? '个后端版本' : '个社区后端')}</Typography.Text>
       {status?.updatedAt && <Typography.Text type="tertiary" size="small">{t('最近载入快照时间')} {formatTime(status.updatedAt)}</Typography.Text>}
       {status?.checkedAt && <Typography.Text type="tertiary" size="small">{t('最近检查时间')} {formatTime(status.checkedAt)}</Typography.Text>}
     </div>
@@ -39,7 +40,7 @@ function SourceSnapshot({ slot, status }) {
         <div className="inference-runner-image-list">
           {snapshot.entries.map(({ name, versions }) => <div className="inference-runner-image" key={name}>
             <Typography.Text strong>{name}</Typography.Text>
-            <Typography.Text type="secondary">{versions.join(' · ')}</Typography.Text>
+            <Typography.Text type="secondary">{versions.join(t('、', ', '))}</Typography.Text>
           </div>)}
         </div>
       </Collapse.Panel>
@@ -48,6 +49,7 @@ function SourceSnapshot({ slot, status }) {
 }
 
 function BackendSourceDrawer({ onClose, onSaved }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [initial] = useState(readBackendSourceSettings);
   const [active, setActive] = useState(backendSourceSlots[0].key);
@@ -159,7 +161,7 @@ function BackendSourceDrawer({ onClose, onSaved }) {
               onChange={next => update({ [hoursKey]: backendSourceHours(next) })}/>
           </div>}
           {syncError && <Banner fullMode={false} type="warning" closeIcon={null} title={t('最近同步失败')}
-            description={`${formatTime(syncError.checkedAt)} · ${t(syncError.message)}`}/>}
+            description={labelWithDetail(t(syncError.message), formatTime(syncError.checkedAt))}/>}
         </> : <Banner fullMode={false} type="info" closeIcon={null} description={t('使用随版本提供的后端目录。已保存的 URL 可在重新启用时使用。')}/>}
         <SourceSnapshot slot={slot} status={snapshotStatus}/>
       </div>

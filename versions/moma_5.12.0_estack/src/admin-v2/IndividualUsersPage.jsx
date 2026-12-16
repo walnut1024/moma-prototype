@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
+import { encodeAuthPassword } from '../auth-state.mjs';
 import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
@@ -30,6 +31,7 @@ const time = value => value && Number.isFinite(Date.parse(value)) ? beijingDate.
 const restoreBulkFocus = () => requestAnimationFrame(() => document.getElementById('iu-bulk-action')?.focus());
 
 function OpenIndividual({ state, transact, close, complete, canWrite }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [form,setForm]=useState({accountMode:'existing',userId:'',name:'',phone:''});
   const [password,setPassword]=useState(''), [busy,setBusy]=useState(false), [error,setError]=useState('');
@@ -60,7 +62,7 @@ function OpenIndividual({ state, transact, close, complete, canWrite }) {
         <Choice label="开户方式" value={form.accountMode} onChange={value=>update('accountMode',value)} disabled={busy}
           options={[[ 'existing','使用已有账号' ],[ 'new','新建手机号账号' ]]}/>
         {existing ? <Choice label="登录账号" filter value={form.userId || undefined} onChange={value=>update('userId',value)}
-          options={accounts.map(user=>[user.id,user.name+' · '+user.login])} disabled={busy}/>
+          options={accounts.map(user=>[user.id,labelWithDetail(user.name, user.login)])} disabled={busy}/>
           : <>
             <Form.Slot label={{text:'姓名',name:'open-personal-name'}}><Input id="open-personal-name" required maxLength={40}
               value={form.name} onChange={value=>update('name',value)} disabled={busy}/></Form.Slot>
@@ -216,7 +218,7 @@ function StatusDialog({ account, accounts, role, transact, canWrite, close, comp
           </Space>
         </Form.Slot>
         {challenge && <Paragraph type="secondary" role="status">
-          {expired ? '校验码已过期，请重新获取' : <>校验码：<Text strong>{challenge.code}</Text> · 5 分钟有效</>}
+          {expired ? '校验码已过期，请重新获取' : <>校验码：<Text strong>{challenge.code}</Text>（5 分钟有效）</>}
         </Paragraph>}
       </>}
       {error && <Banner type="danger" closeIcon={null} description={error}/>}
@@ -250,7 +252,7 @@ function UserDetails({ account, state, tab, navigate, canWrite, transact, setEdi
           ['用户 ID', userId ? <CopyId value={userId} label="用户 ID"/> : '未关联'],
           ['手机号码', maskIndividualValue('phone', user?.phone)], ['昵称', user?.nickname || '未设置'], ['邮箱', maskIndividualValue('email', user?.email)],
           ['注册时间', time(user?.registeredAt)],
-          ['手机号验证', user?.phoneVerifiedAt ? `已验证 · ${time(user.phoneVerifiedAt)}` : '未记录'],
+          ['手机号验证', user?.phoneVerifiedAt ? `已验证（${time(user.phoneVerifiedAt)}）` : '未记录'],
           ['最近登录', user?.lastLoginAt ? time(user.lastLoginAt) : '未记录'],
         ]}/>
         {memberships.length > 0 && <>

@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { projectRole } from './project-access.mjs';
 import { isResourceId, resourceId } from './resource-id.mjs';
 import { modelLibrary, modelMaterial } from './admin-v2/model-library.js';
@@ -177,8 +178,8 @@ export function marketCardIndex(state, orderedModels) {
 const emptyScope = { type: 'all', tenantIds: [], organizationIds: [], projectIds: [] };
 const countScope = scope => (scope.tenantIds?.length || 0) + (scope.organizationIds?.length || 0) + (scope.projectIds?.length || 0);
 
-export function marketScopeOptions(state) {
-  return (state.tenants || []).filter(activeCustomer).map(row => ({ value: row.id, label: `${row.name} · ${row.id}` }));
+export function marketScopeOptions(state, english = false) {
+  return (state.tenants || []).filter(activeCustomer).map(row => ({ value: row.id, label: displayLabel(row.name, row.id, english) }));
 }
 
 function checkedMarketScope(state, input) {

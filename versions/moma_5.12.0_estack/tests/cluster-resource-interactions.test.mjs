@@ -112,7 +112,7 @@ test('deployment hardware monitoring uses only confirmed placement and deduplica
   assert.equal(report.deviceCount, 1);
   assert.equal(report.workerCount, 1);
   assert.equal(report.gpu.latest, start);
-  assert.deepEqual(report.gpu.charts[0].series, [{ label: '节点 1 · GPU 0', values: [45] }]);
+  assert.deepEqual(report.gpu.charts[0].series, [{ label: '节点 1（GPU 0）', values: [45] }]);
   assert.deepEqual(report.host.charts[0].series, [{ label: '节点 1', values: [0] }]);
   assert.equal(deploymentHardwareTimeline(linked, infrastructure, start + 1, start + 300000).gpu.latest, null);
   const unassigned = deploymentInstances([{ ...deployment, placement: '自动调度' }], infrastructure);

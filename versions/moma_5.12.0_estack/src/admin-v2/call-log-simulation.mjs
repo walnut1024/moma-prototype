@@ -177,15 +177,15 @@ export function createCallLogSimulation(now = Date.now(), { channelTrend = false
             ['重试条件', '上游超时、上游 5xx'], ['每组重试次数', '1 次'],
             ['跨组切换次数', '1 次'], ['主模型总尝试上限', '3 次'],
           ]),
-          phase('group-retry', '组内重试', 320, 10, [['原因', '上游模型 A 超时'], ['下一次尝试', 'P1 · 上游模型 B']]),
-          phase('group-switch', '跨组切换', 530, 10, [['原因', 'P1 已达到组内重试上限'], ['下一次尝试', 'P2 · 上游模型 C']]),
+          phase('group-retry', '组内重试', 320, 10, [['原因', '上游模型 A 超时'], ['下一次尝试', 'P1（上游模型 B）']]),
+          phase('group-switch', '跨组切换', 530, 10, [['原因', 'P1 已达到组内重试上限'], ['下一次尝试', 'P2（上游模型 C）']]),
           phase('model-fallback', '切换备用模型服务', 850, 10, [
             ['原因', 'P2 超时，主模型服务已达到总尝试上限'], ['备用模型服务', backupModel.name], ['下一次尝试', '上游模型 D'],
           ]),
           point('first-token', '返回首个 Token', 1080),
-          point('end', '响应结束 · HTTP 200', 1260),
+          point('end', '响应结束（HTTP 200）', 1260),
         ],
-        attemptActions: { 1: '组内重试至 P1 · 上游模型 B', 2: '跨组切换至 P2 · 上游模型 C', 3: '切换备用模型服务 · 上游模型 D' },
+        attemptActions: { 1: '组内重试至 P1（上游模型 B）', 2: '跨组切换至 P2（上游模型 C）', 3: '切换备用模型服务（上游模型 D）' },
         body: { state: 'not-retained' },
       },
       [recovered.requestId]: {
@@ -200,8 +200,8 @@ export function createCallLogSimulation(now = Date.now(), { channelTrend = false
         nodes: [...routeNodes(b), point('first-token', '返回首个 Token', 260), point('end', '响应结束', 620)],
         body: { allowed: true, segments: [
           segment('client-request', '请求', { model: 'support-chat', messages: [{ role: 'user', content: '列出三个服务巡检项。' }] }),
-          segment('upstream-request', '上游尝试 1 · 上游模型 B · 请求', { model: 'deepseek-v4-pro', input: '列出三个服务巡检项。' }, 1),
-          segment('upstream-response', '上游尝试 1 · 上游模型 B · 响应', { id: 'up-B-17E', status: 200, output: '检查可用性、延迟和错误率。' }, 1),
+          segment('upstream-request', '上游尝试 1 请求（上游模型 B）', { model: 'deepseek-v4-pro', input: '列出三个服务巡检项。' }, 1),
+          segment('upstream-response', '上游尝试 1 响应（上游模型 B）', { id: 'up-B-17E', status: 200, output: '检查可用性、延迟和错误率。' }, 1),
           segment('client-response', '返回组织的最终响应', { id: 'req-61AE', status: 200, message: '检查可用性、延迟和错误率。' }),
         ] },
       },
@@ -217,8 +217,8 @@ export function createCallLogSimulation(now = Date.now(), { channelTrend = false
       [upstreamLimited.requestId]: {
         traceState: 'partial', attemptCount: 1,
         body: { allowed: true, segments: [
-          { id: 'upstream-request', label: '上游尝试 1 · 上游模型 A · 请求', attemptIndex: 1, state: 'expired' },
-          segment('upstream-response', '上游尝试 1 · 上游模型 A · 响应', { id: 'up-A-6C0', status: 429, error: 'rate_limit' }, 1),
+          { id: 'upstream-request', label: '上游尝试 1 请求（上游模型 A）', attemptIndex: 1, state: 'expired' },
+          segment('upstream-response', '上游尝试 1 响应（上游模型 A）', { id: 'up-A-6C0', status: 429, error: 'rate_limit' }, 1),
         ] },
       },
       [interrupted.requestId]: {

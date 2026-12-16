@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { marketRequest } from './CloudMarket';
 import { useServiceDirectory, useExperienceSettings, beginExperience, finishExperience } from './useServiceDirectory';
 import { readExperienceDraft, saveExperienceDraft } from './experience-drafts.mjs';
@@ -127,7 +128,7 @@ function ModelPicker({ value, onChange, models, disabled, experienceTabs }) {
         onClick={() => setOpen(true)}
       >
         {experienceTabs && selected && <MarketModelIcon logo={selected.logo}/>}
-        <span>{selected ? experienceTabs ? selected.name : `${selected.name} · ${selected.provider}` : experienceTabs ? '选择模型' : '请选择模型'}</span>
+        <span>{selected ? experienceTabs ? selected.name : displayLabel(selected.name, selected.provider) : experienceTabs ? '选择模型' : '请选择模型'}</span>
       </Button>
       <ModelSelectDialog
         open={open}
@@ -445,7 +446,7 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
         {modelPicker}
         {!selectedRoute && <Button className="xa26-experience-params" type="tertiary" icon={<img src={experienceArt+'parameters.svg'} alt=""/>}
           onClick={()=>setSettingsOpen(true)}>参数配置</Button>}
-        <span>{project?.name || '当前项目'} · 仅我的记录</span>
+        <span>{displayLabel(project?.name || '当前项目', '仅我的记录')}</span>
       </div>}
       {routeEntry && onReturnToRouting && <div className="tx-route-back"><Button theme="borderless" type="tertiary" onClick={onReturnToRouting}>返回智能路由</Button></div>}
       {(directory.error || settingsError || directory.identityError || (experienceTabs ? selectedModel?.reason : !selectedModel?.callable)) &&
@@ -475,14 +476,14 @@ export default function TextExperience({ onCompare, title = "文本生成", imag
                 <div className="pg-question">{item.images?.length > 0 && <div className="tx-image-list">{item.images.map((image, i) => <span key={i}>{image.url ? <img src={image.url} alt={image.name} /> : <><ImageIcon size={18} /><small>{image.name}</small></>}</span>)}</div>}{item.question}</div>
                 <div className="pg-answer">
                   <div className="pg-answer-meta">
-                    <strong>{item.modelName || activeConversation?.modelName || selectedModel?.name || "模型不可用"}{item.provider && ` · ${item.provider}`}</strong>
+                    <strong>{displayLabel(item.modelName || activeConversation?.modelName || selectedModel?.name || "模型不可用", item.provider)}</strong>
                     {item.status !== "loading" && (
                       <small>
                         {item.status === "error" ? "调用失败" : "刚刚"}
                       </small>
                     )}
                   </div>
-                  {item.routing && item.status === 'success' && <p className="tx-route-trace"><code>{item.routing.id}</code> · v{item.routing.version}
+                  {item.routing && item.status === 'success' && <p className="tx-route-trace"><code>{item.routing.id}</code>（v{item.routing.version}）
                     {item.routing.fallback && ` · ${item.routing.fallback === 'model' ? '备用模型' : '备用供应商'}`}
                     {item.routing.reason && <> · <code>{item.routing.reason}</code></>}</p>}
                   {item.status === "loading" ? (

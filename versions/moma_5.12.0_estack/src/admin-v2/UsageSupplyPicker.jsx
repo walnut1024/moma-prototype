@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useState } from 'react';
 import { Button, Checkbox, Input, Popover, Space, Typography } from './xa24/HaloUI.jsx';
 import { IconChevronDown, IconChevronRight } from './xa24/HaloIcons.jsx';
@@ -9,6 +9,7 @@ const { Text } = Typography;
 const emptySupply = () => ({ providers: [], channels: [] });
 
 export default function UsageSupplyPicker({ filters, options, onChange }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const treeId = useId();
   const [open, setOpen] = useState(false);
@@ -47,7 +48,7 @@ export default function UsageSupplyPicker({ filters, options, onChange }) {
           const isExpanded = expanded.includes(item.id);
           const panelId = `${treeId}-${index}`;
           const duplicate = options.providers.some(provider => provider.id !== item.id && supplyPickerName(provider) === item.displayName);
-          const name = duplicate ? `${item.displayName} · ${item.code || item.id}` : item.displayName;
+          const name = duplicate ? labelWithDetail(item.displayName, item.code || item.id) : item.displayName;
           return <div key={item.id}>
             <div className="ua-native-supply-row">
               <Button theme="borderless" size="small" type="tertiary" icon={isExpanded ? <IconChevronDown aria-hidden="true"/> : <IconChevronRight aria-hidden="true"/>}

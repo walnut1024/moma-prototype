@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { Search, X } from 'lucide-react';
 import { useContext, useEffect, useId, useState } from 'react';
 import { Banner, Button, Checkbox, Input, Modal, Radio, Select, Table, Tabs, Tag } from '@douyinfe/semi-ui';
@@ -44,12 +45,12 @@ export default function ModelSelectDialog({ open, models, value, multiple = fals
       const Control = multiple ? Checkbox : Radio;
       return <div onClick={event => event.stopPropagation()}>
         <Control name={selectionId} checked={selected.includes(model.id)} disabled={disabled(model)}
-          aria-label={`选择 ${model.name} · ${model.provider}`} onChange={() => choose(model)} />
+          aria-label={`选择 ${displayLabel(model.name, model.provider)}`} onChange={() => choose(model)} />
       </div>;
     } },
     { title:'模型名称', width:240, render:(_,model) => <>
-      <span className="model-select-name" title={[model.name, model.desc].filter(Boolean).join('：')}>{model.name}</span>
-      <small className="model-select-model-id">{model.provider} · {model.callId}</small>
+      <span className="model-select-name" title={[displayLabel(model.name, model.callId), model.desc].filter(Boolean).join('：')}>{displayLabel(model.name, model.callId)}</span>
+      <small className="model-select-model-id">{model.provider}</small>
     </> },
     { title:'类型', width:82, render:(_,model) => modelCategory(model.type) },
     { title:'计费方式', dataIndex:'billing', width:104 },
@@ -60,7 +61,7 @@ export default function ModelSelectDialog({ open, models, value, multiple = fals
       <span>已选 {selected.length} 个模型（{min}–{max} 个）</span>
       {selected.map(id => {
         const model = models.find(model => model.id === id);
-        const label = model ? `${model.name} · ${modelSupplier(model)}` : '已不可用';
+        const label = model ? displayLabel(model.name, modelSupplier(model)) : '已不可用';
         return <Button type="tertiary" size="small" key={id} title={label} aria-label={`移除 ${label}`}
           icon={<X size={12}/>} iconPosition="right" onClick={() => setSelected(items => items.filter(item => item !== id))}>
           {label}
@@ -96,7 +97,7 @@ export default function ModelSelectDialog({ open, models, value, multiple = fals
           <div role="group" aria-label="模型选项">
             {visible.map(model => <div key={model.id} className="xa27-model-choice" data-selected={selected.includes(model.id)}>
               <Control name={selectionId} checked={selected.includes(model.id)} disabled={disabled(model)}
-                aria-label={`选择 ${model.name} · ${model.provider}`} onChange={()=>choose(model)}>
+                aria-label={`选择 ${displayLabel(model.name, model.provider)}`} onChange={()=>choose(model)}>
                 {model.name}{!model.callable && <small>{model.reason}</small>}
               </Control>
             </div>)}

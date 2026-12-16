@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import { useState } from 'react';
 import { Button, Select, Typography } from './xa24/HaloUI.jsx';
 import { Field, Modal, Notice } from './ServiceUI';
@@ -11,13 +12,14 @@ export function salesAudienceLabel(state, scope) {
 }
 
 export default function SalesAudience({ state, service, ops }) {
+  const labelWithDetail = useDisplayLabel();
   const model = service.model, key = offerKey(service);
   const current = offerSalesScope(model, key);
   const [tenantIds, setTenantIds] = useState(current.tenantIds);
   const [revision] = useState(model.updatedAt);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const choices = scopeTenants(state).map(row => ({ value: row.id, label: row.name + ' · ' + row.id }));
+  const choices = scopeTenants(state).map(row => ({ value: row.id, label: labelWithDetail(row.name, row.id) }));
   const canEditScope = service.status === '灰度在售';
   const locked = !canEditScope || !ops.can || busy || revision !== model.updatedAt;
   const valid = tenantIds.length > 0 && tenantIds.every(id => choices.some(row => row.value === id));

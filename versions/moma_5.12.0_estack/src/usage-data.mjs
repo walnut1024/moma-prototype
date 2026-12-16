@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import mockConfig from './mock/catalogues.json' with { type: 'json' };
 import { shanghaiDate } from './call-log-data.mjs';
 import { MODEL_TYPE_LABELS } from './model-types.mjs';
@@ -56,10 +57,10 @@ export const fields = {
   audioIn: ['音频输入', 'Token', '音频模态输入 Token，不是音频秒数。'],
   textOut: ['文本输出', 'Token', '文本模态输出 Token。'],
   audioOut: ['音频输出', 'Token', '音频模态输出 Token；文本与音频相加为输出总量。'],
-  videoNormal: ['含视频输入 · 普通', 'Token', '含视频输入、普通分辨率档的计量 Token。'],
-  video1080: ['含视频输入 · 1080p', 'Token', '含视频输入、1080p 档的计量 Token。'],
-  noVideoNormal: ['无视频输入 · 普通', 'Token', '不含视频输入、普通分辨率档的计量 Token。'],
-  noVideo1080: ['无视频输入 · 1080p', 'Token', '不含视频输入、1080p 档的计量 Token。'],
+  videoNormal: ['含视频输入（普通）', 'Token', '含视频输入、普通分辨率档的计量 Token。'],
+  video1080: ['含视频输入（1080p）', 'Token', '含视频输入、1080p 档的计量 Token。'],
+  noVideoNormal: ['无视频输入（普通）', 'Token', '不含视频输入、普通分辨率档的计量 Token。'],
+  noVideo1080: ['无视频输入（1080p）', 'Token', '不含视频输入、1080p 档的计量 Token。'],
   metered: ['计量 Token', 'Token', '四个互斥计量档位的 Token 之和；接口未提供独立时长，不换算为秒。'],
   requests: ['请求次数', '次', '所选区间内的业务请求数，含成功和失败请求，不包含异步任务状态轮询。'],
   total: ['总 Token', 'Token', '所选模型已确认的 Token 用量；可拆分模型按输入与输出之和计，不可拆分模型按其 Token 计量总量计。缓存不重复相加。'],
@@ -167,15 +168,15 @@ function languageSeries(model, title) {
   const profile = languageMetering[model] ?? {};
   const tiers = profile.tiers ?? [];
   const shortTier = tier => tier.replace('0＜输入长度≤', '≤').replace('＜输入长度≤', '–');
-  const byTier = (suffix, label) => tiers.map((tier, index) => ({ key: `tier${index}${suffix}`, label: shortTier(tier), fullLabel: `${tier} · ${label}` }));
+  const byTier = (suffix, label) => tiers.map((tier, index) => ({ key: `tier${index}${suffix}`, label: shortTier(tier), fullLabel: displayLabel(tier, label) }));
   if (title === '输入 Token 数') {
     if (tiers.length) return byTier('Input', '输入');
     if (profile.cachedInput) return [{ key: 'uncachedInput', label: '缓存未命中输入' }, { key: 'cachedInput', label: '缓存命中输入' }];
   }
   if (title === '输出 Token 数') {
     if (tiers.length && profile.modes) return tiers.flatMap((tier, index) => [
-      { key: `tier${index}ThinkingOutput`, label: `${shortTier(tier)}·思考`, fullLabel: `${tier} · 思考模式输出` },
-      { key: `tier${index}PlainOutput`, label: `${shortTier(tier)}·非思考`, fullLabel: `${tier} · 非思考模式输出` },
+      { key: `tier${index}ThinkingOutput`, label: displayLabel(shortTier(tier), '思考'), fullLabel: displayLabel(tier, '思考模式输出') },
+      { key: `tier${index}PlainOutput`, label: displayLabel(shortTier(tier), '非思考'), fullLabel: displayLabel(tier, '非思考模式输出') },
     ]);
     if (tiers.length) return byTier('Output', '输出');
     if (profile.modes) return [{ key: 'thinkingModeOutput', label: '思考模式输出' }, { key: 'plainModeOutput', label: '非思考模式输出' }];

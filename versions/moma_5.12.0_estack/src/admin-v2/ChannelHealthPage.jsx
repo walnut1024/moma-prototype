@@ -9,7 +9,7 @@ import { chartPalette } from '../components/chart-style.mjs';
 import { ObservationFilterGroup, ObservationFilterLayout, ObservationPick, ObservationPlot, ObservationSupplyPick,
   ObservationTimeRange, useObservationSupply } from './CallObservationControls';
 import { channelHealthObservationFilters, channelHealthPerformance, channelHealthRows, channelHealthSampleObservations } from './channel-health-observations.mjs';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { canAccessPage, channelManagementListRoute } from './navigation.mjs';
 import { callObservations, defaultObservationGrain, filterObservations, observationBuckets, observationGrains,
@@ -21,6 +21,7 @@ const filtersShown = [['endpoint', '端点'], ['callId', '模型 ID']];
 const pageId = 'providers-health';
 
 export default function ChannelHealthPage({ state, params, workspaceTabs }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const updateObservationRoute = hash => {
     const [path, query] = hash.split('?');
@@ -69,7 +70,7 @@ export default function ChannelHealthPage({ state, params, workspaceTabs }) {
   const summaries = buckets.map(bucket => new Map(observationGroups(bucket.rows, 'channelModel')
     .map(group => [group.id, channelHealthPerformance(group.rows)])));
   const trendName = trendGroup && (grouped.some(group => group.id !== trendGroup.id && group.name === trendGroup.name)
-    ? trendGroup.name + ' · ' + trendGroup.id : trendGroup.name);
+    ? labelWithDetail(trendGroup.name, trendGroup.id) : trendGroup.name);
   const trendSeries = field => [{ label: trendName, color: chartPalette[0],
     values: summaries.map(item => item.get(trendGroup.id)?.[field] ?? null) }];
   const change = patch => {

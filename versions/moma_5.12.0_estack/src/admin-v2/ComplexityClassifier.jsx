@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { AdminModal } from './AdminOverlay';
 import { useChannelText } from './channel-language';
 import ComplexityParameters from './ComplexityParameters';
+import { classifierServiceIssue, switchClassifier } from './complexity-routing-config.mjs';
 import { IconHelpCircle, IconSetting } from './xa24/HaloIcons.jsx';
 import { Button, Select, Tooltip } from './xa24/HaloUI.jsx';
 
@@ -31,7 +32,7 @@ function focusComparison(node) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function ComplexityClassifier({ value, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback, onTrial, previewing }) {
+export default function ComplexityClassifier({ value, services, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback, onTrial, previewing }) {
   const t = useChannelText();
   const id = useId();
   const [parameterSession, setParameterSession] = useState(null);
@@ -48,6 +49,8 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
 
   const { type } = value;
   const usesRules = type === 'heuristic' || type === 'heuristic_v2';
+  const model = services.find(item => item.id === value.modelServiceId);
+  const serviceError = type === 'llm' && !disabled && classifierServiceIssue(value, new Map(services.map(row => [row.id, row])));
   const family = usesRules ? 'heuristic' : type === 'oss_classifier' ? 'oss_classifier' : 'llm';
   const successName = t('任务成功率路由', 'Task Success Routing');
   const parametersLabel = t('分类参数', 'Classification parameters');
@@ -119,17 +122,26 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
           disabled={disabled || saving}
           optionList={[
             { value: 'heuristic', label: ruleName },
-            { value: 'llm', label: t('基于 LLM 的分类（敬请期待）', 'LLM classification (coming soon)'), disabled: true },
+            { value: 'llm', label: t('基于 LLM 的分类', 'LLM classification') },
             { value: 'oss_classifier', label: t('基于裁判模型的分类（敬请期待）', 'Judge model classification (coming soon)'), disabled: true },
           ]}
           onChange={next => {
-            if (next === 'heuristic' && !usesRules) {
-              setParameterSession({ initialValue: {
-                type: next, customTechnicalKeywords: value.customTechnicalKeywords, keywordTierRules: value.keywordTierRules,
-              }, trigger: familySelect });
+            if (next !== family && ['heuristic', 'llm'].includes(next)) {
+              // Let HaloE close its popup before remounting the controlled selection.
+              requestAnimationFrame(() => setParameterSession({ initialValue: switchClassifier(value, next), trigger: familySelect }));
             }
           }}/>
       </div>
+      {type === 'llm' && <div className="complexity-classifier-field complexity-classifier-llm">
+        <span className="complexity-classifier-algorithm-label">{t('分类模型', 'Classifier model')}</span>
+        <div className="complexity-classifier-algorithm-controls">
+          <span title={model?.callId}>{model?.name ?? t('未找到分类模型', 'Classifier model unavailable')}</span>
+          <Tooltip content={parametersLabel} position="bottom" transferClassName="xa24-table-tooltip">
+            <Button ref={settingsButton} aria-label={parametersLabel} aria-haspopup="dialog" icon={<IconSetting aria-hidden="true"/>}
+              disabled={saving} onClick={() => setParameterSession({ trigger: settingsButton })}/>
+          </Tooltip>
+        </div>
+      </div>}
       {usesRules && <div className="complexity-classifier-field complexity-classifier-algorithm">
         <div className="complexity-classifier-algorithm-label">
           <label id={`${id}-heuristic-label`} htmlFor={`${id}-heuristic`}>{algorithm}</label>
@@ -159,12 +171,13 @@ export default function ComplexityClassifier({ value, tiers, revision, disabled,
         </div>
       </div>}
     </div>
+    {serviceError && <p className="complexity-parameters-error" role="alert">{t(serviceError)}</p>}
     {feedback}
     {usesRules && comparisonOpen && <AdminModal visible title={comparisonLabel} width="min(660px, calc(100% - 32px))"
       className="complexity-classifier-comparison-dialog" onCancel={() => setComparisonOpen(false)} footer={null}>
       {algorithmHelp}
     </AdminModal>}
-    {parameterSession && <ComplexityParameters title={parametersLabel} value={value} initialValue={parameterSession.initialValue}
+    {parameterSession && <ComplexityParameters title={parametersLabel} services={services} value={value} initialValue={parameterSession.initialValue}
       onTrial={onTrial} previewing={previewing} tiers={tiers} revision={revision} disabled={disabled} saving={saving}
       onDirtyChange={onParametersDirtyChange} onCancel={closeParameters} onSave={onSave}/>}
   </section>;

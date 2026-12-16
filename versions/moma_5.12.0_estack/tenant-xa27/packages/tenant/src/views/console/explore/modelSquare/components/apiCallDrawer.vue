@@ -124,7 +124,7 @@
           <span>{{ t('explore.newExperienceCenter.callExampleScenario') }}</span>
           <e-select v-model="scenarioKey" transfer :aria-label="t('explore.newExperienceCenter.callExampleScenario')">
             <e-option v-for="item in scenarios" :key="item.key" :value="item.key"
-              :label="item.protocolLabel + ' · ' + (item.custom ? item.mode : t('explore.newExperienceCenter.callExampleModes.' + item.mode))" />
+              :label="displayLabel(item.protocolLabel, item.custom ? item.mode : t('explore.newExperienceCenter.callExampleModes.' + item.mode), locale === 'en-US')" />
           </e-select>
         </div>
         <p v-if="useSharedExample && !labelList.length" class="shared-example-tip" role="status">{{ $t(exampleTipKey) }}</p>
@@ -227,6 +227,7 @@ import { canPlaceOrder, currentWorkspace, isEnterprise, reloadWorkspace, workspa
 import { recentBusinessKeys } from '@workspace/live-data.mjs'
 import { keyStatus, time } from '@workspace/demo'
 import { maskApiKey } from '@prototype/api-key-utils.mjs'
+import { displayLabel } from '@prototype/display-label.mjs'
 import { useI18n } from 'vue-i18n'
 import { getAiccSDKUrl } from '@/api/modelSquare'
 import store from '@/store'
@@ -312,7 +313,7 @@ const supportsSharedExample = service => service?.apiEnable === true && (Boolean
 const providerLabel = item => {
   const service = serviceFor(item)
   const duplicate = props.sessionObj.providerList.some(other => other !== item && other.displayName === item.displayName)
-  if (item.displayName && duplicate && service?.inferenceId) return `${item.displayName} · ${service.inferenceId}`
+  if (item.displayName && duplicate && service?.inferenceId) return displayLabel(item.displayName, service.inferenceId, locale.value === 'en-US')
   return item.displayName || service?.inferenceId || item.providerName
 }
 const selectedProviderRow = computed(() => props.sessionObj.providerList?.find(item => providerKey(item) === selectedProviderKey.value))

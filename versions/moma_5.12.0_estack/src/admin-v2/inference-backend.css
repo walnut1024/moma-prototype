@@ -79,7 +79,8 @@
 .xa28-inference-backends .inference-backend-frameworks > :first-child { flex: none; padding-block: 4px; }
 .xa28-inference-backends .inference-backend-framework-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .xa28-inference-backends .inference-backend-card .haloe-tag { background: var(--xa24-surface); }
-.xa28-inference-backends .inference-backend-card .inference-backend-framework-tag {
+.xa28-inference-backends .inference-backend-card .inference-backend-framework-tag,
+.inference-backend-version-list .inference-backend-framework-tag {
   border-color: transparent;
   background: var(--xa24-page-bg);
   color: var(--xa24-text);

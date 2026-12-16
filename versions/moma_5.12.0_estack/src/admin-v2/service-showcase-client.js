@@ -26,7 +26,7 @@ export async function completeServiceShowcase(initial, save, { onProgress = () =
     const records = associations.map(row => ({ associationId: row.id, modelId: provider.catalogModels.find(entry => entry.modelId === row.modelId).libraryId, upstreamModelId: row.upstreamModelId, type: 'text' }));
     const server = await prepareServerChannel(provider, endpoint);
     for (const check of ['', 'streaming']) {
-      current(); onProgress(`${provider.name} · ${endpoint.name}：${check ? '流式响应' : '基础调用'}`);
+      current(); onProgress(`${provider.name}（${endpoint.name}）：${check ? '流式响应' : '基础调用'}`);
       const request = channelTestRequest(server.id, channelTestModels(records, { check }), { check });
       const job = { providerId: provider.id, endpointId, operationId: request.operationId, serverChannelId: server.id, signature: connectionFingerprint(endpoint), associationIds: records.map(row => row.associationId), request, check };
       await commit('channelTestEvidenceJob', job);
@@ -38,7 +38,7 @@ export async function completeServiceShowcase(initial, save, { onProgress = () =
       }
       if (!channelBatchTerminal(batch)) throw new Error('连接测试仍在进行，请在测试与启用中查询原任务');
       await commit('channelTestEvidenceReceipt', { providerId: provider.id, endpointId, batch });
-      if (batch.items.some(row => row.status !== 'passed')) throw new Error(`${provider.name} · ${endpoint.name} 检查未通过，请查看测试结果`);
+      if (batch.items.some(row => row.status !== 'passed')) throw new Error(`${provider.name}（${endpoint.name}） 检查未通过，请查看测试结果`);
     }
   }
   const demoAccounts = ['zqzh', 'grzh'];
@@ -54,7 +54,7 @@ export async function completeServiceShowcase(initial, save, { onProgress = () =
       current();
       const model = currentModel();
       if (!libraryRecord(state, id)) throw new Error('模型资料已变化');
-      onProgress(`${model.name} · ${service.name}：平台试调用`);
+      onProgress(`${model.name}（${service.name}）：平台试调用`);
       const plan = platformCandidatePlan(state, model, { serviceId: service.id, tenantIds: state.tenants.filter(row => !['已删除', '已停用', '停用'].includes(row.status)).map(row => row.id), supplyIds: platformAllowedChannels(state, service).map(row => row.id) });
       const trial = await runPlatformTrial(plan, { isCurrent: () => isCurrent(state) });
       if (!trial.result.billingReady) throw new Error('平台试调用费用未明确，不能发布');

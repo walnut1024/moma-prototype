@@ -108,7 +108,7 @@ const periods = computed(() => {
     previous: ownRecords.value.filter(item => item.at >= start - metricDays.value * dayMs && item.at < start)
   }
 })
-const periodLabel = computed(() => '对比前 ' + metricDays.value + ' 天 · 北京时间')
+const periodLabel = computed(() => '对比前 ' + metricDays.value + ' 天（北京时间）')
 const budget = computed(() => props.project ? budgetSummary(props.state, props.project) : null)
 const budgetOpen = ref(false)
 const resources = computed(() => [

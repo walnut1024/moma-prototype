@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { modelMaterial } from './model-library.js';
 import { marketCardExampleIds } from '../market-cards.mjs';
 
@@ -40,7 +41,7 @@ export function modelAuditContext(state, action) {
   for (const [collection, label] of Object.entries(names)) {
     const object = state[collection]?.find(row => row.id === objectLabel);
     if(object && collection==='serviceRoutes'){const model=state.models.find(row=>object.serviceId===`standard:${row.id}` || object.serviceId.startsWith(`provider:${row.id}:`));objectLabel='模型路由：'+(model?.name || object.serviceId);break;}
-    if (object) { objectLabel = `${label}：${object.serviceName || object.name || object.modelId || object.id} · ${object.id}`; break; }
+    if (object) { objectLabel = `${label}：${displayLabel(object.serviceName || object.name || object.modelId, object.id)}`; break; }
   }
   return { relatedModelIds: [...related], relatedEndpointIds:[...endpoints], objectLabel };
 }
@@ -67,7 +68,7 @@ const auditFieldName = (key, collection) => key === 'modelId'
   ? collection === 'modelTemplates' ? '模型编码' : collection === 'models' ? '模型 ID' : '模型关联 ID'
   : auditFields[key] || {items:'计费项',scenarios:'计费项',config:'路由配置',serviceProviders:'服务商服务'}[key];
 function auditValue(value,key,state) {
-  if(key==='tenantIds' && Array.isArray(value))return value.map(id=>{const tenant=state.tenants?.find(row=>row.id===id);return tenant?tenant.name+' · '+id:id;});
+  if(key==='tenantIds' && Array.isArray(value))return value.map(id=>{const tenant=state.tenants?.find(row=>row.id===id);return tenant?displayLabel(tenant.name, id):id;});
   if(key==='openScope')return {all:'全部有效组织',selected:'指定组织'}[value] || value;
   if(key==='strategy')return {fixed:'固定上游模型',weighted:'加权分流',latency:'最低延迟'}[value] || value;
   if(['amount','purchasePrice','listPrice'].includes(key) && typeof value==='number')return String(value/1000000);

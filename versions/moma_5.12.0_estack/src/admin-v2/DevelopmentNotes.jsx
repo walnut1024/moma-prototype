@@ -18,7 +18,7 @@ export default function DevelopmentNotes({ admin = false }) {
 
   return <>
     <Suspense fallback={null}><Trigger size="small" theme="light" type="tertiary" className={admin ? undefined : 'development-notes-trigger'}
-      aria-label="研发人员注意：功能说明（非产品功能）" title="研发说明 · 非产品功能"
+      aria-label="研发人员注意：功能说明（非产品功能）" title="研发说明（非产品功能）"
       onClick={event => { trigger.current = event.currentTarget; setOpen(true); }}>{translateLabel("研发人员注意")}</Trigger></Suspense>
     {open !== null && <Suspense fallback={<span className="sr-only" role="status">正在加载说明…</span>}>
       <DevelopmentNotesDialog admin={admin} open={open} close={close}/>

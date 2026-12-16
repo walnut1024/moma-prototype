@@ -36,6 +36,7 @@ test('a worker monitoring deep link keeps both the node and GPU scope', () => {
   const inventory = monitoringInventory(group, state, source, monitoringFilters(params));
   assert.deepEqual(inventory.workers.map(row => row.id), ['nj-node']);
   assert.deepEqual(inventory.devices.map(row => row.id), ['nj-gpu']);
+  assert.deepEqual(inventory.filterOptions.find(field => field.key === 'gpuId').optionList, [{ value: 'nj-gpu', label: '南京 GPU（南京节点）' }]);
   assert.equal(monitoringPanelData(group, inventory, sampleRange)['Average GPU Utilization'].value, 20);
   const unrelated = monitoringInventory(group, state, source, { clusterId: ['sz'], gpuId: ['nj-gpu'] });
   assert.deepEqual(unrelated.devices, []);

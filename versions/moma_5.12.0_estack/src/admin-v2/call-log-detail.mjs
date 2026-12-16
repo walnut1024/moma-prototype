@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { observationTime, outcomes, purposeLabels } from './call-observations.mjs';
 
 export const requestLogSections = [
@@ -53,7 +54,7 @@ export function buildRequestTrace(row, evidence) {
   const attempts = row.attempts.map(attempt => {
     const node = withTiming({
       id: attempt.id,
-      label: '第 ' + attempt.index + ' 次 · ' + (attempt.channelName ?? '连接未采集'),
+      label: displayLabel('第 ' + attempt.index + ' 次', attempt.channelName ?? '连接未采集'),
       status: outcomes[attempt.outcome],
       tone: attempt.outcome === 'failed' ? 'red' : attempt.outcome === 'success' ? 'green' : 'grey',
       offset: Number.isFinite(row.at) && Number.isFinite(attempt.at) ? attempt.at - row.at : null,

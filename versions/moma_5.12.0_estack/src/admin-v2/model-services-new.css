@@ -229,6 +229,8 @@
   min-block-size: 32px;
 }
 .new-service-endpoint-options .haloe-checkbox-wrapper {
+  display: flex;
+  align-items: baseline;
   max-inline-size: 100%;
   min-block-size: 28px;
   margin: 0;

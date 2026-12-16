@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { channelEnglish, useChannelText } from './channel-language';
 import Table from './AdminTable';
 import { useMemo, useRef, useState } from 'react';
 import { Banner, Button, Input, Select, Space, Tooltip, Typography } from './xa24/HaloUI.jsx';
@@ -37,7 +38,7 @@ export default function MaterialCatalogue({ state, ops }) {
   const options = (entries, pending) => [
     ...entries.map(row => ({
       value: row.id,
-      label: row.name + (row.authorId && !authorId ? ' · ' + authorNames.get(row.authorId) : ''),
+      label: displayLabel(row.name, row.authorId && !authorId ? authorNames.get(row.authorId) : '', translateLabel === channelEnglish),
     })),
     ...(pending ? [{ value: 'pending', label: '待核对' }] : []),
   ];

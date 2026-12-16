@@ -1,12 +1,13 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import { Button, Card, Checkbox, Input, Select } from './xa24/HaloUI.jsx';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { analysisProjects, unassignedProject } from './analysis-projects.mjs';
 import { SemiDateRange as DateRange } from './SemiAnalyticsFilters';
 import { usageFilterOptions, usageModelTypes, usagePresets, usagePreset, usageWindow } from './usage-analysis';
 
 export default function UsageStatisticsFilters({ selection, state, onApply, onReset, views, details, live, clock, onRefresh }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const id = useId();
   const [draft, setDraft] = useState(selection);
@@ -72,7 +73,7 @@ export default function UsageStatisticsFilters({ selection, state, onApply, onRe
             onChange={tenant => change({ scope: { tenant, project: '' } })}/>)}
           {control('-project', '项目', <Select value={draft.scope.project} filter aria-labelledby={id + '-project'}
             optionList={[{ value: '', label: t('全部项目') }, ...projects.map(row => ({
-              value: row.id, label: row.id === unassignedProject ? row.name : row.name + ' · ' + row.id,
+              value: row.id, label: row.id === unassignedProject ? row.name : labelWithDetail(row.name, row.id),
             })), ...(draft.scope.project && !projects.some(row => row.id === draft.scope.project)
               ? [{ value: draft.scope.project, label: draft.scope.project }] : [])]}
             onChange={project => change({ scope: { ...draft.scope, project } })}/>)}

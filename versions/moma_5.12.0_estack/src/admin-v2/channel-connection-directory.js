@@ -143,7 +143,7 @@ export function connectionDirectoryRows(state, providers) {
         id: endpoint.id, endpoint, provider, models, credentials,
         modelCount: new Set(models.map(model => model.modelKey)).size,
         name: connectionDisplayName(endpoint),
-        interfaceLabel: endpoint.adapterDraft ? endpoint.adapterDraft.label + ' · 待适配' :
+        interfaceLabel: endpoint.adapterDraft ? endpoint.adapterDraft.label + '（待适配）' :
           CHANNEL_INTERFACES.find(option => option.id === endpoint.interfaceType)?.label || endpoint.protocol,
         status,
         testStatus: connectionTestPending(endpoint) ? '测试中' : tested ? endpoint.connectionTest.result === '通过' ? '已通过' : '未通过' : endpoint.connectionTest ? '待复测' : '未测试',

@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import {useTenantData} from '../useTenantData';
 import {tenantUsageData,tenantUsageTypes} from '../usage-data.mjs';
 import FrontPageHeader from "./FrontPageHeader";
@@ -299,7 +300,7 @@ export default function UsageStatistics({ observation = false, projectScope, ove
     setProvider('');setSource('');setUnitView('');
   };
   const projectLabel = projectScope?.id ? scopedProject ? xa27 && tenant.canManage === false && scopedProject.canManage === false
-    ? scopedProject.name + ' · 仅我的记录' : '所属项目 · ' + scopedProject.name
+    ? displayLabel(scopedProject.name, '仅我的记录') : '所属项目：' + scopedProject.name
     : tenant.error || (!tenant.identity ? '正在加载项目…' : '当前空间无权访问此项目') : '';
   const categories = observation ? observationCategories : usageModelGroups.map(group => [group.id, group.name]);
   const orderedCategories = xa26 ? [categories[0], categories[2], categories[1], ...categories.slice(3)] : categories;
@@ -319,7 +320,7 @@ export default function UsageStatistics({ observation = false, projectScope, ove
         {onSpaceLogs && <Button type="tertiary" onClick={onSpaceLogs}>空间调用日志</Button>}</> : undefined}
       icon={observation ? Activity : ChartNoAxesCombined} />
     {!xa26 && projectLabel && <p className="us-foot" role="status">{projectLabel}</p>}
-    {tenant.internal && !observation && <p className="us-foot">企业内用 · 项目费用为内部成本</p>}
+    {tenant.internal && !observation && <p className="us-foot">企业内用（项目费用为内部成本）</p>}
     {xa27 && showNotice && <Banner className="xa26-usage-notice" type="info" onClose={()=>setShowNotice(false)} description={
       <><strong>注意：</strong><ol><li>最新调用可能尚未显示，请稍后刷新查看。</li>{!tenant.internal && <li>Token Plan 用量单独统计，请查看
         <Button className="xa27-usage-plan-link" theme="borderless" size="small" onClick={()=>changeBilling(billing==='Token Plan'?'按量付费':'Token Plan')}>{billing==='Token Plan'?'按量付费':'Token Plan'}</Button>明细。</li>}</ol></>}/>}
@@ -375,7 +376,7 @@ export default function UsageStatistics({ observation = false, projectScope, ove
             <small>上次刷新：{refreshTime(now)}{autoRefresh > 0 && <> · 下次刷新：{refreshTime(new Date(now.getTime() + autoRefresh * 1000))}</>}</small>
           </div>}>
             <Button type="tertiary" icon={<ChevronDown size={14}/>} iconPosition="right"
-              aria-label={`自动刷新设置${autoLabel ? `，每 ${autoLabel}` : '，已关闭'}`}>{autoLabel ? `自动 · ${autoLabel}` : '自动刷新'}</Button>
+              aria-label={`自动刷新设置${autoLabel ? `，每 ${autoLabel}` : '，已关闭'}`}>{autoLabel ? displayLabel('自动', autoLabel) : '自动刷新'}</Button>
           </Popover>}
           {!xa27 && <Button type="tertiary" aria-label={observation ? '导出调用观测' : '导出用量'} title="导出当前趋势"
             icon={<Download size={16}/>} disabled={!!error || !data.summary.requests} onClick={exportData} />}

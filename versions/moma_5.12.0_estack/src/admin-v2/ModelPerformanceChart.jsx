@@ -31,6 +31,8 @@ const chartTitleHelp = {
   cacheHit: '按输入 Token 加权计算缓存命中比例。',
 };
 
+const metricAbbreviations = { ttft: 'TTFT', tpot: 'TPOT', e2e: 'E2E', otps: 'OTPS', rpm: 'RPM', tpm: 'TPM' };
+
 export default function ModelPerformanceChart({ chart, children }) {
   const [expanded, setExpanded] = useState(false);
   const histogram = chart.key === 'histogram';
@@ -39,7 +41,8 @@ export default function ModelPerformanceChart({ chart, children }) {
     grid: { ...chart.options.grid, top: 26 },
     legend: { ...chart.options.legend, show: false },
   } : chart.options, [chart.options, histogram]);
-  const title = `${chart.title}（${chart.unit}）`;
+  const detail = [metricAbbreviations[chart.key], chart.unit].filter(Boolean).join('，');
+  const title = `${chart.title}（${detail}）`;
   const ChartIcon = chartIcons[chart.key];
   const close = () => setExpanded(false);
 
@@ -49,12 +52,12 @@ export default function ModelPerformanceChart({ chart, children }) {
         {designerChartIcons[chart.key] ? <Xa28ChartIcon kind={designerChartIcons[chart.key]}/>
           : ChartIcon && <ChartIcon size={16} aria-hidden="true"/>}
         <TableFieldHelp name={chart.title} description={chartTitleHelp[chart.key]}/>
-        <span className="chart-unit">（{chart.unit}）</span>
+        <span className="chart-unit">（{detail}）</span>
       </h3>
       <div className="performance-chart-actions">
         {children}
         {chart.hasData && <Button className="performance-expand-button" size="small" theme="borderless" type="tertiary"
-          icon={<IconMaximize aria-hidden="true" />} aria-label={`放大${chart.title}`} title="放大图表"
+          icon={<IconMaximize aria-hidden="true" />} aria-label={`放大${title}`} title="放大图表"
           onClick={() => setExpanded(true)} />}
       </div>
     </div>

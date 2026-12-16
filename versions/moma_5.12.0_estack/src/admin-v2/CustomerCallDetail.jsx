@@ -162,7 +162,7 @@ function Trend({ rows, metric, grain, showSampleTrend, matchesModel, modelLimits
       <div className="ca-trend-key">{series.map(item => <span key={item.name}>
         <i style={{ borderColor: item.itemStyle.color }}/>{item.name}
       </span>)}{series.filter(item => item.markLine).map(item => <span key={item.name + '-limit'}>
-        <i className="ca-dash" style={{ borderColor: item.itemStyle.color }}/>{item.name} · 当前 TPM 限流 {format(item.markLine.data[0].yAxis)}
+        <i className="ca-dash" style={{ borderColor: item.itemStyle.color }}/>{item.name}（当前 TPM 限流 {format(item.markLine.data[0].yAxis)}）
       </span>)}</div>
       <Chart height={266} option={chart} label={name}/>
     </> : <Empty description="所选条件下暂无此指标的样本"/>}

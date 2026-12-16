@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { CronExpressionParser } from 'cron-parser';
 
 export const DEPLOYMENT_SCHEDULE_TIMEZONE = 'Asia/Shanghai';
@@ -219,5 +220,5 @@ export function summarizeDeploymentSchedule(schedule, legacyRules) {
   const current = readDeploymentSchedule(schedule, legacyRules);
   if (!current.rules?.length) return undefined;
   const status = current.enabled ? current.paused ? '已暂停' : '已启用' : '已关闭';
-  return `${status} · ${current.rules.length} 条规则${current.baseline_replicas == null ? '' : ` · 基线 ${current.baseline_replicas}`}`;
+  return displayLabel(status, `${current.rules.length} 条规则${current.baseline_replicas == null ? '' : `，基线 ${current.baseline_replicas}`}`);
 }

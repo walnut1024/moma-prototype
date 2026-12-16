@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import Table, { AdminPagination } from './AdminTable';
 import { useEffect, useId, useRef, useState } from 'react';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
@@ -21,6 +21,7 @@ function initialRuleRows(rules, billingItems) {
 }
 
 function RuleEditor({ model, candidates, billingItems, save, close, canWrite, dirty }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const config = model?.draft ?? model;
   const [modelId, setModelId] = useState(model?.id);
@@ -89,12 +90,12 @@ function RuleEditor({ model, candidates, billingItems, save, close, canWrite, di
     </>}>
     {discard ? <Typography.Paragraph>{discard.close ? '抵扣规则尚未保存，放弃修改后将关闭弹窗。' : '切换模型将清空当前模型未保存的配置。'}</Typography.Paragraph> :
     <form id="package-rule-editor" className="package-rule-editor" onSubmit={submit}>
-      {model ? <Typography.Text strong>{model.name} · {model.code}</Typography.Text> :
+      {model ? <Typography.Text strong>{labelWithDetail(model.name, model.code)}</Typography.Text> :
         <div className="package-field">
           <Typography.Text id={`${labelId}-model`}>{translateLabel("模型服务")}</Typography.Text>
           <Select aria-labelledby={`${labelId}-model`} value={modelId} filter disabled={locked} placeholder="搜索或选择模型服务"
             emptyContent={candidates.length ? '暂无匹配的模型服务' : '没有可添加的未归档模型'}
-            optionList={candidates.map(item => ({ value: item.id, label: `${item.name} · ${item.code}` }))}
+            optionList={candidates.map(item => ({ value: item.id, label: labelWithDetail(item.name, item.code) }))}
             onChange={value => {
               if (value === modelId) return;
               if (entered.length || enabled || changeNote) setDiscard({ modelId: value });
@@ -117,7 +118,7 @@ function RuleEditor({ model, candidates, billingItems, save, close, canWrite, di
       {unavailable.length > 0 && <Banner type="warning" closeIcon={null} description={<>
         下列规则对应的计费项已不在当前模型刊例价中，移除后可保存新草稿。
         {unavailable.map(row => <div key={row.key}>
-          {billingItems.find(item => item.id === row.billingItemId)?.name ?? row.billingItemId} · {row.factor} 倍
+          {labelWithDetail(billingItems.find(item => item.id === row.billingItemId)?.name ?? row.billingItemId, row.factor + ' 倍')}
           <Button type="danger" theme="borderless" size="small" disabled={locked}
             onClick={() => update(current => current.filter(item => item.key !== row.key))}>{translateLabel("移除")}</Button>
         </div>)}
@@ -171,6 +172,7 @@ function RuleEditor({ model, candidates, billingItems, save, close, canWrite, di
 }
 
 function FactorHistory({ model, billingItems, close }) {
+  const labelWithDetail = useDisplayLabel();
   const [history, setHistory] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -184,10 +186,10 @@ function FactorHistory({ model, billingItems, close }) {
   const snapshot = ({ version, enabled, rules }) => <div className="admin-table-record">
     <Typography.Text>{version ? (enabled ? '允许加入套餐' : '不允许加入套餐') : '未发布'}</Typography.Text>
     {rules.map(rule => <Typography.Text type="secondary" key={`${rule.billingItemId}:${rule.lower}:${rule.upper}`}>
-      {rule.billingItem ?? names.get(rule.billingItemId) ?? rule.billingItemId} · {packageFactorRange(rule)} · {rule.factor} 倍
+      {labelWithDetail(rule.billingItem ?? names.get(rule.billingItemId) ?? rule.billingItemId, packageFactorRange(rule))} {rule.factor} 倍
     </Typography.Text>)}
   </div>;
-  return <AdminSideSheet visible closeOnEsc width="min(680px, 100vw)" title={`${model.name} · 修改历史`} onCancel={close}>
+  return <AdminSideSheet visible closeOnEsc width="min(680px, 100vw)" title={labelWithDetail('修改历史', model.name)} onCancel={close}>
     <div className="package-factor-history">
       {error ? <Banner type="danger" closeIcon={null} description={error}/> :
         history === null ? <Spin aria-label="加载修改历史"/> : !history.length ?
@@ -242,7 +244,7 @@ export default function PackageModelFactors({ state, transact, conflict, dirty }
       {row.item.enabled ? '已允许' : '未允许'}
     </Tag>) },
     { title: '计费项', width: 133, render: (_, { item, rule }) => rule ? rule.billingItem : {
-      children: <Typography.Text type="tertiary">{item.legacyFactor ? `原模型系数 ${item.legacyFactor} 倍 · 待配置计费项` : '未配置抵扣规则'}</Typography.Text>,
+      children: <Typography.Text type="tertiary">{item.legacyFactor ? `原模型系数 ${item.legacyFactor} 倍（待配置计费项）` : '未配置抵扣规则'}</Typography.Text>,
       props: { colSpan: 3 },
     } },
     { title: '输入 Token 档位', width: 142, render: (_, { rule }) => rule ? packageFactorRange(rule) : { props: { colSpan: 0 } } },

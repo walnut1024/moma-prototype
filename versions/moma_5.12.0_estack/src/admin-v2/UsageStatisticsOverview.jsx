@@ -24,8 +24,8 @@ const confirmedToken = row => row.usageConfirmed !== false && usageTokenValue(ro
 const modalities = [
   ['text', '语言模型用量趋势'],
   ['multimodal', '多模态模型用量趋势'],
-  ['visual', '视觉模型用量趋势', [['Token', 'Token 调用量'], ['张', '图片·张'], ['秒', '时长·秒']]],
-  ['audio', '语音模型用量趋势', [['Token', 'Token 调用量'], ['字符', '文本·万字符'], ['秒', '时长·秒']]],
+  ['visual', '视觉模型用量趋势', [['Token', 'Token 调用量'], ['张', '图片（张）'], ['秒', '时长（秒）']]],
+  ['audio', '语音模型用量趋势', [['Token', 'Token 调用量'], ['字符', '文本（万字符）'], ['秒', '时长（秒）']]],
   ['embedding', '向量模型用量趋势'],
 ];
 

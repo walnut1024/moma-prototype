@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useState } from 'react';
 import { Button, Checkbox, Empty, Input, RadioGroup, Select, Space, Typography } from './xa24/HaloUI.jsx';
 import { IconDelete, IconPlus, IconExternalOpenStroked } from './xa24/HaloIcons.jsx';
@@ -7,8 +7,9 @@ import { GridTable, Row, Cell, Modal, Notice } from './ModelOperationsUI';
 import { tariffOptions, tariffScenarioUnit, tariffScenarioUnits, tariffDictionaryEntries, appendCommonTariffScenarios, commonTariffNames } from './tariff-dictionary';
 
 function TariffChoice({ label, kind, value, options, entries = [], disabled, onChange }) {
+  const labelWithDetail = useDisplayLabel();
   const entry = name => entries.find(item => (kind === 'currency' ? item.code : item.name) === name);
-  const display = name => kind === 'currency' && entry(name) ? name + ' · ' + entry(name).name : name;
+  const display = name => kind === 'currency' && entry(name) ? labelWithDetail(name, entry(name).name) : name;
   return <Select className="supplier-tariff-choice" aria-label={label} placeholder={kind === 'currency' ? '请选择货币' : '请选择'} value={value || undefined} disabled={disabled} optionList={[...options, ...(value && !options.includes(value) ? [value] : [])].map(name => ({ value: name, label: display(name) }))} emptyContent="暂无匹配的内置项" filter={(input, option) => [option.value, entry(option.value)?.name, entry(option.value)?.englishName].join(' ').toLowerCase().includes(input.trim().toLowerCase())} onChange={name => onChange(name)}/>;
 }
 
@@ -28,6 +29,7 @@ export default function ChannelPrices({ state, scenarios, disabled, onChange, op
 }
 
 export function CommonTariffBatchButton({ state, scenarios, disabled, onChange, label = '批量添加计费项', modelType }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [batch, setBatch] = useState(false);
   const [selected, setSelected] = useState([]);
@@ -69,7 +71,7 @@ export function CommonTariffBatchButton({ state, scenarios, disabled, onChange, 
           const added = scenarios.some(row => row.name.trim().toLowerCase() === name.toLowerCase());
           return <Checkbox key={name} checked={added || selected.includes(name)} disabled={disabled || added}
             onChange={event => setSelected(event.target.checked ? [...selected, name] : selected.filter(item => item !== name))}>
-            {name} · {added ? '已添加' : tariffScenarioUnit(state, name)}
+            {labelWithDetail(name, added ? '已添加' : tariffScenarioUnit(state, name))}
           </Checkbox>;
         })}
       </Space> : <Empty description="没有匹配的计费项"/>}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { Banner, Button, Card, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus } from './xa24/HaloIcons.jsx';
 import { PAGE_SIZES } from '../components/FilterControls';
@@ -52,6 +52,7 @@ function UnitAdministrators({ state, tenant, canWrite, onAddAdmin, onRemoveAdmin
 }
 
 export default function EnterpriseDetails({ state, tenant, params, navigate, canWrite, transact, projects, onEdit, onAddAdmin, onRemoveAdmin, onDelete, modelApprovalEnabled }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const canManageResources = state.currentRole === '平台管理员' && tenant.status !== '停用';
   const canShowMembers = canManageResources && tenant.type !== '个人';
@@ -98,7 +99,7 @@ export default function EnterpriseDetails({ state, tenant, params, navigate, can
           </div>
         </div>
         {section[0] === 'admins' && <>
-          <p className="unit-id">{t('单位 ID', 'Unit ID')} · {tenant.id}</p>
+          <p className="unit-id">{labelWithDetail(t('单位 ID', 'Unit ID'), tenant.id)}</p>
           <UnitAdministrators state={state} tenant={tenant} canWrite={canWrite}
             onAddAdmin={onAddAdmin} onRemoveAdmin={onRemoveAdmin}/>
         </>}

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminPageHeading from './AdminPageHeading';
 import ComplexityRouteTiers from './ComplexityRouteTiers';
 import ComplexityClassifier from './ComplexityClassifier';
 import ComplexityTrial from './ComplexityTrial';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
-import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting } from './complexity-routing-config.mjs';
+import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting, routingServiceEndpoints } from './complexity-routing-config.mjs';
 import { IconHelpCircle } from './xa24/HaloIcons.jsx';
 import { Banner, Button, Card, Tabs, Toast, Tooltip } from './xa24/HaloUI.jsx';
 import routingArtwork from './xa27-artwork/xaGlobalRoute.png';
@@ -31,7 +31,8 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
   const [prompt, setPrompt] = useState('');
   const [saving, setSaving] = useState(null);
   const savePending = useRef(false);
-  const [services, setServices] = useState(null);
+  const [catalogue, setCatalogue] = useState(null);
+  const services = useMemo(() => catalogue && routingServiceEndpoints(catalogue, workspace), [catalogue, workspace]);
   const [catalogueError, setCatalogueError] = useState('');
   const [catalogueAttempt, setCatalogueAttempt] = useState(0);
   const savedClassifier = {
@@ -56,7 +57,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
   useEffect(() => {
     const controller = new AbortController();
     cloudAdminRequest('/model-services-new', { signal: controller.signal }).then(({ rows }) => {
-      if (!controller.signal.aborted) setServices(rows.map(row => ({ ...row, active: row.listed === true })));
+      if (!controller.signal.aborted) setCatalogue(rows.map(row => ({ ...row, active: row.listed === true })));
     }).catch(error => {
       if (!controller.signal.aborted) setCatalogueError(error.message);
     });
@@ -149,7 +150,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
             </span>
           </Tooltip>
         }>
-          <ComplexityClassifier value={savedClassifier} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
+          <ComplexityClassifier value={savedClassifier} services={services ?? []} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
             onTrial={readOnly ? undefined : setTrial} previewing={Boolean(trial?.classifier)}
             disabled={!canEdit || Boolean(saving && saving !== 'classifier')} saving={saving === 'classifier'}
             onParametersDirtyChange={setParametersDirty}

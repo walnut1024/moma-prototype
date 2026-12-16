@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import TableFieldHelp from './components/TableFieldHelp';
 import { callLogFieldHelp } from './components/call-log-field-help';
 import {useTenantData} from './useTenantData';
@@ -80,7 +81,7 @@ function LogDetail({ log, onClose, xa27 }) {
               <div key={label}><dt>{label}</dt><dd>{value ?? '未采集'}</dd></div>)}</dl> : <p>暂无可查看的调用全文</p>}
           </section>
         </> : <>
-        <section className={`cl-result ${log.status === 200 ? '' : 'cl-error'}`}><strong><span className="cl-dot" />{log.status} · {status}</strong>{error && <><code>{error}</code><p>{suggestion}</p></>}</section>
+        <section className={`cl-result ${log.status === 200 ? '' : 'cl-error'}`}><strong><span className="cl-dot" />{displayLabel(log.status, status)}</strong>{error && <><code>{error}</code><p>{suggestion}</p></>}</section>
         <section className="cl-detail-section"><h3>请求与归属</h3><dl>{[['请求开始时间', log.time], ['请求结束时间', log.finishedAt ?? '—'], ['模型 ID', log.model], ['请求来源', log.source], ['计费方式', log.billing], ['服务名称 / ID', [log.endpointName, log.endpointId].filter(Boolean).join(' / ') || '—'], ['套餐', log.resource || '—'], ['套餐 ID', log.resourceId ?? '—'], ['Key 名称/Key ID', log.keyName ? `${log.keyName}（${log.keyId}）` : '不适用'], ['API Key', maskApiKey(log.apiKey)], ['客户端 IP', log.clientIp ?? '—'], ['调用方式', log.stream ? '流式' : '非流式']].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
         <section className="cl-detail-section"><h3>Token 用量</h3><dl className="cl-metrics">{[['输入 Tokens', log.input], ['输出 Tokens', log.output], ['缓存命中 Tokens', log.cache], ['总 Tokens', log.total], ['思考 Tokens', log.thinking]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{number(value)}</dd></div>)}</dl><p className="cl-muted">总 Tokens = 输入 + 输出；缓存命中已包含在输入中，不重复累加。{log.billing === 'Token Plan' && 'Token 用量不等同于套餐额度扣减。'}缺失字段显示 —。</p></section>
         <section className="cl-detail-section"><h3>时延与完成状态</h3><dl className="cl-metrics"><div><dt>首 Token 时延</dt><dd>{duration(log.first)}</dd></div><div><dt>总时延</dt><dd>{duration(log.duration)}</dd></div><div><dt>每 Token 输出时延</dt><dd>{duration(log.tpot)}</dd></div></dl><dl><div><dt>是否超时</dt><dd>{log.isTimeout == null ? '—' : log.isTimeout ? '是' : '否'}</dd></div><div><dt>是否取消</dt><dd>{log.isCanceled == null ? '—' : log.isCanceled ? '是' : '否'}</dd></div></dl></section>
@@ -100,7 +101,7 @@ export default function CallLogs({ billing = '全部', projectId, projectIds, re
   const tenant=useTenantData();
   const project=tenant.projects.find(row=>row.id===projectId);
   const scopeDescription = project ? xa26 && billing === '全部' && tenant.canManage === false && project.canManage === false
-    ? project.name + ' · 仅我的记录' : '所属项目 · ' + project.name
+    ? displayLabel(project.name, '仅我的记录') : '所属项目：' + project.name
     : !projectId ? '当前空间内你有权查看的调用记录'
     : tenant.error || (tenant.identity ? '当前空间无权访问此项目' : '正在加载项目…');
   const selectedProjects = new Set(projectIds);
@@ -141,7 +142,7 @@ export default function CallLogs({ billing = '全部', projectId, projectIds, re
   }
   const appliedPeriod=filters.range === 'custom' ? filters : logPeriod(filters.range,today);
   const viewTime = `${{ '1':'今日',yesterday:'昨日','7':'近 7 天','30':'近 30 天' }[filters.range]||'自定义'}（${appliedPeriod.start} — ${appliedPeriod.end}）`;
-  const viewConditions = [`时间：${viewTime}`, `计费方式：${filters.billing || '全部'}`, `模型：${filters.model || '全部模型'}`, `API Key：${scope.find(log => log.keyId === filters.key)?.keyName || filters.key || '全部 Key'}`, `请求来源：${filters.source || '全部'}`, `状态：${filters.status ? `${filters.status} ${logStatuses[filters.status]?.[0] || ''}` : '全部'}`, ...(filters.resource ? [`套餐：${filters.resource}`] : []), ...(filters.query ? [`Request ID：${filters.query}`] : [])];
+  const viewConditions = [`时间：${viewTime}`, `计费方式：${filters.billing || '全部'}`, `模型：${filters.model || '全部模型'}`, `API Key：${scope.find(log => log.keyId === filters.key)?.keyName || filters.key || '全部 Key'}`, `请求来源：${filters.source || '全部'}`, `状态：${filters.status ? displayLabel(filters.status, logStatuses[filters.status]?.[0]) : '全部'}`, ...(filters.resource ? [`套餐：${filters.resource}`] : []), ...(filters.query ? [`Request ID：${filters.query}`] : [])];
   if (xa27) viewConditions.push(...[ ['服务商', filters.provider], ['模型类型', filters.modelType], ['请求状态', filters.result] ]
     .filter(([,value])=>value).map(([label,value])=>`${label}：${value}`));
   const viewPreview = [viewTime, filters.billing, filters.model ? `模型 ${filters.model}` : '全部模型', ...(filters.resource ? [filters.resource] : []), ...(filters.key ? [`Key ${scope.find(log => log.keyId === filters.key)?.keyName || filters.key}`] : []), filters.source, filters.status && `状态 ${filters.status}`, filters.query && `Request ID ${filters.query}`].filter(Boolean).join(' · ');
@@ -182,8 +183,8 @@ export default function CallLogs({ billing = '全部', projectId, projectIds, re
     ...(xa26 ? [requestIdentity,requestTime] : [requestTime,requestIdentity]),
     { title: <TableFieldHelp name="模型 ID" description={callLogFieldHelp.callId}/>, width:165,dataIndex:'model' },
     { title:'服务 / 套餐',width:170,render:(_,log)=><>{log.resource || log.endpointName || '—'}
-      <small className="cl-cell-sub" title={[log.billing, log.resourceId || log.endpointId].filter(Boolean).join(' · ')}>
-        {log.billing}{(log.resourceId || log.endpointId) && ` · ${log.resourceId || log.endpointId}`}</small></> },
+      <small className="cl-cell-sub" title={displayLabel(log.billing, log.resourceId || log.endpointId)}>
+        {displayLabel(log.billing, log.resourceId || log.endpointId)}</small></> },
     { title:'API Key',width:108,render:(_,log)=><code>{maskApiKey(log.apiKey)}</code> },
     { title:'状态码',width:80,render:(_,log)=><Tag color={log.status===200?'green':'red'} title={logStatuses[log.status]?.[0] || '未定义状态'}>{log.status ?? '—'}</Tag> },
     ...[['输入 Tokens','input'],['输出 Tokens','output'],['缓存命中 Tokens','cache']].map(([title,key])=>({
@@ -262,7 +263,7 @@ export default function CallLogs({ billing = '全部', projectId, projectIds, re
           ...new Map(scope.filter(log=>log.keyId).map(log=>[log.keyId,log.keyName]))])}</FilterField>
         <FilterField label={xa26?'调用类型':'请求来源'}>{choice('source','请求来源',[['','全部来源'],['API 调用','API 调用'],['模型体验','模型体验']])}</FilterField>
         <FilterField label={xa26?'请求状态':'状态'}>{choice('status','调用状态',[['','全部状态'],
-          ...Object.entries(logStatuses).map(([code,[label]])=>[code,`${code} · ${label}`])])}</FilterField>
+          ...Object.entries(logStatuses).map(([code,[label]])=>[code,displayLabel(code, label)])])}</FilterField>
         {xa26 && unified && <FilterField label="时间范围" className="xa26-log-time">{dateRange}</FilterField>}
         <div className="cl-search-group">
           <Input aria-label="搜索 Request ID" placeholder="搜索 Request ID" value={draft.query} onChange={value=>update('query',value)} />

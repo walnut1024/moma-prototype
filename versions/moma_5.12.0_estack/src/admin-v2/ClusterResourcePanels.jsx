@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import { useId, useState } from 'react';
 import { infrastructureStoragePrefix } from '../workspace-storage.mjs';
 import { Banner, Button, Checkbox, Input, Popover, Select, Space, Switch, Table, Tabs, Tag, TextArea, Toast, Typography } from './xa24/HaloUI.jsx';
@@ -62,8 +63,8 @@ export function ClusterRegistration({ cluster, clusters, onClose, onFinish, busy
   const clearFieldError = key => setFieldErrors(current => ({ ...current, [key]: '' }));
   const setArg = (key, value) => { clearFieldError(key); setArgs(current => ({ ...current, [key]: value })); };
   const command = isKubernetes
-    ? `# 演示注册清单 · 硬件 ${vendors.join(' / ')}\nkubectl apply -f https://gpustack.demo.invalid/manifests/${encodeURIComponent(target?.clusterId || 'cluster')}.yaml`
-    : ['# 演示 · 硬件 ' + vendors.join(' / ') + (vendors.includes('Hygon') ? ` · DTK ${args.dtkVersion}` : ''),
+    ? `# 演示注册清单（硬件 ${vendors.join(' / ')}）\nkubectl apply -f https://gpustack.demo.invalid/manifests/${encodeURIComponent(target?.clusterId || 'cluster')}.yaml`
+    : ['# 演示（硬件 ' + vendors.join(' / ') + (vendors.includes('Hygon') ? `，DTK ${args.dtkVersion}` : '') + '）',
         validArgs.join(' \\\n  ')].join('\n');
   const advance = () => {
     if (!target) { setValidation('请选择仍可用的集群。'); return; }
@@ -236,6 +237,7 @@ function layerTree(rows, layers, prefix = '') {
 }
 
 export function ClusterTopology({ cluster, nodes, onClose, onRowsChange, onSaveLayers, dirtyRef, changeResources, persistColumnPrefs }) {
+  const labelWithDetail = useDisplayLabel();
   const [view, setView] = useState('table');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
@@ -345,7 +347,7 @@ export function ClusterTopology({ cluster, nodes, onClose, onRowsChange, onSaveL
       </Space>;
     },
   }))];
-  return <AdminSideSheet visible title={`集群拓扑 · ${cluster.name}`} width="min(980px, calc(100vw - 24px))"
+  return <AdminSideSheet visible title={labelWithDetail('集群拓扑', cluster.name)} width="min(980px, calc(100vw - 24px))"
     onCancel={() => { if (dirtyRef) dirtyRef.current = false; onClose(); }}>
     <div className="admin-page-stack">
       <Space wrap>

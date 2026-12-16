@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
@@ -140,6 +140,7 @@ function PasswordResult({ result, close }) {
 }
 
 export default function AdminAccounts({ state, transact, conflict }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('all');
@@ -237,7 +238,7 @@ export default function AdminAccounts({ state, transact, conflict }) {
         okText={`确认${verb}`} cancelButtonProps={{ "aria-label": "取消" }}
         okButtonProps={{ "aria-label": `确认${verb}`, disabled: !canWrite, type: disabling ? 'danger' : 'primary' }}
         onOk={confirm} onCancel={() => setConfirmation(null)} closeOnEsc maskClosable={false}>
-        <Typography.Paragraph strong>{confirmation.account.account} · {confirmation.account.name}</Typography.Paragraph>
+        <Typography.Paragraph strong>{labelWithDetail(confirmation.account.name, confirmation.account.account)}</Typography.Paragraph>
         <Typography.Paragraph type="secondary">
           {resetting ? '确认后将生成新的随机密码。请妥善转交账号使用者，账号角色及启停状态保持。'
             : disabling ? '停用后该账号将无法访问后台，账号资料及历史操作记录保留。' : '启用后该账号可按已配置的角色访问后台。'}

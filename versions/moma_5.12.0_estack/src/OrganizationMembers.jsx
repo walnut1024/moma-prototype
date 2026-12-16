@@ -1,7 +1,9 @@
+import { displayLabel } from './display-label.mjs';
+import { ChannelLanguageContext } from './components/admin-ui-context';
 import { resourceId } from './resource-id.mjs';
 import { DEFAULT_PAGE_SIZE, FilterPagination, PAGE_SIZES } from "./components/FilterControls";
 import { displayBusinessCopy } from './display-copy.mjs';
-import { useEffect, useId, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { ChevronDown, ChevronRight, Folder, FolderPlus, Layers3, MoreHorizontal, Network, Plus, Search, ShieldCheck, UserPlus, Users, UsersRound } from "lucide-react";
 import {
   Button as FrontButton, Checkbox as FrontCheckbox, Dropdown, Input as FrontInput, Select as FrontSelect,
@@ -37,6 +39,7 @@ function memberRoleLabel(role) {
 }
 
 function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentOptions, onAdd, onClose, referenceView, organizationName }) {
+  const english = useContext(ChannelLanguageContext);
   const labelId = useId();
   const [userIds, setUserIds] = useState([]);
   const [departmentId, setDepartmentId] = useState(initialDepartment);
@@ -66,7 +69,7 @@ function AdminOrganizationMemberBatch({ accounts, initialDepartment, departmentO
       setSaving(false);
     }
   };
-  const options = accounts.map(({ id, name, login }) => ({ value:id, label:name ? name + ' · ' + login : login }));
+  const options = accounts.map(({ id, name, login }) => ({ value:id, label:name ? displayLabel(name, login, english) : login }));
   const MemberOverlay = referenceView ? AdminSideSheet : AdminModal;
   return <MemberOverlay visible title={referenceView ? '新增成员' : '批量添加成员'}
     className={`org-dialog org-existing-account-batch${referenceView ? ' org-reference-member-drawer' : ''}`}
@@ -108,6 +111,7 @@ function RoleFields({ admin, form, setForm, departments }) {
 }
 
 export default function OrganizationMembers({ tenant, admin, organizationView = false }) {
+  const english = useContext(ChannelLanguageContext);
   const Button = admin ? AdminButton : FrontButton;
   const Checkbox = admin ? AdminCheckbox : FrontCheckbox;
   const Input = admin ? AdminInput : FrontInput;
@@ -256,7 +260,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
   const departmentAdministratorOptions = members.filter(member => member.status === '已加入' &&
     (form.administratorIds?.includes(member.id) || member.departmentId !== 'root' && departments.some(row => row.id === member.departmentId) &&
       (member.role === '普通成员' || member.role === '部门管理员' && member.scopeId === form.id)))
-    .map(member => ({ value: member.id, label: `${member.name} · ${displayMemberAccount(member.account)}` }));
+    .map(member => ({ value: member.id, label: displayLabel(member.name, displayMemberAccount(member.account), english) }));
   const updateFilter = (key, value) => {
     setFilters(current => ({ ...current, [key]: value }));
     if (referenceView) setPage(1);
@@ -303,7 +307,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
             : <>
               <Choice admin={admin} label="部门负责人" value={form.ownerId}
                 onChange={ownerId => setForm({ ...form, ownerId, grantAdmin: false })}
-                options={[{ value: "none", label: "暂不设置" }, ...members.filter(m => m.status === "已加入").map(m => ({ value: m.id, label: `${m.name} · ${m.account}` }))]}/>
+                options={[{ value: "none", label: "暂不设置" }, ...members.filter(m => m.status === "已加入").map(m => ({ value: m.id, label: displayLabel(m.name, m.account, english) }))]}/>
               <Checkbox className="org-check" disabled={form.ownerId === "none"} checked={!!form.grantAdmin} onChange={({target}) => setForm({ ...form, grantAdmin: target.checked })}>同时授权负责人为部门管理员</Checkbox>
               <p className="org-hint">负责人是业务归属；勾选后授予该部门及子部门的管理范围。已有企业管理员保留企业角色。</p>
             </>}
@@ -311,14 +315,14 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
           {departments.some(d => d.id === form.id) && <div className="org-delete-department"><p>删除部门前，请先迁移成员、调整项目归属并处理子部门和相关管理范围。</p><Button htmlType="button" type="danger" theme="outline" onClick={() => confirm("删除部门", `确认删除“${form.name}”？`, { type: "department.remove", id: form.id }, "部门已删除")}>删除部门</Button></div>}
         </form>}
         {modal?.type === 'member' && referenceView && <form id="org-edit-form" onSubmit={submit} className="org-form">
-          <p className="org-reference-member-identity">{form.name} · {displayMemberAccount(form.account)}</p>
+          <p className="org-reference-member-identity">{displayLabel(form.name, displayMemberAccount(form.account), english)}</p>
           <Choice admin required showRequired filter label="所属部门" placeholder="请选择部门"
             value={missingAdminDepartment ? '' : form.departmentId} options={departmentOptions}
             onChange={departmentId => { setForm({ ...form, departmentId }); setError(''); }}/>
         </form>}
         {modal?.type === "member" && !referenceView && <form id="org-edit-form" onSubmit={submit} className="org-form">
           {modal.isNew && <Tabs activeKey={inviteMode} onChange={value => { setInviteMode(value); setForm({ ...form, name: "", phone: "", account: "" }); setError(""); }} tabList={[{ itemKey: 'existing', tab: '已有平台账号' }, { itemKey: 'invite', tab: '邀请新成员' }]}/>}
-          {modal.isNew && inviteMode === "existing" ? <><Choice admin={admin} label="选择平台账号" value={form.account || "none"} onChange={account => { const identity = platformAccounts.find(a => a.account === account); if (identity) setForm({ ...form, ...identity, phone: identity.phone || "" }); }} options={[{ value: "none", label: "请选择已有平台账号" }, ...platformAccounts.filter(a => !members.some(m => m.account === a.account)).map(a => ({ value: a.account, label: `${a.name} · ${a.account}` }))]} /><p className="org-hint">选择已有平台账号，加入当前企业。</p></> : <><label className="org-field"><span>成员姓名 <b>*</b></span><Input aria-label="成员姓名" value={form.name} maxLength={30} required onChange={value => setForm({ ...form, name: value })} placeholder="输入成员姓名" /></label><label className="org-field"><span>{modal.isNew ? "邮箱（选填）" : "登录账号"}</span><Input aria-label={modal.isNew ? "成员邮箱" : "登录账号"} type={modal.isNew ? "email" : "text"} value={form.account} readonly={!modal.isNew} onChange={value => setForm({ ...form, account: value })} placeholder="选填，不填写时使用手机号作为账号" /></label>{modal.isNew && <p className="org-hint">创建后为“待加入”，可在列表中确认加入。</p>}</>}
+          {modal.isNew && inviteMode === "existing" ? <><Choice admin={admin} label="选择平台账号" value={form.account || "none"} onChange={account => { const identity = platformAccounts.find(a => a.account === account); if (identity) setForm({ ...form, ...identity, phone: identity.phone || "" }); }} options={[{ value: "none", label: "请选择已有平台账号" }, ...platformAccounts.filter(a => !members.some(m => m.account === a.account)).map(a => ({ value: a.account, label: displayLabel(a.name, a.account, english) }))]} /><p className="org-hint">选择已有平台账号，加入当前企业。</p></> : <><label className="org-field"><span>成员姓名 <b>*</b></span><Input aria-label="成员姓名" value={form.name} maxLength={30} required onChange={value => setForm({ ...form, name: value })} placeholder="输入成员姓名" /></label><label className="org-field"><span>{modal.isNew ? "邮箱（选填）" : "登录账号"}</span><Input aria-label={modal.isNew ? "成员邮箱" : "登录账号"} type={modal.isNew ? "email" : "text"} value={form.account} readonly={!modal.isNew} onChange={value => setForm({ ...form, account: value })} placeholder="选填，不填写时使用手机号作为账号" /></label>{modal.isNew && <p className="org-hint">创建后为“待加入”，可在列表中确认加入。</p>}</>}
           <label className="org-field"><span>手机号 {!editingWithoutPhone && <b>*</b>}</span><Input aria-label="手机号" type="tel" autoComplete="tel" required={!editingWithoutPhone} value={form.phone || ""} onChange={value => setForm({ ...form, phone: value })} placeholder="11 位大陆手机号或 +国家区号号码" /></label>
           {!editingWithoutPhone && <p className="org-hint">手机号用于识别成员，必须填写；列表和详情中脱敏展示。</p>}
           <Choice admin={admin} required={admin} label="主部门" placeholder={admin ? '请选择主部门' : undefined}
@@ -333,7 +337,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
             onChange={departmentId => { setForm({ ...form, departmentId }); setError(''); }} />
           <p className="org-hint">管理角色与管理范围保持不变。此操作会保留操作记录。</p>
         </form>}
-        {modal?.type === "detail" && <><div className="org-profile"><span className="org-avatar">{modal.member.name.slice(-2)}</span><div><strong>{modal.member.name}</strong><p>{displayMemberAccount(modal.member.account)}</p></div></div><dl className="org-detail">{[["手机号", maskMemberPhone(modal.member.phone)], ["成员 ID", modal.member.id], ["主部门", departmentPath(departments, modal.member.departmentId)], ["管理角色", modal.member.role], ["管理范围", roleScope(modal.member)], ["成员状态", modal.member.status], ["成员来源", modal.member.source], ["邀请时间", modal.member.invitedAt], ["加入时间", modal.member.joinedAt || "尚未加入"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>{memberProjects.length>0 && <section aria-label="项目归属"><h3>项目归属</h3><ul>{memberProjects.map(row=><li key={row.id}>{row.name} · {row.role}</li>)}</ul></section>}</>}
+        {modal?.type === "detail" && <><div className="org-profile"><span className="org-avatar">{modal.member.name.slice(-2)}</span><div><strong>{modal.member.name}</strong><p>{displayMemberAccount(modal.member.account)}</p></div></div><dl className="org-detail">{[["手机号", maskMemberPhone(modal.member.phone)], ["成员 ID", modal.member.id], ["主部门", departmentPath(departments, modal.member.departmentId)], ["管理角色", modal.member.role], ["管理范围", roleScope(modal.member)], ["成员状态", modal.member.status], ["成员来源", modal.member.source], ["邀请时间", modal.member.invitedAt], ["加入时间", modal.member.joinedAt || "尚未加入"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>{memberProjects.length>0 && <section aria-label="项目归属"><h3>项目归属</h3><ul>{memberProjects.map(row=><li key={row.id}>{displayLabel(row.name, row.role, english)}</li>)}</ul></section>}</>}
 
       </div>
       {error && <p className="org-form-error" role="alert">{error}</p>}
@@ -433,7 +437,7 @@ export default function OrganizationMembers({ tenant, admin, organizationView = 
                 return <span title={name || !admin ? departmentPath(departments, id) : undefined}>{name || (admin ? '—' : '未分配部门')}</span>;
               } },
               { title: '管理角色', dataIndex: 'role', width: referenceView ? 100 : admin ? 125 : undefined, render: (role, m) => referenceView ? roleLabel(role) : <><span className="org-role">{role !== '普通成员' && <ShieldCheck/>}{role}</span>
-                {role === '部门管理员' && <small className="org-cell-sub" title={roleScope(m)}>{departments.find(d => d.id === m.scopeId)?.name}{m.includeChildren ? ' · 含子部门' : ' · 仅本部门'}</small>}</> },
+                {role === '部门管理员' && <small className="org-cell-sub" title={roleScope(m)}>{displayLabel(departments.find(d => d.id === m.scopeId)?.name, m.includeChildren ? '含子部门' : '仅本部门', english)}</small>}</> },
               ...(!referenceView ? [{ title: '状态', dataIndex: 'status', width: admin ? 86 : undefined, render: status => <Tag color={status === '已加入' ? 'green' : status === '待加入' ? 'amber' : 'grey'}>{status}</Tag> }] : []),
               { title: '操作', key: 'actions', width: referenceView ? 123 : admin ? 270 : undefined, render: (_, m) => {
                 const editable = canEditMember(m);

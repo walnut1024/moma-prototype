@@ -10,7 +10,7 @@ import AdminDescriptions from './AdminDescriptions';
 import AdminStatus from './AdminStatus';
 import AdminTable from './AdminTable';
 import { Choice } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { formatMonitoringTime, MonitoringRangeSummary, MonitoringTimeRange, useMonitoringScope } from './MonitoringTimeRange';
 import { TimeSeriesChart } from '../components/AnalyticsCharts';
 import { canRecreateInstance, deploymentConfig, deploymentHistory, deploymentImportPlan, deploymentInstances, deploymentTablePage, instanceFilterStates } from './deployments';
@@ -165,8 +165,8 @@ export function DeploymentImportDialog({ state, infrastructure, validate, apply,
         onChange={setSelected}/>
         {selected!=='all' && <Typography.Text type="secondary">{`${listForCompare[0]?.fields?.length ?? 0} 项变更`}</Typography.Text>}
         <div className="deployment-yaml-compare">
-          <label>集群现状 · 只读<TextArea aria-label="集群现状" rows={14} readOnly value={existingYaml || '集群里没有匹配的部署'}/></label>
-          <label>待导入内容 · 可编辑<TextArea aria-label="待导入内容" rows={14} disabled={busy || confirmOverwrite} value={activeDoc<0 ? text : draftEntries[activeDoc] || ''}
+          <label>集群现状（只读）<TextArea aria-label="集群现状" rows={14} readOnly value={existingYaml || '集群里没有匹配的部署'}/></label>
+          <label>待导入内容（可编辑）<TextArea aria-label="待导入内容" rows={14} disabled={busy || confirmOverwrite} value={activeDoc<0 ? text : draftEntries[activeDoc] || ''}
             onChange={activeDoc<0 ? editWhole : updateEntry}/></label>
         </div>
       </>}
@@ -184,6 +184,7 @@ const logStates = new Set(['initializing','running','error','starting','download
 
 export function DeploymentInstancesTable({ rows, state, can, onDetail, onLogs, onRestart, onBenchmark, canBenchmark,
   onDevice, detail = false, rowSelection, pagination, empty = '暂无模型实例' }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [sort,setSort] = useState(null);
   const actions = row => {
@@ -208,7 +209,7 @@ export function DeploymentInstancesTable({ rows, state, can, onDetail, onLogs, o
       {title:'节点',dataIndex:'workerName',width:130,render:name=>name || '—'},
       ...(detail ? [
         {title:'GPU 设备',width:165,render:(_,row)=>row.devices.length ? <Space wrap>{row.devices.map(device=>
-          <Button key={device.id} theme="borderless" size="small" onClick={()=>onDevice(device.id)}>{device.name} · {device.index}</Button>)}</Space> : '—'},
+          <Button key={device.id} theme="borderless" size="small" onClick={()=>onDevice(device.id)}>{labelWithDetail(device.name, device.index)}</Button>)}</Space> : '—'},
         {title:'重启次数',dataIndex:'restartCount',width:90,render:value=>value ?? '—'},
       ] : [{title:'分配显存',dataIndex:'allocatedVram',width:115,sorter:(a,b)=>(a.allocatedVram ?? -1)-(b.allocatedVram ?? -1),
         render:(_,row)=>row.allocatedVram == null ? '—' : `${row.allocatedVram} GiB`}]),
@@ -238,6 +239,7 @@ function instanceLog(row) {
 }
 
 export function DeploymentLogPanel({ row, close, refresh }) {
+  const labelWithDetail = useDisplayLabel();
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState('');
@@ -265,7 +267,7 @@ export function DeploymentLogPanel({ row, close, refresh }) {
       setRefreshing(false);
     }
   }
-  return <AdminModal title={`${row.name} · 日志`} visible width="min(960px, calc(100vw - 32px))" className="deployment-log-dialog"
+  return <AdminModal title={labelWithDetail(row.name, '日志')} visible width="min(960px, calc(100vw - 32px))" className="deployment-log-dialog"
     onCancel={close} closeOnEsc headerActions={<>
       <Typography.Text type="tertiary" size="small">{count}</Typography.Text>
       {refresh && <Button size="small" theme="borderless" icon={<RotateCw size={14}/>} loading={refreshing} onClick={refreshLog}>刷新</Button>}
@@ -302,6 +304,7 @@ function MonitoringCharts({ report, noData }) {
 }
 
 export function DeploymentMonitorPanel({ item, infrastructure, requestState, refresh, instanceId }) {
+  const labelWithDetail = useDisplayLabel();
   const scope = useMonitoringScope(refresh);
   const { start, end, range, refreshState, reload } = scope;
   const [view, setView] = useState('aggregate');
@@ -310,7 +313,7 @@ export function DeploymentMonitorPanel({ item, infrastructure, requestState, ref
     .filter(row => !instanceId || row.id === instanceId), [item, infrastructure, instanceId]);
   const endpointCalls = useMemo(() => instanceId ? [] : deploymentEndpointCalls(item, requestState), [item, requestState, instanceId]);
   const service = useMemo(() => deploymentCallTimeline(endpointCalls, start, end, statistics), [endpointCalls, start, end, statistics]);
-  const hardware = useMemo(() => deploymentHardwareTimeline(instances, infrastructure, start, end), [instances, infrastructure, start, end]);
+  const hardware = useMemo(() => deploymentHardwareTimeline(instances, infrastructure, start, end, labelWithDetail), [instances, infrastructure, start, end, labelWithDetail]);
   const refreshTime = refreshState.lastSuccess;
   return <div className="admin-page-stack" aria-busy={refreshState.loading}>
     <Space wrap>
@@ -337,8 +340,8 @@ export function DeploymentMonitorPanel({ item, infrastructure, requestState, ref
       {!instanceId && view === 'aggregate' && <AdminCollapsePanel itemKey="service" header="服务体验">
         <div className="admin-page-stack">
           {service.latest != null && <Typography.Text type="secondary">
-            网关调用记录{service.sourceLabels.length ? ` · ${service.sourceLabels.join('、')}` : ''}
-            {' · 最近记录 '}{formatMonitoringTime(service.latest)} · 统计区间 {service.stepMinutes} 分钟
+            {labelWithDetail('网关调用记录', service.sourceLabels.join('、'))}
+            ，最近记录 {formatMonitoringTime(service.latest)}，统计区间 {service.stepMinutes} 分钟
           </Typography.Text>}
           <MonitoringCharts report={service} noData="所选时间范围内暂无该部署端点的调用记录。"/>
         </div>
@@ -350,13 +353,13 @@ export function DeploymentMonitorPanel({ item, infrastructure, requestState, ref
       </AdminCollapsePanel>}
       <AdminCollapsePanel itemKey="gpu" header="GPU 监控">
         <div className="admin-page-stack">
-          {hardware.gpu.latest != null && <Typography.Text type="secondary">当前已知 GPU 的历史演示采样 · {formatMonitoringTime(hardware.gpu.latest)}</Typography.Text>}
+          {hardware.gpu.latest != null && <Typography.Text type="secondary">{labelWithDetail('当前已知 GPU 的历史演示采样', formatMonitoringTime(hardware.gpu.latest))}</Typography.Text>}
           <MonitoringCharts report={hardware.gpu} noData={hardware.deviceCount ? '所选时间范围内暂无 GPU 采样。' : '暂无可确认归属的 GPU 设备。'}/>
         </div>
       </AdminCollapsePanel>
       <AdminCollapsePanel itemKey="host" header="主机监控">
         <div className="admin-page-stack">
-          {hardware.host.latest != null && <Typography.Text type="secondary">当前已知节点的历史演示采样 · {formatMonitoringTime(hardware.host.latest)}</Typography.Text>}
+          {hardware.host.latest != null && <Typography.Text type="secondary">{labelWithDetail('当前已知节点的历史演示采样', formatMonitoringTime(hardware.host.latest))}</Typography.Text>}
           <MonitoringCharts report={hardware.host} noData={hardware.workerCount ? '所选时间范围内暂无主机采样。' : '暂无可确认归属的节点。'}/>
         </div>
       </AdminCollapsePanel>

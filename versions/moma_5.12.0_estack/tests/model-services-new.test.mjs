@@ -56,7 +56,8 @@ test('service creation, linking and editing retain each supported API format and
     const { id, types, name, paths, prefix } = format;
     const endpoint = prepareListedChannelInterface({ interfaceType: id, baseUrl: 'https://example.test' + prefix, endpointPath: paths[0] });
     assert.equal(serviceProtocolOptions().filter(item => item.id === id).length, 1);
-    assert.equal(serviceEndpointOption(format), name + ' · ' + format.path);
+    assert.equal(serviceEndpointOption(format), `${name}（${format.path}）`);
+    assert.equal(serviceEndpointOption(format, true), `${name} (${format.path})`);
     for (const type of types) {
       const service = { type, protocols: [id] };
       const source = { type, endpoint, provider: {}, managed: true };
@@ -78,7 +79,7 @@ test('rerank versions share one gateway handler while provider routes require ma
   const service = { type: 'rerank', protocols: ['cohere-rerank-v1', 'cohere-rerank-v2', 'rerank'] };
   assert.ok(modelServiceProtocolIssue(['rerank'], 'rerank'));
   assert.equal(modelServiceProtocolIssue(['rerank'], 'rerank', ['rerank']), '');
-  assert.equal(serviceEndpointOption(formatForId('rerank')), 'Rerank · /rerank');
+  assert.equal(serviceEndpointOption(formatForId('rerank')), 'Rerank（/rerank）');
   for (const path of ['/rerank', '/v1/rerank', '/v2/rerank']) {
     const legacy = source('rerank', path);
     assert.deepEqual(sourceServiceProtocols(legacy), ['rerank']);

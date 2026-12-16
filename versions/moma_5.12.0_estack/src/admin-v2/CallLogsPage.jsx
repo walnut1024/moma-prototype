@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { callLogFieldHelp } from '../components/call-log-field-help';
 import { workspaceStoragePrefix } from '../workspace-storage.mjs';
@@ -91,6 +91,7 @@ function readHiddenColumns() {
 }
 
 export default function CallLogsPage({ state, params, canViewFullLog, refreshRead }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [view, setView] = useState(() => Object.hasOwn(logViews, params.get('view')) ? params.get('view') : 'requests');
   const [filters, setFilters] = useState(() => logFilters(params));
@@ -127,8 +128,7 @@ export default function CallLogsPage({ state, params, canViewFullLog, refreshRea
   const trend = preflightView && window && !filters.query.trim() && !filters.request
     ? observationBuckets(trendRows, window, window.end - window.start < 48 * 60 * 60 * 1000 ? 'hour' : 'day') : null;
   const errors = new Map((preflightView ? preflightEvents ?? pool : []).map(row => [row.code,
-    [preflightCodeNames[row.code] ?? projectCallErrors[row.code]?.[1] ?? preflightNames.get(row.preflightType), row.code]
-      .filter(Boolean).join(' · ')]));
+    labelWithDetail(preflightCodeNames[row.code] ?? projectCallErrors[row.code]?.[1] ?? preflightNames.get(row.preflightType), row.code)]));
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
   const change = (patch, nextView = view) => {
     const next = { ...filters, ...patch };

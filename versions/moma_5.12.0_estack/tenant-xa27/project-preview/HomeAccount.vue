@@ -259,8 +259,8 @@ const plot = computed(() => {
 })
 const usagePoints = computed(() => plot.value.slice(-usageDays.value))
 const tokenTotalText = computed(() => formatTokenNum(usagePoints.value.reduce((sum, point) => sum + point.tokens, 0)))
-const costChartLabel = computed(() => (props.project ? '项目费用' : '账户费用') + '趋势 · 近 ' + costDays.value + ' 天')
-const usageChartLabel = computed(() => '文本模型按量计费用量 · 近 ' + usageDays.value + ' 天')
+const costChartLabel = computed(() => (props.project ? '项目费用' : '账户费用') + '趋势（近 ' + costDays.value + ' 天）')
+const usageChartLabel = computed(() => '文本模型按量计费用量（近 ' + usageDays.value + ' 天）')
 
 const analysisRecords = computed(() => {
   const start = beijingDayStart(Date.now()) - (usageDays.value - 1) * dayMs

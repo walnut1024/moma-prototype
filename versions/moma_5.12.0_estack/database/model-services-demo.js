@@ -17,6 +17,7 @@ const endpointTasks = new Map([
   ['/v1/audio/transcriptions', 'transcription'],
 ]);
 const samples = modelServiceSampleDefinitions.map(({ endpoints, ...sample }) => ({
+  ...(endpoints.includes('/v1/chat/completions') && { protocols: ['openai'] }),
   ...sample,
   task:endpoints.map(path => endpointTasks.get(path)).find(Boolean),
   group:['video', 'rerank'].includes(sample.type) ? sample.type : 'openai',
@@ -113,11 +114,11 @@ export async function initializeModelServicesDemo(db, now = Date.now()) {
     association.health = { ...health, fingerprint:channelFingerprint(source), ...(association.task && { task:association.task }) };
   }
   const usable = new Map(registeredServiceUpstreams(after).filter(source => source.provider.id === providerId && !source.reason).map(source => [source.id, source]));
-  const records = entries.map(({ id, slug, callId, name, type, note, listed }, index) => {
+  const records = entries.map(({ id, slug, callId, name, type, note, listed, protocols }, index) => {
     const source = usable.get(associations.get(slug).id);
     if (!source) throw Error('本地演示上游模型不可用：' + name);
     return {
-      id, callId, name, type:modelCategory(type), note, listed, createdBy:'模型运营',
+      id, callId, name, type:modelCategory(type), note, listed, protocols, createdBy:'模型运营',
       createdAt:new Date(now - index * 86_400_000).toISOString(),
       channels:[{ id:resourceId('service-channel'), channelId:source.id, name:source.name, provider:source.provider.name,
         upstreamId:source.upstreamModelId, fingerprint:channelFingerprint(source), enabled:true, priority:0, weight:100 }],

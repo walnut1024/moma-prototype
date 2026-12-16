@@ -3,7 +3,7 @@ import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { displayTime } from './model-management';
 import { createVersionAliasSimulation, simulatedVersionAliasRow } from './model-version-alias-simulation.mjs';
 import { CopyId, Field, Modal } from './ServiceUI';
@@ -17,6 +17,7 @@ const { Text } = Typography;
 
 export default function ModelVersionAliases({ dirtyRef, writable, fixedActions }) {
   const t = useChannelText();
+  const labelWithDetail = useDisplayLabel();
   const [data, setData] = useState({ rows: [], targets: [], loading: true, error: '' });
   const [samples, setSamples] = useState(createVersionAliasSimulation);
   const [attempt, setAttempt] = useState(0);
@@ -218,11 +219,11 @@ export default function ModelVersionAliases({ dirtyRef, writable, fixedActions }
               maxLength={128} disabled={saving} onChange={value => change({ alias: value })}/>
           </Field>
           {row && <Field label={t('当前推荐版本', 'Current Recommended Version')}>
-            <Text>{[row.targetServiceName, row.targetCallId].filter(Boolean).join(' · ')}</Text>
+            <Text>{labelWithDetail(row.targetServiceName, row.targetCallId)}</Text>
           </Field>}
           <Field label={row ? t('切换至', 'Switch to') : t('目标模型服务', 'Target Model Service')} required error={field === 'target' ? error : undefined}>
             <Select value={selected?.id} disabled={saving || !targets.length} filter onChange={id => change({ targetServiceId: id })}
-              optionList={targets.map(target => ({ value: target.id, label: [target.name, target.callId, row ? '' : target.familyName].filter(Boolean).join(' · ') }))}
+              optionList={targets.map(target => ({ value: target.id, label: labelWithDetail(target.name, [target.callId, row ? '' : target.familyName].filter(Boolean).join(' / ')) }))}
               placeholder={targets.length ? t('选择目标模型服务', 'Select Target Model Service') : t('暂无可切换的同系列模型', 'No eligible version in this family')}
               style={{ width: '100%' }}/>
           </Field>

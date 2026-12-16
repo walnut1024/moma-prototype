@@ -65,7 +65,7 @@ export function activeSupplyPrice(state, supplyId, at = Date.now()) {
 
 export const procurementVersion = price => price?.sourceVersion || price?.id || '';
 export const latestSaleRevision = (state, supplyId) => state.modelSalePrices.filter(price => price.supplyId === supplyId).sort((a, b) => b.version - a.version)[0]?.id || '';
-export const procurementLabel = price => price?.sourceLabel || (price ? `历史采购快照 ${price.priceId || price.id} · ${displayTime(price.effectiveAt)}` : '服务商成本价待配置');
+export const procurementLabel = price => price?.sourceLabel || (price ? `历史采购快照 ${price.priceId || price.id}（${displayTime(price.effectiveAt)}）` : '服务商成本价待配置');
 export function supplyPriceReady(state, model, supplyId) {
   const cost = priceItems(activeSupplyPrice(state, supplyId), model), sale = priceItems(activeSupplySalePrice(state, model.id, supplyId), model);
   return cost.length > 0 && cost.every(item => item.amount != null && sale.some(row => billingItemKey(row) === billingItemKey(item) && row.amount != null));

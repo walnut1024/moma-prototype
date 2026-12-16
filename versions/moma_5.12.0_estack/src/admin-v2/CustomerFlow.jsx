@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Button, Progress, Tag, Typography } from './xa24/HaloUI.jsx';
@@ -174,6 +175,7 @@ function ConnectionCard({ connection }) {
 }
 
 export function CustomerServiceFlow({ snapshot, focus, onFocus, running }) {
+  const labelWithDetail = useDisplayLabel();
   const board = useRef(null);
   const [gateway] = snapshot.gateways;
   const selectedService = focus.cluster;
@@ -209,7 +211,7 @@ export function CustomerServiceFlow({ snapshot, focus, onFocus, running }) {
               <div className="ca-service-flow-upstreams">
                 {connection.upstreams.map(upstream => <article className="ca-flow-instance" key={upstream.nodeId}
                   data-flow-id={upstream.nodeId} data-dimmed={dimmed}>
-                  <a className="ca-action-link" aria-label={`查看上游模型 ${upstream.upstreamModelId} · ${connection.name}`}
+                  <a className="ca-action-link" aria-label={'查看上游模型 ' + labelWithDetail(upstream.upstreamModelId, connection.name)}
                     href={connectionHref({ connection: connection.id, tab: 'models', modelQ: upstream.upstreamModelId })}>
                     <code>{upstream.upstreamModelId}</code>
                   </a>

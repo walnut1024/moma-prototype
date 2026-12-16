@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { formatForId } from './api-formats.js';
 
 export const protocols = {
@@ -27,7 +28,7 @@ export const channels = {
   MiniMax: { enabled: true, format: 'minimax', convertsFrom: 'videos', origin: 'https://minimax.example.com' }
 };
 export const services = [
-  { id: 'video', name: '视频生成', callId: 'video-gen', type: '视觉模型 · 视频生成', enabled: true, protocols: ['videos'],
+  { id: 'video', name: '视频生成', callId: 'video-gen', type: '视觉模型（视频生成）', enabled: true, protocols: ['videos'],
     policy: '加权随机', weighted: true, detail: '先按接口格式筛选，再比较优先级与权重',
     routes: [
       { channel: 'Ark', model: 'seedance-video-demo', enabled: true, priority: 0, weight: 50 },
@@ -50,7 +51,7 @@ export const services = [
       { channel: 'C', model: 'vendor-c/kimi-k3', enabled: true, priority: 1, weight: 100 }
     ] },
   { id: 'r1', name: 'DeepSeek R1', callId: 'deepseek-r1', enabled: false, protocols: ['messages'],
-    policy: '按用量分流', detail: '已配置 · 服务已停服',
+    policy: '按用量分流', detail: '已配置（服务已停服）',
     routes: [{ channel: 'A', model: 'vendor-a/deepseek-r1', enabled: true, priority: 0, weight: 100 }] },
   { id: 'embedding', name: 'BGE-M3', callId: 'text-embedding', type: '向量模型', enabled: true, protocols: ['embeddings'],
     policy: '加权随机', weighted: true, detail: '先选优先级，再按组内权重分流',
@@ -84,12 +85,12 @@ export function planDemoRequest(example) {
   const walk = (from, to, message, tone = 'request') => steps.push({ from, to, message, tone });
   const policy = service.id + '-policy';
   const input = protocols[protocol];
-  walk(protocol, 'gateway', input.name + ' · POST ' + input.path);
-  walk('gateway', service.id, '匹配模型服务 · ' + service.callId);
+  walk(protocol, 'gateway', displayLabel(input.name, 'POST ' + input.path));
+  walk('gateway', service.id, displayLabel('匹配模型服务', service.callId));
   if (!service.enabled) {
     walk('gateway', service.id, service.name + ' 已停服', 'denied');
     walk(protocol, 'gateway', '返回拒绝响应', 'denied');
-    steps.push({ stage: 'done', message: '已返回拒绝响应 · 服务已停服' });
+    steps.push({ stage: 'done', message: '已返回拒绝响应（服务已停服）' });
     return { steps, group: [], standby: [] };
   }
 
@@ -105,12 +106,12 @@ export function planDemoRequest(example) {
     walk(service.id, policy, '无可用上游模型', 'denied');
     walk('gateway', service.id, '返回拒绝响应', 'denied');
     walk(protocol, 'gateway', '返回拒绝响应', 'denied');
-    steps.push({ stage: 'done', message: '已返回拒绝响应 · 无可用上游模型' });
+    steps.push({ stage: 'done', message: '已返回拒绝响应（无可用上游模型）' });
     return { steps, group, standby };
   }
-  steps.push({ stage: 'group', message: '优先级 ' + priority + ' 入组 · ' +
+  steps.push({ stage: 'group', message: '优先级 ' + priority + ' 入组，' +
     group.map(route => '连接 ' + route.channel).join('、') +
-    (standby.length ? ' · 连接 ' + standby.map(route => route.channel).join('、') + ' 待命' : '') });
+    (standby.length ? '，连接 ' + standby.map(route => route.channel).join('、') + ' 待命' : '') });
   // shortcut: only one eligible branch in non-weighted sample scenarios; real routing uses engine observations.
   let chosen = group[0];
   if (service.weighted && group.length > 1) {
@@ -118,8 +119,8 @@ export function planDemoRequest(example) {
     chosen = group.find(route => (remaining -= route.weight) < 0);
   }
   steps.push({ stage: 'chosen', message: (service.weighted && group.length > 1
-    ? '组内权重 ' + group.map(route => route.channel + ' ' + route.weight).join(' / ') + ' · '
-    : '唯一可用候选 · ') + '命中连接 ' + chosen.channel });
+    ? '组内权重 ' + group.map(route => route.channel + ' ' + route.weight).join(' / ') + '，'
+    : '唯一可用候选，') + '命中连接 ' + chosen.channel });
 
   const channel = channels[chosen.channel];
   const format = upstreamFormats[channel.format].name;
@@ -127,15 +128,15 @@ export function planDemoRequest(example) {
   const conversion = id + '-conversion';
   const upstream = id + '-channel';
   const video = service.id === 'video';
-  const response = video ? '任务已受理 · 返回任务 ID' : '200 OK';
-  walk(policy, conversion, channel.format === protocol ? '原生转发 · ' + format : input.name + ' → ' + format);
-  walk(conversion, upstream, '请求转发 · ' + endpoint(channel));
-  walk(upstream, id, (video ? '提交视频生成任务 · ' : '调用上游模型 · ') + chosen.model);
+  const response = video ? '任务已受理，返回任务 ID' : '200 OK';
+  walk(policy, conversion, channel.format === protocol ? displayLabel('原生转发', format) : input.name + ' → ' + format);
+  walk(conversion, upstream, displayLabel('请求转发', endpoint(channel)));
+  walk(upstream, id, displayLabel(video ? '提交视频生成任务' : '调用上游模型', chosen.model));
   for (const [from, to] of [[upstream, id], [conversion, upstream], [policy, conversion],
     [serviceId, policy], ['gateway', serviceId], [protocol, 'gateway']]) {
-    walk(from, to, response + ' · 连接 ' + chosen.channel, 'response');
+    walk(from, to, response + '，连接 ' + chosen.channel, 'response');
   }
-  steps.push({ stage: 'done', message: response + ' · 本次命中连接 ' + chosen.channel });
+  steps.push({ stage: 'done', message: response + '，本次命中连接 ' + chosen.channel });
   return { steps, group: group.map(route => branchId(service, route)),
     standby: standby.map(route => branchId(service, route)), chosen: id };
 }

@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { diagnosticRequest, latestRequests, requestIdentity } from '../request-identity.mjs';
 import { matchesSelection } from './analytics.js';
 import { percentile } from './observability.js';
@@ -184,8 +185,8 @@ export function callObservations(state) {
         serviceId: item.serviceId, endpoint: item.endpointId, endpointName: item.endpointName || endpoint?.endpointId || item.endpointId,
         endpointBaseUrl: endpoint?.baseUrl,
         channelModel: JSON.stringify([provider ?? null, channel ?? null, item.upstreamModelId ?? null]),
-        channelModelName: [item.channelName || endpoints.get(channel)?.name || channel || '连接未采集',
-          item.upstreamModelId || '模型未采集'].join(' · '),
+        channelModelName: displayLabel(item.channelName || endpoints.get(channel)?.name || channel || '连接未采集',
+          item.upstreamModelId || '模型未采集'),
         outcome: attemptOutcome, status: attemptStatus, duration: number(item.durationMs),
         ttft: item.stream === false ? null : number(item.ttftMs),
         generationDuration: number(item.generationDurationMs),
@@ -242,12 +243,17 @@ export function observationName(row, dimension) {
   return (dimension === 'purpose' ? purposeLabels[row.purpose] : row[dimension + 'Name']) || row[dimension] || '未采集';
 }
 
+function identityLabel(name, tenant, id) {
+  const details = new Set([tenant, id].filter(value => value && value !== name));
+  return displayLabel(name, [...details].join(' / '));
+}
+
 export function observationOptions(rows, dimension) {
   const items = new Map();
   for (const row of rows) {
     const id = observationKey(row, dimension);
     if (!items.has(id)) items.set(id, { id, name: dimension === 'project' && row.project
-      ? [...new Set([observationName(row, dimension), row.tenantName, row.project].filter(Boolean))].join(' · ')
+      ? identityLabel(observationName(row, dimension), row.tenantName, row.project)
       : observationName(row, dimension),
       searchText: dimension === 'callId' ? row.modelName : '' });
   }
@@ -266,7 +272,7 @@ export function searchObservationIdentities(rows, dimension, tenants, input, lim
     const exact = id.toLowerCase() === query || displayId.toLowerCase() === query;
     if (!exact && (!tenants?.length || !name.toLowerCase().includes(query))) continue;
     if (items.size === limit) return { items: [...items.values()], hasMore: true };
-    items.set(id, { id, label: [...new Set([name, row.tenantName || '组织未采集', displayId])].join(' · ') });
+    items.set(id, { id, label: identityLabel(name, row.tenantName || '组织未采集', displayId) });
   }
   return { items: [...items.values()], hasMore: false };
 }

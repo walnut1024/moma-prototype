@@ -3,9 +3,9 @@ import { keywordMatches, scoreComplexity } from './complexity-trial-v1.mjs';
 import { predictTierSuccess } from './complexity-trial-v2.mjs';
 
 // One user message, without conversation history, tools or semantic matching.
-export function previewClassification(prompt, classifier) {
+export function previewClassification(prompt, classifier, simulatedReply) {
   const text = prompt.trim();
-  if (!text || !['heuristic', 'heuristic_v2'].includes(classifier.type)) return null;
+  if (!text || !['heuristic', 'heuristic_v2', 'llm'].includes(classifier.type)) return null;
   // v1.113.4 _lexical_tier_override keeps the first match within the highest matching tier.
   for (const tier of [...COMPLEXITY_TIERS].reverse()) {
     for (const rule of classifier.keywordTierRules ?? []) {
@@ -13,6 +13,15 @@ export function previewClassification(prompt, classifier) {
       const word = rule.keywords.find(keyword => keywordMatches(text, keyword));
       if (word) return { tier, keywords: [word] };
     }
+  }
+  // Only the classifier response is simulated. No local scorer impersonates a language model.
+  if (classifier.type === 'llm') {
+    if (COMPLEXITY_TIERS.includes(simulatedReply)) return { tier: simulatedReply, cause: 'llm_classifier' };
+    if (!['timeout', 'invalid_response'].includes(simulatedReply)) return null;
+    if (classifier.fallback === 'default_model') {
+      return { cause: 'default_model_fallback', failure: simulatedReply, directServiceId: classifier.defaultServiceId };
+    }
+    return { ...scoreComplexity(text, classifier), failure: simulatedReply };
   }
   return classifier.type === 'heuristic'
     ? scoreComplexity(text, classifier)
@@ -24,13 +33,20 @@ export const TRIAL_EXAMPLE_PROMPT = '请用 Python 编写函数，先读取 Redi
 // Only the algorithm carries over. Example services never enter the workspace catalogue or permission checks.
 export function trialExample({ type }, serviceLabel) {
   const classifier = { type };
-  const classification = previewClassification(TRIAL_EXAMPLE_PROMPT, classifier);
+  const classification = previewClassification(TRIAL_EXAMPLE_PROMPT, classifier, 'COMPLEX');
   if (!classification) return null;
   const candidates = ['A', 'B'].map(letter => ({
     id: 'example-' + letter, name: serviceLabel + ' ' + letter, callId: 'example-service-' + letter.toLowerCase(),
   }));
   const rows = candidates.map(service => ({ id: service.id, service }));
   return { classifier, result: { ...classification, rows, candidates, selected: candidates[0] } };
+}
+
+export function previewSelection(classification, tiers, services, scope) {
+  const direct = classification.cause === 'default_model_fallback';
+  const ids = direct ? [classification.directServiceId] : tiers[classification.tier];
+  const selection = selectTrialService(ids, services, direct ? { ...scope, fallbackId: '' } : scope);
+  return { ...classification, ...selection };
 }
 
 // Equal chance among eligible peers, as in LiteLLM's random.choice. Never sample before filtering.

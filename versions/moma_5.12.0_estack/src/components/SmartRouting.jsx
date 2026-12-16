@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useContext, useEffect, useId, useState } from 'react';
 import { Banner, Button, Checkbox, Dropdown, Input, InputNumber, Modal, RadioGroup, Select, SideSheet, Table, Tabs, Tag, TextArea, Toast } from '@douyinfe/semi-ui';
 import { ArrowLeft, ChevronDown, Plus, RefreshCw, Route, Search } from 'lucide-react';
@@ -61,7 +62,7 @@ function RoutingConfig({ config, models, auto, callId, onChange, onOrder }) {
     .map(row => [row.providerId, option(row.providerId, row.providerName || row.provider)])).values()];
   const modelOptions = models.map(row => {
     const callable = row.services.some(service => service.callable);
-    return option(row.id, row.name + (callable ? '' : row.services.some(service => service.ordered) ? ' · 暂不可用' : ' · 未订购'), !callable);
+    return option(row.id, displayLabel(row.name, callable ? '' : row.services.some(service => service.ordered) ? '暂不可用' : '未订购'), !callable);
   });
   const changeModels = selected => onChange(routingModelPatch(config,models,selected));
   return <>
@@ -89,7 +90,7 @@ function RoutingConfig({ config, models, auto, callId, onChange, onOrder }) {
       </>}
       <div className="sr-field"><span id={fieldId + '-sort'}>供应商排序</span><Select aria-labelledby={fieldId + '-sort'} value={config.sort} onChange={sort => onChange({ sort })}
         optionList={providerSorts.filter(row => !auto || row.value !== 'manual').map(row =>
-          option(row.value, row.label + (row.disabled ? ' · 未采集' : ''), row.disabled || row.value === 'manual' && !providerOptions.length))} /></div>
+          option(row.value, displayLabel(row.label, row.disabled ? '未采集' : ''), row.disabled || row.value === 'manual' && !providerOptions.length))} /></div>
       {!auto && config.sort === 'manual' && <OrderedSelection label="添加优先供应商" options={providerOptions} values={config.providerOrder}
         onChange={providerOrder => onChange({providerOrder})} />}
       {!auto && <Checkbox checked={config.allowProviderFallbacks}
@@ -465,7 +466,7 @@ export default function SmartRouting({ tenant, projectId, view, navigate, setDir
   }
   return <div className="route-page smart-routing">
     <FrontPageHeader title="智能路由" icon={Route}
-      description={xa26 ? '根据输入请求的内容、上下文、性能需求或成本等因素，自动选择最优模型。' : project ? `所属项目 · ${project.name}` : undefined}
+      description={xa26 ? '根据输入请求的内容、上下文、性能需求或成本等因素，自动选择最优模型。' : project ? `所属项目：${project.name}` : undefined}
       actions={xa26 && <Button theme="borderless" onClick={()=>{setQuery('');navigate(tab==='auto' ? {routeType:'preset'} : {});}}>
         {tab==='auto' ? '模型预设' : '智能匹配'}
       </Button>} />

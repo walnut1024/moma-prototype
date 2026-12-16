@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { channelEnglish, useChannelText } from './channel-language';
 import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import * as Semi from '@douyinfe/semi-ui';
 import { AdminModal } from './AdminOverlay';
@@ -45,7 +46,7 @@ export function SemiDateRange({ start, end, onChange, granularity = 'day', allow
     <Button theme={trigger?.props['aria-pressed'] ? 'solid' : 'light'} icon={trigger ? trigger.props.icon : calendar}
       iconPosition={trigger?.props.iconPosition}
       aria-label={trigger?.props['aria-label'] || '日期范围'} aria-pressed={trigger?.props['aria-pressed']} onClick={launch}>
-      {trigger?.props.children || `${label ? label + ' · ' : ''}${start} — ${end}`}
+      {trigger?.props.children || displayLabel(label, `${start} — ${end}`, t === channelEnglish)}
     </Button>
     {open && <Modal visible title={t('日期范围')} width="min(560px, calc(100vw - 32px))" closeOnEsc maskClosable={false}
       okText={t('应用日期')} cancelText={t('取消')} okButtonProps={{ disabled: !valid, 'aria-label': t('应用日期') }} cancelButtonProps={{ 'aria-label': t('取消') }}

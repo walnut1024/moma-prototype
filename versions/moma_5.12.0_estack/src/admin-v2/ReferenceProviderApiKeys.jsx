@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useEffect, useId, useRef, useState } from 'react';
 import { IconPlus } from './xa24/HaloIcons.jsx';
 import { Button, TextArea } from './xa24/HaloUI.jsx';
@@ -56,6 +56,7 @@ function KeyEditor({ provider, keyCount, ops, close }) {
 }
 
 export default function ReferenceProviderApiKeys({ state, connection, ops }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const { provider } = connection;
   const [dialog, setDialog] = useState(null);
@@ -87,7 +88,7 @@ export default function ReferenceProviderApiKeys({ state, connection, ops }) {
           <Cell><CopyId copyAtStart ellipsis value={keyId} label="密钥 ID"/></Cell>
           <Cell><code>{maskProviderApiKey(apiKey.maskedKey)}</code></Cell>
           <Cell><AdminActionMenu label={`查看密钥 ${keyId} 当前绑定连接`} items={channels.length ? channels.map(channel => ({
-            node: 'item', name: supplierChannelCode(channel) + ' · ' + supplierChannelName(provider, channel),
+            node: 'item', name: labelWithDetail(supplierChannelName(provider, channel), supplierChannelCode(channel)),
             onClick: () => ops.go({ connection: channel.id, tab: null, modelQ: null }),
           })) : [{ node: 'title', name: '暂无连接绑定' }]}>{channels.length} 个</AdminActionMenu></Cell>
           <Cell><Button theme="borderless" type="danger" size="small" disabled={!ops.can} aria-label={`删除 ${keyId}`}

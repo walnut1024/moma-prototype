@@ -1,6 +1,46 @@
 import { isResourceId } from '../resource-id.mjs';
+import { formatForId, isGatewayFormat } from './api-formats.js';
+import { serviceEndpoints } from './model-service-protocols.js';
+import { channelFingerprint } from './provider-channels.js';
+import { registeredServiceUpstreams } from './service-model-mappings.js';
 
 export const COMPLEXITY_TIERS = ['SIMPLE', 'MEDIUM', 'COMPLEX', 'REASONING'];
+export const CLASSIFIER_TIMEOUT_MS = 3000;
+
+// Resolve the same public endpoints shown in Model Services without editing the service.
+export function routingServiceEndpoints(rows, workspace) {
+  let sources;
+  return rows.map(service => {
+    if (service.protocols !== undefined || !service.listed || !['text', 'multimodal'].includes(service.type) ||
+        !service.channels?.length) return service;
+    sources ??= new Map(registeredServiceUpstreams(workspace).map(source => [source.id, source]));
+    const active = service.channels.flatMap(link => {
+      const source = sources.get(link.channelId);
+      return link.enabled && !link.simulated && source && !source.simulated && !source.reason &&
+        channelFingerprint(source) === link.fingerprint ? [source] : [];
+    });
+    return { ...service, protocols: serviceEndpoints(service, active).map(format => format.id) };
+  });
+}
+
+// MoMA's text preview uses the Chat Completions path. The classifier provider is unrestricted.
+export function acceptsRoutingService(service, forClassification = true) {
+  if (service?.listed !== true || !['text', 'multimodal'].includes(service.type) ||
+      !Array.isArray(service.protocols)) return false;
+  return forClassification ? service.protocols.includes('openai') :
+    service.protocols.some(id => isGatewayFormat(id) && formatForId(id).types.includes(service.type));
+}
+
+export function classifierServiceIssue(classifier, services) {
+  if (classifier.type !== 'llm') return '';
+  if (!acceptsRoutingService(services.get(classifier.modelServiceId))) {
+    return '分类模型须为服务中的语言模型或多模态理解模型，并支持 OpenAI Chat Completions';
+  }
+  if (classifier.fallback === 'default_model' && !acceptsRoutingService(services.get(classifier.defaultServiceId), false)) {
+    return '请选择服务中且支持对话生成的默认模型';
+  }
+  return '';
+}
 
 export const HEURISTIC_DIMENSION_WEIGHTS = {
   tokenCount: 0.10,
@@ -63,12 +103,24 @@ const heuristicFields = ['dimensionWeights', 'tierBoundaries', 'tokenThresholds'
 const classifierFields = {
   heuristic: heuristicFields,
   heuristic_v2: heuristicFields,
-  llm: [...llmFields, ...fallbackFields],
+  llm: [...llmFields, ...fallbackFields, ...heuristicFields],
   heuristic_first: [...llmFields, ...fallbackFields, 'localHeuristic', 'heuristicMaxTier', 'heuristicMaxContextTokens'],
   hybrid: [...llmFields, ...fallbackFields, 'localHeuristic', 'hybridBoundaryMargin'],
   capability: [...llmFields, 'efficientTier', 'capableTier', 'successThreshold'],
   oss_classifier: [...llmFields.filter(field => field !== 'modelServiceId'), ...fallbackFields, 'provider', 'model'],
 };
+
+export function switchClassifier(value, type) {
+  const next = { type };
+  for (const key of classifierFields[type]) {
+    if (value[key] !== undefined) next[key] = value[key];
+  }
+  if (type === 'llm') {
+    next.timeoutMs ??= CLASSIFIER_TIMEOUT_MS;
+    next.fallback ??= 'heuristic';
+  }
+  return next;
+}
 
 const validObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const integerAtLeast = (value, minimum) => Number.isSafeInteger(value) && value >= minimum;
@@ -141,7 +193,7 @@ export function complexityRoutingIssue(values, { requireConfiguredRuleTargets = 
   }
   if ((successThreshold !== undefined && !fraction(successThreshold)) ||
       (hybridBoundaryMargin !== undefined && !fraction(hybridBoundaryMargin))) return '成功阈值和混合边界范围为 0 到 1';
-  if (fields === heuristicFields) return heuristicSettingsIssue(classifier, tiers, requireConfiguredRuleTargets);
+  if (fields === heuristicFields || type === 'llm') return heuristicSettingsIssue(classifier, tiers, requireConfiguredRuleTargets);
   if ((localHeuristic !== undefined && !['heuristic', 'heuristic_v2'].includes(localHeuristic)) ||
       (heuristicMaxTier !== undefined && !COMPLEXITY_TIERS.slice(0, 3).includes(heuristicMaxTier)) ||
       (heuristicMaxContextTokens !== undefined && !integerAtLeast(heuristicMaxContextTokens, 1))) return '本地分类规则配置无效';

@@ -79,7 +79,7 @@ export function buildSampleTenant(actual, now = Date.now()) {
       if (usePlan && !plan) continue
       const token = (0xa412 + index*0x1561 + slot*0xb3).toString(16)
       workspace.keys.push({
-        sample:true, id:'key-' + project.id + '-' + slot, name:label + ' · ' + suffix, description:project.description,
+        sample:true, id:'key-' + project.id + '-' + slot, name:label + '（' + suffix + '）', description:project.description,
         ownerId:user.userId, projectId:project.id, tenantId, secretPreview:'sk-••••••••' + token,
         createdAt:stamp([83,68,87,19][slot],index), expiresAt:usePlan ? plan.expiresAt : stamp(-[93,46,12][slot],index),
         status:slot === 2 ? '已停用' : '有效', billingType:usePlan ? 'Token Plan' : '按量付费',

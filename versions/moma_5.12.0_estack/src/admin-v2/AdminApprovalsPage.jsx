@@ -1,3 +1,4 @@
+import { useDisplayLabel } from './channel-language';
 import { useRef, useState } from 'react';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
 import {
@@ -219,11 +220,12 @@ function ApplicationPicker({ items, routes, close, onNavigate }) {
 }
 
 function ApprovalDetail({ record, title, editable, open, back, sourceRoute }) {
+  const labelWithDetail = useDisplayLabel();
   const stages = { admin: '平台主管审批', platform: '平台审批', tenant: '租户预审' };
   const canResubmit = record.mine && (['rejected', 'withdrawn', 'terminated'].includes(record.approvalStatus)
     || ['conflict', 'cancelled'].includes(record.executionStatus));
   return <>
-    <AdminPageHeading title={record.title} description={`${record.number || record.id}　·　${sourceName(record)}`}>
+    <AdminPageHeading title={record.title} description={labelWithDetail(record.number || record.id, sourceName(record))}>
       <Space wrap>
         <Button onClick={back}>返回列表</Button>
         {canResubmit && sourceRoute && <Button theme="solid" onClick={sourceRoute}>返回业务页重新发起</Button>}

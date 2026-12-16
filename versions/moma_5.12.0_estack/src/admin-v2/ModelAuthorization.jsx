@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { modelServiceDisplayId } from '../model-identities.mjs';
@@ -68,6 +68,7 @@ export function ModelAuthorizationTargets({ organizations }) {
 }
 
 export function ModelAuthorizationDialog({ row, workspace, state, ops, onClose }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const organizations = workspace.organizations;
   const service = workspace.services.get(row.id);
@@ -80,7 +81,7 @@ export function ModelAuthorizationDialog({ row, workspace, state, ops, onClose }
   const [error, setError] = useState('');
   const pending = useRef(null);
   const options = organizations.filter(tenant => tenant.status === '正常' || selected.includes(tenant.id))
-    .map(tenant => ({ value: tenant.id, label: `${tenant.name} · ${tenant.id}` }));
+    .map(tenant => ({ value: tenant.id, label: labelWithDetail(tenant.name, tenant.id) }));
   const invalid = selected.filter(id => !organizations.some(tenant => tenant.id === id && tenant.status === '正常'));
   const additions = selected.filter(id => !current.includes(id));
   const allowed = additions.length === 0 || (service?.listed && service.independentService);
@@ -178,7 +179,7 @@ export function ModelAuthorizationDialog({ row, workspace, state, ops, onClose }
         </p>}
       </section>
       {missingCosts.map(channel => <div key={channel.id} className="sp-listing-check sp-listing-cost">
-        <span>{t('尚未配置成本价', 'Cost Price Unconfigured')} · {channel.modelSnapshot?.name || channel.upstreamModelId}（{channel.upstreamModelId}）</span>
+        <span>{t('尚未配置成本价', 'Cost Price Unconfigured')} {labelWithDetail(channel.modelSnapshot?.name, channel.upstreamModelId)}</span>
         <Button size="small" theme="borderless" disabled={saving} onClick={() => ops.go({
           connection: channel.endpointId, tab: 'model-costs', modelCost: channel.id, returnTo: location.hash,
         }, { base: 'providers-reference', reset: true })}>{t('前往成本设置', 'Configure Cost')}</Button>

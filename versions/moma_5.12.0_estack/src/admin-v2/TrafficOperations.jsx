@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { Box, UserRound } from 'lucide-react';
 import TableFieldHelp from '../components/TableFieldHelp';
 import Table from './AdminTable';
@@ -86,6 +86,7 @@ function HistoryValue({ value, scope }) {
 }
 
 function TrafficHistory({ accountId, accounts, models, session, requestLogin, close }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [history, setHistory] = useState({ items: [], loading: true });
   const request = useRef(null);
@@ -122,7 +123,7 @@ function TrafficHistory({ accountId, accounts, models, session, requestLogin, cl
     const service = row.modelName || model?.name;
     const callId = row.callId || model?.modelId || modelId;
     const account = row.scope === 'model' ? '' : accountNames.get(row.objectId) || row.objectId;
-    return [account, service, callId].filter(Boolean).join(' · ');
+    return [account, labelWithDetail(service, callId)].filter(Boolean).join(' / ');
   };
   const columns = [
     { title: '变更时间', width: 166, render: (_, row) => Number.isFinite(Date.parse(row.createdAt)) ? historyTime.format(new Date(row.createdAt)) : '—' },
@@ -153,6 +154,7 @@ function TrafficHistory({ accountId, accounts, models, session, requestLogin, cl
 }
 
 function TrafficVisualization({ account, models, settings, close }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [query, setQuery] = useState('');
   const policy = accountTraffic(settings, account.id);
@@ -174,7 +176,7 @@ function TrafficVisualization({ account, models, settings, close }) {
     { title: <TableFieldHelp name="最终上限" description={finalLimitHelp}/>, width: 144,
       render: (_, row) => <RatePair limit={row.finalLimit} strong/> },
   ];
-  return <AdminSideSheet visible title={`${translateLabel("限流可视化")} · ${account.name}`} width="min(800px, 100vw)" closeOnEsc onCancel={close}
+  return <AdminSideSheet visible title={labelWithDetail(translateLabel('限流可视化'), account.name)} width="min(800px, 100vw)" closeOnEsc onCancel={close}
     footer={<Button onClick={close}>{translateLabel("关闭")}</Button>}>
     <div className="traffic-policy-drawer">
       <label className="traffic-visual-search">
@@ -193,6 +195,7 @@ function TrafficVisualization({ account, models, settings, close }) {
 }
 
 export default function TrafficOperations({ state, dirtyRef }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const accountId = state.adminSession.accountId;
   const modelPickerId = useId();
@@ -454,7 +457,7 @@ export default function TrafficOperations({ state, dirtyRef }) {
   const saveBlocked = !isDirty || saving || revisionConflict || loginRequired(error);
   const dialogTitle = defaultsEditing ? '编辑全局默认' : draft?.operation === 'modelDefaults' ? '编辑模型默认'
     : batchEditing ? '批量修改额度' : draft?.operation === 'model'
-    ? '编辑模型限流 · ' + modelById.get(draft.id)?.name : '编辑账号限流 · ' + account?.name;
+    ? labelWithDetail('编辑模型限流', modelById.get(draft.id)?.name) : labelWithDetail('编辑账号限流', account?.name);
 
   return <section className="traffic-page admin-page-stack">
     <AdminPageHeading title={translateLabel("限流配置")} className="xa24-entry-header" artwork={trafficArtwork}
@@ -542,7 +545,7 @@ export default function TrafficOperations({ state, dirtyRef }) {
             filter motion={false} value="" defaultOpen={openModelPicker} autoFocus={openModelPicker}
             position="bottomLeft" getPopupContainer={() => document.getElementById(modelPickerId)}
             disabled={saving || !account || !choices.length}
-            optionList={choices.map(row => ({ value: row.id, label: row.name + ' · ' + row.modelId }))}
+            optionList={choices.map(row => ({ value: row.id, label: labelWithDetail(row.name, row.modelId) }))}
             onSelect={modelId => updateRows([...draft.rows, ...inputRows([{ ...accountRule(account)?.limit, modelId }])])}/>
         </div>
         {errorBanner}

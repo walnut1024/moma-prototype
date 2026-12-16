@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { displayBaseUrl } from './channel-health-catalogue.mjs';
 import { attemptsForMetric, observationFilters, observationGroups, observationKey, observationTime, observationWindow, filterObservations } from './call-observations.mjs';
 import { percentile } from './observability.js';
@@ -57,7 +58,7 @@ export function channelHealthSampleObservations(sourceCatalogue, recordedAttempt
     sampleGroups.add(channelModel);
     const seed = Array.from(channelModel).reduce((sum, letter) => (Math.imul(sum, 31) + letter.codePointAt(0)) >>> 0, 0);
     const identity = { provider, providerName, channel, channelName, endpoint, upstreamModelId, channelModel, callId,
-      channelModelName:[channelName, upstreamModelId].join(' · '), source:'模拟观测', modelType:'text', tokenMeter:true };
+      channelModelName:displayLabel(channelName, upstreamModelId), source:'模拟观测', modelType:'text', tokenMeter:true };
     for (let slot = Math.ceil(recentStart / sampleStep); slot * sampleStep < now; slot++) {
       const time = slot * sampleStep;
       const busyMinute = slot % 4 === seed % 4;

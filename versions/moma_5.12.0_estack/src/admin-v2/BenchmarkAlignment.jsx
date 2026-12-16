@@ -5,7 +5,7 @@ import { IconMinus, IconPlus, IconRefresh } from './xa24/HaloIcons.jsx';
 import AdminDescriptions from './AdminDescriptions';
 import { AdminModal, AdminSideSheet } from './AdminOverlay';
 import { serviceOperationsUi } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import {
   BENCHMARK_LOAD_PATTERNS, BENCHMARK_LOAD_TYPES, BENCHMARK_PROFILES, BENCHMARK_SEED_MAX, BENCHMARK_SLO, BENCHMARK_TARGETS,
   benchmarkArchiveCapacity, benchmarkArchiveStorageKey, benchmarkArchiveUsage, benchmarkBytesToGiB, benchmarkInstanceTree, benchmarkProfilePatch,
@@ -57,6 +57,7 @@ function EditorRows({ label, addLabel, rows, update, blank, limit, disabled, chi
 }
 
 function BenchmarkBasic({ records, draft, row, update }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [nameTouched, setNameTouched] = useState(false);
   const [nameError, setNameError] = useState('');
@@ -71,8 +72,8 @@ function BenchmarkBasic({ records, draft, row, update }) {
   const instanceValue = currentModel && (instanceTarget && !instanceTarget.deployment.roles
     ? [currentModel.value, instanceTarget.value] : [currentModel.value]);
   const pickerNodes = modelTree.map(model => ({
-    value: model.value, label: model.reason ? `${model.label} · ${t(model.reason)}` : model.label, disabled: model.disabled,
-    children: model.children?.map(item => ({ ...item, label: item.reason ? `${item.label} · ${t(item.reason)}` : item.label })),
+    value: model.value, label: labelWithDetail(model.label, t(model.reason)), disabled: model.disabled,
+    children: model.children?.map(item => ({ ...item, label: labelWithDetail(item.label, t(item.reason)) })),
   }));
   const clusterOptions = (records.clusters || []).filter(cluster => cluster.status === '运行中' || current && cluster.id === draft.clusterId)
     .map(cluster => ({ value: cluster.id, label: cluster.name }));

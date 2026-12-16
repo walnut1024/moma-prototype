@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { attemptCapacity, observationBuckets, observationTime } from './call-observations.mjs';
 
 const minute = 60_000;
@@ -43,7 +44,7 @@ function sortedOptions(labels) {
   for (const label of labels.values()) counts.set(label, (counts.get(label) ?? 0) + 1);
   return Array.from(labels, ([value, label]) => ({
     value,
-    label: counts.get(label) > 1 ? `${label} · ${value}` : label,
+    label: counts.get(label) > 1 ? displayLabel(label, value) : label,
   })).sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
 }
 
@@ -54,7 +55,7 @@ export function performanceOptions(attempts, model = '') {
     if (!Number.isFinite(row.at)) continue;
     if (row.model) models.set(row.model, row.modelName || row.model);
     if ((!model || row.model === model) && row.upstreamModelId && row.channelModel) {
-      const label = [row.upstreamModelId, row.providerName || row.provider, row.channelName || row.channel].filter(Boolean).join(' · ');
+      const label = displayLabel(row.upstreamModelId, [row.providerName || row.provider, row.channelName || row.channel].filter(Boolean).join(' / '));
       upstreams.set(row.channelModel, label);
     }
   }

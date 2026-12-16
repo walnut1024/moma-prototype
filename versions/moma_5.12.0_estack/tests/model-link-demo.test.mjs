@@ -10,17 +10,17 @@ test('request replay uses standard names and paths, including a native Cohere Re
     const format = formatForId(protocols[example.protocol].id);
     assert.ok(isGatewayFormat(format.id));
     const { steps, chosen } = planDemoRequest(example);
-    assert.equal(steps[0].message, format.name + ' · POST ' + format.path);
+    assert.equal(steps[0].message, `${format.name}（POST ${format.path}）`);
     if (example === rerank) {
       assert.ok(chosen);
-      assert.ok(steps.some(step => step.message.includes('https://') && step.message.endsWith('/v2/rerank')));
+      assert.ok(steps.some(step => step.message.includes('https://') && step.message.endsWith('/v2/rerank）')));
     }
     if (example.service === 'video') {
       assert.equal(format.path, '/v1/videos');
       assert.equal(chosen, 'video-' + example.hit);
       const paths = { Ark: '/api/v3/contents/generations/tasks', DashScope: '/api/v1/services/aigc/video-generation/video-synthesis',
         MiniMax: '/v2/video_generation' };
-      assert.ok(steps.some(step => step.message.endsWith(paths[example.hit])));
+      assert.ok(steps.some(step => step.message.endsWith(paths[example.hit] + '）')));
       assert.match(steps.at(-1).message, /返回任务 ID/);
     }
   }

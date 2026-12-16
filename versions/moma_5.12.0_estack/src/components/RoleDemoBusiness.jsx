@@ -502,7 +502,7 @@ function DemoLogs({ workspace, requestId }) {
       <div className="demo-business-section-title"><h2>日志列表</h2>
         <Button theme="solid" icon={<Download size={15} />} onClick={() => downloadLogs(selected)} disabled={!selected.length}>导出筛选项</Button>
       </div>
-      {requested && <Button size="small" theme="borderless" onClick={() => setRequested('')}>清除请求 ID 筛选 · {requested}</Button>}
+      {requested && <Button size="small" theme="borderless" onClick={() => setRequested('')}>清除请求 ID 筛选（{requested}）</Button>}
       <DemoTable columns={columns} rows={selected} width={1375} empty="没有符合条件的调用日志" />
     </Card>
     {record && <AdminModal visible title="调用详情" onCancel={closeDetails} closable={false} width="min(520px, calc(100vw - 32px))"

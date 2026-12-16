@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { callObservations, observationTime, observationBuckets } from './call-observations.mjs';
 import { deploymentCallTimeline, deploymentEndpointCalls } from './deployment-monitoring.js';
 import { deploymentInstances } from './deployments.js';
@@ -55,7 +56,7 @@ export const monitoringFilters = params => Object.fromEntries([...new Set(params
   .filter(key => key !== 'group')
   .map(key => [key, params.getAll(key).flatMap(value => value.split(',')).filter(Boolean)]));
 
-export function monitoringInventory(group, state, source, filter) {
+export function monitoringInventory(group, state, source, filter, labelWithDetail = displayLabel) {
   const deployments = (state.deployments ?? []).filter(row => !row.retiredAt && (group !== 'pd' || row.roles));
   const nodes = source['ops-nodes'] ?? [];
   const gpu = source['ops-gpus'] ?? [];
@@ -92,10 +93,10 @@ export function monitoringInventory(group, state, source, filter) {
     const workers = filter.gpuId?.length || filter.gpuChip?.length ? selectedNodes.filter(row => deviceNodeIds.has(row.id)) : selectedNodes;
     const nodeNames = new Map(workers.map(row => [row.id, row.name]));
     const samples = [...workers.map(row => ({ label: row.name, readings: resourceMetricHistory(row) })),
-      ...devices.map(row => ({ label: `${nodeNames.get(row.nodeId) || row.nodeId} · GPU ${row.index}`, readings: resourceMetricHistory(row, true) }))];
+      ...devices.map(row => ({ label: labelWithDetail(nodeNames.get(row.nodeId) || row.nodeId, row.index == null ? row.name : 'GPU ' + row.index), readings: resourceMetricHistory(row, true) }))];
     return {
       filterOptions: [clusterChoice, choice('workerId', '工作节点', options(nodeOptions), true),
-        choice('gpuId', 'GPU 索引', options(gpuOptions, row => `GPU ${row.index} · ${selectedNodes.find(node => node.id === row.nodeId)?.name || row.nodeId}`), true),
+        choice('gpuId', 'GPU 索引', options(gpuOptions, row => labelWithDetail(row.index == null ? row.name : 'GPU ' + row.index, selectedNodes.find(node => node.id === row.nodeId)?.name || row.nodeId)), true),
         choice('gpuChip', 'GPU 芯片索引', options(unique(gpuOptions.map(row => row.chipIndex)).map(id => ({ id, name: String(id) })), undefined), true)],
       workers, devices, samples, times: samples.flatMap(row => [...row.readings.keys()]),
     };
@@ -114,7 +115,7 @@ export function monitoringInventory(group, state, source, filter) {
         if (!byWorker.has(sample.worker)) byWorker.set(sample.worker, new Map());
         byWorker.get(sample.worker).set(Date.parse(sample.at), sample);
       }
-      return [...byWorker].map(([id, readings]) => ({ label: `${row.name} · ${workers.get(id)?.name || id}`, readings }));
+      return [...byWorker].map(([id, readings]) => ({ label: labelWithDetail(row.name, workers.get(id)?.name || id), readings }));
     });
     return {
       filterOptions: [clusterChoice, choice('cacheId', '缓存服务', options(services)),
@@ -237,7 +238,7 @@ export function monitoringPanelData(group, inventory, range) {
       'L1 Memory Usage': { ...l1, ...point(l1.total, 'GiB') }, 'L2 Usage': { ...l2, ...point(l2.total, 'GiB') },
       'Lookup Token Throughput': metric('lookups', 'Token/s'),
       'Transfer Throughput': { labels: reads.labels, unit: 'MiB/s',
-        series: [...reads.series.map(row => ({ ...row, label: `${row.label} · 读取` })), ...writes.series.map(row => ({ ...row, label: `${row.label} · 写入` }))] },
+        series: [...reads.series.map(row => ({ ...row, label: '读取 ' + row.label })), ...writes.series.map(row => ({ ...row, label: '写入 ' + row.label }))] },
     };
   }
   if (group === 'higress') {

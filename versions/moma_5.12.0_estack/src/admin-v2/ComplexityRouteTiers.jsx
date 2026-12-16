@@ -1,10 +1,11 @@
+import { displayLabel } from '../display-label.mjs';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import catalogModels from '../../database/complexity-routing-demo-models.json';
 import { callLogFieldHelp } from '../components/call-log-field-help.js';
 import TableFieldHelp from '../components/TableFieldHelp';
 import Table from './AdminTable';
 import { CopyId, Modal } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { channelEnglish, useChannelText } from './channel-language';
 import { Button, Input, Space } from './xa24/HaloUI.jsx';
 import { IconPlus } from './xa24/HaloIcons.jsx';
 import './complexity-route-tiers.css';
@@ -25,7 +26,7 @@ const matchesService = (row, query) => `${row.name ?? ''} ${row.callId ?? ''}`.t
 
 function serviceColumns(t, simulated = false, compact = false) {
   const name = row => <>
-    {row.name}{row.active === false && <span className="complexity-route-stopped"> · {t('已停服', 'Stopped')}</span>}
+    {row.name}{row.active === false && <span className="complexity-route-stopped">{t('（已停服）', ' (Stopped)')}</span>}
   </>;
   const modelId = row => row.callId ? <CopyId value={row.callId} label="模型 ID" ellipsis={!compact}/> : '—';
   if (compact) return [{
@@ -64,7 +65,7 @@ function AddTierServices({ title, candidates, close, submit, canEdit, compact })
       return [...previous.filter(id => selected.has(id)), ...ids.filter(id => !alreadySelected.has(id))];
     });
   }
-  return <Modal title={`${caption} · ${title}`} centered wide className="complexity-route-picker" onClose={close}
+  return <Modal title={displayLabel(caption, title, t === channelEnglish)} centered wide className="complexity-route-picker" onClose={close}
     footer={<>
       <Button onClick={close}>{t('取消', 'Cancel')}</Button>
       <Button theme="solid" disabled={!canEdit || !pendingIds.length} onClick={() => submit(pendingIds)}>{caption}</Button>
@@ -200,12 +201,12 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
       </div>
       {!readOnly && <div className="complexity-route-tier-actions" role="group" aria-label={t(`${name}配置操作`, `${name} configuration actions`)}>
         {editing ? <>
-          <Button aria-label={`${cancelLabel} · ${name}`} aria-disabled={cancelDisabled}
+          <Button aria-label={displayLabel(cancelLabel, name, t === channelEnglish)} aria-disabled={cancelDisabled}
             tabIndex={cancelDisabled ? -1 : undefined} onClick={cancelConfiguration}>{cancelLabel}</Button>
-          <Button theme="solid" aria-label={`${saveLabel} · ${name}`} aria-disabled={saveDisabled}
+          <Button theme="solid" aria-label={displayLabel(saveLabel, name, t === channelEnglish)} aria-disabled={saveDisabled}
             aria-describedby={status ? statusId : undefined} aria-busy={isSaving || undefined}
             tabIndex={saveDisabled ? -1 : undefined} onClick={saveConfiguration}>{saveLabel}</Button>
-        </> : <Button data-tier-focus="configure" theme="solid" aria-label={`${configureLabel} · ${name}`}
+        </> : <Button data-tier-focus="configure" theme="solid" aria-label={displayLabel(configureLabel, name, t === channelEnglish)}
           aria-disabled={editingDisabled} tabIndex={editingDisabled ? -1 : undefined}
           onClick={enterConfiguration}>{configureLabel}</Button>}
       </div>}
@@ -217,7 +218,7 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
     <div className="complexity-route-controls xa24-toolbar">
       {editing && <Space wrap>
         <Button data-tier-focus="add" theme="solid" icon={<IconPlus size={12} aria-hidden="true"/>}
-          aria-label={`${label} · ${name}`} disabled={editingDisabled} onClick={() => setPicking(true)}>{label}</Button>
+          aria-label={displayLabel(label, name, t === channelEnglish)} disabled={editingDisabled} onClick={() => setPicking(true)}>{label}</Button>
         {simulated && hiddenSampleIds.size > 0 && <Button disabled={editingDisabled} onClick={() => {
           searchInput.current?.focus();
           setHiddenSampleIds(new Set());

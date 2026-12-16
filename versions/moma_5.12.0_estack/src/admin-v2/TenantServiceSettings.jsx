@@ -1,5 +1,5 @@
 import { approvalSubmissionHandled } from './admin-client.mjs';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useRef, useState } from 'react';
 import { Banner, Button, Input, Select, Space, Toast, Typography } from './xa24/HaloUI.jsx';
 import { IconPlus, IconSearch } from './xa24/HaloIcons.jsx';
@@ -42,6 +42,7 @@ function TenantModelAuthorizationDemo({ state, tenant, ...props }) {
 }
 
 function TenantServicePanel({ state, tenant, section, canWrite, transact, organizationView }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [editor,setEditor] = useState(null);
   const [query,setQuery] = useState('');
@@ -62,7 +63,7 @@ function TenantServicePanel({ state, tenant, section, canWrite, transact, organi
   const codes = id => [...(catalogue.get(id)?.calls || [])].join('、') || models.get(id)?.modelId || id;
   const eligible = [...catalogue].filter(([,model])=>model.availability);
   const options = eligible.filter(([id])=>!opened.has(id))
-    .map(([id])=>({value:id,label:name(id)+' · '+codes(id)}));
+    .map(([id])=>({value:id,label:labelWithDetail(name(id), codes(id))}));
   const serviceRow = id => ({ id, name:name(id),
     callIds:[...(catalogue.get(id)?.calls || [])].join('、') || models.get(id)?.modelId || '',
     serviceIds:[...(catalogue.get(id)?.serviceIds || [])].join('、') });

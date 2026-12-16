@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { Children, cloneElement, use, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import {
@@ -98,7 +99,7 @@ export function ProjectCreateDialog({ tenant, onClose, onCreated }) {
     closable={!saving} onCancel={onClose} width={xa26 ? 510 : undefined} modalRender={modalRender}
     maskStyle={xa26 ? { background:'rgba(31,31,33,.4)' } : undefined}
     className={xa26 ? 'project-modal xa26-project-overlay xa27-project-create' : 'project-modal'}>
-    {!xa26 && <p className="project-muted">所属空间 · {tenant.identity.tenantName}</p>}
+    {!xa26 && <p className="project-muted">所属空间：{tenant.identity.tenantName}</p>}
     <form className="project-form" noValidate={xa26} onSubmit={submit} onInvalid={event=>{setError('请填写项目名称');event.target.focus();}}>
       <ProjectFields tenant={tenant} value={draft} setValue={value => { setDraft(value); if (value.name.trim()) setNameError(''); }}
         xa26={xa26} nameInput={xa26 ? nameInput : undefined} nameError={nameError} />
@@ -147,7 +148,7 @@ export function ProjectMembers({ tenant, project }) {
   };
   const closeMemberEditor = () => { setEditor(null); setFeedback(null); };
   const owner = tenant.organization.members?.find(row => row.userId === project.ownerId);
-  const memberOptions = eligible.map(row => ({ value:row.id, label:row.name + (row.departmentId ? ' · ' + departmentPath(tenant.organization.departments, row.departmentId === tenant.organization.rootId ? 'root' : row.departmentId) : '') }));
+  const memberOptions = eligible.map(row => ({ value:row.id, label:displayLabel(row.name, row.departmentId ? departmentPath(tenant.organization.departments, row.departmentId === tenant.organization.rootId ? 'root' : row.departmentId) : '') }));
   const columns = [
     { title:'成员', render:(_, row) => <span id={'project-member-' + row.id}>{row.name}{row.self ? '（本人）' : ''}
       {xa26 && owner?.id === row.id && <span className="xa27-project-default">负责人</span>}</span> },
@@ -317,7 +318,7 @@ export function ProjectModels({ tenant, project, onExperience, dirtyRef, closeAl
           const next = permissions.map(row => row.modelId === id ? {...row,rpm,tpm} : row);
           if (await savePermissions(next, options)) setLimitEditor(null);
         }}>
-          <p className="project-muted">{project.name} · {limitEditor.name}</p>
+          <p className="project-muted">{displayLabel(project.name, limitEditor.name)}</p>
           <p className="xa27-project-info">同一项目内的在线体验和 API 调用共享模型限额，按最近 60 秒计算。</p>
           {[['rpm','每分钟请求数（RPM）'], ['tpm','每分钟 Token 数（TPM）']].map(([key,label]) => (key !== 'tpm' || limitEditor.tokenBased) &&
             <label key={key}>{label}<Input aria-label={label} type="number" min="1" step="1" placeholder="不限"
@@ -381,7 +382,7 @@ function ProjectAllocationLists({ models, plans, disabled, onModelChange }) {
       </div>
     </section>
     <section aria-label="Token Plan">
-      <div className="xa26-allocation-heading"><h3>Token Plan</h3><span>当前项目 · {plans.length} 个</span></div>
+      <div className="xa26-allocation-heading"><h3>Token Plan</h3><span>当前项目（{plans.length} 个）</span></div>
       <Input value={planQuery} onChange={setPlanQuery} aria-label="搜索 Token Plan" placeholder="搜索 Token Plan" showClear suffix={<Search size={15} />} />
       <div className="xa26-allocation-list">
         {matchingPlans.map(plan => <div className="xa26-allocation-plan" key={plan.id}><strong>{plan.product?.name || 'Token Plan'}</strong>
@@ -447,7 +448,7 @@ export function ProjectLifecycleDialog({ tenant, project, intent, onClose, onDon
     maskStyle={xa26 ? { background:'rgba(31,31,33,.4)' } : undefined}
     okButtonProps={{type:intent==='delete' ? 'danger' : 'primary', ...(xa26 && {'aria-label':'确认'+action.label})}}
     cancelButtonProps={{disabled:saving, ...(xa26 && {'aria-label':'取消'})}}>
-    <p>「{project.name}」 · {action.detail}</p>
+    <p>「{project.name}」{action.detail}</p>
     {error && <p className="project-error" role="alert">{error}</p>}
   </Modal>;
 }
@@ -653,7 +654,7 @@ export function ProjectSettings({ tenant, project, mode = 'personal', showAudit 
         <dl className="project-facts">
           {budget && <>
             <div><dt>累计消费预算</dt><dd>{config.amount ? projectMoney(Number(config.amount)) : '不限'}</dd></div>
-            <div><dt>预算处理</dt><dd>{config.amount ? `${config.warnAt}% 预警 · ${config.stop ? '超限停服' : '仅预警'}` : '—'}</dd></div>
+            <div><dt>预算处理</dt><dd>{config.amount ? `${config.warnAt}% 预警（${config.stop ? '超限停服' : '仅预警'}）` : '—'}</dd></div>
           </>}
           {logs && <div><dt>调用日志</dt><dd>{config.retainContent ? '记录输入输出及元数据' : '仅记录元数据'}</dd></div>}
         </dl>

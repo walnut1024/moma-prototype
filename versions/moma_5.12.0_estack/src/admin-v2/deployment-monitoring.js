@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { callObservations, observationBuckets, observationTime } from './call-observations.mjs';
 import { percentile } from './observability.js';
 import { resourceMetricHistory, resourceObservations } from './ops-resources.js';
@@ -43,7 +44,7 @@ export function deploymentCallTimeline(calls, start, end, statistics) {
   return { latest, stepMinutes, sourceLabels, labels: buckets.map(bucket => observationTime(bucket.start)), charts };
 }
 
-export function deploymentHardwareTimeline(instances, infrastructure = {}, start, end) {
+export function deploymentHardwareTimeline(instances, infrastructure = {}, start, end, labelWithDetail = displayLabel) {
   const gpuIds = new Set(instances.flatMap(instance => instance.devices.map(device => device.id)));
   const workerIds = new Set(instances.flatMap(instance => [instance.workerId, ...instance.devices.map(device => device.nodeId)].filter(Boolean)));
   const workers = new Map((infrastructure['ops-nodes'] ?? []).filter(worker => workerIds.has(worker.id)).map(worker => [worker.id, worker]));
@@ -51,7 +52,7 @@ export function deploymentHardwareTimeline(instances, infrastructure = {}, start
   const nodes = [...workers.values()];
   const makeGroup = (rows, gpu, metrics) => {
     const sources = rows.map(row => ({
-      label: gpu ? `${workers.get(row.nodeId)?.name || row.nodeId} · GPU ${row.index}` : row.name,
+      label: gpu ? labelWithDetail(workers.get(row.nodeId)?.name || row.nodeId, row.index == null ? row.name : 'GPU ' + row.index) : row.name,
       samples: resourceMetricHistory(row, gpu),
     }));
     const { sources: scoped, latest } = resourceObservations(sources, start, end);

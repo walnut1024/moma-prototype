@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { channelEnglish } from './admin-v2/channel-language';
 import AdminPageLoading from './admin-v2/AdminPageLoading';
 import {
@@ -365,7 +366,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const editionLabel = english ? channelEnglish(edition) : edition;
   const nextEdition = nextMenu === 'commercial' ? '切换为商业运营版' : '切换为企业标准版';
   const switchLabel = english ? channelEnglish(nextEdition) : nextEdition;
-  const previewSuffix = previewingMenu ? (english ? ' · Preview' : ' · 预览') : '';
+  const previewLabel = previewingMenu ? displayLabel(editionLabel, english ? 'Preview' : '预览', english) : editionLabel;
   const menuLicense = previewingMenu ? { commercial: selectedMenu === 'commercial' } : license;
   const menuLabel = previewingMenu ? (english ? 'Workbench Navigation Preview' : '后台导航预览') : '后台导航';
   const navigationGroups = adminMenuSections(currentWorkspace, selectedMenu).map(group => ({
@@ -429,7 +430,7 @@ function AdminConsoleV2View({workbenchName,store,license:deploymentLicense,sideb
   const renderLanguage = () => <button type="button" className="v2-sidebar-language"
     aria-label={languageLabel} title={languageLabel} onClick={() => changeLanguage(!english)}/>;
   const renderEdition = announce => canPreviewMenu && <span className="v2-menu-mode"
-    data-mode={selectedMenu} role={announce ? 'status' : undefined}>{editionLabel}{previewSuffix}</span>;
+    data-mode={selectedMenu} role={announce ? 'status' : undefined}>{previewLabel}</span>;
   const renderEditionSwitch = (collapsed = false, inDrawer = false) => canPreviewMenu && <div className="v2-sidebar-mode-control">
     {inDrawer && renderEdition(true)}
     <Button block theme="solid" className="v2-sidebar-mode-switch"

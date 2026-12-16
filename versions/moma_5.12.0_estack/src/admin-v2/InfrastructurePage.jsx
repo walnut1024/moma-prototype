@@ -12,7 +12,7 @@ import AdminTable, { AdminPagination } from './AdminTable';
 import { MODEL_SERVICE_VIEWS } from './ModelServiceViews';
 import { RESOURCE_VIEWS } from './ResourceViews';
 import { serviceOperationsUi } from './ServiceUI';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import TableFieldHelp from '../components/TableFieldHelp';
 import { resourceId } from '../resource-id.mjs';
 import { deployableModels } from './deployments';
@@ -248,6 +248,7 @@ function saveFile({ name, content, type }) {
 
 export default function InfrastructurePage({ pageId, state, params, navigate, dirtyRef, dispatch, conflict, renderWorkspaceTabs,
   inferenceDemo = false, interactiveDemo = false, demoInfrastructure, changeDemoInfrastructure }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const headingId = useId();
   const page = infrastructurePages[pageId];
@@ -808,7 +809,7 @@ export default function InfrastructurePage({ pageId, state, params, navigate, di
     </Card>}
     {selectedDetail && !standalone && (page.detailModal ? <AdminModal visible title={detailContext.label ? t(detailContext.label) : t(page.detailModal)}
       width={page.detailWidth} footer={null} onCancel={closeDetail} closeOnEsc={!editor}>{renderDetail}</AdminModal> :
-      <AdminSideSheet title={detailContext.label ? t(detailContext.label) : `${t(page.title)} · ${labelOf(selectedDetail)}`}
+      <AdminSideSheet title={detailContext.label ? t(detailContext.label) : labelWithDetail(t(page.title), labelOf(selectedDetail))}
       className="infra-sheet" width={page.detailWidth ?? 'min(720px, 100vw)'} visible onCancel={closeDetail} closeOnEsc={!editor}>
       {renderDetail}
     </AdminSideSheet>)}

@@ -13,7 +13,7 @@ import {
   playgroundDocumentRequest, playgroundImageTypes, playgroundMaxTokens, playgroundPaths, playgroundRankProgress, playgroundReasoningLevels,
   playgroundRequest, playgroundSamples, projectPlaygroundEmbeddings, simulatePlaygroundResponse, splitPlaygroundPaste,
 } from './deployment-playground';
-import { ChannelLanguageContext, useChannelText } from './channel-language';
+import { ChannelLanguageContext, useChannelText, useDisplayLabel } from './channel-language';
 import './deployment-playground.css';
 
 registerChart(ScatterChart);
@@ -216,6 +216,7 @@ function CodePreview({ target, draft, messages = [], onClose, t }) {
 }
 
 function EmbeddingOutput({ result, request, busy, t }) {
+  const labelWithDetail = useDisplayLabel();
   const [view, setView] = useState('chart');
   const [height, setHeight] = useState(230);
   const vectors = result?.data ?? [];
@@ -241,7 +242,7 @@ function EmbeddingOutput({ result, request, busy, t }) {
             label: { show: true, position: 'top', formatter: point => String(point.dataIndex + 1) } }],
         }}/>
         <details><summary>{t('查看图表数据')}</summary>
-          <ol>{request.input.map((text, index) => <li key={index}>{text} · PC1 {points[index][0]} · PC2 {points[index][1]}</li>)}</ol>
+          <ol>{request.input.map((text, index) => <li key={index}>{labelWithDetail(text, `PC1 ${points[index][0]} / PC2 ${points[index][1]}`)}</li>)}</ol>
         </details>
       </> : <Paragraph component="pre" className="deployment-playground-code" style={{ maxHeight: height }} aria-label={t('模拟响应')}
         copyable={{ content: summary, successTip: t('已复制'), copyTip: t('复制') }}>{summary}</Paragraph>}
@@ -410,7 +411,7 @@ function ChatPlayground({ target, validateRoute, refreshRead, t }) {
             <Text strong>{t('AI 助手')}</Text><p>{stream || t('正在生成回复')}</p>
           </article>}
         </div>
-        {usage && <Text type="secondary" role="status">{t('模拟 Token 用量')} · {t('输入')} {usage.prompt_tokens} · {t('输出')} {usage.completion_tokens} · {t('合计')} {usage.total_tokens}</Text>}
+        {usage && <Text type="secondary" role="status">{t('模拟 Token 用量')} {t('输入')} {usage.prompt_tokens} / {t('输出')} {usage.completion_tokens} / {t('合计')} {usage.total_tokens}</Text>}
         {stopped && <Text type="secondary" role="status">{t('已停止生成')}</Text>}
         <Space wrap>
           <Button htmlType="button" disabled={busy || imagePending || draft.images.length > 0}
@@ -526,7 +527,7 @@ function DocumentPlayground({ target, validateRoute, refreshRead, t }) {
           {embedding && <div>{submitButton}</div>}
           {errorBlock}
           {result?.response.usage && <Text type="secondary" role="status">
-            {t('模拟 Token 用量')} · {t('输入')} {result.response.usage.prompt_tokens} · {t('合计')} {result.response.usage.total_tokens}
+            {t('模拟 Token 用量')} {t('输入')} {result.response.usage.prompt_tokens} / {t('合计')} {result.response.usage.total_tokens}
           </Text>}
         </div>
       </Card>

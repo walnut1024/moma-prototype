@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useChannelText } from './channel-language';
 import { useEffect, useState } from 'react';
 import { Banner, Button, Space, Typography } from './xa24/HaloUI.jsx';
@@ -47,7 +48,7 @@ export default function ProviderRemovalDialog({ state, ops, target, close, remov
     finally { setBusy(false); }
   };
   const cancel = () => { if (!busy) { ops.setError(''); close(); } };
-  return <AdminModal visible title={(title || (target.associationIds ? '批量删除上游模型' : modelScope ? '删除上游模型' : target.endpointId ? '删除连接' : '删除服务商')) + (plan ? ' · ' + (modelName || plan.name) : '')}
+  return <AdminModal visible title={displayLabel(title || (target.associationIds ? '批量删除上游模型' : modelScope ? '删除上游模型' : target.endpointId ? '删除连接' : '删除服务商'), plan ? modelName || plan.name : '')}
     width="min(1120px, calc(100vw - 32px))" className="provider-removal-modal" onCancel={cancel} closeOnEsc
     footer={<Space><Button disabled={busy} onClick={cancel}>{translateLabel("取消")}</Button>{step === 1
       ? <><Button disabled={busy} onClick={() => { setStep(0); setError(''); ops.setError(''); }}>返回检查</Button>

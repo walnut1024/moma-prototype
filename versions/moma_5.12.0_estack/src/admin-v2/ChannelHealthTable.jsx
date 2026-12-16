@@ -1,5 +1,5 @@
 import TableFieldHelp from '../components/TableFieldHelp';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { Popover, Button, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { Chart } from '../components/AnalyticsCharts';
 import { lineSeries } from '../line-series.mjs';
@@ -66,11 +66,12 @@ const missingMetric = <span className="channel-health-metric">
 </span>;
 
 function Availability({ uptime, sampleLabel }) {
+  const labelWithDetail = useDisplayLabel();
   if (uptime?.available == null) return <Tooltip content="最近 3 天内暂无可统计的上游响应。">
     {missingMetric}
   </Tooltip>;
   const details = <div>{sampleLabel && <div>{sampleLabel}</div>}{uptime.periods.map(period => <div key={period.label}>
-    {period.label} · {period.count ? `${period.success} / ${period.count} 次成功` : '暂无可统计响应'}
+    {labelWithDetail(period.label, period.count ? `${period.success} / ${period.count} 次成功` : '暂无可统计响应')}
   </div>)}</div>;
   return <div className="channel-health-metric">
     <MetricSparkline label="可用率" format={availabilityPercent}

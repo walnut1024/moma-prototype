@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { Button, Toast } from '@douyinfe/semi-ui';
 import { Copy } from 'lucide-react';
 
@@ -41,12 +42,12 @@ export const toolGuides = [
             <h4>填写模型参数</h4>
             <p>以下以 {modelName} 为例。先确认该模型已开通，再按字段名称填写：</p>
             <div className="form-guide">
-              <div className="guide-title"><span>MoMA · WorkBuddy 配置</span><span>填写示例</span></div>
+              <div className="guide-title"><span>MoMA（WorkBuddy 配置）</span><span>填写示例</span></div>
               <div className="form-row"><span>提供商</span><div className="form-value">自定义 / Custom</div></div>
               <div className="form-row"><span>接口地址</span><div className="form-value">{chatEndpoint}</div></div>
               <div className="form-row"><span>API KEY</span><div className="form-value">{apiKey}</div></div>
               <div className="form-row"><span>模型名称</span><div className="form-value">{modelId}</div></div>
-              <div className="form-row"><span>自定义协议</span><div className="form-value">勾选 · 直接使用完整接口地址</div></div>
+              <div className="form-row"><span>自定义协议</span><div className="form-value">勾选（直接使用完整接口地址）</div></div>
             </div>
             <p className="hint">接口地址使用 <code>https://</code> 和完整路径 <code>/v1/chat/completions</code>。模型名称复制调用示例中的 <code>model</code> 值，保留调用名中的前缀（如有），不填写 <code>mod-…</code>。</p>
           </li>
@@ -84,7 +85,7 @@ export const toolGuides = [
               <div className="form-row"><span>Endpoint <span lang="zh-CN">接口地址</span></span><div className="form-value">{chatEndpoint}</div></div>
               <div className="form-row"><span>API KEY</span><div className="form-value">{apiKey}</div></div>
               <div className="form-row"><span>Model name <span lang="zh-CN">模型名称</span></span><div className="form-value">{modelId}</div></div>
-              <div className="form-row"><span>Custom Protocol <span lang="zh-CN">自定义协议</span></span><div className="form-value">On · Use the full request URL</div></div>
+              <div className="form-row"><span>Custom Protocol <span lang="zh-CN">自定义协议</span></span><div className="form-value">On (use the full request URL)</div></div>
             </div>
             <p className="hint">Use <code>https://</code> and the full <code>/v1/chat/completions</code> path. Copy the <code>model</code> value from the platform request example. Keep the model ID prefix, if present. Do not enter a <code>mod-…</code> resource ID.</p>
           </li>
@@ -456,14 +457,14 @@ export const toolGuides = [
               <div className="form-row"><span>自定义请求地址</span><div className="form-value">{chatEndpoint}</div></div>
               <div className="form-row"><span>完整 URL</span><div className="form-value">开启</div></div>
               <div className="form-row"><span>模型 ID</span><div className="form-value">{modelId}</div></div>
-              <div className="form-row"><span>模型展示名称</span><div className="form-value">MoMA · {modelName}</div></div>
+              <div className="form-row"><span>模型展示名称</span><div className="form-value">{displayLabel("MoMA", modelName)}</div></div>
               <div className="form-row"><span>API 密钥</span><div className="form-value">{apiKey}</div></div>
             </div>
             <p className="hint">模型展示名称可自定义；模型 ID 必须与平台调用示例一致。高级配置先保留默认值，图片输入等能力按实际模型支持情况设置。</p>
           </li>
           <li>
             <h4>添加模型并开始对话</h4>
-            <p>完成添加后，在 AI 对话输入框的模型选择器中选择 <b>MoMA · {modelName}</b>。先验证简单问答，再验证代码与工具任务。</p>
+            <p>完成添加后，在 AI 对话输入框的模型选择器中选择 <b>{displayLabel("MoMA", modelName)}</b>。先验证简单问答，再验证代码与工具任务。</p>
             <div className="callout">若看不到“自定义模型”或“完整 URL”，请核对客户端版本及所在版本的功能支持，不要选用 Anthropic Messages 代替。</div>
           </li>
         </ol>
@@ -485,14 +486,14 @@ export const toolGuides = [
               <div className="form-row"><span>Custom request URL</span><div className="form-value">{chatEndpoint}</div></div>
               <div className="form-row"><span>Full URL</span><div className="form-value">On</div></div>
               <div className="form-row"><span>Model ID</span><div className="form-value">{modelId}</div></div>
-              <div className="form-row"><span>Model display name</span><div className="form-value">MoMA · {modelName}</div></div>
+              <div className="form-row"><span>Model display name</span><div className="form-value">{displayLabel("MoMA", modelName, true)}</div></div>
               <div className="form-row"><span>API key</span><div className="form-value">{apiKey}</div></div>
             </div>
             <p className="hint">You can set your own display name. The model ID must match the platform request example. Keep the default advanced settings for initial setup. Enable features such as image input only if the model supports them.</p>
           </li>
           <li>
             <h4>Save the model and start a chat</h4>
-            <p>In the model selector next to the AI chat input, select <b>MoMA · {modelName}</b>. Test a simple chat message first. Then test coding and tool tasks.</p>
+            <p>In the model selector next to the AI chat input, select <b>{displayLabel("MoMA", modelName, true)}</b>. Test a simple chat message first. Then test coding and tool tasks.</p>
             <div className="callout">If Custom Model or Full URL is missing, check your client version and the features it supports. Do not select Anthropic Messages.</div>
           </li>
         </ol>
@@ -514,7 +515,7 @@ export const toolGuides = [
             <h4>选择「Custom model API」并填写参数</h4>
             <p>切换到 <b>Custom model API</b>，填写自定义供应商信息。协议选择 <b>OpenAI Chat Completions</b>。</p>
             <div className="form-guide">
-              <div className="guide-title"><span>MoMA · DSH 配置</span><span>填写示例</span></div>
+              <div className="guide-title"><span>MoMA（DSH 配置）</span><span>填写示例</span></div>
               <div className="form-row"><span>Provider ID</span><div className="form-value">moma</div></div>
               <div className="form-row"><span>Display name</span><div className="form-value">MoMA</div></div>
               <div className="form-row"><span>Base URL</span><div className="form-value">{baseUrl}</div></div>
@@ -589,7 +590,7 @@ export const toolGuides = [
             <div className="form-guide">
               <div className="guide-title"><span>自定义服务商配置</span><span>填写示例</span></div>
               <div className="form-row"><span>提供商名称</span><div className="form-value">MoMA</div></div>
-              <div className="form-row"><span>提供商类型 / 端点</span><div className="form-value">OpenAI · Chat Completions</div></div>
+              <div className="form-row"><span>提供商类型 / 端点</span><div className="form-value">OpenAI Chat Completions</div></div>
               <div className="form-row"><span>API 密钥</span><div className="form-value">{apiKey}</div></div>
               <div className="form-row"><span>API 地址 / OpenAI 端点</span>
                 <div className="form-value">
@@ -664,7 +665,7 @@ export const toolGuides = [
             <div className="form-guide">
               <div className="guide-title"><span>Custom provider settings</span><span>Value</span></div>
               <div className="form-row"><span>Provider name</span><div className="form-value">MoMA</div></div>
-              <div className="form-row"><span>Provider type / endpoint</span><div className="form-value">OpenAI · Chat Completions</div></div>
+              <div className="form-row"><span>Provider type / endpoint</span><div className="form-value">OpenAI Chat Completions</div></div>
               <div className="form-row"><span>API key</span><div className="form-value">{apiKey}</div></div>
               <div className="form-row"><span>API host / OpenAI endpoint</span>
                 <div className="form-value">

@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { useChannelText, useDisplayLabel } from './channel-language';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useState } from 'react';
 import { EMessage } from '@cmss-bfs/haloe/dist/es/index.js';
@@ -223,10 +224,10 @@ function modelUsageRank(rows, total) {
 function RangeRankings({ rows, models, total }) {
   return <div className="ca-two">
     <Ring title="模型 Token 用量排行" data={models} number={billions(total)} center="总 Token" available={rows.length > 0}/>
-    <Section title="客户 · 模型 Token 用量排行">
-      {rows.length ? <HorizontalBarChart label="客户 · 模型 Token 用量排行" unit="亿 Token" height={280}
+    <Section title="客户与模型 Token 用量排行">
+      {rows.length ? <HorizontalBarChart label="客户与模型 Token 用量排行" unit="亿 Token" height={280}
         rows={rows.slice(0, 10).map(row => ({
-          name: row.customer.name + ' · ' + row.model, value: Number(billions(row.tokens)),
+          name: displayLabel(row.customer.name, row.model), value: Number(billions(row.tokens)),
           color: models.find(([name]) => name === row.model)?.[4],
         }))}/> : empty('所选条件下暂无数据')}
     </Section>
@@ -302,7 +303,7 @@ function Overview({ params }) {
       ] : []),
     ] : [
       ...modelRanking.map(([name, tokens]) => [range.end, '模型 Token 用量排行', name, tokens, 'Token']),
-      ...callRows.slice(0, 10).map(row => [range.end, '客户 · 模型 Token 用量排行', row.customer.name + ' · ' + row.model, row.tokens, 'Token']),
+      ...callRows.slice(0, 10).map(row => [range.end, '客户与模型 Token 用量排行', displayLabel(row.customer.name, row.model), row.tokens, 'Token']),
     ]),
   ]);
   function openCustomer(event, calls) {
@@ -399,6 +400,7 @@ function routeMessage(routing) {
 }
 
 function Traffic({ initialCustomer, initialRange, routing, onViewLimits }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const initial = { customer: initialCustomer.id, model: '' };
   const [draft, setDraft] = useState(initial);
@@ -416,7 +418,7 @@ function Traffic({ initialCustomer, initialRange, routing, onViewLimits }) {
   const selectedModel = applied.model;
   const serviceModels = usesCurrentServices(applied.customer) ? routing.services : null;
   const draftOptions = usesCurrentServices(draft.customer)
-    ? routing.services.map(service => ({ value: service.id, label: `${service.name} · ${service.callId}` })) : modelOptions;
+    ? routing.services.map(service => ({ value: service.id, label: labelWithDetail(service.name, service.callId) })) : modelOptions;
   const live = useMemo(() => trafficCustomer
     ? customerDetailSample(trafficCustomer, liveRange, (model, serviceId) => !selectedModel || (serviceId ?? model) === selectedModel, serviceModels ?? undefined)
     : null, [trafficCustomer, selectedModel, serviceModels]);
@@ -710,6 +712,7 @@ function CustomerInfo({ customer, initial, routing, workspace, initialSection })
 }
 
 function OrganizationAnalysis({ organizationTenant, params, workspace }) {
+  const labelWithDetail = useDisplayLabel();
   const today = usagePreset('today');
   const initial = operationsPeriodFromQuery(params).range;
   const mode = params.get('mode') === 'range' ? 'range' : 'day';
@@ -813,7 +816,7 @@ function OrganizationAnalysis({ organizationTenant, params, workspace }) {
               <Button theme="solid" htmlType="submit">查询</Button>
             </form>
             {lookup.submitted && <div className="ca-lookup-status" role="status">
-              {lookup.found ? <a className="ca-action-link" href={detailsHref(today)}>{organizationTenant.name} · 组织用量详情</a>
+              {lookup.found ? <a className="ca-action-link" href={detailsHref(today)}>{labelWithDetail('组织用量详情', organizationTenant.name)}</a>
                 : '当前管理范围内没有匹配的组织'}
             </div>}
           </section>
@@ -844,9 +847,9 @@ function OrganizationAnalysis({ organizationTenant, params, workspace }) {
           {rank('Token 用量下降 Top 10 组织', change < 0 ? Math.abs(change) : null)}
         </div>
       </> : <div className="ca-two">
-        {['模型 Token 用量排行', '组织 · 模型 Token 用量排行'].map((title, index) => <Section key={title} title={title}>
+        {['模型 Token 用量排行', '组织与模型 Token 用量排行'].map((title, index) => <Section key={title} title={title}>
           {modelRanking.length ? <HorizontalBarChart label={title} unit="Token" height={218}
-            rows={modelRanking.map(item => ({ name:index ? organizationTenant.name + ' · ' + item.model : item.model,
+            rows={modelRanking.map(item => ({ name:index ? labelWithDetail(organizationTenant.name, item.model) : item.model,
               value:item.total, color:'#1a6aff' }))}/> : empty('所选时间范围暂无已确认的 Token 用量')}
         </Section>)}
       </div>}

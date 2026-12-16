@@ -1,6 +1,7 @@
+import { displayLabel } from '../display-label.mjs';
 import { modelServiceDisplayId } from '../model-identities.mjs';
 import { displayPresetDescription } from '../display-copy.mjs';
-import { useChannelText } from './channel-language';
+import { channelEnglish, useChannelText } from './channel-language';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Checkbox, DatePicker, Input, InputNumber, Select, Space, TextArea, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { TagInput, Upload } from './xa24/HaloUI.jsx';
@@ -134,7 +135,7 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
     };
     const source = importMaterial && <Field label="模型资料" required>
       <Select filter style={{ width: '100%' }} placeholder={translateLabel("请选择模型资料")} value={sourceId || undefined} disabled={unavailable || uploading}
-        optionList={materials.map(item => ({ value: item.id, label: `${item.name} · ${item.modelId}` }))}
+        optionList={materials.map(item => ({ value: item.id, label: displayLabel(item.name, item.modelId, translateLabel === channelEnglish) }))}
         onChange={chooseModel}/>
     </Field>;
     const name = <Field label="模型展示名称" required><Input value={values.name} maxLength={100} onChange={value => update('name', value)}/></Field>;
@@ -242,7 +243,7 @@ export default function MarketCardDialogs({ kind, row, state, ops, materials, in
     </div> },
     callIdColumn, stateColumn,
   ];
-  const scopeOptions = marketScopeOptions(state).filter(row => !internal || row.value === state.spacePolicy?.internalTenantId);
+  const scopeOptions = marketScopeOptions(state, translateLabel === channelEnglish).filter(row => !internal || row.value === state.spacePolicy?.internalTenantId);
   const scope = { type: 'selected', tenantIds };
   const issues = linking || !listing ? [] : marketCardIssues({
     ...row.card, content: row.card.content || { name: row.name, description: row.description }, shown,

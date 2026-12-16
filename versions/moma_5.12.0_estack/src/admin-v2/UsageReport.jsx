@@ -53,7 +53,7 @@ export default function UsageReport({ state, range, result, filters, clock, live
   const comparison = range.end === dayOf(clock) ? '较昨日同时段' : '较昨日';
   const weekEnd = range.end.slice(5);
   const weekLabel = `${data.weekStart.slice(5)} 至 ${weekEnd}`;
-  const monthLabel = `${data.monthStart.slice(0, 7)} · 截至 ${weekEnd}`;
+  const monthLabel = `${data.monthStart.slice(0, 7)}（截至 ${weekEnd}）`;
   const amounts = [
     [`${period} Token 总调用量`, selected.tokens, 'Token'],
     ...(single ? [[`${comparison} Token 变化`, usageChange(selected.tokens, prior.tokens), null, null, true]] : []),
@@ -77,7 +77,7 @@ export default function UsageReport({ state, range, result, filters, clock, live
   const providerRows = data.providers.ranked.filter(row => row.value > 0);
   const ranked = provider ? usageShare(result.current.filter(row => row.providerId === provider), 'modelId', 'total').ranked : data.models.ranked;
   const top = ranked.filter(row => row.value > 0 && row.id !== '__unknown__').slice(0, 10).map(row => ({ ...row, name: models.get(row.id) || row.id }));
-  const rankingTitle = provider ? `${selectedProvider} · TOP10 模型 Token 使用量` : 'TOP10 模型 Token 使用量';
+  const rankingTitle = provider ? `TOP10 模型 Token 使用量（${selectedProvider}）` : 'TOP10 模型 Token 使用量';
   return <div className="ua-report">
     <Card title={heading('Token 调用总览', 'Token 总调用量仅计入计量完整的 Token 请求。总调用次数按平台请求去重，含其他计量单位的请求。近一周为所选日及之前六个自然日。')}>
       <Metrics items={amounts}/>

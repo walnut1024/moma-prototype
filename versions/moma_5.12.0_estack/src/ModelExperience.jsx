@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { useServiceDirectory, useExperienceSettings, beginExperience, finishExperience } from './useServiceDirectory';
 import { appBase } from './prototype-ui.mjs';
 import { readExperienceDraft, saveExperienceDraft } from './experience-drafts.mjs';
@@ -49,6 +50,7 @@ function ModelPicker({ model, options, onChange, speech = false, task, disabled 
   const [open, setOpen] = useState(false);
   const selected =
     options.find((option) => option.id === model) || { name: '请选择模型' };
+  const slash = speech ? selected.name.lastIndexOf('/') : -1;
   return (
     <div className="pg-model-picker">
       <Button theme="borderless" type="tertiary"
@@ -61,7 +63,7 @@ function ModelPicker({ model, options, onChange, speech = false, task, disabled 
         onClick={() => setOpen(true)}
       >
         {speech && <Volume2 size={18} aria-hidden="true" />}
-        <span>{speech ? selected.name.split("/").reverse().join(" · ") : selected.name}</span>
+        <span>{slash > 0 ? displayLabel(selected.name.slice(slash + 1), selected.name.slice(0, slash)) : selected.name}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </Button>
       <ModelSelectDialog
@@ -585,16 +587,14 @@ export default function ModelExperience({
                     <small>
                       {visualGeneration ? (
                         kind === "image" ? (
-                          `图片生成 · ${message.imageSize} · ${message.imageCount} 张`
+                          `图片生成（${message.imageSize}，${message.imageCount} 张）`
                         ) : (
-                          `视频生成 · ${message.resolution} · ${message.aspect} · ${message.duration}`
+                          `视频生成（${message.resolution}，${message.aspect}，${message.duration}）`
                         )
                       ) : (
                         <>
-                          生成结果
-                          {!asr &&
-                            ` · temperature ${message.temperature} · top_p ${message.topP}`}
-                          {message.deepThinking && " · 深度思考"}
+                          {displayLabel('生成结果', [!asr && `temperature ${message.temperature}，top_p ${message.topP}`,
+                            message.deepThinking && '深度思考'].filter(Boolean).join('，'))}
                         </>
                       )}
                     </small>
@@ -634,8 +634,8 @@ export default function ModelExperience({
                             <figcaption>
                               <span>
                                 {kind === "image"
-                                  ? `${message.imageSize} · 图片 ${resultIndex + 1}`
-                                  : demoMedia ? "示例封面" : `${message.videoMode} · ${message.sound ? "包含声音" : "静音"}`}
+                                  ? displayLabel(`图片 ${resultIndex + 1}`, message.imageSize)
+                                  : demoMedia ? "示例封面" : displayLabel(message.videoMode, message.sound ? "包含声音" : "静音")}
                               </span>
                               <span className="pg-result-actions">
                                 {demoMedia && <Button theme="borderless" size="small"

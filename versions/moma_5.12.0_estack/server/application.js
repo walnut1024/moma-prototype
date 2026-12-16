@@ -1,5 +1,5 @@
 import { effectiveRoutingStrategy, failoverError, globalRoutingKeys, globalRoutingStrategies, globalRoutingValues } from '../src/admin-v2/global-routing-parameters.mjs';
-import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting } from '../src/admin-v2/complexity-routing-config.mjs';
+import { COMPLEXITY_TIERS, classifierServiceIssue, complexityRoutingIssue, defaultComplexityRouting, routingServiceEndpoints } from '../src/admin-v2/complexity-routing-config.mjs';
 import { assertPersonalProjects, customerProject } from '../src/personal-project.mjs';
 import { isResourceId, resourceId } from '../src/resource-id.mjs';
 import { activeTenantVersion, changeTenantRoute, isTenantRouteCall, keyTenantRoute, visibleProjectRoutes } from '../src/tenant-routing.mjs';
@@ -470,7 +470,7 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
       const invalid = complexityRoutingIssue(values);
       if (invalid) issue(400, 'INVALID_INPUT', invalid);
       const { tiers, classifier: { customTechnicalKeywords, keywordTierRules, ...classifier } } = values;
-      if (!['heuristic', 'heuristic_v2'].includes(classifier.type)) issue(422, 'BUSINESS_BLOCKED', '该分类方式暂未开放');
+      if (!['heuristic', 'heuristic_v2', 'llm'].includes(classifier.type)) issue(422, 'BUSINESS_BLOCKED', '该分类方式暂未开放');
       const updatesPlanningSettings = customTechnicalKeywords !== undefined || keywordTierRules !== undefined;
       if (updatesPlanningSettings && (customTechnicalKeywords === undefined || keywordTierRules === undefined)) {
         issue(400, 'INVALID_INPUT', '请同时提交自定义技术关键词和关键词直达规则');
@@ -478,20 +478,19 @@ export async function applicationCommand(db, actor, body, key, configuredAdmins,
       const previous = state.complexityRouting || defaultComplexityRouting();
       const ids = [...new Set([...Object.values(tiers).flat(), classifier.modelServiceId, classifier.defaultServiceId].filter(Boolean))];
       if (ids.length) {
-        const { results } = await db.prepare(`SELECT id, json_extract(record_json,'$.listed') AS listed, json_extract(record_json,'$.type') AS type
-          FROM new_model_services WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(ids)).all();
-        const services = new Map(results.map(service => [service.id, service]));
-        const selectable = (id, retained) => services.has(id) && (services.get(id).listed === 1 || retained);
+        const { results } = await db.prepare(`SELECT id, json_extract(record_json,'$.listed') AS listed,
+          CASE WHEN id IN (?, ?) THEN record_json END AS classifier_service
+          FROM new_model_services WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`)
+          .bind(classifier.modelServiceId ?? null, classifier.defaultServiceId ?? null, JSON.stringify(ids)).all();
+        const services = new Map(results.map(row => [row.id, row.listed === 1]));
+        const selectable = (id, retained) => services.has(id) && (services.get(id) || retained);
         if (COMPLEXITY_TIERS.some(tier => tiers[tier].some(id => !selectable(id, previous.tiers[tier].includes(id))))) {
           issue(422, 'BUSINESS_BLOCKED', '请选择服务中的模型服务，已有停服服务可保留或移除');
         }
-        if (classifier.modelServiceId && (!selectable(classifier.modelServiceId, classifier.modelServiceId === previous.classifier.modelServiceId) ||
-            !['text', 'multimodal'].includes(services.get(classifier.modelServiceId)?.type))) {
-          issue(422, 'BUSINESS_BLOCKED', '请选择服务中的语言模型或多模态理解模型作为分类模型服务');
-        }
-        if (classifier.defaultServiceId && !selectable(classifier.defaultServiceId, classifier.defaultServiceId === previous.classifier.defaultServiceId)) {
-          issue(422, 'BUSINESS_BLOCKED', '请选择服务中的回退模型服务');
-        }
+        const selected = results.filter(row => row.classifier_service).map(row => JSON.parse(row.classifier_service));
+        const resolved = routingServiceEndpoints(selected, state);
+        const problem = classifierServiceIssue(classifier, new Map(resolved.map(service => [service.id, service])));
+        if (problem) issue(422, 'BUSINESS_BLOCKED', problem);
       }
       // The deployed demo reads the shared classifier directly and accepts only its original fields.
       next = { ...state, revision: state.revision + 1, complexityRouting: { tiers, classifier },

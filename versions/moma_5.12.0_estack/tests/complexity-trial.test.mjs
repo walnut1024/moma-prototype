@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { previewClassification, selectTrialService, trialExample, TRIAL_EXAMPLE_PROMPT } from '../src/admin-v2/complexity-trial.mjs';
+import { previewClassification, previewSelection, selectTrialService, trialExample, TRIAL_EXAMPLE_PROMPT } from '../src/admin-v2/complexity-trial.mjs';
 import { projectTrialAccess, trialKeys, trialProjects } from '../src/admin-v2/complexity-trial-access.mjs';
 
 const sample = '请用 Python 编写函数，先读取 Redis 缓存，然后将未命中的数据写入缓存。';
@@ -19,7 +19,21 @@ test('example follows only the algorithm, with default scoring and a stable fict
     assert.equal(selected, candidates[0]);
     assert.deepEqual(trialExample({ type }, '示例服务').result.selected.id, selected.id);
   }
-  assert.equal(trialExample({ type: 'llm' }, 'Example service'), null);
+  assert.equal(trialExample({ type: 'llm' }, 'Example service').result.cause, 'llm_classifier');
+});
+
+test('LLM preview uses keyword precedence, structured tier replies and separate failure paths', () => {
+  const llm = { type: 'llm', keywordTierRules: [{ keywords: ['API'], tier: 'REASONING' }] };
+  assert.deepEqual(previewClassification('API', llm, 'timeout'), { tier: 'REASONING', keywords: ['API'] });
+  assert.deepEqual(previewClassification(sample, llm, 'MEDIUM'), { tier: 'MEDIUM', cause: 'llm_classifier' });
+  assert.deepEqual(previewClassification(sample, llm, 'timeout'), { ...previewClassification(sample, weighted), failure: 'timeout' });
+  const direct = previewClassification(sample, { ...llm, fallback: 'default_model', defaultServiceId: 'd' }, 'invalid_response');
+  assert.equal(direct.tier, undefined);
+  const services = [{ id: 'd', active: true }, { id: 'b', active: true }];
+  assert.equal(previewSelection(direct, {}, services, {}).selected.id, 'd');
+  assert.equal(previewSelection(direct, {}, services, { access: () => 'denied' }).selected, null);
+  services[0].active = false;
+  assert.equal(previewSelection(direct, {}, services, { fallbackId: 'b' }).selected, null);
 });
 
 test('blank or unsupported input has no result; first literal in the highest matched tier wins', () => {

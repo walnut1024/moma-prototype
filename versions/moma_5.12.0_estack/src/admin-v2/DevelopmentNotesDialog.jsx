@@ -65,7 +65,7 @@ export default function DevelopmentNotesDialog({ admin, open, close }) {
       <Heading>与服务管理的边界</Heading><Paragraph>连接状态由测试结果和保护条件判定。模型服务关联可用上游模型。模型售卖维护服务的模型刊例价、销售对象和售卖状态。模型广场维护展示内容和可见范围。</Paragraph>
       <Heading>Mock 验收</Heading><Paragraph>新建演示数据包含仅有资料、待配置连接、同模型多服务商、同服务商多连接等状态；连接列表和详情读取实际登记的供给关系。已有浏览器数据保留，不自动重置或补造连接。内置 mock API 覆盖模型发现、异步任务、候选切换、平台试调用与费用试算；模型运营通过 Workers 与 D1 保存配置及模拟任务，图表样例保留静态 JSON；检测与试调用不访问真实模型上游，不构成生产接入证明。</Paragraph>
       </>);
-  return <Modal wide maskClosable={!admin} title={translateLabel("研发人员注意")} description="研发专用 · 非产品功能" onClose={close} footer={<Button variant="outline" onClick={close}>关闭说明</Button>}>
+  return <Modal wide maskClosable={!admin} title={translateLabel("研发人员注意")} description="研发专用（非产品功能）" onClose={close} footer={<Button variant="outline" onClick={close}>关闭说明</Button>}>
       <div className={admin ? 'development-notes-xa24' : 'development-notes-semi'}>
         <Banner type="warning" closeIcon={null} description="此入口仅用于原型评审与研发对齐，不纳入正式产品功能。"/>
         <Tabs activeKey={area} onChange={setArea} className="development-notes-tabs" aria-label="研发说明分类">

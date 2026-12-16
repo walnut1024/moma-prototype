@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Input, InputNumber, Select, Switch, Tag, TimePicker, Tooltip, Typography } from './xa24/HaloUI.jsx';
 import { IconClock, IconHelpCircle, IconMinus, IconPlus } from './xa24/HaloIcons.jsx';
 import { AdminModal } from './AdminOverlay';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import {
   buildScheduleCron, canSaveScheduleCron, DEFAULT_SCHEDULE_RULE, DEPLOYMENT_SCHEDULE_TIMEZONE,
   evaluateDeploymentSchedule, MAX_SCHEDULE_DURATION, overlappingScheduleRules, previewScheduleRule,
@@ -29,6 +29,7 @@ function ScheduleField({ label, error, children }) {
 }
 
 function RuleEditor({ rule, index, onChange, onRemove, disabled, timezone, locale }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [fields, setFields] = useState(() => scheduleRuleFields(rule));
   const [units, setUnits] = useState(() => splitScheduleDuration(rule.duration_seconds).units);
@@ -121,10 +122,10 @@ function RuleEditor({ rule, index, onChange, onRemove, disabled, timezone, local
       {(windowPreview || (!cronMode && start && end) || (cronMode && cron.trim() && !invalidCron)) &&
         <div className="deployment-schedule-preview">
           {!cronMode && start && end && <Text size="small" type="secondary">
-            {ruleDays} · {start} → {end} {crossesDay && <Tag size="small">{t('次日结束')}</Tag>}
+            {labelWithDetail(ruleDays, `${start} → ${end}`)} {crossesDay && <Tag size="small">{t('次日结束')}</Tag>}
           </Text>}
           {windowPreview ? <Text size="small" type="secondary">
-            {t(windowPreview.active ? '当前窗口' : '下一个窗口')} · {formatTime(windowPreview.start)} → {formatTime(windowPreview.end)}
+            {labelWithDetail(t(windowPreview.active ? '当前窗口' : '下一个窗口'), `${formatTime(windowPreview.start)} → ${formatTime(windowPreview.end)}`)}
           </Text> : cronMode && <Text size="small" type="secondary">{t('暂无窗口预览')}</Text>}
         </div>}
     </div>
@@ -134,6 +135,7 @@ function RuleEditor({ rule, index, onChange, onRemove, disabled, timezone, local
 }
 
 export function DeploymentScalingSchedule({ value, legacyRules, replicas, onChange, disabled, timezone = DEPLOYMENT_SCHEDULE_TIMEZONE }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const tz = timezone || DEPLOYMENT_SCHEDULE_TIMEZONE;
   const locale = t('每天') === '每天' ? 'zh-CN' : 'en-US';
@@ -215,11 +217,11 @@ export function DeploymentScalingSchedule({ value, legacyRules, replicas, onChan
       </div>
       <Button className="deployment-schedule-add" htmlType="button" icon={<IconPlus/>} disabled={disabled} onClick={addRule}>{t('添加规则')}</Button>
       {!schedule.rules.length && <Text type="danger" size="small" role="alert">{t('请至少添加一条规则，或关闭定时伸缩')}</Text>}
-      {conflicts.length > 0 && <Text type="danger" size="small" role="alert">{t('相同开始时间的规则须使用同一副本数')} · {conflicts.join(' / ')}</Text>}
+      {conflicts.length > 0 && <Text type="danger" size="small" role="alert">{labelWithDetail(t('相同开始时间的规则须使用同一副本数'), conflicts.join(' / '))}</Text>}
       {overlaps.length > 0 && <Text type="secondary" size="small">{t('规则窗口重叠时，最近开始的窗口生效。')} {overlaps.join(' / ')}</Text>}
       <div className="deployment-schedule-meta">
-        <Text type="tertiary" size="small"><IconClock aria-hidden="true"/> {t('时区')} · {tz}</Text>
-        {effective?.replicas != null && <Text type="tertiary" size="small">{t('当前规则预览')} · {effective.replicas} {t('个副本')}</Text>}
+        <Text type="tertiary" size="small"><IconClock aria-hidden="true"/> {labelWithDetail(t('时区'), tz)}</Text>
+        {effective?.replicas != null && <Text type="tertiary" size="small">{labelWithDetail(t('当前规则预览'), `${effective.replicas} ${t('个副本')}`)}</Text>}
       </div>
     </div>
     <AdminModal title={t('请处理未保存的计划草稿')} visible={discardOpen} okText={t('放弃更改')} cancelText={t('继续编辑')}

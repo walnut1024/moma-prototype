@@ -124,7 +124,7 @@
         <e-form-item v-if="edit.id === 'project-key'" label="适用 API Key">
           <e-select v-model="edit.keyId" aria-label="适用 API Key" :disabled="!edit.projectId" :placeholder="edit.projectId ? '该项目全部业务 API Key' : '全部业务 API Key'" transfer transfer-class-name="workspace-modal-select">
             <e-option value="" :label="edit.projectId ? '该项目全部业务 API Key' : '全部业务 API Key'" />
-            <e-option v-for="key in ruleKeys" :key="key.id" :value="key.id" :label="[key.name, key.masked].filter(Boolean).join(' · ')" />
+            <e-option v-for="key in ruleKeys" :key="key.id" :value="key.id" :label="displayLabel(key.name, key.masked)" />
           </e-select>
         </e-form-item>
         <e-form-item label="审批人员">
@@ -161,8 +161,8 @@
         <h3>办理进度</h3>
         <dl v-if="detail.nodes?.length" class="approval-facts">
           <div v-for="node in detail.nodes" :key="node.side + '-' + node.ruleId">
-            <dt>{{ node.title }}<template v-if="node.side === 'admin'"> · 平台</template></dt>
-            <dd>{{ statusLabel(node.status)[0] }}<template v-if="node.approverNames?.length"> · {{ node.approverNames.join('、') }}</template></dd>
+            <dt>{{ node.title }}<template v-if="node.side === 'admin'">（平台）</template></dt>
+            <dd>{{ statusLabel(node.status)[0] }}<template v-if="node.approverNames?.length">（{{ node.approverNames.join('、') }}）</template></dd>
           </div>
         </dl>
         <ol class="approval-history">
@@ -208,6 +208,7 @@
 <script setup>
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { displayLabel } from '@prototype/display-label.mjs'
 import ModuleHeader from './ModuleHeader.vue'
 import ApprovalDiff from './ApprovalDiff.vue'
 import { availableWorkspaces, currentWorkspace, reloadWorkspace, workspaceLocation, workspaceState } from './workspaceNavigation'

@@ -24,8 +24,7 @@
           <section class="xa-list">
             <div class="list-toolbar model-permission-toolbar">
               <div class="model-permission-toolbar-left">
-                <span v-if="administrable" class="list-note">已分配 ({{ assignedModels.length }})</span>
-                <span v-else class="list-note">只读 · 已分配 ({{ assignedModels.length }})</span>
+                <span class="list-note">已分配（{{ assignedModels.length }}<template v-if="!administrable">，只读</template>）</span>
               </div>
               <e-input v-model="modelSearch" class="list-search" clearable suffix="search" placeholder="搜索模型展示名称" />
             </div>
@@ -201,7 +200,7 @@
     </e-modal>
     <e-modal :class-name="modalClass(limitOpen)" v-model="limitOpen" :transfer="!panel" title="项目模型限流" :mask-closable="false" :width="460">
       <div class="modal-copy key-form">
-        <e-alert :key="[project?.name, selectedModel?.name].join(' · ')" show-icon>{{ project?.name || '—' }} · {{ selectedModel?.name }}</e-alert>
+        <e-alert :key="limitLabel" show-icon>{{ limitLabel }}</e-alert>
         <p>同一项目内的在线体验和 API 调用共享模型限额，按最近 60 秒计算。</p>
         <label class="field-label" for="model-rpm">每分钟请求数（RPM）</label>
         <e-input v-model="limitRpm" element-id="model-rpm" placeholder="请输入正整数" />
@@ -224,6 +223,7 @@ import { currentWorkspaceVersion, enterWorkspace, filteredProjects, isEnterprise
   useWorkspaceDraft, workspaceCommand, workspaceLocation, workspacePanel, workspaceState } from './workspaceNavigation'
 import { limitIncreased, tenantApprovalApplies } from '../tenant-preview/approvals.js'
 import { projectKeyInput } from './live-data.mjs'
+import { displayLabel } from '@prototype/display-label.mjs'
 import { maskApiKey } from '../../src/api-key-utils.mjs'
 import ConsoleComp from '@/views/console/components/global/consoleComp.vue'
 import NewHeader from '@/views/console/components/global/newHeader.vue'
@@ -303,7 +303,7 @@ const managementDescription = computed(() => page.value === 'projects'
 const keysGlobalScope = computed(() => globalScope.value && page.value === 'keys')
 const pageDescription = computed(() => keysGlobalScope.value
   ? '查看和管理筛选范围内自己创建的业务 API Key。'
-  : (project.value?.name || '—') + ' · 查看和管理自己创建的业务 API Key。')
+  : '查看和管理自己在「' + (project.value?.name || '—') + '」中创建的业务 API Key。')
 const locationQuery = computed(() => JSON.stringify(query.value))
 const models = computed(() => state.value.projectModels || [])
 // 已分配模型：state.assigned 为租户侧分配结果；旧数据以已启用集合兜底。
@@ -363,6 +363,7 @@ const keyBudget = ref('')
 const keyClock = ref(Date.now())
 const limitOpen = ref(false)
 const selectedModel = ref(null)
+const limitLabel = computed(() => displayLabel(project.value?.name || '—', selectedModel.value?.name))
 const limitRpm = ref('')
 const limitTpm = ref('')
 const limitError = ref('')

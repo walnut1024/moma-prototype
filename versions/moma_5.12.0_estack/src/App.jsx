@@ -1,3 +1,4 @@
+import { displayLabel } from './display-label.mjs';
 import { appBase } from './prototype-ui.mjs';
 import {useTenantData} from './useTenantData';
 import { marketModels } from './service-directory.mjs';
@@ -600,7 +601,7 @@ function PrototypeApp() {
     const item = model.classification;
     if (item?.authorId) marketAuthors.set(item.authorId, item.author);
     if (item?.seriesId && (!filters.author || item.authorId === filters.author)) {
-      marketSeries.set(item.seriesId, filters.author ? item.series : `${item.series} · ${item.author}`);
+      marketSeries.set(item.seriesId, filters.author ? item.series : displayLabel(item.series, item.author));
     }
   }
   const meta = m => ({ task: m.type === 'visual' ? [m.outputModalities?.includes('图片') && '图像', m.outputModalities?.includes('视频') && '视频'].filter(Boolean)
@@ -720,7 +721,7 @@ function PrototypeApp() {
       <SemiButton id="catalogue-filter-toggle" type="tertiary" icon={tenantXa26 ? <img src={A+'tenant-xa26/market/filter.png'} width="16" height="16" alt=""/> : <SlidersHorizontal size={16}/>}
         aria-expanded={filtersExpanded} aria-controls={!compactFilters || filtersExpanded ? 'catalogue-filters' : undefined}
         onClick={() => setFiltersExpanded(value => !value)}>
-        {tenantXa26 ? filtersExpanded ? '收起筛选器' : '展开筛选器' : filtersExpanded ? '收起筛选' : '展开筛选'}{activeFilters.length > 0 && (tenantXa26 ? ` (${activeFilters.length})` : ' · ' + activeFilters.length)}
+        {tenantXa26 ? filtersExpanded ? '收起筛选器' : '展开筛选器' : filtersExpanded ? '收起筛选' : '展开筛选'}{activeFilters.length > 0 && `（${activeFilters.length}）`}
       </SemiButton>
       {compactFilters && <SideSheet visible={filtersExpanded} title="模型筛选" placement="left"
         width="min(320px, 90vw)" className="catalogue-filter-drawer" closeOnEsc

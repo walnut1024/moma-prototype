@@ -4,10 +4,11 @@ import { EnterpriseDialog } from './EnterpriseUI';
 import { enterpriseAdminCandidates } from './enterprise';
 import { Field, serviceOperationsUi } from './ServiceUI';
 import { resourceId } from '../resource-id.mjs';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { approvalSubmissionHandled } from './admin-client.mjs';
 
 export default function UnitEditor({ state, target, member, kind, grantCount, archiveIssue, allowed, dirtyRef, transact, close, complete }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const creating = kind === 'create', editing = kind === 'edit', adding = kind === 'admins';
   const deleting = kind === 'delete-unit';
@@ -26,7 +27,7 @@ export default function UnitEditor({ state, target, member, kind, grantCount, ar
     return () => { dirtyRef.current = false; };
   }, [dirtyRef, dirty]);
   const options = (adding ? enterpriseAdminCandidates(state, target) : creating ? state.users.filter(user => user.status === '正常') : [])
-    .map(({id, name, login}) => ({ value:id, label:name + ' · ' + login }));
+    .map(({id, name, login}) => ({ value:id, label:labelWithDetail(name, login) }));
   const ready = allowed && !busy && (!(creating || editing) || Boolean(name.trim()))
     && (!adding || selected.length > 0) && (!deleting || (grantCount === 0 && !archiveIssue));
   const requestClose = () => {

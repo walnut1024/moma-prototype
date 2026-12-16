@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { useId, useMemo, useState } from 'react';
 import { Button, Card, DatePicker, Input, RadioGroup, Space, Tag, Typography } from './xa24/HaloUI.jsx';
 import { format } from 'date-fns';
@@ -6,7 +7,7 @@ import { AdminModal } from './AdminOverlay';
 import AdminStatus from './AdminStatus';
 import Table, { AdminPagination } from './AdminTable';
 import { dayOf } from './analytics';
-import { useChannelText } from './channel-language';
+import { channelEnglish, useChannelText } from './channel-language';
 import { packageReportSource, packageSamples } from './package-claim-demo.js';
 import { packageReport } from './package-order-report.js';
 import { usageWindow } from './usage-analysis';
@@ -71,7 +72,7 @@ function ReportCharts({ trend, distribution, demo }) {
   return <div className="package-report-charts">
     <section className="package-report-chart">
       <h2 className="package-report-chart-heading"><ReportChartIcon path="M2.5 3v10.5H13.5 M4.5 10l3-3 2.2 1.5 3.8-4"/>{trendTitle}</h2>
-      <p>{t('按时段汇总 · 个人 vs 企业')}</p>
+      <p>{t('按时段汇总（个人 vs 企业）')}</p>
       <Chart option={bars} height={260} label={trendTitle}/>
     </section>
     <section className="package-report-chart">
@@ -124,8 +125,8 @@ function ReportDetails({ rows, prices, demo, narrowToPackage, showAllPackages })
       render: value => Number.isFinite(value) ? moneyText(value) : t('待核算') },
   ];
   const priceRows = prices.flatMap(row => [
-    { ...row, id: `${row.provider}/${row.model}/input`, scenario: '输入 · 百万 Token', rate: row.inputRate },
-    { ...row, id: `${row.provider}/${row.model}/output`, scenario: '输出 · 百万 Token', rate: row.outputRate },
+    { ...row, id: `${row.provider}/${row.model}/input`, scenario: '输入（百万 Token）', rate: row.inputRate },
+    { ...row, id: `${row.provider}/${row.model}/output`, scenario: '输出（百万 Token）', rate: row.outputRate },
   ]);
   const priceColumns = [
     { title: '模型名称', dataIndex: 'model', render: (model, row) => `${row.provider}/${model}` },
@@ -240,7 +241,7 @@ export default function PackageData({ state, params, refreshRead }) {
     <div className="package-report-hero">
       <div>
         <Space wrap spacing={8}>
-          <h1>{t('套餐数据')}{sample && ' · ' + t(sample.name)}</h1>
+          <h1>{displayLabel(t('套餐数据'), sample ? t(sample.name) : '', t === channelEnglish)}</h1>
           {demo && <Tag color="blue">{t('样例数据')}</Tag>}
         </Space>
         <p>{t(demo ? '查看套餐申领记录及汇总数据。' : '查看套餐订购权益及汇总数据。')}</p>
@@ -272,9 +273,9 @@ export default function PackageData({ state, params, refreshRead }) {
             <span>{t(demo ? '累计领取' : '累计订购')}</span>
             <div className="package-report-metric-values">
               <div><strong>{numberText(demo ? totals.individualAccounts : totals.individual)}</strong>
-                <small>{t(demo ? '人 · 个人' : '份 · 个人')}</small></div>
+                <small>{t(demo ? '人（个人）' : '份（个人）')}</small></div>
               <div><strong>{numberText(demo ? totals.enterpriseAccounts : totals.enterprise)}</strong>
-                <small>{t(demo ? '家 · 企业' : '份 · 企业')}</small></div>
+                <small>{t(demo ? '家（企业）' : '份（企业）')}</small></div>
             </div>
           </div>
           <div className="package-report-metric">

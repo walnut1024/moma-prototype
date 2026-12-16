@@ -60,8 +60,8 @@ export const monitoringDashboards = {
         {"title":"Instances Missing","label":"缺失实例数","type":"stat","unit":"none"},
         {"title":"Requests per Minute","label":"每分钟请求数","type":"stat","unit":"none"},
         {"title":"Running Requests by Role","label":"各角色运行中请求数","type":"stat","unit":"none"},
-        {"title":"Prefill / Decode — External DP rank details","label":"预填充／解码 · 外部 DP Rank 明细","type":"table","unit":""},
-        {"title":"Prefill / Decode — Hybrid shared API details","label":"预填充／解码 · 混合共享 API 明细","type":"table","unit":""},
+        {"title":"Prefill / Decode — External DP rank details","label":"预填充／解码（外部 DP Rank 明细）","type":"table","unit":""},
+        {"title":"Prefill / Decode — Hybrid shared API details","label":"预填充／解码（混合共享 API 明细）","type":"table","unit":""},
       ] },
       { title: "Serving performance — per role, because summing the two is wrong", label: "分角色服务性能", panels: [
         {"title":"Request Rate (per minute)","label":"请求速率（每分钟）","type":"timeseries","unit":"none"},

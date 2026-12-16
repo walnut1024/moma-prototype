@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { Button, Card, Typography } from '@douyinfe/semi-ui';
 import { TimeSeriesChart } from './AnalyticsCharts';
 import { shanghaiDate } from '../call-log-data.mjs';
@@ -55,7 +56,7 @@ export default function ConsoleHome({ tenant, personal, internal, models, onOpen
             {billing ? '查看账单' : '查看用量'}
           </Button>
         </div>}>
-        <span className="console-home-caption">{end.slice(5,7).replace(/^0/,'')} 月 · {tenant.canManage ? '当前空间' : '可访问的项目'}</span>
+        <span className="console-home-caption">{end.slice(5,7).replace(/^0/,'')} 月（{tenant.canManage ? '当前空间' : '可访问的项目'}）</span>
         <strong className="console-home-value">{billing ? currencyTotals.join(' / ') || '—' : number(monthly.summary.requests)}</strong>
         <span className="console-home-trend-label">{trendLabel}</span>
         {billing && weeklyCurrencies.length !== 1
@@ -98,7 +99,7 @@ export default function ConsoleHome({ tenant, personal, internal, models, onOpen
           {model.logo && <img src={model.logo} alt="" onError={event=>{event.currentTarget.hidden=true;}} />}
           <Button theme="borderless" onClick={()=>onOpenModel(model)}>{model.name}</Button>
         </div>
-        <p>{[model.typeLabel,model.provider].filter(Boolean).join(' · ')}</p>
+        <p>{displayLabel(model.typeLabel, model.provider)}</p>
         {model.desc && <p>{model.desc}</p>}
       </Card>)}</div> : <Card className="console-home-card" bordered={false}><p className="console-home-empty">暂无可展示的模型</p></Card>}
     </section>

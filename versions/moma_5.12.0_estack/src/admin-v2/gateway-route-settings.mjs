@@ -1,3 +1,4 @@
+import { displayLabel } from '../display-label.mjs';
 import { gatewayRouteHeaderIssue } from './gateway-route-headers.mjs';
 
 const modelCode = (state, id) => state.models.find(model => model.id === id)?.modelId || id || '';
@@ -12,7 +13,7 @@ export function gatewayRouteEndpoints(state) {
   const endpoints = state.endpoints.filter(endpoint => !endpoint.deletedAt);
   const names = endpoints.map(endpoint => endpointLabel(state, endpoint));
   const labels = endpoints.map((endpoint, index) => names.indexOf(names[index]) === names.lastIndexOf(names[index])
-    ? names[index] : `${names[index]} · ${endpoint.name || endpoint.endpointId || endpoint.id}`);
+    ? names[index] : displayLabel(names[index], endpoint.name || endpoint.endpointId || endpoint.id));
   return endpoints.map((endpoint, index) => ({
     value: endpoint.id, label: labels.indexOf(labels[index]) === labels.lastIndexOf(labels[index])
       ? labels[index] : `${labels[index]}（${endpoint.endpointId || endpoint.id}）`,

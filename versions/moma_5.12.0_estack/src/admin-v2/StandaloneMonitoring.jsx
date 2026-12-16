@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Box, ChevronDown, Clock, Layers, Link, RotateCw, Server, Shuffle } from 'lucide-react';
 import AdminPageHeading from './AdminPageHeading.jsx';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { Button, Card, Select, Tabs } from './xa24/HaloUI.jsx';
 import { DonutChart, HorizontalBarChart, TimeSeriesChart } from '../components/AnalyticsCharts.jsx';
 import { MonitoringRangeSummary, MonitoringTimeRange, formatMonitoringTime } from './MonitoringTimeRange.jsx';
@@ -48,6 +48,7 @@ export default function StandaloneMonitoring({ state, params, onNavigate, refres
 }
 
 function MonitoringDashboard({ group, board, state, params, refresh, infrastructure }) {
+  const labelWithDetail = useDisplayLabel();
   const t = useChannelText();
   const [saved, setSaved] = useState(loadSavedSource);
   const [filters, setFilters] = useState(() => {
@@ -67,7 +68,7 @@ function MonitoringDashboard({ group, board, state, params, refresh, infrastruct
   const reloadRef = useRef(null);
   const source = infrastructure ?? saved.source;
   const standalone = group === 'higress' || group === 'higress-ai';
-  const inventory = useMemo(() => monitoringInventory(group, state, source, filters), [group, state, source, filters]);
+  const inventory = useMemo(() => monitoringInventory(group, state, source, filters, labelWithDetail), [group, state, source, filters, labelWithDetail]);
   const latest = inventory.times.filter(Number.isFinite).reduce((last, at) => Math.max(last ?? at, at), null);
   const end = range?.[1] ?? latest ?? Date.now();
   const start = range?.[0] ?? end - period;
@@ -110,7 +111,7 @@ function MonitoringDashboard({ group, board, state, params, refresh, infrastruct
 
   const change = (key, value) => {
     const next = { ...filters, [key]: Array.isArray(value) ? value : value ? [value] : [] };
-    const nextInventory = monitoringInventory(group, state, source, next);
+    const nextInventory = monitoringInventory(group, state, source, next, labelWithDetail);
     for (const field of nextInventory.filterOptions) {
       const allowed = new Set(field.optionList.map(option => option.value));
       next[field.key] = next[field.key]?.filter(item => allowed.has(item));
@@ -145,7 +146,7 @@ function MonitoringDashboard({ group, board, state, params, refresh, infrastruct
       </div>
     </div>
     <div className="monitoring-note" role="status">
-      {standalone && <span>{t(board.label, board.english)} · {count} {t('个面板', 'panels')} · {t('监控样本', 'Monitoring samples')}</span>}
+      {standalone && <span>{labelWithDetail(t(board.label, board.english), `${count} ${t('个面板', 'panels')}`)} / {t('监控样本', 'Monitoring samples')}</span>}
       <MonitoringRangeSummary range={range}/>
       {!range && latest != null && <span>{t('数据截至', 'Data through')} {formatMonitoringTime(latest)}</span>}
       {(status.error || !infrastructure && saved.error) && <span className="monitoring-error">{t('读取监控数据失败，请重试。', 'Unable to load telemetry. Try again.')}</span>}

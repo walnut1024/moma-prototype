@@ -5,7 +5,7 @@ import { AdminModal } from './AdminOverlay';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
 import { channelListType, connectionDirectoryRows, connectionPickerLabel } from './channel-connection-directory';
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { GATEWAY_FORMATS } from './api-formats.js';
 import { compatibleServiceProtocols, modelServiceProtocolIssue } from './model-service-protocols.js';
 import { MAX_BATCH_MODEL_SERVICES, MODEL_SERVICE_TYPES, SERVICE_DESCRIPTION_LIMIT, modelServiceType, serviceFormIssue } from './model-services-new';
@@ -77,6 +77,7 @@ export default function ModelServiceBatchCreate({
   state, sources, services, canEdit, saving, discardActions, onCancel, onDirty, onCreate, onView,
 }) {
   const t = useChannelText();
+  const labelWithDetail = useDisplayLabel();
   const formId = useId();
   const connections = useMemo(() => batchConnections(state, sources), [state, sources]);
   const [protocol, setProtocol] = useState('');
@@ -190,7 +191,7 @@ export default function ModelServiceBatchCreate({
       <Text size="small" type="tertiary">{upstreamId}</Text></div>;
   }
 
-  const fieldLabel = (row, label) => t(label) + ' · ' + row.displayName;
+  const fieldLabel = (row, label) => labelWithDetail(t(label), row.displayName);
 
   function editableCell(row, field, label, maxLength) {
     const issue = issues.get(row.sourceId);
@@ -270,7 +271,7 @@ export default function ModelServiceBatchCreate({
                   checked={selectable.length > 0 && selectedVisible === selectable.length}
                   indeterminate={selectedVisible > 0 && selectedVisible < selectable.length} disabled={locked || !selectable.length}
                   onChange={event => changeSelection(selectable, event.target.checked)}/></Tooltip>, width: 44,
-              render: (_, row) => <Checkbox aria-label={t('选择上游模型') + ' ' + row.displayName + ' · ' + row.upstreamModelId}
+              render: (_, row) => <Checkbox aria-label={t('选择上游模型') + ' ' + labelWithDetail(row.displayName, row.upstreamModelId)}
                 checked={Boolean(drafts.get(row.id)?.selected)} disabled={locked || Boolean(row.reason)}
                 onChange={event => changeSelection([row], event.target.checked)}/> },
               { title: sourceLabel, width: 360, render: (_, row) => identity(row.displayName, row.upstreamModelId) },

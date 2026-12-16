@@ -381,7 +381,6 @@ test('new model services share D1, protect imported records, and inherit the per
       { tiers: { ...empty.tiers, SIMPLE: [service.id, service.id] } },
     ]) assert.equal((await save({ ...values, ...patch }, revision)).status, 400);
     for (const classifier of [
-      { type: 'llm', modelServiceId: service.id },
       { type: 'oss_classifier', provider: 'jev', model: 'jev-latest' },
     ]) {
       const unavailable = await save({ ...values, classifier }, revision);
@@ -430,6 +429,40 @@ test('new model services share D1, protect imported records, and inherit the per
     assert.deepEqual(clearedPlan.complexityRouting, legacyDemo);
     assert.deepEqual(clearedPlan.planningComplexityRoutingSettings, emptyPlanningSettings);
 
+    const llm = { type: 'llm', modelServiceId: service.id, timeoutMs: 3000, fallback: 'default_model', defaultServiceId: service.id };
+    // Reject a stale picker selection when the model service changes before the classifier is saved.
+    const updateProtocol = protocols => db.prepare("UPDATE new_model_services SET record_json=json_set(record_json,'$.protocols',json(?)) WHERE id=?")
+      .bind(JSON.stringify(protocols), service.id).run();
+    await updateProtocol(['openai-responses']);
+    const incompatible = await save({ ...values, classifier: llm }, clearedPlan.revision);
+    assert.equal(incompatible.status, 422);
+    assert.match(incompatible.data.error.message, /Chat Completions/);
+    await updateProtocol(afterRemoval.protocols);
+    for (const patch of [{ modelServiceId: model.id }, { defaultServiceId: model.id }]) {
+      assert.equal((await save({ ...values, classifier: { ...llm, ...patch } }, clearedPlan.revision)).status, 422);
+    }
+    const llmPlan = await save({ ...values, classifier: { ...llm, ...planningSettings } }, clearedPlan.revision);
+    assert.equal(llmPlan.status, 200, JSON.stringify(llmPlan.data));
+    const readLlm = await readApp();
+    assert.deepEqual(readLlm.complexityRouting, { ...values, classifier: llm });
+    assert.deepEqual(readLlm.planningComplexityRoutingSettings, planningSettings);
+    // Services can expose Chat Completions through enabled, verified mappings alone.
+    const updateMappings = links => db.prepare(`UPDATE new_model_services SET record_json=
+      json_set(json_remove(record_json,'$.protocols'),'$.channels',json(?)) WHERE id=?`)
+      .bind(JSON.stringify(links), service.id).run();
+    const active = afterRemoval.channels.find(link => link.enabled);
+    for (const patch of [{ enabled: false }, { simulated: true }, { fingerprint: 'stale' }]) {
+      await updateMappings([{ ...active, ...patch }]);
+      assert.equal((await save({ ...values, classifier: llm }, readLlm.revision)).status, 422);
+    }
+    await updateMappings(afterRemoval.channels);
+    const derived = await save({ ...values, classifier: { ...llm, timeoutMs: 4000 } }, readLlm.revision);
+    assert.equal(derived.status, 200, JSON.stringify(derived.data));
+    const unchanged = (await request(endpoint, { cookie: chrome })).data.rows.find(row => row.id === service.id);
+    assert.equal(Object.hasOwn(unchanged, 'protocols'), false);
+    await updateProtocol(afterRemoval.protocols);
+    assert.equal((await save({ ...legacyDemo, classifier: { ...legacyDemo.classifier, ...emptyPlanningSettings } }, (await readApp()).revision)).status, 200);
+
     const stopped = await run(command('save', { ...afterRemoval, listed: false }, afterRemoval.revision));
     assert.equal(stopped.status, 200, JSON.stringify(stopped.data));
     const remove = () => run(command('delete', undefined, stopped.data.row.revision, service.id));
@@ -437,6 +470,7 @@ test('new model services share D1, protect imported records, and inherit the per
     assert.equal(referenced.status, 409);
     assert.equal(referenced.data.error.code, 'COMPLEXITY_ROUTING_REFERENCED');
     const afterStop = (await readApp()).revision;
+    assert.equal((await save({ ...values, classifier: llm }, afterStop)).status, 422);
     assert.equal((await save({ ...values, tiers: { ...values.tiers, COMPLEX: [service.id] } }, afterStop)).status, 422);
     assert.equal((await save({ ...values, tiers: empty.tiers }, afterStop)).status, 200);
 

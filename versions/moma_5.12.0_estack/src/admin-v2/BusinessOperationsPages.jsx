@@ -1,4 +1,5 @@
-import { useChannelText } from './channel-language';
+import { displayLabel } from '../display-label.mjs';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { resourceId } from '../resource-id.mjs';
 import AdminStatus from './AdminStatus';
 import Table from './AdminTable';
@@ -202,7 +203,7 @@ function Ledger({ state }) {
   for (const tenant of state.tenants) owners.set(tenant.id, '组织');
   const accountLabel = (id, row) => {
     const kind = owners.get(id) || { '调用扣减': 'API 密钥', '企业额度扣减': '组织', '套餐抵扣': '套餐' }[row.type];
-    return kind ? kind + ' · ' + id : id;
+    return kind ? displayLabel(kind, id) : id;
   };
   const count = (value, row) => [value?.toLocaleString(), row.unit].filter(Boolean).join(' ') || '—';
   return <>
@@ -221,6 +222,7 @@ function Ledger({ state }) {
 }
 
 function Bills({ state, dispatch, params }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [inspectId, setInspectId] = useState(null);
   const canWrite = editable(state, 'bills');
@@ -279,7 +281,7 @@ function Bills({ state, dispatch, params }) {
           ...state.tenants.map(row => [row.id, row.name]), ...(customerId && !tenants.has(customerId) ? [[customerId, '组织不存在']] : [])]}
           onChange={tenant => select({ tenant, project:'', period:'' })}/>
         <Choice label="账单项目" value={projectId} options={[[ '', '全部项目' ],
-          ...projects.map(row => [row.id, scopedTenant ? row.name : row.name + ' · ' + (tenants.get(row.tenantId)?.name || row.tenantId)]),
+          ...projects.map(row => [row.id, scopedTenant ? row.name : labelWithDetail(row.name, tenants.get(row.tenantId)?.name || row.tenantId)]),
           ...(projectId && !project ? [[projectId, '项目不存在']] : [])]}
           onChange={id => select({ tenant:customerId || projects.find(row => row.id === id)?.tenantId || '', project:id, period:'' })}/>
         <Choice label="账期" value={selectedPeriod} options={[[ '', '全部账期' ], ...periods.map(value => [value, value]),

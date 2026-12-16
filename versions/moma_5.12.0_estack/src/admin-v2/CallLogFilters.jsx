@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useState } from 'react';
 import { Button, DatePicker, Input, Select, Tag, Toast } from './xa24/HaloUI.jsx';
 import { ObservationIdentitySearch, ObservationSupplyPick, useObservationSupply } from './CallObservationControls';
@@ -89,6 +89,7 @@ function LogFilterField({ id, view, pool, values, window, errors, onChange }) {
 }
 
 export default function CallLogFilters({ view, pool, filters, window, errors, onChange, onReset }) {
+  const labelWithDetail = useDisplayLabel();
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState({});
   const moreId = useId();
@@ -123,7 +124,7 @@ export default function CallLogFilters({ view, pool, filters, window, errors, on
     <div className="admin-log-primary">
       {fields(primary, values, updateDraft)}
       <div className="admin-log-filter-actions">
-        <Button aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(!expanded)}>{expanded ? '收起筛选' : '更多筛选'}{active.length ? ' · ' + active.length : ''}</Button>
+        <Button aria-expanded={expanded} aria-controls={moreId} onClick={() => setExpanded(!expanded)}>{labelWithDetail(expanded ? '收起筛选' : '更多筛选', active.length || '')}</Button>
         <Button theme="solid" onClick={apply}>应用筛选</Button>
         <Button onClick={() => { setExpanded(false); setDraft({}); onReset(); }}>重置</Button>
       </div>
@@ -140,7 +141,7 @@ export default function CallLogFilters({ view, pool, filters, window, errors, on
       {active.map(id => <Tag key={id} color="blue" closable onClose={() => {
         const patch = id === 'tenant' ? changeObservationTenant(pool, values, null) : { [id]: Array.isArray(values[id]) ? null : '' };
         updateDraft(patch);
-      }}>{labels[id]} · {describe(id)}</Tag>)}
+      }}>{labelWithDetail(labels[id], describe(id))}</Tag>)}
     </div>}
   </section>;
 }

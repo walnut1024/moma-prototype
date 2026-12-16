@@ -1,9 +1,10 @@
+import { displayLabel } from '../display-label.mjs';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useChannelText } from './channel-language';
-import { COMPLEXITY_TIERS, HEURISTIC_TIER_BOUNDARIES } from './complexity-routing-config.mjs';
-import { previewClassification, selectTrialService, trialExample, TRIAL_EXAMPLE_PROMPT } from './complexity-trial.mjs';
+import { channelEnglish, useChannelText } from './channel-language';
+import { CLASSIFIER_TIMEOUT_MS, classifierServiceIssue, COMPLEXITY_TIERS, HEURISTIC_TIER_BOUNDARIES } from './complexity-routing-config.mjs';
+import { previewClassification, previewSelection, trialExample, TRIAL_EXAMPLE_PROMPT } from './complexity-trial.mjs';
 import { projectTrialAccess, trialKeys, trialProjects } from './complexity-trial-access.mjs';
-import { MODEL_SERVICE_PROTOCOLS } from './model-service-protocols.js';
+import { MODEL_SERVICE_PROTOCOLS, serviceEndpointOption } from './model-service-protocols.js';
 import { Button, Empty, Progress, Select, TextArea } from './xa24/HaloUI.jsx';
 
 export const weightLabels = [
@@ -44,9 +45,14 @@ function SignalBar({ label, value, display, highlighted }) {
 function ClassificationDetails({ result, classifier }) {
   const t = useChannelText();
   const index = COMPLEXITY_TIERS.indexOf(result.tier);
+  if (result.cause === 'llm_classifier') return <div className="complexity-trial-breakdown">
+    <h4>{t('LLM 分类', 'LLM classification')}</h4>
+    <p>{t('模拟返回档位', 'Simulated tier')}　{result.tier}</p>
+  </div>;
   if (result.keywords) return <div className="complexity-trial-breakdown">
     <h4>{t('关键词直达', 'Keyword match')}</h4>
     <p>{t('命中关键词', 'Matched keywords')}　{result.keywords.join(t('、', ', '))}</p>
+    {classifier.type === 'llm' && <p>{t('已跳过 LLM 分类。', 'LLM classification skipped.')}</p>}
   </div>;
   if (result.probabilities) return <div className="complexity-trial-breakdown">
     <div className="complexity-trial-row">
@@ -55,7 +61,7 @@ function ClassificationDetails({ result, classifier }) {
     </div>
     {COMPLEXITY_TIERS.map((tier, i) => <SignalBar key={tier} label={t(...tierLabels[tier])}
       value={result.probabilities[i]} display={percent(result.probabilities[i])} highlighted={i === index}/>)}
-    <p>UltraFeedback · {t('请求类型', 'Request type')}　{result.requestType}</p>
+    <p>{displayLabel('UltraFeedback', t('请求类型', 'Request type') + ' ' + result.requestType, t === channelEnglish)}</p>
     <p>{result.unmet ? t('各档均未达标，选择深度推理。', 'No tier met the threshold. Using Deep Reasoning.')
       : t('选择达到成功率阈值的最低档位。', 'The lowest tier that meets the success threshold is selected.')}</p>
   </div>;
@@ -91,14 +97,15 @@ const reasons = {
 function TrialResult({ result, classifier, example = false }) {
   const t = useChannelText();
   const { candidates, selected, probabilities, tier, rows, reason, fallback } = result;
+  const direct = result.cause === 'default_model_fallback';
   const selectedLabel = example ? t('样例选中', 'Example selection') : t('本次选中', 'Selected');
   return <>
     <dl className="complexity-trial-summary">
-      <div>
+      {tier && <div>
         <dt>{t('命中档位', 'Matched tier')}</dt>
         <dd>{t(...tierLabels[tier])}</dd>
-      </div>
-      {!result.keywords && <div>
+      </div>}
+      {(probabilities || result.score != null) && <div>
         <dt>{probabilities ? t('预测成功率', 'Predicted success') : t('复杂度评分', 'Complexity score')}</dt>
         <dd>{probabilities ? percent(probabilities[COMPLEXITY_TIERS.indexOf(tier)]) : Number(result.score.toFixed(6))}</dd>
       </div>}
@@ -108,10 +115,15 @@ function TrialResult({ result, classifier, example = false }) {
       </div>
     </dl>
     {fallback && <p>{t(...reasons[reason])}。{fallback.reason
-      ? t('备用服务不可用', 'Fallback unavailable') + ' · ' + t(...reasons[fallback.reason])
+      ? displayLabel(t('备用服务不可用', 'Fallback unavailable'), t(...reasons[fallback.reason]), t === channelEnglish)
       : t('已选用试算指定的备用服务。', 'Using the fallback specified for this preview.')}</p>}
-    <ClassificationDetails result={result} classifier={classifier}/>
-    {!!rows.length && <details className="complexity-trial-candidates" open={example}>
+    {result.failure && <p role="status">
+      {result.failure === 'timeout' ? t('分类超时', 'Classification timed out') : t('分类结果无效', 'Invalid classifier response')}
+      {t('，', ', ')}{direct ? t('跳过档位选择，使用默认模型', 'Skip tiers and use the default model')
+        : t('已回退至启发式规则', 'Fell back to heuristic scoring')}
+    </p>}
+    {!direct && <ClassificationDetails result={result} classifier={classifier}/>}
+    {!direct && !!rows.length && <details className="complexity-trial-candidates" open={example}>
       <summary>{t(`候选模型服务（${candidates.length} / ${rows.length}）`, `Candidate services (${candidates.length} / ${rows.length})`)}</summary>
       {!example && candidates.length > 1 && <p>{t('同档有多个符合条件的服务，本次等概率选取一个。', 'Each eligible service in this tier has an equal chance of selection.')}</p>}
       <ul>{rows.map(row => <li className="complexity-trial-row" key={row.id}>
@@ -129,7 +141,8 @@ function TrialExample({ type }) {
     <div className="complexity-trial-example">
       <div className="complexity-trial-row">
         <h4>{t('结果样例', 'Example result')}</h4>
-        <small>{t('默认参数 · 虚拟服务', 'Default parameters · Fictional services')}</small>
+        <small>{type === 'llm' ? t('模拟分类（虚拟服务）', 'Simulated classification (fictional services)')
+          : t('默认参数（虚拟服务）', 'Default parameters (fictional services)')}</small>
       </div>
       <p lang="zh-CN">{TRIAL_EXAMPLE_PROMPT}</p>
     </div>
@@ -137,11 +150,11 @@ function TrialExample({ type }) {
   </>;
 }
 
-const endpointOptions = MODEL_SERVICE_PROTOCOLS.filter(item => item.types.includes('text'))
-  .map(item => ({ value: item.id, label: item.name + ' · ' + item.path }));
+const textEndpoints = MODEL_SERVICE_PROTOCOLS.filter(item => item.types.includes('text'));
 
-function TrialConditions({ scope, update, workspace, services }) {
+function TrialConditions({ scope, update, workspace, services, llm }) {
   const t = useChannelText();
+  const endpointOptions = textEndpoints.map(item => ({ value: item.id, label: serviceEndpointOption(item, t === channelEnglish) }));
   const { projectId, keyId, fallbackId, protocol } = scope;
   const keys = trialKeys(workspace, projectId);
   return <fieldset className="complexity-trial-conditions">
@@ -166,13 +179,13 @@ function TrialConditions({ scope, update, workspace, services }) {
             ...keys.map(key => ({ value: key.id, label: key.name }))]}
           onChange={value => update({ ...scope, keyId: value })}/>
       </div>
-      <div className="complexity-trial-field">
+      {!llm && <div className="complexity-trial-field">
         <span>{t('备用服务（仅本次试算）', 'Fallback for this preview')}</span>
         <Select aria-label={t('备用服务', 'Fallback')} value={fallbackId} filter
           optionList={[{ value: '', label: t('不使用备用服务', 'No fallback') },
-            ...services.filter(item => item.active).map(item => ({ value: item.id, label: item.name + ' · ' + item.callId }))]}
+            ...services.filter(item => item.active).map(item => ({ value: item.id, label: displayLabel(item.name, item.callId, t === channelEnglish) }))]}
           onChange={value => update({ ...scope, fallbackId: value })}/>
-      </div>
+      </div>}
     </>}
   </fieldset>;
 }
@@ -185,6 +198,8 @@ export default function ComplexityTrial({ workspace, classifier, tiers, services
   const panel = useRef(null);
   const [result, setResult] = useState(null);
   const [scope, setScope] = useState(defaultScope);
+  const [reply, setReply] = useState('MEDIUM');
+  const llm = classifier.type === 'llm';
   function updateScope(next) {
     setScope(next);
     setResult(null);
@@ -195,16 +210,18 @@ export default function ComplexityTrial({ workspace, classifier, tiers, services
     }
   }, [result]);
 
-  if (!['heuristic', 'heuristic_v2'].includes(classifier.type)) {
+  if (!['heuristic', 'heuristic_v2', 'llm'].includes(classifier.type)) {
     return <Empty description={t('当前分类方式暂不支持试算。', 'This classification method does not support previews.')}/>;
   }
+  const catalogue = new Map(services.map(row => [row.id, row]));
+  const serviceIssue = classifierServiceIssue(classifier, catalogue);
+  const model = catalogue.get(classifier.modelServiceId);
 
   function runTrial() {
-    const classification = previewClassification(prompt, classifier);
+    const classification = previewClassification(prompt, classifier, reply);
     if (!classification) return;
-    const ids = tiers[classification.tier];
     const access = projectTrialAccess(workspace, scope.projectId, scope.keyId);
-    setResult({ ...classification, ...selectTrialService(ids, services, { ...scope, access }) });
+    setResult(previewSelection(classification, tiers, services, { ...scope, access }));
   }
 
   function changePrompt(text) {
@@ -220,9 +237,14 @@ export default function ComplexityTrial({ workspace, classifier, tiers, services
       </div>
       <dl className="complexity-trial-settings">
         <dt>{t('分类方式', 'Classification method')}</dt>
-        <dd>{t('基于规则的分类', 'Rule-based classification')}</dd>
-        <dt>{t('分类算法', 'Algorithm')}</dt>
-        <dd>{classifier.type === 'heuristic' ? t('任务复杂度路由', 'Task Complexity Routing') : t('任务成功率路由', 'Task Success Routing')}</dd>
+        <dd>{llm ? t('基于 LLM 的分类', 'LLM classification') : t('基于规则的分类', 'Rule-based classification')}</dd>
+        <dt>{llm ? t('分类模型', 'Classifier model') : t('分类算法', 'Algorithm')}</dt>
+        <dd>{llm ? model?.name ?? '—' : classifier.type === 'heuristic' ? t('任务复杂度路由', 'Task Complexity Routing') : t('任务成功率路由', 'Task Success Routing')}</dd>
+        {llm && <><dt>{t('分类超时时间', 'Classification timeout')}</dt>
+          <dd>{classifier.timeoutMs ?? CLASSIFIER_TIMEOUT_MS} {t('毫秒', 'ms')}</dd>
+          <dt>{t('分类失败处理', 'On failure')}</dt>
+          <dd>{classifier.fallback === 'default_model' ? displayLabel(t('默认模型', 'Default model'), catalogue.get(classifier.defaultServiceId)?.name ?? '—', t === channelEnglish)
+            : t('回退至启发式规则', 'Use heuristic scoring')}</dd></>}
         <dt>{t('配置来源', 'Configuration')}</dt>
         <dd>{draft ? t('未保存的分类参数', 'Unsaved parameters') : t('当前生效配置', 'Active configuration')}</dd>
       </dl>
@@ -231,17 +253,28 @@ export default function ComplexityTrial({ workspace, classifier, tiers, services
         <TextArea id={id} value={prompt} onChange={changePrompt} rows={6} resize="vertical"
           placeholder={t('请输入用户请求，或选择下方示例', 'Enter a request or choose an example below')}/>
         <div className="complexity-trial-examples">
-          {examples.map(([cn, en, zhText, enText]) => <Button key={cn} size="small"
-            onClick={() => changePrompt(t(zhText, enText))}>{t(cn, en)}</Button>)}
+          {examples.map(([cn, en, zhText, enText], index) => <Button key={cn} size="small"
+            onClick={() => { changePrompt(t(zhText, enText)); setReply(COMPLEXITY_TIERS[index]); }}>{t(cn, en)}</Button>)}
         </div>
       </div>
-      <TrialConditions scope={scope} update={updateScope} workspace={workspace} services={services}/>
-      <p className="complexity-parameters-hint">{t('按已保存的档位关联离线试算，不调用模型，不扣费。', 'Offline preview using saved tier mappings. No model calls or charges.')}
+      {llm && <div className="complexity-trial-field">
+        <label htmlFor={id + '-reply'}>{t('模拟分类响应', 'Simulated classifier response')}</label>
+        <Select id={id + '-reply'} aria-label={t('模拟分类响应', 'Simulated classifier response')} value={reply}
+          onChange={next => { setReply(next); setResult(null); }}
+          optionList={[...COMPLEXITY_TIERS.map(value => ({ value, label: displayLabel(t(...tierLabels[value]), value, t === channelEnglish) })),
+            { value: 'timeout', label: t('分类超时', 'Classification timeout') },
+            { value: 'invalid_response', label: t('分类结果无效', 'Invalid classifier response') }]}/>
+      </div>}
+      <TrialConditions scope={scope} update={updateScope} workspace={workspace} services={services} llm={llm}/>
+      {serviceIssue && <p role="alert" className="complexity-parameters-error">{t(serviceIssue)}</p>}
+      <p className="complexity-parameters-hint">{llm
+        ? t('关键词命中时跳过分类，否则按模拟响应试算。不会调用模型或扣费。', 'Keyword matches skip classification. Otherwise the simulated response is used. No calls or charges.')
+        : t('按已保存的档位关联离线试算，不调用模型，不扣费。', 'Offline preview using saved tier mappings. No model calls or charges.')}
         {scope.projectId ? t('仅检查当前授权和已用额度，实际调用时重新校验。', 'Permissions and usage are checked again at request time.')
           : t('平台范围不校验项目和密钥权限。', 'Platform scope skips project and key checks.')}</p>
       <div className="complexity-trial-actions">
-        <Button disabled={!prompt && scope === defaultScope} onClick={() => { changePrompt(''); updateScope(defaultScope); }}>{t('重置', 'Reset')}</Button>
-        <Button theme="solid" disabled={!prompt.trim()} onClick={runTrial}>{t('开始试算', 'Run preview')}</Button>
+        <Button disabled={!prompt && scope === defaultScope && (!llm || reply === 'MEDIUM')} onClick={() => { changePrompt(''); setReply('MEDIUM'); updateScope(defaultScope); }}>{t('重置', 'Reset')}</Button>
+        <Button theme="solid" disabled={!prompt.trim() || Boolean(serviceIssue)} onClick={runTrial}>{t('开始试算', 'Run preview')}</Button>
       </div>
     </section>
     <section className="complexity-trial-result" aria-live="polite" ref={panel}>

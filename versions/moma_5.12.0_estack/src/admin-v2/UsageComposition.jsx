@@ -75,7 +75,7 @@ export function UsageShare({ state, range, clock, filters, onChange, volume = fa
     </Paragraph> : <div className="ua-native-share-layout">
       <div>
         <DonutChart rows={slices} unit={unit} label={title} height={230} centerValue={amount(share.total)} centerLabel={metricLabel} showData={false}/>
-        <Paragraph size="small" type="secondary">{share.count} 个{subject}{share.unknownValue > 0 ? ` · ${percent(share.unknownValue, share.total)} 未归属` : ''}</Paragraph>
+        <Paragraph size="small" type="secondary">{share.count} 个{subject}{share.unknownValue > 0 ? `（${percent(share.unknownValue, share.total)} 未归属）` : ''}</Paragraph>
       </div>
       <div className="admin-analytics-fields">
         <Table rowKey="id" size="small" dataSource={slices} columns={columns(false)} pagination={false} scroll={{ x: 'max(100%, 300px)' }}/>

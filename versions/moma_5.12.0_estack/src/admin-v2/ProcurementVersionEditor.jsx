@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useState } from 'react';
 import { Button, Input, Typography } from './xa24/HaloUI.jsx';
 import AdminStatus from './AdminStatus';
@@ -31,6 +31,7 @@ function comparePrices(current, proposed) {
 const displayPreviewPrice = (item, amount) => amount == null ? '—' : `${item.currency || 'CNY'} ${catalogueMoneyDisplay(amount)}`;
 
 export default function ProcurementVersionEditor({ state, provider, association, modelName, ops, close, directory = false }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const current = provider.catalogConnections?.find(row => row.id === association.id && !row.deletedAt) || association;
   const active = activeChannelProcurement(current);
@@ -76,7 +77,7 @@ export default function ProcurementVersionEditor({ state, provider, association,
     finally { setBusy(false); }
   };
   const showHistory = value => { setHistory(value); ops.setError(''); };
-  return <AdminSideSheet visible className="semi-services procurement-cost-sheet" title={modelChannelName(provider, association) + ' · 成本设置'}
+  return <AdminSideSheet visible className="semi-services procurement-cost-sheet" title={labelWithDetail('成本设置', modelChannelName(provider, association))}
     width="min(960px, 100vw)" onCancel={cancel} closeOnEsc footer={publishing ? <>
       <Button type="tertiary" disabled={busy} onClick={() => setPublishing(null)}>{translateLabel("返回编辑")}</Button>
       <Button theme="solid" loading={busy} disabled={blocked} onClick={publish}>确认发布</Button>

@@ -1,4 +1,4 @@
-import { useChannelText } from './channel-language';
+import { useChannelText, useDisplayLabel } from './channel-language';
 import { useId, useRef, useState } from 'react';
 import { Button } from './xa24/HaloUI.jsx';
 import { Select } from './xa24/HaloUI.jsx';
@@ -8,6 +8,7 @@ import { onboardingModelOptions } from './onboarding-presets';
 import MinimalModelForm from './MinimalModelForm';
 
 export default function SupplyModelPicker({ state, value, disabled, onChange, ops, includePresets = false, allowedTypes, referenceModelIds = [], onCreateInline }) {
+  const labelWithDetail = useDisplayLabel();
   const translateLabel = useChannelText();
   const [creating, setCreating] = useState(false), [discarding, setDiscarding] = useState(false);
   const options = (includePresets ? onboardingModelOptions(state) : modelCatalogue(state))
@@ -31,5 +32,5 @@ export default function SupplyModelPicker({ state, value, disabled, onChange, op
   if (allowedTypes && !options.length && !selected && onCreateInline) {
     return <Button theme="borderless" disabled={disabled} onClick={onCreateInline}>{translateLabel('输入新模型编码')}</Button>;
   }
-  return <><Select ref={trigger} className="supplier-configuration-model" aria-label={translateLabel("选择模型")} placeholder="请选择模型" value={selected ? String(selected.id) : ''} disabled={disabled} filter={(input, option) => `${option.name} ${option.modelId}`.toLowerCase().includes(String(input).trim().toLowerCase())} emptyContent={<span role="status">{translateLabel("没有匹配的模型")}</span>} optionList={[...extra, ...options.map(model => ({ value: String(model.id), label: model.name, name: model.name, modelId: model.modelId, reference: referenceModelIds.includes(model.modelId), preset: Boolean(model.modelPresetId) }))]} renderItem={option => <span>{option.name}<small>{option.modelId}{option.reference ? ' · 服务商参考' : option.preset ? ' · 内置目录' : ''}</small></span>} onChange={id => onChange(id)} outerBottomSlot={<Button type="tertiary" theme="borderless" disabled={disabled} onClick={() => { if (onCreateInline) { onCreateInline(); return; } parentDirty.current = ops.hasUnsaved(); childDirty.current = false; ops.setError(''); setCreating(true); }}>{onCreateInline ? '输入新模型编码' : '新建模型资料'}</Button>}/>{creating && <Modal wide title={translateLabel("新建模型资料")} description="保存后返回当前表单，不自动添加供应模型关系。" onClose={cancel} footer={footer}><div ref={form} hidden={discarding} onSubmit={event => event.stopPropagation()}><MinimalModelForm ops={childOps} formId={formId} onSaved={(next, id) => { close(); onChange(id, next); }}/></div>{discarding && <Notice>放弃未保存的模型资料？</Notice>}</Modal>}</>;
+  return <><Select ref={trigger} className="supplier-configuration-model" aria-label={translateLabel("选择模型")} placeholder="请选择模型" value={selected ? String(selected.id) : ''} disabled={disabled} filter={(input, option) => `${option.name} ${option.modelId}`.toLowerCase().includes(String(input).trim().toLowerCase())} emptyContent={<span role="status">{translateLabel("没有匹配的模型")}</span>} optionList={[...extra, ...options.map(model => ({ value: String(model.id), label: model.name, name: model.name, modelId: model.modelId, reference: referenceModelIds.includes(model.modelId), preset: Boolean(model.modelPresetId) }))]} renderItem={option => <span>{option.name}<small>{labelWithDetail(option.modelId, option.reference ? '服务商参考' : option.preset ? '内置目录' : '')}</small></span>} onChange={id => onChange(id)} outerBottomSlot={<Button type="tertiary" theme="borderless" disabled={disabled} onClick={() => { if (onCreateInline) { onCreateInline(); return; } parentDirty.current = ops.hasUnsaved(); childDirty.current = false; ops.setError(''); setCreating(true); }}>{onCreateInline ? '输入新模型编码' : '新建模型资料'}</Button>}/>{creating && <Modal wide title={translateLabel("新建模型资料")} description="保存后返回当前表单，不自动添加供应模型关系。" onClose={cancel} footer={footer}><div ref={form} hidden={discarding} onSubmit={event => event.stopPropagation()}><MinimalModelForm ops={childOps} formId={formId} onSaved={(next, id) => { close(); onChange(id, next); }}/></div>{discarding && <Notice>放弃未保存的模型资料？</Notice>}</Modal>}</>;
 }
