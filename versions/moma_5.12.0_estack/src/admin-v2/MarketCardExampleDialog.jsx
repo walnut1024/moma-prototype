@@ -43,13 +43,11 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
 
   const cancel = () => { if (!saving) ops.proceed(close); };
   const { rows, valid, invalid, total } = exampleView(templates ?? [], selection, search, t);
-  const defaultId = valid.keys().next().value;
   const select = next => {
     setSelection(next);
     ops.dirty(!sameExamples(next, saved));
   };
   const toggle = (items, checked) => select(toggleExamples(selection, items, checked));
-  const setDefault = id => select(new Map([[id, selection.get(id)], ...selection]));
   const save = async () => {
     setSaving(true);
     try {
@@ -82,9 +80,9 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
           : t('未选择时沿用服务的默认示例', 'When none are selected, the service default applies.')}</Typography.Text>
       </div>
       <Table className="market-example-table" rowKey="id" dataSource={rows} pagination={false}
-        scroll={{ x: 'max(100%, 888px)', y: 'min(52vh, 520px)' }}
+        scroll={{ y: 'min(52vh, 520px)' }}
         empty={t('没有匹配的调用示例', 'No matching API examples')} columns={[
-          { title: t('接口格式', 'API format'), width: 206, render: (_, { group, protocol }) => ({
+          { title: t('接口格式', 'API format'), width: 254, render: (_, { group, protocol }) => ({
             props: { rowSpan: group?.length ?? 0 },
             children: group && <ParentCheckbox name={protocol} label={protocol} items={group} disabled={disabled} onToggle={toggle}>
               {group.length > 1 && <span className="market-example-meta">{t('已选 {selected}/{count} 个场景', '{selected}/{count} scenarios selected')
@@ -107,13 +105,6 @@ export default function MarketCardExampleDialog({ row, revision, ops, close }) {
               </Checkbox>;
             })}</div>
             : <Typography.Text type="tertiary">{t('待补充', 'No code yet')}</Typography.Text> },
-          { title: t('默认示例', 'Default'), width: 106, align: 'center', render: (_, { id, protocol, mode }) => {
-            if (!valid.has(id)) return null;
-            if (id === defaultId) return <span className="market-example-default">{t('默认', 'Default')}</span>;
-            return <Button theme="borderless" size="small" disabled={disabled}
-              aria-label={t('设为默认', 'Set default') + ' ' + labelWithDetail(protocol, mode)}
-              onClick={() => setDefault(id)}>{t('设为默认', 'Set default')}</Button>;
-          } },
         ]}/>
       {invalid && <Notice error>
         {t('部分关联的模板已删除、缺少代码或仅供上游调用。', 'Some linked templates are missing, have no code or are for upstream use only.')}

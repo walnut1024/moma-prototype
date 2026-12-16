@@ -35,15 +35,6 @@
 }
 .market-example-languages { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; }
 .market-example-languages .haloe-checkbox-wrapper { line-height: 28px; }
-.market-example-default {
-  display: inline-block;
-  padding: 0 8px;
-  border-radius: 4px;
-  color: var(--xa24-primary-active);
-  background: var(--xa24-primary-soft);
-  font-size: 12px;
-  line-height: 22px;
-}
 .market-list-visibility { display: inline-flex; padding: 1px 8px; border-radius: 2px; background: #e7ebf0; color: #3e3f43; font-size: 12px; line-height: 18px; }
 .market-list-visibility[data-status="formal"] { color: #0bb231; background: #e7f6ea; }
 .market-list-visibility[data-status="preview"] { color: #4787ff; background: #e8f0ff; }
