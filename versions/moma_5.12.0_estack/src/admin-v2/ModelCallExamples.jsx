@@ -1,17 +1,16 @@
 import { displayLabel } from '../display-label.mjs';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronRight, Copy, Plus } from 'lucide-react';
+import { ExampleIcon, FormatIcon, LanguageIcon } from './CallExampleIcons';
 import { cloudAdminRequest } from './admin-client.mjs';
 import { exampleGatewayBase, callExampleTemplateNameMaxLength, normalizeCallExampleTemplateName, validateChatCompletionTemplate } from './call-example-snippets.mjs';
 import { callExampleFormats, findExampleFormat, isUpstreamExample } from './call-example-formats.mjs';
 import { channelEnglish, useChannelText } from './channel-language';
 import { Modal, Notice } from './ServiceUI';
-import { Button, Toast, Typography } from './xa24/HaloUI.jsx';
+import { Button, Input, Modal as CreateModal, Select, Toast, Typography } from './xa24/HaloUI.jsx';
 import './model-call-examples.css';
 
 const templatesPath = '/call-example-templates';
 const sampleBaseUrl = 'https://api.example.com/v1';
-const formatOrder = new Intl.Collator('en', { sensitivity: 'base' });
 const defaultTemplateId = 'openai-chat';
 const validationMessages = {
   'invalid-language': '不支持此模板语言',
@@ -32,37 +31,80 @@ async function copyText(value, t, success) {
 
 function SharedParameters({ t, baseUrl }) {
   return <section aria-labelledby="call-example-parameters">
-    <div className="call-example-parameters-strip">
-      <h2 id="call-example-parameters">{t('通用模板参数')}</h2>
-      <dl className="call-example-parameters">
-        <div>
-          <dt><code>{'{{BASE_URL}}'}</code><span>{t('服务地址（Base URL）')}</span></dt>
-          <dd>{baseUrl
-            ? <><code>{baseUrl}</code>
-              <Button size="small" theme="borderless" className="call-example-copy" aria-label={t('复制服务地址')}
-                icon={<Copy size={14} aria-hidden="true"/>} onClick={() => copyText(baseUrl, t, '服务地址已复制')}/>
-            </>
-            : <span>—</span>}</dd>
-        </div>
-        <div>
-          <dt><code>{'{{MODEL_ID}}'}</code><span>{t('模型调用名')}</span></dt>
-          <dd>{t('由租户控制台按所选服务带入')}</dd>
-        </div>
-      </dl>
-    </div>
+    <h2 className="call-example-heading" id="call-example-parameters">{t('通用模板参数')}</h2>
+    <dl className="call-example-parameters">
+      <div>
+        <dt><ExampleIcon name="link"/>{t('服务地址')}<code>{'{{BASE_URL}}'}</code></dt>
+        <dd>{baseUrl ? <>
+          <code>{baseUrl}</code>
+          <Button size="small" theme="borderless" className="call-example-copy" aria-label={t('复制服务地址')}
+            icon={<ExampleIcon name="copy" size={14}/>} onClick={() => copyText(baseUrl, t, '服务地址已复制')}/>
+        </> : '—'}</dd>
+      </div>
+      <div>
+        <dt><ExampleIcon name="model"/>{t('模型调用名')}<code>{'{{MODEL_ID}}'}</code></dt>
+        <dd>{t('由租户控制台按所选服务带入')}</dd>
+      </div>
+    </dl>
   </section>;
 }
 
-const codeTokenPattern = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:import|from|public|class|static|void|throws|package|func|return|case|exit|if|while|try|except|with|raise)\b)/g;
+function TemplateGroup({ format, selectedId, disabled, onSelect, t }) {
+  const { name, scenarios } = format;
+  const selected = scenarios.some(({ id }) => id === selectedId);
+  const [expanded, setExpanded] = useState(selected);
+  const id = useId();
+
+  useEffect(() => {
+    if (selected) setExpanded(true);
+  }, [selected, selectedId]);
+
+  return <li className="call-example-template-group">
+    <h3>
+      <button className="call-example-format" type="button" aria-expanded={expanded} aria-controls={id}
+        data-selected={selected} onClick={() => setExpanded(!expanded)}>
+        <FormatIcon name={name}/><span>{name}</span>
+        <span className="call-example-count">{scenarios.length}</span>
+        <ExampleIcon name="chevron" className="call-example-chevron"/>
+      </button>
+    </h3>
+    <ul id={id} className="call-example-template-scenarios" role="list" aria-label={name} hidden={!expanded}>
+      {scenarios.map(({ id, mode, custom }) => <li key={id}>
+        <button className="call-example-template-row" type="button" aria-current={selectedId === id || undefined}
+          disabled={disabled} onClick={() => onSelect(id)}>
+          <span>{custom ? mode : t(mode)}</span>
+          {selectedId === id && !custom && <span className="call-example-source">{t('内置')}</span>}
+        </button>
+      </li>)}
+    </ul>
+  </li>;
+}
+
+const codeTokenPattern = /(^[ \t]*(?:#|\/\/).*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\$\w+|\b(?:import|from|public|class|static|void|throws|package|func|return|case|exit|printf|if|then|fi|while|try|except|with|raise|const|new|await|async|false|true|False|True)\b)/gm;
+
+function highlightCode(code) {
+  return code.split(codeTokenPattern).map((part, index) => {
+    if (index % 2 === 0 || part.startsWith('#!')) return part;
+    const type = /^\s*(?:#|\/\/)/.test(part) ? 'comment'
+      : /^["']/.test(part) ? 'string' : part.startsWith('$') ? 'variable' : 'keyword';
+    const content = part.startsWith('"') ? part.split(/(\$\w+)/g).map((text, i) =>
+      i % 2 ? <span key={i} className="call-example-variable">{text}</span> : text) : part;
+    return <span key={index} className={'call-example-' + type}>{content}</span>;
+  });
+}
 
 function ExampleCode({ language, code, canEdit, editingBlocked, draft, busy, onEdit, onChange, onSave, onCancel, t }) {
   const editing = draft?.language === language;
   const displayLanguage = t(language);
   const [open, setOpen] = useState(language === 'cURL');
   const editor = useRef(null);
+  const gutter = useRef(null);
   const editButton = useRef(null);
   const wasEditing = useRef(false);
+  const panelId = useId();
   const errorId = useId();
+  const editLabel = code ? t('编辑') : t('补充代码', 'Add code');
+  const lineNumbers = (editing ? draft.code : code).split('\n').map((_, index) => index + 1).join('\n');
 
   useEffect(() => {
     if (editing) editor.current?.focus();
@@ -71,43 +113,46 @@ function ExampleCode({ language, code, canEdit, editingBlocked, draft, busy, onE
   }, [editing]);
 
   return <div className="call-example-snippet">
-    <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>
-        <ChevronRight size={16} aria-hidden="true"/>{displayLanguage}
+    <div className="call-example-language-header" data-open={open}>
+      <button className="call-example-language" type="button" aria-controls={panelId} aria-expanded={open}
+        disabled={editing} onClick={() => setOpen(!open)}>
+        <ExampleIcon name="chevron" className="call-example-chevron"/>
+        <LanguageIcon language={language}/>{displayLanguage}
         {!code && !editing && <span className="call-example-language-status">{t('待补充')}</span>}
-      </summary>
-      {editing ? <div className="call-example-editor">
-        <textarea ref={editor} value={draft.code} onChange={event => onChange(event.target.value)} readOnly={busy}
-          aria-label={t('编辑') + ' ' + displayLanguage + ' ' + t('代码示例')} aria-describedby={draft.error ? errorId : undefined}
-          aria-invalid={draft.error ? true : undefined} spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"/>
-        {draft.error && <p id={errorId} className="call-example-error" role="alert">{draft.error}</p>}
-      </div> : code ? <pre tabIndex={0} aria-label={displayLanguage + ' ' + t('代码示例')}><code>{code.split('\n').map((line, index) =>
-          <span className="call-example-code-line" key={index}>
-            <span className="call-example-line-number" aria-hidden="true">{index + 1}</span>
-            <span>{line.split(codeTokenPattern).map((part, partIndex) => partIndex % 2
-              ? <span key={partIndex} className={part.startsWith('"') || part.startsWith("'") ? 'call-example-string' : 'call-example-keyword'}>{part}</span>
-              : part)}</span>
-          </span>)}</code></pre> : <p className="call-example-empty">{t('暂无代码')}</p>}
-    </details>
-    <div className="call-example-language-actions">
+      </button>
+      <div className="call-example-language-actions">
+        {editing ? <>
+          <Button size="small" theme="borderless" aria-label={t('取消') + ' ' + displayLanguage} disabled={busy}
+            onClick={onCancel}>{t('取消')}</Button>
+          <Button size="small" theme="solid" aria-label={t('保存') + ' ' + displayLanguage} loading={busy}
+            disabled={busy || !canEdit || editingBlocked || draft.conflict || draft.code === draft.originalCode}
+            onClick={onSave}>{t('保存')}</Button>
+        </> : <>
+          {canEdit && <Button ref={editButton} size="small" theme="borderless" className="call-example-copy"
+            icon={<ExampleIcon name={code ? 'edit' : 'add'}/>} aria-label={editLabel + ' ' + displayLanguage}
+            disabled={editingBlocked || Boolean(draft)} onClick={() => {
+              setOpen(true);
+              onEdit();
+            }}>{editLabel}</Button>}
+          {code && <Button size="small" theme="borderless" aria-label={t('复制代码') + ' ' + displayLanguage}
+            icon={<ExampleIcon name="copy"/>} onClick={() => copyText(code, t, '代码已复制')}>{t('复制代码')}</Button>}
+        </>}
+      </div>
+    </div>
+    <div id={panelId} hidden={!open}>
       {editing ? <>
-        <Button size="small" theme="borderless" aria-label={t('取消') + ' ' + displayLanguage} disabled={busy}
-          onClick={onCancel}>{t('取消')}</Button>
-        <Button size="small" theme="solid" aria-label={t('保存') + ' ' + displayLanguage} loading={busy}
-          disabled={busy || !canEdit || editingBlocked || draft.conflict || draft.code === draft.originalCode} onClick={() => {
-            setOpen(true);
-            onSave();
-          }}>{t('保存')}</Button>
-      </> : <>
-        {canEdit && <Button ref={editButton} size="small" theme="borderless" className="call-example-copy"
-          aria-label={t('编辑') + ' ' + displayLanguage} disabled={editingBlocked || Boolean(draft)} onClick={() => {
-            setOpen(true);
-            onEdit();
-          }}>{t('编辑')}</Button>}
-        <Button size="small" theme="borderless" className="call-example-copy call-example-copy-code" disabled={!code}
-          aria-label={t('复制代码') + ' ' + displayLanguage} icon={<Copy size={14} aria-hidden="true"/>}
-          onClick={() => copyText(code, t, '代码已复制')}>{t('复制代码')}</Button>
-      </>}
+        <div className="call-example-editor">
+          <span ref={gutter} className="call-example-line-number" aria-hidden="true">{lineNumbers}</span>
+          <textarea ref={editor} value={draft.code} onChange={event => onChange(event.target.value)} readOnly={busy}
+            onScroll={event => { gutter.current.scrollTop = event.currentTarget.scrollTop; }}
+            aria-label={t('编辑') + ' ' + displayLanguage + ' ' + t('代码示例')} aria-describedby={draft.error ? errorId : undefined}
+            aria-invalid={draft.error ? true : undefined} spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"/>
+        </div>
+        {draft.error && <p id={errorId} className="call-example-error" role="alert">{draft.error}</p>}
+      </> : code ? <pre tabIndex={0} aria-label={displayLanguage + ' ' + t('代码示例')}>
+        <span className="call-example-line-number" aria-hidden="true">{lineNumbers}</span>
+        <code>{open && highlightCode(code)}</code>
+      </pre> : <p className="call-example-empty">{t('暂无代码')}</p>}
     </div>
   </div>;
 }
@@ -120,11 +165,11 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   const [selectedId, setSelectedId] = useState(defaultTemplateId);
   const [draft, setDraft] = useState(null);
   const [creation, setCreation] = useState(null);
+  const [discardCreation, setDiscardCreation] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const createSelect = useRef(null);
   const addButton = useRef(null);
   const wasCreating = useRef(false);
   const createFormId = useId();
@@ -138,7 +183,8 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
     : null;
   const canDelete = library?.canEdit && referenceCount === 0 &&
     loadState === 'ready' && !draft && !creation && !busy;
-  const sortedGroups = formats.filter(format => format.scenarios.length).sort((a, b) => formatOrder.compare(a.name, b.name));
+  const groups = formats.filter(format => format.scenarios.length);
+  const languageCount = selected?.snippets.filter(row => row.code.trim()).length;
   const dirtyCreation = creation && (creation.protocol || creation.mode || creation.format !== creation.initialFormat);
   const dirty = busy || Boolean(dirtyCreation) || Boolean(draft && draft.code !== draft.originalCode);
   const creating = creation !== null;
@@ -163,9 +209,11 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
   }, [dirty, dirtyRef]);
 
   useEffect(() => {
-    if (creating) createSelect.current?.focus();
-    else if (wasCreating.current) addButton.current?.focus();
+    const closed = wasCreating.current && !creating;
     wasCreating.current = creating;
+    if (!closed) return;
+    const frame = requestAnimationFrame(() => addButton.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
   }, [creating]);
 
   const retryLoad = () => {
@@ -244,6 +292,12 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
     }
   }
 
+  function cancelCreation() {
+    if (submitting.current) return;
+    if (dirtyCreation) setDiscardCreation(true);
+    else setCreation(null);
+  }
+
   function cancelDelete() {
     if (submitting.current) return;
     setConfirmingDelete(false);
@@ -289,37 +343,29 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
     <div className="call-example-body">
       <section className="call-example-templates" aria-labelledby="call-example-template-list">
         <div className="call-example-template-heading">
-          <h2 id="call-example-template-list">{t('调用模板')}</h2>
-          {library?.canEdit && <Button ref={addButton} size="small" theme="borderless" className="call-example-copy"
+          <h2 className="call-example-heading" id="call-example-template-list">{t('调用模板')}</h2>
+          {library?.canEdit && <Button ref={addButton} size="small" theme="borderless"
             disabled={loadState !== 'ready' || creating || Boolean(draft) || confirmingDelete}
-            icon={<Plus size={14} aria-hidden="true"/>} onClick={() => {
+            icon={<i className="haloe-icon haloe-icon-add" aria-hidden="true"/>} onClick={() => {
               const format = availableFormats.includes(selectedFormat) ? selectedFormat.protocol : '';
               setCreation({ format, initialFormat: format, protocol: '', mode: '', error: '' });
             }}>
             {t('新增模板')}
           </Button>}
         </div>
-        <ul role="list">{sortedGroups.map(({ name, scenarios }) => {
-          const headingId = 'call-example-format-' + scenarios[0].id;
-          return <li className="call-example-template-group" key={name}>
-            <h3 id={headingId}>{name}</h3>
-            <ul className="call-example-template-scenarios" role="list" aria-labelledby={headingId}>
-              {scenarios.map(({ id, mode, custom }) => <li key={id}>
-                <button className="call-example-template-row" type="button" aria-current={!creating && selectedId === id || undefined}
-                  disabled={Boolean(draft) || creating || confirmingDelete} onClick={() => setSelectedId(id)}>{custom ? mode : t(mode)}</button>
-              </li>)}
-            </ul>
-          </li>;
-        })}</ul>
+        <ul role="list">{groups.map(format => <TemplateGroup key={format.name} format={format} t={t}
+          selectedId={selectedId} onSelect={setSelectedId} disabled={Boolean(draft) || creating || confirmingDelete}/>)}</ul>
       </section>
       <section className="call-example-snippets" aria-label={t('代码示例')}>
         {loadState === 'error' && <div className="call-example-load-error" role="alert">
           {t('无法加载调用模板')} <Button size="small" theme="borderless" onClick={retryLoad}>{t('重新加载')}</Button>
         </div>}
         {loadState === 'loading' && !library && <p className="call-example-empty" role="status">{t('正在加载调用模板')}</p>}
-        {!creating && selected && <div className="call-example-current">
-          <h2>{templateLabel}</h2>
-          <span className="call-example-language-status">{t(selected.custom ? '自定义' : '内置')}</span>
+        {selected && <div className="call-example-current">
+          <div className="call-example-identity">
+            <h2>{templateLabel}</h2>
+            <span className="call-example-language-status">{t(selected.custom ? '自定义' : '内置')}</span>
+          </div>
           {isUpstreamExample(selected.protocol) && <span className="call-example-language-status">
             {t('仅供上游调用，模型广场不展示', 'Upstream only. Hidden from the model marketplace.')}
           </span>}
@@ -331,45 +377,65 @@ export default function ModelCallExamples({ dirtyRef, sampleCards }) {
             <Button size="small" theme="borderless" type="danger" disabled={!canDelete}
               onClick={() => setConfirmingDelete(true)}>{t('删除模板', 'Delete Template')}</Button>
           </div>}
+          <span className="call-example-language-status call-example-total">
+            {t('已有 {count} 种语言示例', languageCount === 1 ? '1 language with examples' : '{count} languages with examples')
+              .replace('{count}', languageCount)}
+          </span>
         </div>}
-        {creating ? <form className="call-example-create" aria-labelledby={createFormId} method="post" onSubmit={event => {
-          event.preventDefault();
-          createTemplate();
-        }}>
-          <h2 id={createFormId}>{t('新增模板')}</h2>
-          <div className="call-example-create-field">
-            <label htmlFor={createFormId + '-format'}>{t('接口格式')}</label>
-            <select ref={createSelect} id={createFormId + '-format'} name="format" value={creation.format} disabled={busy}
-              onChange={event => updateCreation('format', event.target.value)}>
-              {availableFormats.map(({ protocol, name }) => <option key={name} value={protocol}>{name}</option>)}
-              <option value="">{t('自定义接口格式')}</option>
-            </select>
-          </div>
-          {!creation.format && <div className="call-example-create-field">
-            <label htmlFor={createFormId + '-protocol'}>{t('接口格式名称')} <span aria-hidden="true">*</span></label>
-            <input id={createFormId + '-protocol'} name="protocol" required maxLength={callExampleTemplateNameMaxLength}
-              value={creation.protocol} readOnly={busy} onChange={event => updateCreation('protocol', event.target.value)}/>
-          </div>}
-          <div className="call-example-create-field">
-            <label htmlFor={createFormId + '-mode'}>{t('场景名称')} <span aria-hidden="true">*</span></label>
-            <input id={createFormId + '-mode'} name="mode" required maxLength={callExampleTemplateNameMaxLength}
-              value={creation.mode} readOnly={busy} onChange={event => updateCreation('mode', event.target.value)}/>
-          </div>
-          {creation.error && <p className="call-example-error" role="alert">{creation.error}</p>}
-          <div className="call-example-create-actions">
-            <Button size="small" disabled={busy} onClick={() => setCreation(null)}>{t('取消')}</Button>
-            <Button size="small" theme="solid" htmlType="submit" loading={busy}
-              disabled={busy || loadState !== 'ready'}>{t('保存')}</Button>
-          </div>
-        </form> : selected?.snippets.map(snippet => <ExampleCode key={selectedId + '-' + snippet.language} {...snippet}
-          t={t} canEdit={library.canEdit} editingBlocked={loadState !== 'ready' || confirmingDelete} busy={busy} draft={draft}
-          onEdit={() => setDraft({ ...snippet, originalCode: snippet.code, error: '', conflict: false })}
-          onChange={updateDraft} onSave={saveCode} onCancel={() => {
-            if (draft.conflict) retryLoad();
-            setDraft(null);
-          }}/>)}
+        {selected && <div className="call-example-language-list">
+          {selected.snippets.map(snippet => <ExampleCode key={selectedId + '-' + snippet.language} {...snippet}
+            t={t} canEdit={library.canEdit} editingBlocked={loadState !== 'ready' || confirmingDelete} busy={busy} draft={draft}
+            onEdit={() => setDraft({ ...snippet, originalCode: snippet.code, error: '', conflict: false })}
+            onChange={updateDraft} onSave={saveCode} onCancel={() => {
+              if (draft.conflict) retryLoad();
+              setDraft(null);
+            }}/>)}
+        </div>}
       </section>
     </div>
+    {creating && <CreateModal title={t('新增模板')} visible centered width="min(480px, calc(100vw - 32px))"
+      className="call-example-create-dialog" maskClosable={!dirtyCreation && !busy} onCancel={cancelCreation} footer={<>
+        <Button disabled={busy} onClick={cancelCreation}>{t('取消')}</Button>
+        <Button theme="solid" htmlType="submit" form={createFormId} loading={busy}
+          disabled={busy || loadState !== 'ready'}>{t('新增', 'Add')}</Button>
+      </>}>
+      <form className="call-example-create" id={createFormId} onSubmit={event => {
+        event.preventDefault();
+        createTemplate();
+      }}>
+        <div className="call-example-create-field">
+          <span id={createFormId + '-format'}>{t('接口格式')}</span>
+          <Select aria-labelledby={createFormId + '-format'} value={creation.format} disabled={busy}
+            prefix={<FormatIcon name={availableFormats.find(item => item.protocol === creation.format)?.name ?? ''}/>}
+            renderItem={({ label }) => <span className="call-example-format-option"><FormatIcon name={label}/>{label}</span>}
+            optionList={[...availableFormats.map(({ protocol, name }) => ({ value: protocol, label: name })),
+              { value: '', label: t('自定义接口格式') }]} onChange={value => updateCreation('format', value ?? '')}/>
+        </div>
+        {!creation.format && <div className="call-example-create-field">
+          <label htmlFor={createFormId + '-protocol'}><span aria-hidden="true">*</span>{t('接口格式名称')}</label>
+          <Input id={createFormId + '-protocol'} name="protocol" required maxLength={callExampleTemplateNameMaxLength}
+            placeholder={t('请输入接口格式名称', 'Enter an API format name')} value={creation.protocol} readOnly={busy}
+            onChange={value => updateCreation('protocol', value)}/>
+        </div>}
+        <div className="call-example-create-field">
+          <label htmlFor={createFormId + '-mode'}><span aria-hidden="true">*</span>{t('场景名称')}</label>
+          <Input autoFocus id={createFormId + '-mode'} name="mode" required maxLength={callExampleTemplateNameMaxLength}
+            placeholder={t('请输入场景名称', 'Enter a scenario name')} value={creation.mode} readOnly={busy}
+            onChange={value => updateCreation('mode', value)}/>
+        </div>
+        {creation.error && <p className="call-example-error" role="alert">{creation.error}</p>}
+      </form>
+    </CreateModal>}
+    {discardCreation && <Modal title={t('放弃新增模板？', 'Discard new template?')} centered
+      onClose={() => setDiscardCreation(false)} footer={<>
+        <Button onClick={() => setDiscardCreation(false)}>{t('继续编辑')}</Button>
+        <Button theme="solid" type="danger" onClick={() => {
+          setDiscardCreation(false);
+          setCreation(null);
+        }}>{t('放弃本次修改')}</Button>
+      </>}>
+      {t('已填写的接口格式和场景名称将不会保存。', 'The API format and scenario name will not be saved.')}
+    </Modal>}
     {confirmingDelete && <Modal title={t('删除模板', 'Delete Template')} description={templateLabel} centered
       onClose={cancelDelete} footer={<>
         <Button disabled={busy} onClick={cancelDelete}>{t('取消')}</Button>

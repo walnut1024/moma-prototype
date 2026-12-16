@@ -37,6 +37,14 @@ const filters = [
   { key: 'type', label: '模型类型', all: '全部模型类型', englishAll: 'All model types', options: Object.entries(MODEL_CATALOGUE_TYPES) },
 ];
 const apiExamplesTab = 'api-call-examples';
+
+function MarketTabIcon({ request = false }) {
+  return <svg className="xa24-outline-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={request ? 'M7 3H3v10h10V9M5.5 8H13m-2.4-2.4L13 8l-2.4 2.4'
+      : 'M8 2.4 13.7 5.5 8 8.6 2.3 5.5 8 2.4ZM2.3 8.2 8 11.3l5.7-3.1M2.3 10.9 8 14l5.7-3.1'}/>
+  </svg>;
+}
 const pageSize = 20;
 const emptyMessage = '没有符合条件的模型卡片';
 
@@ -363,8 +371,10 @@ export default function ModelMarket({ activeTab, onNavigate, renderExamples, ...
     <Card className="market-workspace-card xa24-page-card">
       {renderExamples ? <Tabs type="line" activeKey={showExamples ? apiExamplesTab : 'cards'} keepDOM={false}
         onChange={changeTab} aria-label={t('模型广场')}>
-        <Tabs.TabPane itemKey="cards" tab={t('模型卡片')}>{cards}</Tabs.TabPane>
-        <Tabs.TabPane itemKey={apiExamplesTab} tab={t('API 调用示例')}>{renderExamples(sampleState ? ordered : [])}</Tabs.TabPane>
+        <Tabs.TabPane itemKey="cards" tab={<span className="xa24-tab-label">
+          <MarketTabIcon/>{t('模型卡片')}</span>}>{cards}</Tabs.TabPane>
+        <Tabs.TabPane itemKey={apiExamplesTab} tab={<span className="xa24-tab-label">
+          <MarketTabIcon request/>{t('API 调用示例')}</span>}>{renderExamples(sampleState ? ordered : [])}</Tabs.TabPane>
       </Tabs> : cards}
     </Card>
     {!showExamples && cardDialog && (cardDialog.kind === 'create' || cardRow) && (cardDialog.kind === 'link-example'
