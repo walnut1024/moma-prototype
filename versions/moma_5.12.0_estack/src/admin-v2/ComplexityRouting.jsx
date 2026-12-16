@@ -38,6 +38,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
   const savedClassifier = {
     customTechnicalKeywords: [], keywordTierRules: [], ...saved.classifier, ...planningSettings,
   };
+  const classifierChange = changeStatus(drafts.classifier, savedClassifier);
   const tiers = Object.fromEntries(COMPLEXITY_TIERS.map(tier => [tier, drafts[tier]?.value ?? saved.tiers[tier]]));
   const tierChanges = Object.fromEntries(COMPLEXITY_TIERS.map(tier => {
     const change = changeStatus(drafts[tier], saved.tiers[tier]);
@@ -49,7 +50,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
     ) : '';
     return [tier, { ...change, issue }];
   }));
-  const dirty = Object.values(tierChanges).some(change => change.dirty);
+  const dirty = classifierChange.dirty || Object.values(tierChanges).some(change => change.dirty);
   const canEdit = !readOnly && !conflict && services !== null;
   const missingRuleTiers = COMPLEXITY_TIERS.filter(tier =>
     !saved.tiers[tier].length && savedClassifier.keywordTierRules?.some(rule => rule.tier === tier));
@@ -103,7 +104,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
     setSaving(scope);
     try {
       await transact({ type: 'saveComplexityRouting', values }, revision);
-      if (!savesClassifier) discard(scope);
+      discard(scope);
       Toast.success(savesClassifier ? t('分类配置已保存', 'Classification configuration saved')
         : t('档位配置已保存', 'Tier configuration saved'));
       return true;
@@ -150,9 +151,11 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
             </span>
           </Tooltip>
         }>
-          <ComplexityClassifier value={savedClassifier} services={services ?? []} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
+          <ComplexityClassifier value={savedClassifier} draft={drafts.classifier?.value ?? savedClassifier}
+            change={classifierChange} onChange={next => update('classifier', next, savedClassifier)} onDiscard={() => discard('classifier')}
+            services={services} tiers={saved.tiers} revision={revision} feedback={classifierFeedback}
             onTrial={readOnly ? undefined : setTrial} previewing={Boolean(trial?.classifier)}
-            disabled={!canEdit || Boolean(saving && saving !== 'classifier')} saving={saving === 'classifier'}
+            disabled={!canEdit || classifierChange.stale || Boolean(saving && saving !== 'classifier')} saving={saving === 'classifier'}
             onParametersDirtyChange={setParametersDirty}
             onSave={classifier => saveConfiguration('classifier', { ...saved, classifier })}/>
           {catalogueNotice ??

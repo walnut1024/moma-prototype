@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { AdminModal } from './AdminOverlay';
 import { useChannelText } from './channel-language';
-import ComplexityParameters from './ComplexityParameters';
+import ComplexityParameters, { ModelPicker } from './ComplexityParameters';
 import { classifierServiceIssue, switchClassifier } from './complexity-routing-config.mjs';
 import { IconHelpCircle, IconSetting } from './xa24/HaloIcons.jsx';
 import { Button, Select, Tooltip } from './xa24/HaloUI.jsx';
@@ -32,13 +32,12 @@ function focusComparison(node) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function ComplexityClassifier({ value, services, tiers, revision, disabled, saving, onSave, onParametersDirtyChange, feedback, onTrial, previewing }) {
+export default function ComplexityClassifier({ value, draft, change, onChange, onDiscard, services, tiers, revision,
+  disabled, saving, onSave, onParametersDirtyChange, feedback, onTrial, previewing }) {
   const t = useChannelText();
   const id = useId();
-  const [parameterSession, setParameterSession] = useState(null);
+  const [parametersOpen, setParametersOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
-  const familySelect = useRef(null);
-  const algorithmSelect = useRef(null);
   const settingsButton = useRef(null);
   const title = t('分类方式', 'Classification method');
   const algorithm = t('分类算法', 'Classification algorithm');
@@ -47,11 +46,11 @@ export default function ComplexityClassifier({ value, services, tiers, revision,
   const scoringHelp = t('根据请求的文本特征及预设评分规则计算任务复杂度，并确定对应模型档位。',
     'Scores task complexity from the request’s text features and configured rules, then selects the corresponding model tier.');
 
-  const { type } = value;
+  const { type } = draft;
   const usesRules = type === 'heuristic' || type === 'heuristic_v2';
-  const model = services.find(item => item.id === value.modelServiceId);
-  const serviceError = type === 'llm' && !disabled && classifierServiceIssue(value, new Map(services.map(row => [row.id, row])));
-  const family = usesRules ? 'heuristic' : type === 'oss_classifier' ? 'oss_classifier' : 'llm';
+  const modelLabel = t('分类模型', 'Classifier model');
+  const serviceError = type === 'llm' && services && classifierServiceIssue(draft, new Map(services.map(row => [row.id, row])));
+  const family = usesRules ? 'heuristic' : type;
   const successName = t('任务成功率路由', 'Task Success Routing');
   const parametersLabel = t('分类参数', 'Classification parameters');
   const comparisonLabel = t('分类算法对照', 'Compare classification algorithms');
@@ -64,9 +63,6 @@ export default function ComplexityClassifier({ value, services, tiers, revision,
     [t('大模型分类器（LLM Classifier）', 'LLM Classifier'),
       t('通过通用大模型和分类 Prompt 判断复杂度',
         'Uses a general-purpose LLM and a classification prompt to determine complexity.')],
-    [t('专用决策模型分类器（Decision Model）', 'Decision Model'),
-      t('通过专门训练的决策模型判断复杂度',
-        'Uses a specially trained decision model to determine complexity.')],
   ];
   const classifierHelp = <span className="complexity-classifier-help">
     <strong>{t('分类器（Classifier）', 'Classifier')}</strong>
@@ -106,40 +102,44 @@ export default function ComplexityClassifier({ value, services, tiers, revision,
     </div>
   </div>;
 
-  function closeParameters() {
-    const { trigger } = parameterSession;
-    setParameterSession(null);
-    onParametersDirtyChange(false);
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  function selectType(next) {
+    if (next !== type) onChange(next === value.type ? value : switchClassifier(value, next));
   }
+
+  function closeParameters() {
+    setParametersOpen(false);
+    onParametersDirtyChange(false);
+    requestAnimationFrame(() => settingsButton.current?.focus({ preventScroll: true }));
+  }
+
+  const settings = <Tooltip content={parametersLabel} position="bottom" transferClassName="xa24-table-tooltip">
+    <Button ref={settingsButton} aria-label={parametersLabel} aria-haspopup="dialog" icon={<IconSetting aria-hidden="true"/>}
+      disabled={saving} onClick={() => setParametersOpen(true)}/>
+  </Tooltip>;
 
   return <section className="complexity-classifier" aria-label={title}>
     <div className="complexity-classifier-row complexity-classifier-controls">
       <div className="complexity-classifier-field complexity-classifier-family">
         <HelpLabel id={`${id}-family`} label={title} content={classifierHelp}/>
-        <Select key={parameterSession?.trigger === familySelect ? 'pending' : 'saved'}
-          ref={familySelect} id={`${id}-family`} aria-labelledby={`${id}-family-label`} value={family}
+        <Select id={`${id}-family`} aria-labelledby={`${id}-family-label`} value={family}
           disabled={disabled || saving}
           optionList={[
             { value: 'heuristic', label: ruleName },
             { value: 'llm', label: t('基于 LLM 的分类', 'LLM classification') },
-            { value: 'oss_classifier', label: t('基于裁判模型的分类（敬请期待）', 'Judge model classification (coming soon)'), disabled: true },
           ]}
           onChange={next => {
-            if (next !== family && ['heuristic', 'llm'].includes(next)) {
-              // Let HaloE close its popup before remounting the controlled selection.
-              requestAnimationFrame(() => setParameterSession({ initialValue: switchClassifier(value, next), trigger: familySelect }));
-            }
+            if (next !== family) selectType(next === 'heuristic' && value.type === 'heuristic_v2' ? value.type : next);
           }}/>
       </div>
-      {type === 'llm' && <div className="complexity-classifier-field complexity-classifier-llm">
-        <span className="complexity-classifier-algorithm-label">{t('分类模型', 'Classifier model')}</span>
+      {type === 'llm' && services && <div className="complexity-classifier-field complexity-classifier-llm">
+        <HelpLabel label={modelLabel} content={t(
+          '请选择支持非流式调用和 JSON Schema 结构化输出的模型。调用分类模型会增加响应时间，并可能产生额外费用。',
+          'Choose a model that supports non-streaming requests and JSON Schema output. Classification adds latency and may incur charges.',
+        )}/>
         <div className="complexity-classifier-algorithm-controls">
-          <span title={model?.callId}>{model?.name ?? t('未找到分类模型', 'Classifier model unavailable')}</span>
-          <Tooltip content={parametersLabel} position="bottom" transferClassName="xa24-table-tooltip">
-            <Button ref={settingsButton} aria-label={parametersLabel} aria-haspopup="dialog" icon={<IconSetting aria-hidden="true"/>}
-              disabled={saving} onClick={() => setParameterSession({ trigger: settingsButton })}/>
-          </Tooltip>
+          <ModelPicker label={modelLabel} services={services} forClassification disabled={disabled || saving}
+            value={draft.modelServiceId} onChange={modelServiceId => onChange({ ...draft, modelServiceId })}/>
+          {settings}
         </div>
       </div>}
       {usesRules && <div className="complexity-classifier-field complexity-classifier-algorithm">
@@ -150,34 +150,32 @@ export default function ComplexityClassifier({ value, services, tiers, revision,
             onClick={() => setComparisonOpen(true)}/>
         </div>
         <div className="complexity-classifier-algorithm-controls">
-          {/* HaloE caches the selected option, so reload it from the saved value when opening a pending selection. */}
-          <Select key={parameterSession?.trigger === algorithmSelect ? 'pending' : 'saved'}
-            ref={algorithmSelect} id={`${id}-heuristic`} aria-labelledby={`${id}-heuristic-label`} value={type}
+          <Select id={`${id}-heuristic`} aria-labelledby={`${id}-heuristic-label`} value={type}
             disabled={disabled || saving}
             optionList={[
               { value: 'heuristic', label: complexityName },
               { value: 'heuristic_v2', label: successName },
             ]}
-            onChange={next => {
-              // Let HaloE finish closing the menu before replacing its trigger.
-              if (next !== type) requestAnimationFrame(() => {
-                setParameterSession({ initialValue: { ...value, type: next }, trigger: algorithmSelect });
-              });
-            }}/>
-          <Tooltip content={parametersLabel} position="bottom" transferClassName="xa24-table-tooltip">
-            <Button ref={settingsButton} aria-label={parametersLabel} aria-haspopup="dialog" icon={<IconSetting aria-hidden="true"/>}
-              onClick={() => setParameterSession({ trigger: settingsButton })}/>
-          </Tooltip>
+            onChange={selectType}/>
+          {settings}
         </div>
       </div>}
+      {change.dirty && <div className="complexity-classifier-actions">
+        <Button disabled={saving} onClick={onDiscard}>{t('取消', 'Cancel')}</Button>
+        <Button theme="solid" loading={saving} disabled={disabled || saving || Boolean(serviceError)}
+          onClick={() => onSave(draft)}>{t('保存配置', 'Save Configuration')}</Button>
+      </div>}
     </div>
-    {serviceError && <p className="complexity-parameters-error" role="alert">{t(serviceError)}</p>}
+    {change.stale && <p className="complexity-parameters-error" role="alert">
+      {t('分类配置已更新，请取消后重新配置。', 'The classification settings have changed. Cancel and edit again.')}
+    </p>}
+    {serviceError && draft.modelServiceId && !disabled && <p className="complexity-parameters-error" role="alert">{t(serviceError)}</p>}
     {feedback}
     {usesRules && comparisonOpen && <AdminModal visible title={comparisonLabel} width="min(660px, calc(100% - 32px))"
       className="complexity-classifier-comparison-dialog" onCancel={() => setComparisonOpen(false)} footer={null}>
       {algorithmHelp}
     </AdminModal>}
-    {parameterSession && <ComplexityParameters title={parametersLabel} services={services} value={value} initialValue={parameterSession.initialValue}
+    {parametersOpen && <ComplexityParameters title={parametersLabel} services={services ?? []} value={value} initialValue={draft}
       onTrial={onTrial} previewing={previewing} tiers={tiers} revision={revision} disabled={disabled} saving={saving}
       onDirtyChange={onParametersDirtyChange} onCancel={closeParameters} onSave={onSave}/>}
   </section>;

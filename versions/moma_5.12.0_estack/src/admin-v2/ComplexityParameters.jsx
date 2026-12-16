@@ -79,7 +79,7 @@ function WeightField({ id, label, name, weights, entry, disabled, onEdit, onChan
   </div>;
 }
 
-function ModelPicker({ label, services, value, onChange, disabled, forClassification = false }) {
+export function ModelPicker({ label, services, value, onChange, disabled, forClassification = false }) {
   const t = useChannelText();
   const options = services.filter(row => acceptsRoutingService(row, forClassification));
   const groups = ['text', 'multimodal'].map(type => ({

@@ -1,5 +1,6 @@
 .xa24-admin .complexity-classifier {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-block-end: var(--xa24-page-gap);
   padding-block-end: var(--xa24-page-gap);
@@ -8,7 +9,7 @@
 
 .xa24-admin .complexity-classifier-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: 8px 16px;
 }
@@ -23,6 +24,7 @@
 
 .xa24-admin .complexity-classifier-controls .complexity-classifier-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   min-inline-size: 0;
 }
@@ -72,12 +74,15 @@
 
 .xa24-admin .complexity-classifier-algorithm-controls {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   inline-size: max-content;
   max-inline-size: 100%;
 }
 
+.xa24-admin .complexity-classifier-algorithm-controls .xa24-tooltip-host {
+  flex-shrink: 0;
+}
 
 .xa24-admin .complexity-classifier-overview :is(dt, dd) {
   margin: 0;
@@ -303,11 +308,23 @@
   margin-block-start: 4px;
 }
 
-.xa24-admin .complexity-classifier-llm .complexity-classifier-algorithm-controls > span:first-child {
-  max-inline-size: min(320px, 60vw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.xa24-admin .complexity-classifier-llm .complexity-parameter-number {
+  inline-size: 320px;
+}
+
+.xa24-admin .complexity-classifier-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 30px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1000px) {
+  .xa24-admin .complexity-classifier-actions {
+    inline-size: 100%;
+    padding-block-start: 0;
+  }
 }
 
 .xa24-admin .complexity-keyword-rules:not(:empty) {
