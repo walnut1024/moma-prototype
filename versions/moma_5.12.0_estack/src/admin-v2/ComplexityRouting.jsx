@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminPageHeading from './AdminPageHeading';
-import ComplexityRouteTiers from './ComplexityRouteTiers';
+import ComplexityRouteTiers, { sampleRowsByTier } from './ComplexityRouteTiers';
 import ComplexityClassifier from './ComplexityClassifier';
-import ComplexityTrial from './ComplexityTrial';
+import ComplexityTrial, { initialTrialInput } from './ComplexityTrial';
 import { approvalSubmissionHandled, cloudAdminRequest } from './admin-client.mjs';
 import { useChannelText } from './channel-language';
 import { COMPLEXITY_TIERS, complexityRoutingIssue, defaultComplexityRouting, routingServiceEndpoints } from './complexity-routing-config.mjs';
@@ -22,13 +22,13 @@ function changeStatus(draft, savedValue) {
 export default function ComplexityRouting({ workspace, saved = initialConfig, planningSettings, revision, transact, conflict, dirtyRef, readOnly }) {
   const t = useChannelText();
   const tabHelp = t(
-    '根据用户请求的任务复杂程度，通过分类器自动识别任务所属的复杂度档位，并按照预设的档位与模型映射关系，将请求路由至相应的模型，在满足任务质量要求的同时，优化模型调用成本和响应效率。',
-    'The classifier automatically identifies the complexity tier of each request and routes it to the mapped model. This helps meet the task’s quality requirements while optimizing model costs and response times.',
+    '先判断任务档位，再从该档位的候选服务中选择模型。',
+    'Determine the task tier, then select a model from that tier’s services.',
   );
   const [drafts, setDrafts] = useState({});
   const [parametersDirty, setParametersDirty] = useState(false);
   const [trial, setTrial] = useState(null);
-  const [prompt, setPrompt] = useState('');
+  const [trialInput, setTrialInput] = useState(initialTrialInput);
   const [saving, setSaving] = useState(null);
   const savePending = useRef(false);
   const [catalogue, setCatalogue] = useState(null);
@@ -147,7 +147,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
         <Tabs.TabPane itemKey="complexity" tab={
           <Tooltip content={tabHelp} position="bottomLeft" transferClassName="xa24-table-tooltip complexity-routing-tooltip">
             <span className="complexity-routing-tab-label" tabIndex={0}>
-              {t('任务复杂度路由')}<IconHelpCircle aria-hidden="true"/>
+              {t('路由配置', 'Routing configuration')}<IconHelpCircle aria-hidden="true"/>
             </span>
           </Tooltip>
         }>
@@ -168,7 +168,7 @@ export default function ComplexityRouting({ workspace, saved = initialConfig, pl
             {t('配置已更新，请重新加载后再试算。', 'Reload the updated configuration before running a preview.')}
             <Button onClick={() => setTrial(null)}>{t('返回配置', 'Back to configuration')}</Button>
           </>}/> : <ComplexityTrial workspace={workspace} key={revision} classifier={trial.classifier ?? savedClassifier} draft={trial.dirty}
-            tiers={saved.tiers} services={services} prompt={prompt} setPrompt={setPrompt}
+            tiers={saved.tiers} services={services} samples={sampleRowsByTier} input={trialInput} setInput={setTrialInput}
             onBack={trial.classifier ? () => setTrial(null) : undefined}/>))}
         </Tabs.TabPane>}
       </Tabs>

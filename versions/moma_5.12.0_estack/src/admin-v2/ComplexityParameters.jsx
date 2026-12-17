@@ -105,23 +105,15 @@ export function ModelPicker({ label, services, value, onChange, disabled, forCla
 
 function LlmFields({ id, draft, services, editable, update }) {
   const t = useChannelText();
-  const modelLabel = t('分类模型', 'Classifier model');
   const defaultLabel = t('默认模型', 'Default model');
   return <>
     <fieldset>
-      <legend>{modelLabel}</legend>
-      <ModelPicker label={modelLabel} services={services} forClassification disabled={!editable}
-        value={draft.modelServiceId} onChange={modelServiceId => update({ modelServiceId })}/>
-      <p className="complexity-parameters-hint">{t(
-        '仅列出服务中且支持 OpenAI Chat Completions 的语言模型和多模态理解模型。请确认服务支持非流式调用和 JSON Schema 结构化输出。',
-        'Only active language and multimodal services with OpenAI Chat Completions are listed. Choose a service that supports non-streaming requests and JSON Schema output.')}</p>
-      <NumberField id={id + '-timeout'} label={t('分类超时时间', 'Classification timeout')} unit={t('毫秒', 'ms')}
+      <legend>{t('分类超时时间', 'Classification timeout')}</legend>
+      <InputNumber id={id + '-timeout'} aria-label={t('分类超时时间', 'Classification timeout')} hideButtons suffix={t('毫秒', 'ms')}
         min={1} step={1} precision={0} value={draft.timeoutMs ?? CLASSIFIER_TIMEOUT_MS} disabled={!editable}
         onChange={next => update({ timeoutMs: next === '' ? '' : Number(next) })}/>
       {draft.timeoutMs === '' && <p role="alert" className="complexity-parameters-error">
         {t('请输入分类超时时间。', 'Enter a classification timeout.')}</p>}
-      <p className="complexity-parameters-hint">{t('调用分类模型会增加响应时间，并可能产生额外费用。',
-        'Calling the classifier adds latency and may incur charges.')}</p>
     </fieldset>
     <fieldset>
       <legend>{t('分类失败处理', 'On classification failure')}</legend>
@@ -139,7 +131,7 @@ function LlmFields({ id, draft, services, editable, update }) {
   </>;
 }
 
-export default function ComplexityParameters({ title, services, value, initialValue = value, tiers, onTrial, previewing, revision, disabled, saving, onDirtyChange, onSave, onCancel }) {
+export default function ComplexityParameters({ title, services, value, initialValue = value, tiers, onTrial, previewing, revision, disabled, onDirtyChange, onConfirm, onCancel }) {
   const t = useChannelText();
   const id = useId();
   const [openingRevision] = useState(revision);
@@ -150,7 +142,6 @@ export default function ComplexityParameters({ title, services, value, initialVa
   const ruleId = useRef(0);
   const rulesSection = useRef(null);
   const nextRuleFocus = useRef(null);
-  const savePending = useRef(false);
   const [error, setError] = useState('');
   const isWeighted = draft.type === 'heuristic';
   const isLlm = draft.type === 'llm';
@@ -164,8 +155,7 @@ export default function ComplexityParameters({ title, services, value, initialVa
   };
   const dirty = JSON.stringify(classifier) !== JSON.stringify(value);
   const stale = revision !== openingRevision;
-  const canEdit = !disabled && !stale;
-  const editable = canEdit && !saving;
+  const editable = !disabled && !stale;
   const weights = { ...HEURISTIC_DIMENSION_WEIGHTS, ...draft.dimensionWeights };
   const savedWeights = { ...HEURISTIC_DIMENSION_WEIGHTS, ...value.dimensionWeights };
   const weightsChanged = Object.keys(savedWeights).some(name => weights[name] !== savedWeights[name]);
@@ -178,7 +168,7 @@ export default function ComplexityParameters({ title, services, value, initialVa
     .map(tier => t(...tierLabels[tier])).join(t('、', ', '));
   const missingTierHintId = `${id}-missing-tiers`;
   const serviceIssue = classifierServiceIssue(classifier, new Map(services.map(row => [row.id, row])));
-  const llmBlocked = isLlm && (Boolean(serviceIssue) || draft.timeoutMs === '');
+  const blocked = weightIssue || Boolean(missingTierNames || serviceIssue) || (isLlm && draft.timeoutMs === '');
   const tierOptions = COMPLEXITY_TIERS.map(tier => ({
     value: tier, label: `${t(...tierLabels[tier])} (${tier})`,
   }));
@@ -258,38 +248,24 @@ export default function ComplexityParameters({ title, services, value, initialVa
     setError('');
   }
 
-  function cancel() {
-    if (!saving && !savePending.current) onCancel();
-  }
-
   function validate() {
     const problem = complexityRoutingIssue({ classifier, tiers }) || serviceIssue;
     setError(problem ? t(problem) : '');
     return !problem;
   }
 
-  async function save() {
-    if (!editable || !dirty || weightIssue || missingTierNames || savePending.current || !validate()) return;
-    savePending.current = true;
-    try {
-      if (await onSave(classifier)) onCancel();
-    } finally {
-      savePending.current = false;
-    }
-  }
-
   if (previewing) return null;
 
-  return <AdminSideSheet title={title} width={592} visible closable={!saving} closeOnEsc={!saving} onCancel={cancel} footer={<>
+  return <AdminSideSheet title={title} width={592} visible onCancel={onCancel} footer={<>
     {error && <p className="complexity-parameters-error complexity-parameters-apply-error" role="alert">{error}</p>}
-    {onTrial && <Button disabled={!editable || llmBlocked || weightIssue || Boolean(missingTierNames)}
-      onClick={() => { if (validate()) onTrial({ classifier, dirty, revision }); }}>{t('路由试算', 'Test routing')}</Button>}
-    <Button disabled={saving} onClick={cancel}>{t('取消', 'Cancel')}</Button>
-    {(canEdit || saving) && <Button theme="solid" loading={saving} disabled={!editable || !dirty || llmBlocked || weightIssue || Boolean(missingTierNames)}
-      aria-describedby={missingTierNames ? missingTierHintId : undefined} onClick={save}>{t('保存配置', 'Save Configuration')}</Button>}
+    {onTrial && editable && <Button disabled={blocked}
+      onClick={() => { if (validate()) onTrial({ classifier, dirty, revision }); }}>{t('试算草稿', 'Test draft')}</Button>}
+    <Button onClick={onCancel}>{editable ? t('取消', 'Cancel') : t('关闭', 'Close')}</Button>
+    {editable && <Button theme="solid" disabled={blocked} aria-describedby={missingTierNames ? missingTierHintId : undefined}
+      onClick={() => { if (validate()) onConfirm(classifier); }}>{t('确定', 'Confirm')}</Button>}
   </>}>
     <div className="complexity-parameters">
-      {stale && !saving && <p className="complexity-parameters-error" role="alert">{t(
+      {stale && <p className="complexity-parameters-error" role="alert">{t(
         '配置已更新，请关闭抽屉后重新打开。', 'The configuration changed. Close and reopen this drawer.')}</p>}
       {editable && <div className="complexity-parameters-reset">
         <Button onClick={reset}>{t('恢复默认', 'Restore defaults')}</Button>
@@ -301,7 +277,7 @@ export default function ComplexityParameters({ title, services, value, initialVa
           {editable && <div className="complexity-weight-settings">
             <p className="complexity-parameters-hint">{autoBalance
               ? t('调整一项，其余权重按比例配平。', 'Editing a weight rebalances the others proportionally.')
-              : t('逐项调整，合计达到 100% 后保存。', 'Set each weight separately and save at 100%.')}</p>
+              : t('各项权重之和须为 100%。', 'Weights must add up to 100%.')}</p>
             <div className="complexity-weight-balance-toggle">
               <Switch size="small" checked={autoBalance} onChange={setAutoBalance} aria-label={t('自动配平', 'Auto balance')}/>
               <span aria-hidden="true">{t('自动配平', 'Auto balance')}</span>
@@ -386,9 +362,7 @@ export default function ComplexityParameters({ title, services, value, initialVa
         <div role="status">
           {missingTierNames ? <p id={missingTierHintId} className="complexity-parameters-error">{t(
             `请先为${missingTierNames}添加模型服务并保存档位配置。`,
-            `Add model services to ${missingTierNames} and save those tiers first.`)}</p> : editable && <p className="complexity-parameters-hint">{t(
-            '保存分类配置前，请为每个目标档位添加模型服务并保存该档位。',
-            'Add a model service to each target tier and save that tier before saving the classifier.')}</p>}
+            `Add model services to ${missingTierNames} and save those tiers first.`)}</p> : null}
         </div>
       </fieldset>
     </div>

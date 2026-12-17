@@ -67,35 +67,6 @@
   outline-offset: 2px;
 }
 
-.xa24-admin .complexity-classifier-row .complexity-classifier-algorithm .xa24-select-host {
-  flex: 0 1 210px;
-  min-inline-size: 0;
-}
-
-.xa24-admin .complexity-classifier-algorithm-controls {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  inline-size: max-content;
-  max-inline-size: 100%;
-}
-
-.xa24-admin .complexity-classifier-algorithm-controls .xa24-tooltip-host {
-  flex-shrink: 0;
-}
-
-.xa24-admin .complexity-classifier-overview :is(dt, dd) {
-  margin: 0;
-}
-
-.xa24-admin .complexity-classifier-overview dt {
-  color: var(--xa24-muted);
-}
-
-.xa24-admin .complexity-classifier-overview dd {
-  font-weight: 500;
-}
-
 .xa24-admin .complexity-classifier-comparison-dialog .haloe-modal-body {
   overscroll-behavior: contain;
 }
@@ -112,13 +83,6 @@
   border-collapse: collapse;
   font-size: 13px;
   line-height: 1.5;
-}
-
-.xa24-admin .complexity-classifier-comparison-table caption {
-  padding-block-end: 8px;
-  text-align: start;
-  font-weight: 600;
-  color: inherit;
 }
 
 .xa24-admin .complexity-classifier-comparison-table :is(th, td) {
@@ -299,8 +263,7 @@
   text-overflow: ellipsis;
 }
 
-.xa24-admin .complexity-llm-default,
-.xa24-admin .complexity-parameters-hint + .complexity-parameter-number {
+.xa24-admin .complexity-llm-default {
   margin-block-start: 12px;
 }
 
@@ -324,6 +287,12 @@
   .xa24-admin .complexity-classifier-actions {
     inline-size: 100%;
     padding-block-start: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .xa24-admin .complexity-classifier-controls :is(.complexity-classifier-field, .complexity-parameter-number, .xa24-select-host) {
+    inline-size: 100%;
   }
 }
 
@@ -432,12 +401,34 @@
   gap: 16px;
 }
 
+.xa24-admin .complexity-trial-form {
+  gap: 12px;
+}
+
 .xa24-admin .complexity-trial .complexity-trial-settings {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px 20px;
-  padding-block-end: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px 12px;
+  padding-block-end: 12px;
   border-block-end: 1px solid var(--xa24-divider);
+}
+
+.xa24-admin .complexity-trial-settings > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.xa24-admin .complexity-trial-form h3 small {
+  margin-inline-start: 10px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@container (min-width: 950px) {
+  .xa24-admin .complexity-trial .complexity-trial-settings {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
 }
 
 .xa24-admin .complexity-trial :is(dt, small, li span:last-child),

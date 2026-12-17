@@ -1,28 +1,24 @@
 .xa24-admin .complexity-route-tiers {
   display: grid;
-  gap: var(--xa24-page-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(480px, 45%)), 1fr));
+  gap: var(--xa24-page-gap) 32px;
   min-inline-size: 0;
 }
 
 .xa24-admin .complexity-route-tier { min-inline-size: 0; }
 
-.xa24-admin .complexity-route-tier + .complexity-route-tier {
-  padding-block-start: var(--xa24-page-gap);
-  border-block-start: 1px solid var(--xa24-divider);
-}
-
 .xa24-admin .complexity-route-tier-header {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-block-end: 12px;
+  gap: 8px 12px;
+  margin-block-end: 8px;
 }
 
 .xa24-admin .complexity-route-tier-heading {
   display: flex;
   align-items: center;
-  flex: 1 1 250px;
+  flex: 1 1 210px;
   flex-wrap: wrap;
   gap: 4px 12px;
   min-inline-size: 0;
@@ -61,7 +57,8 @@
 .xa24-admin .complexity-route-tier-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin: 0;
   color: var(--xa24-title);
   font-size: 16px;
@@ -88,7 +85,12 @@
   font-size: 12px;
 }
 
-.xa24-admin .complexity-route-service-id .xa24-copy > button { flex-shrink: 0; }
+.xa24-admin .complexity-route-tier-table .xa24-copy > .xa24-control { flex-shrink: 0; }
+
+.xa24-admin .complexity-route-tier .complexity-route-tier-table :is(th, .haloe-table-row > td) > .haloe-table-cell {
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
 
 .xa24-admin .complexity-route-tier-table .haloe-table-body { overflow-x: hidden; }
 
@@ -114,6 +116,7 @@
 
 .xa24-admin .complexity-route-filters {
   display: flex;
+  flex: 1 1 440px;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -122,6 +125,11 @@
   margin-inline-start: auto;
 }
 
-.xa24-admin .complexity-route-sort { display: inline-flex; }
+.xa24-admin .complexity-route-filters .complexity-route-search {
+  flex: 1 1 190px;
+  max-inline-size: min(100%, 255px);
+}
+
+.xa24-admin .complexity-route-sort { display: inline-flex; flex-wrap: wrap; }
 .xa24-admin .complexity-route-sort > :first-child button { border-start-end-radius: 0; border-end-end-radius: 0; }
 .xa24-admin .complexity-route-sort > :last-child button { border-start-start-radius: 0; border-end-start-radius: 0; }

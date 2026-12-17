@@ -11,13 +11,16 @@ import { IconPlus } from './xa24/HaloIcons.jsx';
 import './complexity-route-tiers.css';
 
 const tierDefinitions = [
-  { tier: 'SIMPLE', title: ['简单任务', 'Simple Tasks'], description: ['单步即可完成，例如简短问答、短句改写。', 'One-step tasks such as brief answers or rewriting a sentence.'] },
-  { tier: 'MEDIUM', title: ['普通任务', 'Medium Tasks'], description: ['目标明确，需理解少量上下文，例如摘要、邮件起草。', 'Clear tasks with some context, such as summarizing a document or drafting an email.'] },
-  { tier: 'COMPLEX', title: ['复杂任务', 'Complex Tasks'], description: ['需要整合多项信息或分步骤处理，例如方案比较、代码排查。', 'Tasks that combine information or involve several steps, such as comparing options or debugging code.'] },
-  { tier: 'REASONING', title: ['深度推理', 'Deep Reasoning'], description: ['需要多步推理和验证，例如数学证明、复杂约束下的方案推演。', 'Tasks that require multi-step reasoning and verification, such as proofs or planning under complex constraints.'] },
+  { tier: 'SIMPLE', title: ['简单任务', 'Simple Tasks'], description: ['单步即可完成，例如简短问答、短句改写。', 'One step, such as a short answer or a rewrite.'] },
+  { tier: 'MEDIUM', title: ['普通任务', 'Medium Tasks'], description: ['需结合少量上下文，例如摘要、邮件起草。', 'Some context, such as summarizing or drafting an email.'] },
+  { tier: 'COMPLEX', title: ['复杂任务', 'Complex Tasks'], description: ['需整合信息或分步处理，例如方案比较、代码排查。', 'Multiple steps, such as comparing plans or debugging code.'] },
+  { tier: 'REASONING', title: ['深度推理', 'Deep Reasoning'], description: ['需多步推理和验证，例如数学证明、复杂方案推演。', 'Reasoning and verification, such as a mathematical proof.'] },
 ];
-const sampleRowsByTier = Object.fromEntries(tierDefinitions.map(({ tier }) => [
-  tier, catalogModels[tier].slice(0, 5).map(([callId, name]) => ({ id: callId, callId, name })),
+const visibleServiceLimit = 5;
+export const sampleRowsByTier = Object.fromEntries(tierDefinitions.map(({ tier }) => [
+  tier, catalogModels[tier].slice(0, visibleServiceLimit).map(([callId, name]) => ({
+    id: callId, callId, name, active: true, protocols: ['openai'],
+  })),
 ]));
 const nameOrder = new Intl.Collator('zh-CN-u-co-pinyin', { numeric: true, sensitivity: 'base' });
 const tierScroll = { y: 'min(240px, 48dvh)' };
@@ -108,13 +111,14 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
   const restoreModeFocus = useRef(false);
   const editing = !readOnly && configuring;
   const currentIds = new Set(ids);
-  // Simulated rows are only view data. Selection and writes use the service list and configured IDs.
+  // Simulated rows are shared with the offline preview. Only configured service IDs are saved.
   const simulated = ids.length === 0;
   const displayed = simulated ? sampleRowsByTier[tier].filter(row => !hiddenSampleIds.has(row.id))
     : ids.map(id => serviceById.get(id) ?? { id, name: t('不可用的模型服务', 'Unavailable model service') });
-  const rows = displayed.filter(row => matchesService(row, query));
-  const listed = sort === 'name' ? rows.toSorted((a, b) => nameOrder.compare(a.name, b.name)) : rows;
-  const scroll = listed.length > 5 ? tierScroll : undefined;
+  const showTools = editing || displayed.length > visibleServiceLimit;
+  const rows = showTools ? displayed.filter(row => matchesService(row, query)) : displayed;
+  const listed = showTools && sort === 'name' ? rows.toSorted((a, b) => nameOrder.compare(a.name, b.name)) : rows;
+  const scroll = listed.length > visibleServiceLimit ? tierScroll : undefined;
   const label = t('添加模型服务', 'Add Model Services');
   const count = t(`${displayed.length} 个模型服务`, `${displayed.length} model services`);
   const tableLabel = t(`${name}模型服务`, `${name} model services`);
@@ -153,6 +157,10 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
     restoreModeFocus.current = true;
     setConfiguring(false);
     setPicking(false);
+    if (ids.length <= visibleServiceLimit) {
+      setQuery('');
+      setSort('added');
+    }
     setHiddenSampleIds(new Set());
   }
 
@@ -206,7 +214,7 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
           <Button theme="solid" aria-label={displayLabel(saveLabel, name, t === channelEnglish)} aria-disabled={saveDisabled}
             aria-describedby={status ? statusId : undefined} aria-busy={isSaving || undefined}
             tabIndex={saveDisabled ? -1 : undefined} onClick={saveConfiguration}>{saveLabel}</Button>
-        </> : <Button data-tier-focus="configure" theme="solid" aria-label={displayLabel(configureLabel, name, t === channelEnglish)}
+        </> : <Button data-tier-focus="configure" theme="light" aria-label={displayLabel(configureLabel, name, t === channelEnglish)}
           aria-disabled={editingDisabled} tabIndex={editingDisabled ? -1 : undefined}
           onClick={enterConfiguration}>{configureLabel}</Button>}
       </div>}
@@ -215,7 +223,7 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
       {editing && status && <p className="complexity-route-tier-issue">{status}</p>}
       {isSaving && <span className="sr-only">{t('正在保存配置', 'Saving configuration')}</span>}
     </div>}
-    <div className="complexity-route-controls xa24-toolbar">
+    {showTools && <div className="complexity-route-controls xa24-toolbar">
       {editing && <Space wrap>
         <Button data-tier-focus="add" theme="solid" icon={<IconPlus size={12} aria-hidden="true"/>}
           aria-label={displayLabel(label, name, t === channelEnglish)} disabled={editingDisabled} onClick={() => setPicking(true)}>{label}</Button>
@@ -235,8 +243,8 @@ function TierCard({ definition, ids, services, serviceById, onChange, canEdit, r
           </Button>
         </div>
       </div>
-    </div>
-    <Table aria-label={tableLabel} rowKey="id" pagination={false} scroll={scroll}
+    </div>}
+    <Table aria-label={tableLabel} rowKey="id" pagination={false} scroll={scroll} showHeader={showTools}
       className={editing ? 'complexity-route-tier-table complexity-route-tier-table-actions' : 'complexity-route-tier-table'}
       dataSource={listed} empty={empty} columns={columns}/>
     {scroll && <p className="complexity-route-scroll-hint">{t('在列表内滚动查看', 'Scroll within the list')}</p>}
