@@ -136,6 +136,15 @@ test('the packaged Worker requires login for the enabled HTML document and keeps
   const response = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/workbench-requirements', { headers }), env);
   const supplement = await packagedWorker.fetch(new Request('https://example.test/api/v1/docs/workbench-requirements/2026-12-06', { headers }), env);
   assert.equal(supplement.status, 401);
+  for (const version of ['v5.11.1', 'v5.11.2']) {
+    const path = '/api/v1/docs/workbench-requirements/' + version;
+    const page = await packagedWorker.fetch(new Request('https://example.test' + path, { headers }), env);
+    assert.equal(page.status, 401);
+    assert.equal(page.headers.get('cache-control'), 'private, no-store');
+    const text = await page.text();
+    assert(text.includes('/planning/#/auth/login?returnTo=' + encodeURIComponent(path)));
+    assert.doesNotMatch(text, /JIUTIAN-|<article/);
+  }
   assert.equal(supplement.headers.get('Cache-Control'), 'private, no-store');
   assert.match(await supplement.text(), /\/planning\/#\/auth\/login\?returnTo=%2Fapi%2Fv1%2Fdocs%2Fworkbench-requirements%2F2026-12-06/);
   if (process.env.MOMA_WORKBENCH_REQUIREMENTS_HTML) {

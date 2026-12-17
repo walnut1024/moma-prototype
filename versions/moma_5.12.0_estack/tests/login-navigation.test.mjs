@@ -21,7 +21,8 @@ test('the public catalogue and rankings stay full width after sign-in while proj
 });
 
 test('only authorized workbench roles can return to the exact document URL', () => {
-  for (const path of [WORKBENCH_REQUIREMENTS_PATH, WORKBENCH_REQUIREMENTS_PATH + '/2026-12-06']) {
+  for (const suffix of ['', '/2026-12-06', '/v5.11.1', '/v5.11.2']) {
+    const path = WORKBENCH_REQUIREMENTS_PATH + suffix;
     const hash = '#/auth/login?returnTo=' + encodeURIComponent(path);
     assert.equal(loginReturn(path), path);
     assert.equal(loginLocation(path), LOGIN_BASE + hash);

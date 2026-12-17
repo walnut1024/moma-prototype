@@ -78,8 +78,8 @@ export function RequirementsDocuments({ english }) {
   return <article className="admin-page-stack">
     <AdminPageHeading title={heading}/>
     <Card><Tabs type="line" keepDOM={false} aria-label={heading}>
-      {WORKBENCH_REQUIREMENTS_DOCUMENTS.map(({ date, path, title }) => (
-        <Tabs.TabPane key={date} itemKey={date} tab={date}>
+      {WORKBENCH_REQUIREMENTS_DOCUMENTS.map(({ label, path, title }) => (
+        <Tabs.TabPane key={path} itemKey={label} tab={label}>
           <RequirementsDocument key={path} path={path} title={title} english={english}/>
         </Tabs.TabPane>
       ))}

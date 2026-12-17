@@ -9,6 +9,10 @@ import { startLocalBackend } from '../database/local-runtime.js';
 const origin = 'https://example.test';
 const url = origin + '/api/v1/docs/workbench-requirements';
 const supplementUrl = url + '/2026-12-06';
+const versionStories = {
+  '5.11.1': ['17739', '17752', '17753'],
+  '5.11.2': ['17754', '17755', '17756', '17757', '17758', '17759', '17785'],
+};
 const oldUrl = origin + '/api/v1/docs/model-operations';
 const expectedHeaders = {
   'content-type': 'text/html; charset=utf-8',
@@ -70,7 +74,7 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
     [tenant, 401, 'SESSION_EXPIRED'],
     [ops, 403, 'FORBIDDEN'],
   ]) {
-    for (const target of [url, supplementUrl]) {
+    for (const target of [url, supplementUrl, ...Object.keys(versionStories).map(version => url + '/v' + version)]) {
       const denied = await local.runtime.dispatchFetch(target, { headers: { cookie } });
       assert.equal(denied.status, expectedStatus);
       assert.equal(denied.headers.get('cache-control'), 'no-store');
@@ -145,6 +149,43 @@ test('workbench HTML is private, role-gated, read-only and byte-exact', { timeou
   assert.equal(await supplementHead.text(), '');
   const unknownDate = await local.runtime.dispatchFetch(url + '/2026-12-07', { headers: { cookie: admin } });
   assert.equal(unknownDate.status, 404);
+
+  for (const [version, issues] of Object.entries(versionStories)) {
+    const target = url + '/v' + version;
+    for (const cookie of [admin, operator]) {
+      const response = await local.runtime.dispatchFetch(target, { headers: { cookie } });
+      assert.equal(response.status, 200);
+      for (const [name, value] of Object.entries(expectedHeaders)) assert.equal(response.headers.get(name), value, name);
+      const html = await response.text();
+      assert(html.includes('<title>MoMA V' + version + ' 版本需求文档</title>'));
+      assert.deepEqual([...html.matchAll(/JIUTIAN-(\d+)/g)].map(match => match[1]), issues);
+      const links = [...html.matchAll(/<li class="level-(\d)"><a href="#([^"]+)"/g)];
+      const chapters = links.filter(([, level]) => level === '1');
+      const stories = links.filter(([, level]) => level === '2');
+      assert.equal(chapters.length, 5);
+      assert.equal(stories.length, issues.length);
+      for (const [, level, fragment] of links) {
+        assert(html.includes('<h' + (Number(level) + 1) + ' id="' + decodeURIComponent(fragment) + '"'));
+      }
+      const sections = html.split('<h3 ').filter(part => /^[^>]*>3\.\d+\s/.test(part));
+      assert.equal(sections.length, issues.length);
+      for (const [index, id] of issues.entries()) {
+        const section = sections[index].split('<h2 ')[0];
+        assert(section.includes('JIUTIAN-' + id));
+        if (id === '17752') {
+          assert.equal(section.split('JIUTIAN-17752')[1].replace(/<[^>]*>/g, '').trim(), '');
+        } else {
+          assert.match(section, /FR-\d+-\d+/);
+          assert.match(section, /AC-\d+-\d+/);
+        }
+      }
+    }
+    const head = await local.runtime.dispatchFetch(target, { method: 'HEAD', headers: { cookie: admin } });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), '');
+    const write = await local.runtime.dispatchFetch(target, { method: 'POST', headers: { origin, 'x-moma-request': '1', cookie: admin } });
+    assert.equal(write.status, 405);
+  }
 
   for (const options of [
     {},
